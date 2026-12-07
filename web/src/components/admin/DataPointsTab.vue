@@ -260,7 +260,7 @@ function openConfirm(id: string) {
     >
       <i class="pi pi-chart-line text-4xl mb-4 opacity-40" />
       <p class="text-base font-medium mb-1">No recorded entries yet</p>
-      <p class="text-sm">Use Monthly Update to record values, then review them here.</p>
+      <p class="text-sm">Use Balances › Update to record values, then review them here.</p>
     </div>
 
     <!-- Content -->

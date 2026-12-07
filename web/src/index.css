@@ -261,7 +261,7 @@
  * ───────────────────────────────────────────────────────────────────────────
  * Touch targets:  44×44 px minimum (WCAG 2.5.5 / iOS HIG) via .wt-touch-target
  * Page shell:     .wt-page + .wt-page-inner — safe-area-inset aware
- * Navigation:     .wt-nav / .wt-nav-menu — safe-area padding + Escape/route close
+ * Navigation:     .wt-nav / .wt-bottom-nav — safe-area padding
  * Control bars:   .wt-controls + .wt-control-strip (scrollable strip)
  * Cards:          .wt-card (existing), .wt-metric-card, .wt-chart-card
  * Empty/error:    .wt-empty + .wt-empty-icon

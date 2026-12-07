@@ -173,8 +173,8 @@ const hintsReady = computed(() => !inventoryLoading.value && !referenceError.val
       <p class="text-sm font-semibold text-teal-900 dark:text-teal-100 mb-1">No active wealth assets — only income data is currently tracked</p>
       <p class="text-sm text-teal-800 dark:text-teal-200 mb-3">
         Your imported data lives on the <RouterLink to="/income" class="underline font-medium">Income page</RouterLink>. To see net worth here, add assets (e.g. ETFs, vehicles, real estate) on the
-        <RouterLink to="/admin" class="underline font-medium">Admin page</RouterLink> and record values on the
-        <RouterLink to="/monthly-update" class="underline font-medium">Monthly Update page</RouterLink>.
+        <RouterLink to="/admin" class="underline font-medium">Admin page</RouterLink> and record values in
+        <RouterLink to="/monthly-update" class="underline font-medium">Balances › Update</RouterLink>.
       </p>
       <div class="flex flex-wrap gap-2">
         <RouterLink to="/income"><Button label="Open Income" size="small" /></RouterLink>

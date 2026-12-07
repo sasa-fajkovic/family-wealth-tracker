@@ -11,7 +11,7 @@ import SectionTabs from '../components/ui/SectionTabs.vue'
     <ConfirmDialog />
     <PageHeader title="Balances" />
     <SectionTabs />
-    <p class="wt-page-description mb-4">Review or delete individual recorded entries here, including future-dated plans. To correct a value, select its month in Monthly Update. Future-month entries are treated as planned values.</p>
+    <p class="wt-page-description mb-4">Review or delete individual recorded entries here, including future-dated plans. To correct a value, select its month in Balances › Update. Future-month entries are treated as planned values.</p>
     <DataPointsTab />
   </PageShell>
 </template>
