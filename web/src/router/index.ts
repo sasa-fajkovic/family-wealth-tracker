@@ -7,7 +7,6 @@ const router = createRouter({
     { path: '/budget',       component: () => import('../pages/BudgetPage.vue') },
     { path: '/calendar',     component: () => import('../pages/PaymentCalendarPage.vue') },
     { path: '/review',       component: () => import('../pages/ReviewPage.vue') },
-    { path: '/receipts',     component: () => import('../pages/ReceiptsPage.vue') },
     { path: '/analytics',    component: () => import('../pages/AnalyticsPage.vue') },
     { path: '/projections',  component: () => import('../pages/ProjectionsPage.vue') },
     { path: '/income',      component: () => import('../pages/CashInflowPage.vue') },

@@ -5,7 +5,6 @@ import { monthSchema, idSchema as id } from './fields.js'
 import { validateReviewVariances } from '../calc/monthReview.js'
 import { validateLedger } from '../calc/ledger.js'
 import { planningSchema, validatePlanningOwners } from './planning.js'
-import { receiptsSchema } from './receipts.js'
 import { ledgerSchema } from './review.js'
 import { budgetSchema } from './budget.js'
 
@@ -41,7 +40,6 @@ export const databaseSchema = z.object({
   budget: budgetSchema.optional(),
   review: ledgerSchema.optional(),
   planning: planningSchema.optional(),
-  receipts: receiptsSchema.optional(),
 }).strict()
 
 export interface ValidationIssue {

@@ -1,5 +1,4 @@
 // web/src/api/client.ts
-import type { ReceiptEdit, ReceiptFields, ReceiptPreview, ReceiptState } from '../types/receipts'
 import type { Change, Choice, MonthReview, ReviewState, StatementPreview, StatementUpload } from '../types/review'
 import type { BudgetMonth, BudgetState } from '../types/budget'
 import type {
@@ -302,17 +301,4 @@ export function applyStatement(input: StatementUpload, preview: StatementPreview
   return apiFetch('/review/statements/apply', {
     method: 'POST', body: JSON.stringify({ ...input, revision: preview.revision, fingerprint: preview.fingerprint, choices }),
   })
-}
-
-export const getReceipts = () => apiFetch<ReceiptState>('/receipts')
-export function uploadReceipt(file: File) {
-  const body = new FormData()
-  body.set('file', file)
-  return apiFetch<{ id: string; duplicate: boolean }>('/receipts', { method: 'POST', headers: {}, body })
-}
-export function previewReceipt(id: string, fields: ReceiptFields, search: string, signal: AbortSignal) {
-  return apiFetch<ReceiptPreview>('/receipts/' + id + '/preview', { method: 'POST', body: JSON.stringify({ fields, search }), signal })
-}
-export function saveReceipt(id: string, edit: ReceiptEdit) {
-  return apiFetch<ReceiptState>('/receipts/' + id, { method: 'PUT', body: JSON.stringify(edit) })
 }

@@ -20,7 +20,7 @@ WORKDIR /app
 
 # su-exec: drop privileges from root to `node` after entrypoint chowns /data.
 # Lets bind-mounted host volumes with arbitrary ownership self-heal at boot.
-RUN apk add --no-cache su-exec poppler-utils tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-deu
+RUN apk add --no-cache su-exec
 
 # Production server deps only
 COPY server/package.json server/package-lock.json ./

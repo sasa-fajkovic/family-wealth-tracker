@@ -23,7 +23,7 @@ These four screens show the fictional household in the [local demo walkthrough](
 - 📈 Interactive charts — area, line, bar, and pie
 - 🔮 Projections page with configurable growth rates and milestones
 - 💸 Income tracking, recurring budgets, a due-date calendar and monthly review
-- 🧾 Local N26 and Trade Republic CSV import, receipt review and payment links
+- 🧾 Local N26 and Trade Republic CSV import and statement review
 - 🏠 Owner-specific planning scenarios for property, loans and contingent income
 - 🌙 Dark / light theme
 - 🗃️ Data stored in plain YAML + CSV files — easy to back up and edit
@@ -93,8 +93,7 @@ Open [the demo on localhost](http://127.0.0.1:8081). Use the month printed by th
 1. In **Budget**, open **Cloudstep gym** (€32). Select **This occurrence only**, move its date from the 12th to the 13th and save. **Calendar** shows the new date and the undated grocery estimate. Advance one month for the scheduled gym increase to €35 and the salary increase to €3,320.
 2. Return to the demo month. In **Review**, import `samples/aster-n26.csv` from the generated directory. Select **N26**, owner **Aster · adult** and account identifier `aster-current`. Match the €32 gym and €3,200 salary to their planned items. Classify the €24 **Lantern Orchard Market** card payment as a flexible expense in **Groceries**. Apply, then preview the same file with the same account again. The three saved bookings keep their decisions.
 3. For a second owner, preview `samples/clover-tr.csv` using **Trade Republic**, **Clover · child** and `clover-brokerage`. The €15 fund purchase is investment activity. The export only covers part of the account activity. The household’s recorded investment balances are in **Monthly Update**.
-4. In **Receipts**, upload `samples/orchard-receipt.pdf`. Check the merchant, the 16th of the demo month, **EUR 24.00** and **Purchase**. Choose the matching Orchard statement payment, set **Groceries** and save. Reopening the receipt shows the same payment. Monthly spending still includes one €24 purchase.
-5. In **Projections → Planning scenario**, the opening balances are from the preceding month. Switch between the household and **Clover** or **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent in months +1 through +4. The rent links to its budget rule. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available in **Dashboard**.
+4. In **Projections → Planning scenario**, the opening balances are from the preceding month. Switch between the household and **Clover** or **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent in months +1 through +4. The rent links to its budget rule. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available in **Dashboard**.
 
 Use `docker stop wealthtrack-demo` to stop this instance and `docker start wealthtrack-demo` to revisit it.
 
@@ -192,9 +191,8 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 
 | File | Description |
 |---|---|
-| `database.yaml` | People, assets, categories, budget rules, review ledger, planning scenarios and receipt metadata |
+| `database.yaml` | People, assets, categories, budget rules, review ledger and planning scenarios |
 | `datapoints.csv` | Granular data point entries |
-| `receipt-originals/` | Private content-addressed receipt files; back up with the database. See [receipt intake and complete backup](docs/receipts.md). |
 | `logs/` | Audit log of mutations |
 | `snapshots/` | Prior file versions retained before writes |
 | `database.yaml.transaction.json` | Temporary durable journal for paired YAML/CSV updates; recovered before serving requests |
@@ -337,10 +335,10 @@ an explicit empty string clears them. Startup refuses malformed data rather than
 reinitializing it, and reports existing duplicate keys and orphan observations.
 
 Stop the container and back up the entire mounted data directory, including
-`database.yaml`, `datapoints.csv`, `receipt-originals/` and any transaction journal.
+`database.yaml`, `datapoints.csv` and any transaction journal.
 Restore that directory to a new location while the app is stopped and mount it
 when starting the restored instance. Admin YAML and CSV exports contain metadata
-and observations. Original receipt documents travel with the data directory. An interrupted paired write
+and observations. An interrupted paired write
 is recovered from its transaction journal before requests are served; a damaged
 journal or unexpected file edits stop recovery for manual inspection. Preserve
 the journal and both files when diagnosing recovery failures.
