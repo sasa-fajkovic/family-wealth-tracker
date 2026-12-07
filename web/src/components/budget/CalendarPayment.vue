@@ -35,7 +35,7 @@ const origin = computed(() => props.row.scheduled_month !== props.row.month ? `F
 .calendar-income .payment-value { color: var(--wt-accent); }
 .calendar-payment:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: 1px; }
 .payment-details { display: grid; gap: .12rem; }
-.payment-label, .payment-value { font-size: .82rem; font-weight: 650; }
+.payment-label, .payment-value { font-size: .82rem; font-weight: 600; }
 .payment-value { font-variant-numeric: tabular-nums; }
 .payment-meta { color: var(--wt-text-muted); font-size: .75rem; }
 @media (max-width: 767px) {

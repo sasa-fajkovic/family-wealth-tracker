@@ -49,7 +49,7 @@ const themeLabel = computed(() => theme.value === 'dark' ? 'Switch to light mode
 
 <style scoped>
 .wt-nav { background: var(--wt-surface); border-bottom: 1px solid var(--wt-surface-border); }
-.wordmark { display: inline-flex; align-items: center; min-height: 44px; flex: none; color: var(--wt-text); font-size: 1.15rem; font-weight: 720; letter-spacing: -.055em; }
+.wordmark { display: inline-flex; align-items: center; min-height: 44px; flex: none; color: var(--wt-text); font-size: 1.15rem; font-weight: 700; letter-spacing: -.055em; }
 .top-links { display: none; align-items: center; height: 100%; gap: .25rem; min-width: 0; }
 .nav-link {
   display: inline-flex;
@@ -57,7 +57,7 @@ const themeLabel = computed(() => theme.value === 'dark' ? 'Switch to light mode
   height: 100%;
   padding-inline: .65rem;
   border-block: 2px solid transparent;
-  color: var(--wt-nav-text);
+  color: var(--wt-control-text);
   font-size: .875rem;
   font-weight: 500;
   white-space: nowrap;
@@ -86,7 +86,7 @@ const themeLabel = computed(() => theme.value === 'dark' ? 'Switch to light mode
   min-width: 0;
   min-height: 56px;
   border-top: 2px solid transparent;
-  color: var(--wt-nav-text);
+  color: var(--wt-control-text);
   font-size: .6875rem;
   font-weight: 600;
   line-height: 1;

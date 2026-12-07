@@ -269,9 +269,9 @@ const hintsReady = computed(() => !inventoryLoading.value && !referenceError.val
 </template>
 
 <style scoped>
-.home-heading { margin-bottom: .6rem; font-size: 1rem; font-weight: 650; letter-spacing: -.01em; }
+.home-heading { margin-bottom: .6rem; font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
 .home-card { min-height: 8.5rem; }
-.home-unit { color: var(--wt-text-muted); font-size: .8125rem; font-weight: 550; letter-spacing: 0; }
+.home-unit { color: var(--wt-text-muted); font-size: .8125rem; font-weight: 500; letter-spacing: 0; }
 .home-action { margin-top: auto; margin-bottom: -.6rem; }
 .home-action + .home-action { margin-top: 0; }
 .home-link {

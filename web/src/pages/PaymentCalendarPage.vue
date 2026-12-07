@@ -90,7 +90,7 @@ const hasDated = computed(() => days.value.some(day => day.rows.length))
 <style scoped>
 .month-calendar { border-radius: var(--wt-radius); border: 1px solid var(--wt-surface-border); overflow: clip; background: var(--wt-surface-border); }
 .weekday-labels, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
-.weekday-labels { font-size: .75rem; font-weight: 650; margin-bottom: 1px; }
+.weekday-labels { font-size: .75rem; font-weight: 600; margin-bottom: 1px; }
 .weekday-labels span { background: var(--wt-surface); padding: .5rem .65rem; }
 .calendar-day { display: flex; flex-direction: column; min-width: 0; min-height: 5.5rem; gap: .3rem; padding: .35rem; background: var(--wt-surface); }
 .day-heading { margin: 0; padding: .2rem .25rem; font-size: .8rem; }
