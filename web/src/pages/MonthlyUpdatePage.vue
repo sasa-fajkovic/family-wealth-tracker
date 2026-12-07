@@ -163,6 +163,7 @@ function beforeUnload(event: BeforeUnloadEvent) {
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
 let monthLoadSeq = 0
+let abandonMonthLoad: (() => void) | null = null
 
 // ── Data loading ───────────────────────────────────────────────────────────────
 
@@ -170,12 +171,14 @@ async function loadMonthData(): Promise<void> {
   const loadSeq = ++monthLoadSeq
   const month = selectedMonth.value
   loading.value = true
+  const abandoned = new Promise<null>(resolve => { abandonMonthLoad = () => resolve(null) })
   try {
-    const [currDps, allDps] = await Promise.all([
-      getDataPointsForMonth(month),
-      getAllDataPoints(),
+    const loaded = await Promise.race([
+      Promise.all([getDataPointsForMonth(month), getAllDataPoints()]),
+      abandoned,
     ])
-    if (loadSeq !== monthLoadSeq || selectedMonth.value !== month || (rowsMonth.value === month && dirty.value)) return
+    if (!loaded || loadSeq !== monthLoadSeq || selectedMonth.value !== month || (rowsMonth.value === month && dirty.value)) return
+    const [currDps, allDps] = loaded
     error.value = null
     buildRows(currDps, allDps.filter(dp => dp.year_month < month))
     rowsMonth.value = month
@@ -287,6 +290,7 @@ function retryLoad() {
 }
 
 watch(selectedMonth, async () => {
+  abandonMonthLoad?.()
   if (initLoading.value || !referenceReady.value) return
   saveSummary.value = null
   await loadMonthData()
