@@ -6,6 +6,7 @@ async function create(request: APIRequestContext, path: string, data: unknown) {
   return response.json()
 }
 function month() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
+function startsWith(text: string) { return new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }
 async function fixture(request: APIRequestContext, type = 'asset') {
   const suffix = `${Date.now()}-${Math.random()}`
   const person = await create(request, 'persons', { name: `Recovery person ${suffix}` })
@@ -102,9 +103,9 @@ test('income pie keeps signed totals and explains positive-only shares', async (
   await expect(page).toHaveURL(/monthly-update/)
   await expect(page.getByRole('spinbutton', { name: `Value for ${asset.name} in ${month()}` }).last()).toBeVisible()
   await page.goto('/income')
-  await page.getByRole('button', { name: `Disable ${asset.name}` }).click()
+  await page.getByRole('button', { name: startsWith(asset.name), pressed: true }).click()
   await expect(page.getByText('No positive values to show in the pie chart for this month.')).toBeVisible()
-  await page.getByRole('button', { name: `Disable ${negative.name}` }).click()
+  await page.getByRole('button', { name: startsWith(negative.name), pressed: true }).click()
   await expect(page.getByText('No positive values to show in the pie chart for this month.')).toBeVisible()
   await page.getByRole('button', { name: 'All', exact: true }).click()
   await expect(page.getByText('Negative values are omitted', { exact: false })).toHaveCount(0)
@@ -112,7 +113,7 @@ test('income pie keeps signed totals and explains positive-only shares', async (
   await create(request, 'data-points/batch', { items: [{ asset_id: negative.id, year_month: month(), value: 0 }] })
   await page.goto('/income')
   await page.getByRole('button', { name: person.name, exact: true }).click()
-  await page.getByRole('button', { name: `Disable ${asset.name}` }).click()
+  await page.getByRole('button', { name: startsWith(asset.name), pressed: true }).click()
   await expect(page.getByText('No positive values to show in the pie chart for this month.')).toBeVisible()
   await expect(page.getByText('Negative values are omitted', { exact: false })).toHaveCount(0)
 })

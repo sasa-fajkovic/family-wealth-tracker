@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -10,6 +11,8 @@ function month(offset: number) {
   const date = new Date(now.getFullYear(), now.getMonth() + offset, 1)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
+function startsWith(text: string) { return new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }
+function monthLabel(offset: number) { return formatMonth(month(offset), 'short') }
 async function plannedPoint(page: Page, targetMonth: string, currentMonth: string, value = 500) {
   return page.evaluate(({ targetMonth, currentMonth, value }) => {
     const root = document.getElementById('root')
@@ -94,14 +97,14 @@ test('planned income appears on timeline while cards stay actual and pie preserv
   })
   await toggle.click()
   await response
-  await expect(page.getByText(new RegExp(`Selected period: .*${month(0)}`))).toBeVisible()
-  await expect(page.getByText(new RegExp(`Future timeline: ${month(1)}.*${month(3)}.*1 month with future entries`))).toBeVisible()
+  await expect(page.getByText(new RegExp(`Selected period: .*${monthLabel(0)}`))).toBeVisible()
+  await expect(page.getByText(new RegExp(`Future timeline: ${monthLabel(1)}.*${monthLabel(3)}.*1 month with future entries`))).toBeVisible()
   await expect(total).toContainText('1.300,00')
   await expect(average).toContainText('650,00')
   await page.getByText('View chart data', { exact: true }).click()
   const chartTable = page.getByRole('table', { name: 'Chart values by month' })
-  await expect(chartTable.getByRole('row').filter({ hasText: month(3) })).toContainText('500,00')
-  await expect(chartTable.getByRole('row').filter({ hasText: month(3) })).toContainText('Future')
+  await expect(chartTable.getByRole('row').filter({ hasText: monthLabel(3) })).toContainText('500,00')
+  await expect(chartTable.getByRole('row').filter({ hasText: monthLabel(3) })).toContainText('Future')
   for (const type of ['Trend', 'Stacked Area', 'Line']) {
     await page.getByTitle(type, { exact: true }).click()
     await expect.poll(() => plannedPoint(page, month(3), month(0))).toMatchObject({ value: 500, missing: [null, null], radius: 3, skipped: [true, true], spanGaps: false })
@@ -116,7 +119,7 @@ test('planned income appears on timeline while cards stay actual and pie preserv
   await page.getByTitle('Trend', { exact: true }).click()
   await expect(toggle).toBeEnabled()
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByText(new RegExp(`Future timeline: ${month(1)}.*${month(3)}`))).toBeVisible()
+  await expect(page.getByText(new RegExp(`Future timeline: ${monthLabel(1)}.*${monthLabel(3)}`))).toBeVisible()
 })
 
 test('timeline reports when selected sources have no planned income', async ({ page, request }) => {
@@ -127,7 +130,7 @@ test('timeline reports when selected sources have no planned income', async ({ p
   await page.getByRole('button', { name: 'Show future entries' }).click()
   await expect(page.getByText('No future income entries for the selected sources.')).toBeVisible()
   await expect(page.getByText('Income in selected period', { exact: true }).locator('..')).toContainText('0,00')
-  await expect(page.getByRole('button', { name: `Disable ${source.name}`, exact: true })).toContainText('0,00')
+  await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toContainText('0,00')
 })
 
 test('planned income controls fit 320px in both themes', async ({ page }) => {
@@ -154,7 +157,7 @@ test('planned-only sources can be excluded and re-enabled without changing actua
   await page.goto('/income')
   await page.getByRole('button', { name: person.name, exact: true }).click()
   const toggle = page.getByRole('button', { name: 'Show future entries' })
-  const sourceToggle = page.getByRole('button', { name: `Disable ${source.name}` })
+  const sourceToggle = page.getByRole('button', { name: startsWith(source.name), pressed: true })
   await expect(sourceToggle).toHaveCount(0)
   const total = page.getByText('Income in selected period', { exact: true }).locator('..')
   await expect(total).toContainText('300,00')
@@ -165,13 +168,13 @@ test('planned-only sources can be excluded and re-enabled without changing actua
   await expect(sourceToggle).not.toContainText('0,00')
   await expect.poll(() => plannedPoint(page, month(3), month(0))).not.toBeNull()
   await sourceToggle.click()
-  await expect(page.getByRole('button', { name: `Enable ${source.name}` })).toBeVisible()
+  await expect(page.getByRole('button', { name: startsWith(source.name), pressed: false })).toBeVisible()
   await expect(page.getByText('No future income entries for the selected sources.')).toBeVisible()
   await expect(total).toContainText('300,00')
   await toggle.click()
-  await expect(page.getByRole('button', { name: `Enable ${source.name}` })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: startsWith(source.name), pressed: false })).toHaveCount(0)
   await toggle.click()
-  await page.getByRole('button', { name: `Enable ${source.name}` }).click()
+  await page.getByRole('button', { name: startsWith(source.name), pressed: false }).click()
   await expect.poll(() => plannedPoint(page, month(3), month(0))).not.toBeNull()
   await expect(total).toContainText('300,00')
 })
@@ -218,13 +221,13 @@ test('income grouping keeps missing values distinct when person and asset IDs co
     expect(index).toBeGreaterThan(1)
     return table.locator('tbody tr').filter({ hasText: targetMonth }).locator('td').nth(index - 1)
   }
-  await expect(await cell(otherPerson.name, month(-1))).toHaveText('—')
-  await expect(await cell(otherPerson.name, month(0))).toContainText('20,00')
+  await expect(await cell(otherPerson.name, monthLabel(-1))).toHaveText('—')
+  await expect(await cell(otherPerson.name, monthLabel(0))).toContainText('20,00')
   await page.getByRole('button', { name: person.name, exact: true }).click()
   await page.getByText('View chart data', { exact: true }).click()
-  await expect(await cell(first.name, month(-1))).toContainText('10,00')
-  await expect(await cell(first.name, month(0))).toHaveText('—')
-  await expect(await cell(third.name, month(0))).toContainText('30,00')
+  await expect(await cell(first.name, monthLabel(-1))).toContainText('10,00')
+  await expect(await cell(first.name, monthLabel(0))).toHaveText('—')
+  await expect(await cell(third.name, monthLabel(0))).toContainText('30,00')
 })
 
 test('wealth category observations ignore matching person and asset IDs', async ({ page, request }) => {
@@ -251,7 +254,7 @@ test('wealth category observations ignore matching person and asset IDs', async 
   for (const name of [personName, assetName]) {
     const index = headers.indexOf(name)
     expect(index).toBeGreaterThan(2)
-    await expect(table.locator('tbody tr').filter({ hasText: month(-1) }).locator('td').nth(index - 1)).toHaveText('—')
+    await expect(table.locator('tbody tr').filter({ hasText: monthLabel(-1) }).locator('td').nth(index - 1)).toHaveText('—')
   }
 })
 

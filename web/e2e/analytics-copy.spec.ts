@@ -14,7 +14,7 @@ function month(offset: number) {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}`
 }
 function monthLabel(offset: number) {
-  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(date(offset))
+  return new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(date(offset))
 }
 
 test('analytics names calendar-month value changes and selected-period income explicitly', async ({ page, request }) => {

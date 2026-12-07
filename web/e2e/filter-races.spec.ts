@@ -31,8 +31,8 @@ for (const path of ['/', '/analytics', '/income']) {
     release?.()
     await earlier
     await tableSummary.click()
-    await expect(page.getByRole('rowheader', { name: '2222-01' }).first()).toBeVisible()
-    await expect(page.getByRole('rowheader', { name: '1111-01' })).toHaveCount(0)
+    await expect(page.getByRole('rowheader', { name: 'Jan 2222' }).first()).toBeVisible()
+    await expect(page.getByRole('rowheader', { name: 'Jan 1111' })).toHaveCount(0)
   })
 }
 

@@ -37,6 +37,8 @@ import Skeleton from 'primevue/skeleton'
 import Message from 'primevue/message'
 import Button from 'primevue/button'
 import ChartCard from '../components/ui/ChartCard.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
+import MetricCard from '../components/ui/MetricCard.vue'
 import PlannedToggle from '../components/ui/PlannedToggle.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import PageShell from '../components/ui/PageShell.vue'
@@ -49,6 +51,7 @@ import { useSharedFilters } from '../composables/useSharedFilters'
 import { plannedBarColor, plannedPointRadius, plannedSegment, todayIndex } from '../utils/plannedChart'
 import { getChartTokens, buildTooltipDefaults, wealthColors } from '../theme/tokens'
 import { eurFmt, compactFmt } from '../utils/formatters'
+import { formatMonth, formatSignedEur } from '../utils/format'
 
 ChartJS.register(
   CategoryScale, LinearScale, PointElement, LineElement, BarElement,
@@ -339,11 +342,8 @@ const selectedCategoryDrilldown = computed(() =>
   categoryDrilldownRows.value.find(row => row.category_id === activeCategoryId.value) ?? null
 )
 
-const calendarMonth = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
 function monthLabel(month: string | null | undefined): string {
-  if (!month) return '—'
-  const [year, number] = month.split('-').map(Number)
-  return calendarMonth.format(new Date(year, number - 1, 1))
+  return month ? formatMonth(month, 'short') : '—'
 }
 const previousMonthLabel = computed(() => {
   const months = data.value?.months ?? []
@@ -944,20 +944,19 @@ const bubbleOptions = computed((): ChartOptions<'bubble'> => {
 })
 
 // ── Metric summary ─────────────────────────────────────────────────────────────
-function deltaClass(v: number) {
-  return v >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+function deltaTone(v: number) {
+  return v > 0 ? 'positive' : v < 0 ? 'negative' : 'neutral'
 }
-function signedEur(v: number) {
-  return (v >= 0 ? '+' : '\u2212') + eurFmt.format(Math.abs(v))
-}
+const signedEur = formatSignedEur
+const monthlyChangeAvailable = computed(() => !!data.value && data.value.months.length >= 2 && hasObservation(data.value, data.value.months.length - 2) && hasObservation(data.value, data.value.months.length - 1))
 const allocationTableRows = computed(() => data.value?.category_breakdown.filter(row => row.category_type === 'asset' && row.value > 0).map(row => [row.category_name, eurFmt.format(row.value)]) ?? [])
 const contributorTableRows = computed(() => contributorRows.value.slice(0, contributorMode.value === 'assets' ? 12 : 8).map(row => [row.name, eurFmt.format(row.value)]))
 const polarTableRows = computed(() => polarCategories.value.map(row => [row.category_name, eurFmt.format(Math.abs(row.value))]))
 const radarTableRows = computed(() => (radarData.value.labels ?? []).map((label, index) => [String(label), `${radarData.value.datasets[0]?.data[index] ?? 0}%`]))
 const scatterTableRows = computed(() => scatterRows.value.map(row => [row.category_name, eurFmt.format(row.magnitude), signedEur(row.change), monthLabel(row.baseline)]))
 const bubbleTableRows = computed(() => bubbleRows.value.map(row => [row.category_name, eurFmt.format(Math.abs(row.value)), row.monthlyDelta === null ? '—' : signedEur(row.monthlyDelta)]))
-const comparisonTableRows = computed(() => (mixedData.value.labels ?? []).map((month, index) => [month, ...mixedData.value.datasets.map(dataset => dataset.data[index] == null ? '—' : eurFmt.format(Number(dataset.data[index])))]))
-const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.labels ?? []).map((month, index) => [String(month), ...assetsVsLiabilitiesData.value.datasets.map(dataset => dataset.data[index] == null ? '—' : eurFmt.format(Number(dataset.data[index])))]))
+const comparisonTableRows = computed(() => (mixedData.value.labels ?? []).map((month, index) => [monthLabel(month), ...mixedData.value.datasets.map(dataset => dataset.data[index] == null ? '—' : eurFmt.format(Number(dataset.data[index])))]))
+const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.labels ?? []).map((month, index) => [monthLabel(String(month)), ...assetsVsLiabilitiesData.value.datasets.map(dataset => dataset.data[index] == null ? '—' : eurFmt.format(Number(dataset.data[index])))]))
 </script>
 
 <template>
@@ -979,12 +978,12 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
       <div v-if="error" class="mb-4">
         <Message severity="error" class="w-full">Could not load analytics data.</Message>
         <div class="mt-2">
-          <Button label="Retry" link :disabled="loading" @click="retryCount++" />
+          <Button label="Retry" text :disabled="loading" @click="retryCount++" />
         </div>
       </div>
       <div v-if="personsError" class="mb-3">
         <Message severity="warn" class="w-full text-sm">Person filter unavailable: {{ personsError }}</Message>
-        <Button label="Retry person filter" link :disabled="personsLoading" @click="loadPersons" />
+        <Button label="Retry" aria-label="Retry person filter" text :disabled="personsLoading" @click="loadPersons" />
       </div>
 
       <!-- Loading -->
@@ -1012,40 +1011,28 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
         <p class="mb-3 text-xs text-gray-500 dark:text-zinc-400">Balances as of {{ currentMonthLabel }}. Changes compare tracked values, including updates and added or removed holdings.</p>
         <!-- Metric cards row -->
         <div class="wt-metrics grid-cols-2 sm:grid-cols-4 mb-5">
-          <div class="wt-metric-card">
-            <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Net Worth</p>
-            <p class="text-lg font-bold text-gray-900 dark:text-zinc-100 tabular-nums">{{ hasObservation(data, data.months.length - 1) ? eurFmt.format(data.current_total) : '—' }}</p>
-          </div>
-          <div class="wt-metric-card">
-            <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Gross Assets</p>
-            <p class="text-lg font-bold text-gray-900 dark:text-zinc-100 tabular-nums">{{ hasObservation(data, data.months.length - 1, undefined, 'asset') ? eurFmt.format(data.gross_assets) : '—' }}</p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Asset values before subtracting debt</p>
-          </div>
-          <div class="wt-metric-card">
-            <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Period Change</p>
-            <p :class="['text-lg font-bold tabular-nums', data.period_delta_available ? deltaClass(data.period_delta_abs) : 'text-gray-500 dark:text-zinc-400']">{{ data.period_delta_available ? signedEur(data.period_delta_abs) : '—' }}</p>
-            <p v-if="data.period_delta_available && data.period_start_month" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Since {{ monthLabel(data.period_start_month) }}</p>
-          </div>
-          <div class="wt-metric-card">
-            <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Value Change</p>
-            <p :class="['text-lg font-bold tabular-nums', data.months.length >= 2 && hasObservation(data, data.months.length - 2) && hasObservation(data, data.months.length - 1) ? deltaClass(data.monthly_delta_abs) : 'text-gray-500 dark:text-zinc-400']">
-              {{ data.months.length >= 2 && hasObservation(data, data.months.length - 2) && hasObservation(data, data.months.length - 1) ? signedEur(data.monthly_delta_abs) : '—' }}
-            </p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Compared with {{ previousMonthLabel === '—' ? 'the previous calendar month' : previousMonthLabel }}</p>
-          </div>
+          <MetricCard label="Net worth" :value="hasObservation(data, data.months.length - 1) ? eurFmt.format(data.current_total) : '—'" />
+          <MetricCard label="Gross assets" :value="hasObservation(data, data.months.length - 1, undefined, 'asset') ? eurFmt.format(data.gross_assets) : '—'" note="Asset values before subtracting debt" />
+          <MetricCard label="Period change" :value="data.period_delta_available ? signedEur(data.period_delta_abs) : '—'"
+            :tone="data.period_delta_available ? deltaTone(data.period_delta_abs) : 'neutral'"
+            :note="data.period_delta_available && data.period_start_month ? `Since ${monthLabel(data.period_start_month)}` : undefined" />
+          <MetricCard label="Value change" :value="monthlyChangeAvailable ? signedEur(data.monthly_delta_abs) : '—'"
+            :tone="monthlyChangeAvailable ? deltaTone(data.monthly_delta_abs) : 'neutral'"
+            :note="`Compared with ${previousMonthLabel === '—' ? 'the previous calendar month' : previousMonthLabel}`" />
         </div>
 
         <!-- Row 1: Net Worth Trend + Allocation Doughnut -->
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 mb-4">
           <ChartCard title="Net Worth Trend">
             <div class="h-[280px]">
-              <Line :data="(trendData as ChartData<'line'>)" :options="(trendOptions as ChartOptions<'line'>)" />
+              <Line aria-label="Net worth trend chart" :data="(trendData as ChartData<'line'>)" :options="(trendOptions as ChartOptions<'line'>)" />
             </div>
           </ChartCard>
           <ChartCard title="Asset Allocation">
             <div class="h-[280px]">
               <Doughnut
                 v-if="allocationData.datasets[0]?.data?.length"
+                aria-label="Asset allocation chart"
                 :data="(allocationData as ChartData<'doughnut'>)"
                 :options="(doughnutOptions as ChartOptions<'doughnut'>)"
               />
@@ -1079,6 +1066,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
             <div class="h-[280px]">
               <Bar
                 v-if="topContributorsData.labels?.length"
+                :aria-label="`${contributorMode === 'people' ? 'Net worth by person' : contributorMode === 'assets' ? 'Largest item balances' : 'Largest category balances'} chart`"
                 :data="(topContributorsData as ChartData<'bar'>)"
                 :options="(horizontalBarOptions as ChartOptions<'bar'>)"
               />
@@ -1094,7 +1082,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
             <div class="mb-3">
               <div class="flex flex-col gap-3">
                 <div>
-                  <h2 class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide">
+                  <h2 class="text-sm font-semibold text-gray-900 dark:text-zinc-100">
                     Category details
                   </h2>
                   <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">
@@ -1124,7 +1112,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                   :key="row.category_id"
                   type="button"
                   :class="[
-                    'w-full rounded-lg border-0 bg-transparent px-2 py-2 text-left transition hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:hover:bg-zinc-800 dark:focus-visible:ring-indigo-500/40',
+                    'w-full rounded-lg border-0 bg-transparent px-2 py-2 text-left transition hover:bg-gray-50 dark:hover:bg-zinc-800',
                     activeCategoryId === row.category_id ? 'bg-gray-50 dark:bg-zinc-800' : ''
                   ]"
                   @click="selectCategory(row.category_id)"
@@ -1178,7 +1166,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                       <p
                         v-if="drilldownType !== 'cash-inflow'"
                         class="col-span-2 m-0 text-left text-xs leading-4 tabular-nums sm:text-right"
-                        :class="hasMonthlyChange(asset) ? deltaClass(asset.monthly_delta_abs) : 'text-gray-500 dark:text-zinc-400'"
+                        :class="hasMonthlyChange(asset) ? `wt-tone-${deltaTone(asset.monthly_delta_abs)}` : 'text-gray-500 dark:text-zinc-400'"
                       >
                         <span class="block text-gray-500 dark:text-zinc-400">Change vs {{ previousMonthLabel === '—' ? 'previous month' : previousMonthLabel }}</span>
                         {{ hasMonthlyChange(asset) ? signedEur(asset.monthly_delta_abs) : 'Unavailable' }}
@@ -1201,6 +1189,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
             <div class="h-[300px]">
               <PolarArea
                 v-if="showPolar"
+                aria-label="Current balance sizes chart"
                 :data="(polarData as ChartData<'polarArea'>)"
                 :options="(polarOptions as ChartOptions<'polarArea'>)"
               />
@@ -1212,13 +1201,13 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
           </ChartCard>
           <ChartCard :title="hasLiabilitySeries ? 'Assets vs Liabilities Over Time' : 'Gross Assets Over Time'">
             <div class="h-[280px]">
-              <Bar :data="(assetsVsLiabilitiesData as ChartData<'bar'>)" :options="(assetsLiabilitiesOptions as ChartOptions<'bar'>)" />
+              <Bar :aria-label="`${hasLiabilitySeries ? 'Assets vs liabilities over time' : 'Gross assets over time'} chart`" :data="(assetsVsLiabilitiesData as ChartData<'bar'>)" :options="(assetsLiabilitiesOptions as ChartOptions<'bar'>)" />
             </div>
             <ChartDataTable title="assets and liabilities" :columns="['Month', ...assetsVsLiabilitiesData.datasets.map(dataset => dataset.label ?? '')]" :rows="assetsLiabilityTableRows" />
           </ChartCard>
           <ChartCard :title="`Net Worth vs. ${hasCashInflowSeries ? 'Income' : 'Gross Assets'}`">
             <div class="h-[280px]">
-              <Bar :data="(mixedData as unknown as ChartData<'bar'>)" :options="(mixedOptions as ChartOptions<'bar'>)" />
+              <Bar :aria-label="`Net worth vs ${hasCashInflowSeries ? 'income' : 'gross assets'} chart`" :data="(mixedData as unknown as ChartData<'bar'>)" :options="(mixedOptions as ChartOptions<'bar'>)" />
             </div>
             <ChartDataTable title="net worth comparison" :columns="['Month', ...mixedData.datasets.map(dataset => dataset.label ?? '')]" :rows="comparisonTableRows" />
           </ChartCard>
@@ -1227,6 +1216,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
             <div class="h-[280px]">
               <Radar
                 v-if="showRadar"
+                aria-label="Wealth composition chart"
                 :data="(radarData as ChartData<'radar'>)"
                 :options="(radarOptions as ChartOptions<'radar'>)"
               />
@@ -1241,6 +1231,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
             <div class="h-[280px]">
               <Scatter
                 v-if="showScatter"
+                aria-label="Category balance changes chart"
                 :data="(scatterChartData as ChartData<'scatter'>)"
                 :options="(scatterOptions as ChartOptions<'scatter'>)"
               />
@@ -1255,6 +1246,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
             <div class="h-[280px]">
               <Bubble
                 v-if="showBubble && bubbleChartData.datasets.length"
+                aria-label="Portfolio bubble map chart"
                 :data="(bubbleChartData as ChartData<'bubble'>)"
                 :options="(bubbleOptions as ChartOptions<'bubble'>)"
               />
@@ -1269,10 +1261,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
         </details>
 
         <!-- Empty state -->
-        <div v-if="data.series.length === 0" class="text-center py-16 text-gray-500 dark:text-zinc-400">
-          <p class="text-lg font-medium mb-2">No data available</p>
-          <p class="text-sm">Add assets and data points to see analytics.</p>
-        </div>
+        <EmptyState v-if="data.series.length === 0" icon="pi pi-chart-line" title="No data available" message="Add assets and data points to see analytics." />
       </template>
   </PageShell>
 </template>

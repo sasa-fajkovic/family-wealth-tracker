@@ -10,6 +10,7 @@ import type { RangeKey, Asset, Category } from '../types/index'
 import type { BudgetOccurrence } from '../types/budget'
 import NetWorthTrendChart from '../components/NetWorthTrendChart.vue'
 import SummaryDataTable from '../components/SummaryDataTable.vue'
+import MetricCard from '../components/ui/MetricCard.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import { useDataRefresh } from '../composables/useDataRefresh'
@@ -17,6 +18,7 @@ import { useSharedFilters } from '../composables/useSharedFilters'
 import { hasObservation } from '../utils/observations'
 import { budgetMoney, currentMonth, shiftMonth } from '../utils/budget'
 import { formatDay, formatEur, formatMonth, formatSignedEur } from '../utils/format'
+import { confirmedProgress } from '../utils/review'
 
 const RANGES: { label: string; value: RangeKey }[] = [
   { label: 'YTD', value: 'ytd' }, { label: '6M',  value: '6m'  },
@@ -121,10 +123,7 @@ const netWorth = computed(() => {
 
 const coverage = computed(() => overview.data?.monthly_coverage)
 
-const confirmed = computed(() => {
-  const rows = review.data?.occurrences
-  return rows ? { done: rows.filter(row => row.actual).length, total: rows.length } : null
-})
+const confirmed = computed(() => review.data ? confirmedProgress(review.data.occurrences) : null)
 
 const payments = computed(() => {
   if (!plan.data || !upcoming.data) return []
@@ -166,7 +165,7 @@ const hintsReady = computed(() => !inventoryLoading.value && !referenceError.val
 
     <div v-if="referenceError" class="mb-4">
       <Message severity="error" class="w-full">Could not load items: {{ referenceError }}</Message>
-      <Button label="Retry items" link :disabled="inventoryLoading" @click="loadReferenceData" />
+      <Button label="Retry" aria-label="Retry items" text :disabled="inventoryLoading" @click="loadReferenceData" />
     </div>
 
     <div v-if="hintsReady && hasIncomeAssets" class="mb-4 rounded-lg border border-teal-200 dark:border-teal-700/60 bg-teal-50 dark:bg-teal-900/20 p-4">
@@ -177,8 +176,8 @@ const hintsReady = computed(() => !inventoryLoading.value && !referenceError.val
         <RouterLink to="/monthly-update" class="underline font-medium">Balances › Update</RouterLink>.
       </p>
       <div class="flex flex-wrap gap-2">
-        <RouterLink to="/income"><Button label="Open Income" size="small" /></RouterLink>
-        <RouterLink to="/admin"><Button label="Add assets" size="small" severity="secondary" outlined /></RouterLink>
+        <RouterLink to="/income" class="wt-link-button">Open Income</RouterLink>
+        <RouterLink to="/admin" class="wt-link-button wt-link-button-secondary">Add assets</RouterLink>
       </div>
     </div>
     <div v-else-if="hintsReady" class="mb-4 rounded-lg border border-amber-200 dark:border-amber-700/60 bg-amber-50 dark:bg-amber-900/20 p-4">
@@ -188,67 +187,37 @@ const hintsReady = computed(() => !inventoryLoading.value && !referenceError.val
         Get started by adding categories, assets and persons on the
         <RouterLink to="/admin" class="underline font-medium">Admin page</RouterLink>, or import an existing dataset from there.
       </p>
-      <RouterLink to="/admin"><Button label="Go to Admin" size="small" /></RouterLink>
+      <RouterLink to="/admin" class="wt-link-button">Go to Admin</RouterLink>
     </div>
 
     <section aria-label="This month" class="mb-6">
       <h2 class="home-heading">{{ formatMonth(month) }}</h2>
       <div class="wt-metrics grid-cols-2 lg:grid-cols-4">
-        <article class="wt-metric-card home-card" data-testid="home-net-worth">
-          <h3 class="home-label">Net worth</h3>
-          <template v-if="overview.failed">
-            <p class="home-value">—</p>
-            <button type="button" class="home-retry" aria-label="Retry net worth" @click="overview.load">Retry</button>
-          </template>
-          <template v-else-if="overview.data">
-            <p class="home-value">{{ netWorth?.value ?? '—' }}</p>
-            <p v-if="netWorth?.change != null" class="home-note" :class="netWorth.change >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'">{{ formatSignedEur(netWorth.change) }} since last month</p>
-            <p v-else class="home-note">No earlier month to compare</p>
-          </template>
-          <Skeleton v-else width="70%" height="1.75rem" />
-        </article>
+        <MetricCard label="Net worth" :value="overview.failed ? '—' : netWorth?.value ?? '—'" :loading="!overview.failed && !overview.data"
+          :note="overview.data && netWorth?.change == null ? 'No earlier month to compare' : undefined" class="home-card" data-testid="home-net-worth">
+          <p v-if="overview.data && netWorth?.change != null" class="wt-metric-note" :class="netWorth.change > 0 ? 'wt-tone-positive' : netWorth.change < 0 ? 'wt-tone-negative' : ''">{{ formatSignedEur(netWorth.change) }} since last month</p>
+          <Button v-if="overview.failed" label="Retry" aria-label="Retry net worth" text class="home-action" @click="overview.load" />
+        </MetricCard>
 
-        <article class="wt-metric-card home-card" data-testid="home-left">
-          <h3 class="home-label">What’s left</h3>
-          <template v-if="plan.failed">
-            <p class="home-value">—</p>
-            <button type="button" class="home-retry" aria-label="Retry what’s left" @click="plan.load">Retry</button>
-          </template>
-          <template v-else-if="plan.data">
-            <p class="home-value" :class="plan.data.totals.remaining_cents < 0 ? 'text-rose-700 dark:text-rose-300' : ''">{{ budgetMoney(plan.data.totals.remaining_cents) }}</p>
-            <p class="home-note">of {{ budgetMoney(plan.data.totals.income_cents) }} planned income</p>
-          </template>
-          <Skeleton v-else width="70%" height="1.75rem" />
-          <RouterLink to="/budget" class="home-link">Open plan</RouterLink>
-        </article>
+        <MetricCard label="What’s left" :value="plan.data ? budgetMoney(plan.data.totals.remaining_cents) : '—'" :loading="!plan.failed && !plan.data"
+          :tone="plan.data && plan.data.totals.remaining_cents < 0 ? 'negative' : 'neutral'"
+          :note="plan.data ? `of ${budgetMoney(plan.data.totals.income_cents)} planned income` : undefined" class="home-card" data-testid="home-left">
+          <Button v-if="plan.failed" label="Retry" aria-label="Retry what’s left" text class="home-action" @click="plan.load" />
+          <RouterLink to="/budget" class="home-link home-action">Open plan</RouterLink>
+        </MetricCard>
 
-        <article class="wt-metric-card home-card" data-testid="home-review">
-          <h3 class="home-label">Review</h3>
-          <template v-if="review.failed">
-            <p class="home-value">—</p>
-            <button type="button" class="home-retry" aria-label="Retry review" @click="review.load">Retry</button>
-          </template>
-          <p v-else-if="confirmed" class="home-value">{{ confirmed.done }} of {{ confirmed.total }} <span class="home-unit">confirmed</span></p>
-          <Skeleton v-else width="70%" height="1.75rem" />
-          <RouterLink to="/review" class="home-link">Open review</RouterLink>
-        </article>
+        <MetricCard label="Review" value="—" :loading="!review.failed && !confirmed" class="home-card" data-testid="home-review">
+          <template v-if="confirmed && !review.failed" #value>{{ confirmed.done }} of {{ confirmed.total }} <span class="home-unit">confirmed</span></template>
+          <Button v-if="review.failed" label="Retry" aria-label="Retry review" text class="home-action" @click="review.load" />
+          <RouterLink to="/review" class="home-link home-action">Open review</RouterLink>
+        </MetricCard>
 
-        <article class="wt-metric-card home-card" data-testid="home-balances">
-          <h3 class="home-label">Balances</h3>
-          <template v-if="overview.failed">
-            <p class="home-value">—</p>
-            <button type="button" class="home-retry" aria-label="Retry balances" @click="overview.load">Retry</button>
-          </template>
-          <template v-else-if="overview.data">
-            <template v-if="coverage">
-              <p class="home-value">{{ coverage.observed }} of {{ coverage.total }} <span class="home-unit">recorded</span></p>
-              <p v-if="coverage.carried" class="home-note">{{ coverage.carried }} using an earlier value</p>
-              <RouterLink v-if="coverage.observed < coverage.total" :to="{ path: '/monthly-update', query: { month, missing: '1' } }" class="home-link">Enter missing</RouterLink>
-            </template>
-            <p v-else class="home-value">—</p>
-          </template>
-          <Skeleton v-else width="70%" height="1.75rem" />
-        </article>
+        <MetricCard label="Balances" value="—" :loading="!overview.failed && !overview.data"
+          :note="overview.data && coverage?.carried ? `${coverage.carried} using an earlier value` : undefined" class="home-card" data-testid="home-balances">
+          <template v-if="overview.data && coverage" #value>{{ coverage.observed }} of {{ coverage.total }} <span class="home-unit">recorded</span></template>
+          <Button v-if="overview.failed" label="Retry" aria-label="Retry balances" text class="home-action" @click="overview.load" />
+          <RouterLink v-else-if="overview.data && coverage && coverage.observed < coverage.total" :to="{ path: '/monthly-update', query: { month, missing: '1' } }" class="home-link home-action">Enter missing</RouterLink>
+        </MetricCard>
       </div>
     </section>
 
@@ -258,16 +227,13 @@ const hintsReady = computed(() => !inventoryLoading.value && !referenceError.val
           <h2 id="home-payments" class="home-heading">Next payments</h2>
           <RouterLink to="/calendar" class="home-link">Open calendar</RouterLink>
         </div>
-        <template v-if="plan.failed || upcoming.failed">
-          <p class="home-value">—</p>
-          <button type="button" class="home-retry" aria-label="Retry next payments" @click="retryPayments">Retry</button>
-        </template>
+        <p v-if="plan.failed || upcoming.failed" class="home-empty">Could not load payments. <Button label="Retry" aria-label="Retry next payments" text @click="retryPayments" /></p>
         <template v-else-if="plan.data && upcoming.data">
           <ul v-if="payments.length" class="home-payments">
             <li v-for="row in payments" :key="row.id">
               <span class="home-day">{{ formatDay(row.date, true) }}</span>
               <span class="home-payee">{{ row.label }}</span>
-              <strong class="home-amount" :class="row.bucket === 'income' ? 'text-green-700 dark:text-green-400' : ''">{{ paymentAmount(row) }}</strong>
+              <strong class="home-amount" :class="{ 'wt-tone-positive': row.bucket === 'income' }">{{ paymentAmount(row) }}</strong>
             </li>
           </ul>
           <p v-else class="home-empty">No payments due</p>
@@ -291,7 +257,7 @@ const hintsReady = computed(() => !inventoryLoading.value && !referenceError.val
         </div>
         <div v-if="trend.failed">
           <Message severity="error" class="w-full">Could not load data. Check your connection.</Message>
-          <Button label="Retry loading data" link :disabled="trend.pending" class="mt-2" @click="trend.load" />
+          <Button label="Retry" aria-label="Retry loading data" text :disabled="trend.pending" class="mt-2" @click="trend.load" />
         </div>
         <NetWorthTrendChart v-else-if="trend.data" :data="trend.data" @point-click="openMonth">
           <SummaryDataTable :data="trend.data" title="wealth trends" class="!mb-0 mt-3" />
@@ -304,22 +270,19 @@ const hintsReady = computed(() => !inventoryLoading.value && !referenceError.val
 
 <style scoped>
 .home-heading { margin-bottom: .6rem; font-size: 1rem; font-weight: 650; letter-spacing: -.01em; }
-.home-card { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; min-height: 8.5rem; }
-.home-label { font-size: .8125rem; font-weight: 600; }
-.home-value { font-size: clamp(1.1rem, 2.4vw, 1.6rem); font-weight: 700; line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.home-card { min-height: 8.5rem; }
 .home-unit { color: var(--wt-text-muted); font-size: .8125rem; font-weight: 550; letter-spacing: 0; }
-.home-note { color: var(--wt-text-muted); font-size: .75rem; line-height: 1.1rem; }
-.home-link, .home-retry {
+.home-action { margin-top: auto; margin-bottom: -.6rem; }
+.home-action + .home-action { margin-top: 0; }
+.home-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin-top: auto;
-  margin-bottom: -.6rem;
   color: var(--wt-accent);
   font-size: .8125rem;
   font-weight: 600;
 }
-.home-link:hover, .home-retry:hover { text-decoration: underline; text-underline-offset: .2em; }
+.home-link:hover { text-decoration: underline; text-underline-offset: .2em; }
 .home-panel { padding: .85rem 1rem; }
 .home-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 .home-panel-head .home-heading { margin-bottom: 0; }

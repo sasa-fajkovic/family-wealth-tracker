@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -147,15 +148,15 @@ test('a closed-only portfolio keeps its payoff change and historical analytics v
   expect(summary.asset_breakdown).toHaveLength(0)
   expect(summary.monthly_coverage.total).toBe(0)
   const now = new Date()
-  const baseline = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(now.getFullYear(), now.getMonth() - 2, 1))
+  const baseline = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(new Date(now.getFullYear(), now.getMonth() - 2, 1))
   await page.goto('/analytics')
   await page.getByRole('button', { name: person.name, exact: true }).click()
   await page.getByRole('button', { name: '1Y', exact: true }).click()
-  const period = page.getByText('Period Change', { exact: true }).locator('..')
+  const period = page.getByText('Period change', { exact: true }).locator('..')
   await expect(period).toContainText('+500,00')
   await expect(period).toContainText(`Since ${baseline}`)
   await page.getByText('View analytics timeline (all categories) data', { exact: true }).click()
   const table = page.getByRole('table', { name: 'analytics timeline (all categories) values by month', exact: true })
-  const past = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: month(-2), exact: true }) })
+  const past = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: formatMonth(month(-2), 'short'), exact: true }) })
   await expect(past).toContainText('-500,00')
 })

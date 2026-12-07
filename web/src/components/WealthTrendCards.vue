@@ -69,7 +69,7 @@ const options = computed(() => trendChartOptions(theme.value === 'dark', today.v
         <p :class="['shrink-0 text-sm font-bold tabular-nums', card.valueClass]">{{ card.current }}</p>
       </template>
       <div class="h-[280px]">
-        <Line v-if="card.hasHistory" :data="card.chart" :options="options" />
+        <Line v-if="card.hasHistory" :aria-label="`${card.title} chart`" :data="card.chart" :options="options" />
         <div v-else class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-zinc-400">No data yet</div>
       </div>
     </ChartCard>
