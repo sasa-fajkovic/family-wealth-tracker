@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import Button from 'primevue/button'
 import BudgetEditor from '../components/budget/BudgetEditor.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
+import MetricCard from '../components/ui/MetricCard.vue'
 import MonthPicker from '../components/ui/MonthPicker.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
@@ -9,6 +11,7 @@ import SectionTabs from '../components/ui/SectionTabs.vue'
 import { useBudgetMonth } from '../composables/useBudgetMonth'
 import type { BudgetBucket, BudgetOccurrence } from '../types/budget'
 import { activeRevision, budgetGroups, budgetMoney, monthName } from '../utils/budget'
+import { formatDay } from '../utils/format'
 
 const { month, selectMonth, data, state, target, openEditor, error, reload } = useBudgetMonth()
 const sources = { rule: 'Rule', override: 'This month', 'one-off': 'One-off' }
@@ -19,9 +22,8 @@ const groups = computed(() => buckets.map(bucket => ({
 const skipped = computed(() => (state.value?.budget.rules ?? []).filter(rule =>
   (!rule.end_from || rule.end_from > month.value) && rule.exceptions.some(edit => edit.month === month.value && 'skip' in edit),
 ).map(rule => ({ id: rule.id, label: activeRevision(rule, month.value)?.label })))
-const dateFormat = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 function dateLabel(row: BudgetOccurrence) {
-  return row.date ? `${dateFormat.format(new Date(row.date + 'T00:00:00Z'))} · ${row.confidence === 'known' ? 'Known' : 'Estimated'}` : 'Unscheduled'
+  return row.date ? `${formatDay(row.date)} · ${row.confidence === 'known' ? 'Known' : 'Estimated'}` : 'Unscheduled'
 }
 </script>
 
@@ -35,25 +37,16 @@ function dateLabel(row: BudgetOccurrence) {
       <p v-else-if="!data" role="status">Loading budget…</p>
       <template v-else>
         <section aria-label="Planned totals" class="wt-metrics grid-cols-2 lg:grid-cols-4 mb-6">
-          <div v-for="group in groups" :key="group.bucket" class="wt-metric-card">
-            <div class="budget-muted text-sm">{{ group.name }}</div>
-            <strong class="metric">{{ budgetMoney(data.totals[`${group.bucket}_cents`]) }}</strong>
-          </div>
-          <div class="wt-metric-card" data-testid="budget-remaining">
-            <div class="text-sm">What’s left</div>
-            <strong class="metric" :class="data.totals.remaining_cents < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-800 dark:text-emerald-200'">{{ budgetMoney(data.totals.remaining_cents) }}</strong>
-          </div>
+          <MetricCard v-for="group in groups" :key="group.bucket" :label="group.name" :value="budgetMoney(data.totals[`${group.bucket}_cents`])" />
+          <MetricCard label="What’s left" :value="budgetMoney(data.totals.remaining_cents)" :tone="data.totals.remaining_cents < 0 ? 'negative' : 'neutral'" data-testid="budget-remaining" />
         </section>
         <div class="flex flex-wrap justify-end gap-2 mb-3">
           <Button icon="pi pi-plus" label="Recurring rule" data-budget-opener="new-rule" @click="openEditor({ kind: 'new-rule', month }, $event)" />
           <Button icon="pi pi-plus" label="One-off item" severity="secondary" data-budget-opener="new-one-off" @click="openEditor({ kind: 'new-one-off', month }, $event)" />
         </div>
-        <div v-if="!data.occurrences.length" class="wt-card p-5">
-          <strong>No items planned for this month</strong>
-          <p class="mb-0 mt-1 text-sm budget-muted">Add a recurring rule for regular income or costs, or a one-off item for a single month.</p>
-        </div>
+        <EmptyState v-if="!data.occurrences.length" class="wt-card" icon="pi pi-calendar-plus" title="No items planned for this month" message="Add a recurring rule for regular income or costs, or a one-off item for a single month." />
         <section v-for="group in groups.filter(g => g.rows.length)" :key="group.bucket" class="wt-card mb-3 overflow-hidden" :aria-label="group.name">
-          <h3 class="group-title">{{ group.name }}</h3>
+          <h2 class="group-title">{{ group.name }}</h2>
           <div v-for="row in group.rows" :key="row.id" class="budget-row" :data-occurrence-id="row.id">
             <div class="min-w-0">
               <strong class="item-name">{{ row.label }}</strong>
@@ -65,7 +58,7 @@ function dateLabel(row: BudgetOccurrence) {
           </div>
         </section>
         <section v-if="skipped.length" aria-label="Skipped this month" class="wt-card mb-3">
-          <h3 class="group-title">Skipped this month</h3>
+          <h2 class="group-title">Skipped this month</h2>
           <div v-for="item in skipped" :key="item.id" class="px-4 py-1 flex justify-between gap-3 items-center">
             <span class="break-words min-w-0">{{ item.label }}</span>
             <Button class="restore-action" text label="Restore" :aria-label="`Restore ${item.label}`" :data-budget-opener="`skipped:${item.id}`" @click="openEditor({ kind: 'skipped', month, ruleId: item.id }, $event)" />
@@ -77,10 +70,8 @@ function dateLabel(row: BudgetOccurrence) {
 </template>
 
 <style scoped>
-.budget-muted, .item-date { color: #52525b; }
-.p-dark .budget-muted, .p-dark .item-date { color: #a1a1aa; }
-.metric { display: block; margin-top: .3rem; font-size: clamp(1.05rem, 2.2vw, 1.65rem); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.group-title { margin: 0; padding: .8rem 1rem; font-size: .95rem; }
+.budget-muted, .item-date { color: var(--wt-text-muted); }
+.group-title { margin: 0; padding: .8rem 1rem; font-size: .95rem; font-weight: 700; }
 .budget-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, .45fr) minmax(6rem, auto) 44px; gap: .75rem; align-items: center; padding: .45rem .75rem .45rem 1rem; border-top: 1px solid var(--wt-surface-border); }
 .item-name, .item-amount { overflow-wrap: anywhere; }
 .item-amount { text-align: right; font-variant-numeric: tabular-nums; }

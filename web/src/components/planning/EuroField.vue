@@ -5,6 +5,6 @@ defineProps<{ label: string; id: string }>()
 </script>
 <template>
   <label :for="id" class="plan-field">{{ label }}
-    <InputNumber :input-id="id" :model-value="amount / 100" mode="currency" currency="EUR" locale="en-IE" :min="0" :max-fraction-digits="2" fluid @update:model-value="v => amount = Math.round((v ?? 0) * 100)" />
+    <InputNumber :input-id="id" :model-value="amount / 100" mode="currency" currency="EUR" locale="de-DE" :min="0" :max-fraction-digits="2" fluid @update:model-value="v => amount = Math.round((v ?? 0) * 100)" />
   </label>
 </template>

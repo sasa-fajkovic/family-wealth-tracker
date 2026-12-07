@@ -24,7 +24,7 @@ defineProps<{
 <template>
   <div class="wt-empty">
     <i v-if="icon" :class="[icon, 'wt-empty-icon']" />
-    <p class="text-base font-medium text-gray-700 dark:text-zinc-300">{{ title }}</p>
+    <p class="wt-empty-title">{{ title }}</p>
     <p v-if="$slots.default || message" class="text-sm">
       <slot>{{ message }}</slot>
     </p>

@@ -186,7 +186,7 @@ async function save() {
   <Dialog :visible="true" modal :header="title" :closable="!saving" :close-on-escape="!saving" :draggable="false"
     :style="{ width: '31rem', maxWidth: '95vw' }" :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     @update:visible="visible => { if (!visible && !saving) emit('close') }">
-    <form id="budget-editor-form" class="budget-form" @submit.prevent="save">
+    <form id="budget-editor-form" class="budget-form wt-fields" @submit.prevent="save">
       <fieldset :disabled="saving || conflict || missing" class="m-0 p-0 border-0 grid gap-4 min-w-0">
         <label v-if="rule || oneOff">Applies to
           <select v-model="action">
@@ -236,19 +236,13 @@ async function save() {
       <p v-if="error || missing" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ error || 'This item changed. Reload the latest budget.' }}</p>
     </form>
     <template #footer>
-      <Button label="Cancel" severity="secondary" :disabled="saving" @click="emit('close')" />
+      <Button label="Cancel" severity="secondary" outlined :disabled="saving" @click="emit('close')" />
       <Button v-if="conflict || missing" label="Reload budget" @click="emit('reload')" />
-      <Button v-else type="submit" form="budget-editor-form" :label="saving ? 'Saving…' : 'Save change'" :disabled="saving" />
+      <Button v-else type="submit" form="budget-editor-form" :label="saving ? 'Saving…' : 'Save'" :disabled="saving" />
     </template>
   </Dialog>
 </template>
 
 <style scoped>
 .budget-form label { display: grid; gap: .35rem; min-width: 0; font-size: .875rem; font-weight: 600; }
-.budget-form input, .budget-form select {
-  box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: .5rem .65rem;
-  color: var(--wt-text); background: var(--wt-surface); border: 1px solid var(--wt-field-border);
-  border-radius: var(--wt-radius); font: inherit; font-weight: 400;
-}
-.p-dark .budget-form input, .p-dark .budget-form select { color-scheme: dark; }
 </style>

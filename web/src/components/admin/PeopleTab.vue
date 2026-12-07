@@ -11,6 +11,7 @@ import Skeleton from 'primevue/skeleton'
 import Dialog from 'primevue/dialog'
 import Select from 'primevue/select'
 import { useDataRefresh } from '../../composables/useDataRefresh'
+import EmptyState from '../ui/EmptyState.vue'
 
 type ModalState = { mode: 'create' } | { mode: 'edit'; item: Person }
 type DeleteState =
@@ -135,18 +136,15 @@ defineExpose({ openCreate })
     <div v-if="error" class="mb-4">
       <Message severity="error" class="w-full">Could not load persons: {{ error }}</Message>
       <div class="mt-2">
-        <Button label="Retry" link size="small" @click="retryCount++" />
+        <Button label="Retry" text size="small" @click="retryCount++" />
       </div>
     </div>
 
     <Skeleton v-if="loading" height="8rem" border-radius="8px" />
 
-    <div v-else-if="!error && rows.length === 0"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400">
-      <i class="pi pi-users text-4xl mb-4 opacity-40" />
-      <p class="text-base font-medium mb-1">No people yet</p>
-      <p class="text-sm">Click <strong>+ Add Person</strong> to get started.</p>
-    </div>
+    <EmptyState v-else-if="!error && rows.length === 0" icon="pi pi-users" title="No people yet">
+      Click <strong>+ Add Person</strong> to get started.
+    </EmptyState>
 
     <DataTable
       v-else-if="!loading && !error"
@@ -205,7 +203,7 @@ defineExpose({ openCreate })
       </template>
       <template #footer>
         <div class="flex justify-end gap-2">
-          <Button label="Cancel" text size="small" @click="deleteState = null" />
+          <Button label="Cancel" severity="secondary" outlined size="small" @click="deleteState = null" />
           <Button
             v-if="deleteState?.phase === 'reassign'"
             label="Delete & reassign"

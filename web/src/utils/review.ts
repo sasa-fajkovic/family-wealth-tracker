@@ -1,13 +1,15 @@
-import type { Decision, Source } from '../types/review'
+import type { Decision, ReviewOccurrence, Source } from '../types/review'
 import { budgetMoney } from './budget'
+import { formatDay } from './format'
 
 export const providerNames = { n26: 'N26', tr: 'Trade Republic' }
 export const decisionNames: Record<Decision['kind'], string> = {
   unreviewed: 'Unresolved', excluded: 'Excluded', occurrence: 'Planned occurrence', manual_item: 'Manual item',
   income: 'Income', expense: 'Expense', transfer: 'Household transfer', refund: 'Linked refund', split: 'Split allocation',
 }
-export function observed(cents: number | null) {
-  return cents === null ? 'Unknown' : budgetMoney(cents)
+export function confirmedProgress(occurrences: Pick<ReviewOccurrence, 'actual'>[]) {
+  const done = occurrences.filter(row => row.actual).length
+  return { done, total: occurrences.length, label: `${done} of ${occurrences.length} confirmed` }
 }
 export function decisionLabel(d: Decision) {
   if (d.kind === 'income' || d.kind === 'expense') return `${decisionNames[d.kind]} · ${d.category}`
@@ -18,7 +20,7 @@ export function sourceAmount(s: Pick<Source, 'amount_cents' | 'amount_text' | 'c
   return s.amount_cents === null ? `${s.amount_text} ${s.currency}` : budgetMoney(s.amount_cents)
 }
 export function sourceCaption(s: Source) {
-  return `${s.date || 'Undated'} · ${s.label} · ${sourceAmount(s)} · ${s.account_id}`
+  return `${s.date ? formatDay(s.date) : 'Undated'} · ${s.label} · ${sourceAmount(s)} · ${s.account_id}`
 }
 
 export function incompleteDecision(d: Decision): boolean {

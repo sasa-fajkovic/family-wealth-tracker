@@ -27,6 +27,7 @@ import type { ChartType } from '../composables/useChartType'
 import { useTheme } from '../composables/useTheme'
 import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
 import { eurFmt, compactFmt } from '../utils/formatters'
+import { formatMonth } from '../utils/format'
 import { plannedBarColor, plannedSegment, todayIndex } from '../utils/plannedChart'
 
 ChartJS.register(
@@ -374,17 +375,20 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
   <div class="h-[420px]">
     <Pie
       v-if="chartType === 'pie' && positivePieSeries.length"
+      aria-label="Pie chart of current month values by category"
       :data="(pieData as ChartData<'pie'>)"
       :options="(pieOptions as ChartOptions<'pie'>)"
     />
     <div v-else-if="chartType === 'pie'" class="flex h-full items-center justify-center text-center text-sm text-gray-500 dark:text-zinc-400">No positive values to show in the pie chart for this month.</div>
     <Bar
       v-else-if="chartType === 'bar'"
+      aria-label="Bar chart of values by month and category"
       :data="(chartData as ChartData<'bar'>)"
       :options="(chartOptions as ChartOptions<'bar'>)"
     />
     <Line
       v-else
+      aria-label="Line chart of values by month and category"
       :data="(chartData as ChartData<'line'>)"
       :options="(chartOptions as ChartOptions<'line'>)"
     />
@@ -395,6 +399,6 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
     <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">Pie chart values</caption><thead><tr><th scope="col">Category</th><th scope="col">Value</th></tr></thead><tbody><tr v-for="series in visibleSeries" :key="series.category_id"><th scope="row">{{ series.category_name }}</th><td>{{ hasObservation(data, today, series.category_id) ? eurFmt.format(series.values[today] ?? 0) : '—' }}</td></tr></tbody></table></div>
   </details>
   <details class="mt-3"><summary class="cursor-pointer text-sm">View chart data</summary>
-    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">Chart values by month</caption><thead><tr><th scope="col">Month</th><th scope="col">Timeframe</th><th v-for="series in visibleSeries" :key="series.category_id" scope="col">{{ series.category_name }}</th></tr></thead><tbody><tr v-for="(month, i) in data.months" :key="month"><th scope="row">{{ month }}</th><td>{{ data.current_month && month.slice(0, 7) > data.current_month ? 'Future' : 'Past / current' }}</td><td v-for="series in visibleSeries" :key="series.category_id">{{ hasObservation(data, i, series.category_id) ? eurFmt.format(series.values[i] ?? 0) : '—' }}</td></tr></tbody></table></div>
+    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">Chart values by month</caption><thead><tr><th scope="col">Month</th><th scope="col">Timeframe</th><th v-for="series in visibleSeries" :key="series.category_id" scope="col">{{ series.category_name }}</th></tr></thead><tbody><tr v-for="(month, i) in data.months" :key="month"><th scope="row">{{ formatMonth(month, 'short') }}</th><td>{{ data.current_month && month.slice(0, 7) > data.current_month ? 'Future' : 'Past / current' }}</td><td v-for="series in visibleSeries" :key="series.category_id">{{ hasObservation(data, i, series.category_id) ? eurFmt.format(series.values[i] ?? 0) : '—' }}</td></tr></tbody></table></div>
   </details>
 </template>

@@ -3,6 +3,7 @@ import { computed, reactive, watch } from 'vue'
 import Button from 'primevue/button'
 import BudgetEditor from '../components/budget/BudgetEditor.vue'
 import CalendarPayment from '../components/budget/CalendarPayment.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
 import MonthPicker from '../components/ui/MonthPicker.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
@@ -10,13 +11,12 @@ import SectionTabs from '../components/ui/SectionTabs.vue'
 import { useBudgetMonth } from '../composables/useBudgetMonth'
 import type { BudgetOccurrence } from '../types/budget'
 import { monthName } from '../utils/budget'
+import { formatDay } from '../utils/format'
 
 const { month, selectMonth, data, state, target, openEditor, error, reload } = useBudgetMonth()
 const expanded = reactive(new Set<string>())
 watch(month, () => expanded.clear())
 const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const fullDate = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-const agendaDate = new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
 const days = computed(() => {
   const first = new Date(month.value + '-01T00:00:00Z')
   const last = new Date(first)
@@ -31,11 +31,7 @@ const days = computed(() => {
   return Array.from({ length: last.getUTCDate() }, (_, offset) => {
     const number = offset + 1
     const iso = `${month.value}-${String(number).padStart(2, '0')}`
-    const date = new Date(iso + 'T00:00:00Z')
-    return {
-      number, iso, title: fullDate.format(date), agenda: agendaDate.format(date),
-      rows: byDate.get(iso) ?? [],
-    }
+    return { number, iso, title: formatDay(iso, true), rows: byDate.get(iso) ?? [] }
   })
 })
 const leadingDays = computed(() => (new Date(month.value + '-01T00:00:00Z').getUTCDay() + 6) % 7)
@@ -56,8 +52,9 @@ const hasDated = computed(() => days.value.some(day => day.rows.length))
         <div class="flex flex-wrap justify-end gap-2 mb-3">
           <Button icon="pi pi-plus" label="One-off item" severity="secondary" data-budget-opener="new-one-off" @click="openEditor({ kind: 'new-one-off', month }, $event)" />
         </div>
-        <p v-if="!hasDated" class="wt-card px-4 py-3 text-sm" role="status">No payments have a date this month.</p>
-        <section class="month-calendar" :aria-label="`Expected payments for ${monthName(month)}`">
+        <EmptyState v-if="!hasDated" class="wt-card mb-3" icon="pi pi-calendar" title="No payments have a date this month." role="status" />
+        <section class="month-calendar" aria-labelledby="calendar-title">
+          <h2 id="calendar-title" class="sr-only">Expected payments for {{ monthName(month) }}</h2>
           <div class="weekday-labels" aria-hidden="true">
             <span v-for="name in weekdayNames" :key="name">{{ name.slice(0, 3) }}</span>
           </div>
@@ -66,14 +63,13 @@ const hasDated = computed(() => days.value.some(day => day.rows.length))
             <div v-for="day in days" :key="day.iso" class="calendar-day" :class="{ 'empty-day': !day.rows.length }"
               :data-date="day.iso">
               <h3 class="day-heading" :aria-label="day.title">
-                <time :datetime="day.iso" :aria-label="day.title"><span class="desktop-number">{{ day.number }}</span><span class="agenda-date">{{ day.agenda }}</span></time>
+                <time :datetime="day.iso"><span class="desktop-number">{{ day.number }}</span><span class="agenda-date">{{ day.title }}</span></time>
               </h3>
               <CalendarPayment v-for="(row, index) in day.rows" :key="row.id" :row="row" :class="{ 'extra-payment': index >= 3 && !expanded.has(day.iso) }"
                 @edit="openEditor({ kind: 'occurrence', row }, $event)" />
               <button v-if="day.rows.length > 3" type="button" class="expand-day" :aria-expanded="expanded.has(day.iso)"
-                :aria-label="`${expanded.has(day.iso) ? 'Show fewer' : 'Show all'} payments for ${day.title}`"
                 @click="expanded.has(day.iso) ? expanded.delete(day.iso) : expanded.add(day.iso)">
-                {{ expanded.has(day.iso) ? 'Show fewer' : `+${day.rows.length - 3} more` }}
+                {{ expanded.has(day.iso) ? 'Show fewer' : `+${day.rows.length - 3} more` }}<span class="sr-only"> payments on {{ day.title }}</span>
               </button>
             </div>
             <div v-for="n in trailingDays" :key="'after-' + n" class="outside-month" aria-hidden="true" />
@@ -81,7 +77,7 @@ const hasDated = computed(() => days.value.some(day => day.rows.length))
         </section>
         <section v-if="undated.length" class="wt-card p-4 mt-4" aria-label="Unscheduled payments">
           <h2 class="m-0 text-lg">Unscheduled payments</h2>
-          <p class="mt-1 mb-3 text-sm text-gray-600 dark:text-zinc-300">Included in this month’s plan. Choose an item to add a date.</p>
+          <p class="mt-1 mb-3 text-sm calendar-note">Included in this month’s plan. Choose an item to add a date.</p>
           <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
             <CalendarPayment v-for="row in undated" :key="row.id" :row="row" @edit="openEditor({ kind: 'occurrence', row }, $event)" />
           </div>
@@ -102,6 +98,7 @@ const hasDated = computed(() => days.value.some(day => day.rows.length))
 .expand-day:hover { background: var(--wt-bg); }
 .extra-payment { display: none; }
 .outside-month { background: var(--wt-bg); }
+.calendar-note { color: var(--wt-text-muted); }
 .agenda-date { display: none; }
 @media (max-width: 767px) {
   .month-calendar { border: 0; border-radius: 0; background: transparent; overflow: visible; }

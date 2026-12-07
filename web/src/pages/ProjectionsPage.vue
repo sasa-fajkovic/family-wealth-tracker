@@ -16,6 +16,8 @@ import Message from 'primevue/message'
 import Button from 'primevue/button'
 import { AreaChart, LineChart, BarChart2, ChevronDown, ChevronUp, Eye, EyeOff } from '@lucide/vue'
 import { useDataRefresh } from '../composables/useDataRefresh'
+import { eurFmt as fmt } from '../utils/formatters'
+import { formatMonth } from '../utils/format'
 
 // ── Horizon ───────────────────────────────────────────────────────────────────
 const HORIZONS = [
@@ -139,7 +141,7 @@ function includeProjection(asset: Asset, category: Category): boolean {
   return asset.include_in_projections ?? category.include_in_projections ?? true
 }
 function projectionHint(asset: Asset, category: Category): string | null {
-  if (asset.closed_at && asset.closed_at === data.value?.projection.asOf) return `Closed in ${asset.closed_at}; no future forecast.`
+  if (asset.closed_at && asset.closed_at === data.value?.projection.asOf) return `Closed in ${formatMonth(asset.closed_at, 'short')}; no future forecast.`
   if (!includeProjection(asset, category)) return null
   const metadata = data.value?.projection.asset_metadata?.find(item => item.asset_id === asset.id)
   if (!metadata) return !includeCurrent(asset, category) ? 'Requires a future entry; current values are not used in this forecast.' : null
@@ -150,7 +152,7 @@ function projectionHint(asset: Asset, category: Category): string | null {
     const months = data.value?.projection.months ?? []
     const lastMonth = months[months.length - 1]
     const outside = lastMonth && metadata.projection_start_month > lastMonth ? ' (outside the selected horizon)' : ''
-    return `Starts ${metadata.projection_start_month}${outside}; current values are not used in this forecast.`
+    return `Starts ${formatMonth(metadata.projection_start_month, 'short')}${outside}; current values are not used in this forecast.`
   }
   return null
 }
@@ -188,7 +190,6 @@ function projectionTableValue(series: (typeof visibleProjectionSeries.value)[num
 
 
 // ── Formatters ────────────────────────────────────────────────────────────────
-const fmt = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 const pctFmt = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 4 })
 
 type CategoryBreakdownRow = ProjectionsResponse['historical']['category_breakdown'][number]
@@ -428,12 +429,11 @@ const categoryBreakdownGroups = computed(() => {
               type="button"
               class="wt-visibility liability-visibility"
               :aria-pressed="excludeLiabilities"
-              aria-label="Toggle: exclude liabilities from projection chart"
               @click="excludeLiabilities = !excludeLiabilities"
             >
               <EyeOff v-if="excludeLiabilities" aria-hidden="true" />
               <Eye v-else aria-hidden="true" />
-              <span>Liabilities {{ excludeLiabilities ? 'hidden' : 'shown' }}<span class="hidden sm:inline">{{ excludeLiabilities ? ' from chart' : ' in chart' }}</span></span>
+              <span>Hide liabilities<span class="hidden sm:inline"> in chart</span></span>
             </button>
           </div>
         </div>
@@ -443,7 +443,7 @@ const categoryBreakdownGroups = computed(() => {
       <div v-if="error" class="mb-4">
         <Message severity="error" class="w-full">Could not load projections. Check your connection.</Message>
         <div class="mt-2">
-          <Button label="Retry" link :disabled="loading" @click="retryCount++" />
+          <Button label="Retry" text :disabled="loading" @click="retryCount++" />
         </div>
       </div>
 
@@ -475,11 +475,11 @@ const categoryBreakdownGroups = computed(() => {
                   @point-click="onProjectionsPointClick"
                 />
               </ChartCard>
-              <p class="forecast-note">Forecast as of {{ data.projection.asOf }}. Values change evenly between known values and future entries, including entries beyond the displayed horizon. After the last future entry, or when there are none, assumed annual rates compound over time. Income is not invested; expenses, taxes and inflation are not included.</p>
+              <p class="forecast-note">Forecast as of {{ formatMonth(data.projection.asOf, 'short') }}. Values change evenly between known values and future entries, including entries beyond the displayed horizon. After the last future entry, or when there are none, assumed annual rates compound over time. Income is not invested; expenses, taxes and inflation are not included.</p>
               <details class="chart-data"><summary class="cursor-pointer">View projection chart data</summary>
                 <div class="overflow-x-auto"><table class="wt-data-table"><caption class="sr-only">Historical and projected values for visible categories</caption>
                   <thead><tr><th scope="col">Month</th><th scope="col">Timeframe</th><th scope="col">Total</th><th v-for="series in visibleProjectionSeries" :key="series.id" scope="col">{{ series.name }}</th></tr></thead>
-                  <tbody><tr v-for="row in projectionTableRows" :key="`${row.phase}-${row.month}`"><th scope="row">{{ row.month }}</th><td>{{ row.phase }}</td><td>{{ visibleProjectionSeries.some(series => projectionTableValue(series, row.phase, row.index) !== null) ? fmt.format(visibleProjectionSeries.reduce((sum, series) => sum + (projectionTableValue(series, row.phase, row.index) ?? 0), 0)) : '—' }}</td><td v-for="series in visibleProjectionSeries" :key="series.id">{{ projectionTableValue(series, row.phase, row.index) === null ? '—' : fmt.format(projectionTableValue(series, row.phase, row.index)!) }}</td></tr></tbody>
+                  <tbody><tr v-for="row in projectionTableRows" :key="`${row.phase}-${row.month}`"><th scope="row">{{ formatMonth(row.month, 'short') }}</th><td>{{ row.phase }}</td><td>{{ visibleProjectionSeries.some(series => projectionTableValue(series, row.phase, row.index) !== null) ? fmt.format(visibleProjectionSeries.reduce((sum, series) => sum + (projectionTableValue(series, row.phase, row.index) ?? 0), 0)) : '—' }}</td><td v-for="series in visibleProjectionSeries" :key="series.id">{{ projectionTableValue(series, row.phase, row.index) === null ? '—' : fmt.format(projectionTableValue(series, row.phase, row.index)!) }}</td></tr></tbody>
                 </table></div>
               </details>
             </div>
@@ -512,7 +512,7 @@ const categoryBreakdownGroups = computed(() => {
 
                 <Message v-else-if="assumptionsError" severity="warn" class="w-full text-sm">
                   Could not load growth assumptions: {{ assumptionsError }}
-                  <Button label="Retry assumptions" link :disabled="assumptionsLoading" @click="loadAssumptions(true)" />
+                  <Button label="Retry" aria-label="Retry assumptions" text :disabled="assumptionsLoading" @click="loadAssumptions(true)" />
                 </Message>
 
                 <div v-else-if="assumptionRows.length === 0" class="text-xs text-gray-500 dark:text-zinc-400 py-2">
@@ -575,13 +575,7 @@ const categoryBreakdownGroups = computed(() => {
           <div data-testid="current-category-breakdown" class="flex flex-col gap-3">
             <div class="flex items-center justify-between">
               <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide">Current category breakdown</p>
-              <button
-                v-if="anyHidden"
-                class="text-xs text-indigo-500 hover:text-indigo-700 font-medium border-0 bg-transparent cursor-pointer p-0"
-                @click="showAll"
-              >
-                Show all
-              </button>
+              <Button v-if="anyHidden" label="Show all" text size="small" @click="showAll" />
             </div>
 
             <p class="text-xs text-gray-500 dark:text-zinc-400">Only nonzero current balances are shown. Future-only assets appear from their entry dates within the selected horizon. Assets with no recorded values or future entries contribute no value.</p>
@@ -614,7 +608,7 @@ const categoryBreakdownGroups = computed(() => {
                       :aria-pressed="!effectiveHidden.has(row.category_id)"
                       :disabled="excludeLiabilities && row.category_type === 'liability'"
                       :class="[
-                        'flex min-h-[56px] w-full flex-col gap-1 rounded-lg border-0 bg-transparent px-2 py-2 text-left text-sm font-medium transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:focus-visible:ring-indigo-500/40',
+                        'flex min-h-[56px] w-full flex-col gap-1 rounded-lg border-0 bg-transparent px-2 py-2 text-left text-sm font-medium transition-opacity',
                         excludeLiabilities && row.category_type === 'liability'
                           ? 'cursor-not-allowed'
                           : 'cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800',
@@ -643,7 +637,7 @@ const categoryBreakdownGroups = computed(() => {
                     <button
                       v-if="assetsForCategory(row.category_id).length > 0"
                       type="button"
-                      class="ml-5 mb-1 inline-flex items-center gap-1 rounded-sm border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:text-indigo-300 dark:hover:bg-indigo-950/30 dark:focus-visible:ring-indigo-500/40"
+                      class="ml-5 mb-1 inline-flex items-center gap-1 rounded-sm border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/30"
                       @click="toggleCategoryDetails(row.category_id)"
                     >
                       <ChevronUp v-if="expandedCategoryId === row.category_id" class="h-3 w-3" aria-hidden="true" />
@@ -722,7 +716,7 @@ const categoryBreakdownGroups = computed(() => {
                     </div>
                   </div>
                   <p class="mt-1.5 text-xs text-gray-500 dark:text-zinc-400">
-                    As of {{ data.projection.asOf }} · solid = past values · dashed = forecast · future entries set values on their dates
+                    As of {{ formatMonth(data.projection.asOf, 'short') }} · solid = past values · dashed = forecast · future entries set values on their dates
                   </p>
                 </div>
               </div>

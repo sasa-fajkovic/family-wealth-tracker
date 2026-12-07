@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -46,7 +47,7 @@ for (const kind of ['closed debt', 'recorded zero'] as const) {
     await page.getByText(`View ${tableKind} data`, { exact: true }).click()
     const table = page.getByRole('table', { name: `${tableKind} values by month`, exact: true })
     const historicRow = table.getByRole('row').filter({
-      has: page.getByRole('rowheader', { name: month(-2), exact: true }),
+      has: page.getByRole('rowheader', { name: formatMonth(month(-2), 'short'), exact: true }),
     })
     await expect(historicRow).toContainText('-500,00')
     const emptyCard = page.getByTestId('trend-assets')

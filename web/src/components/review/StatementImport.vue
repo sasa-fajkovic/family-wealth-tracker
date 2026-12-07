@@ -6,8 +6,10 @@ import { ApiError, applyStatement, getPersons, getReviewState, previewStatement 
 import { reviewChanged } from '../../composables/useReview'
 import type { Person } from '../../types'
 import type { Choice, Decision, PreviewRow, Provider, ReviewState, StatementPreview, StatementUpload } from '../../types/review'
-import { decisionLabel, incompleteDecision, observed, sourceAmount } from '../../utils/review'
+import { formatDay } from '../../utils/format'
+import { decisionLabel, incompleteDecision, sourceAmount } from '../../utils/review'
 import DecisionFields from './DecisionFields.vue'
+import ObservedAmount from './ObservedAmount.vue'
 
 const props = defineProps<{ month: string }>()
 const emit = defineEmits<{ close: []; applied: [result: { count: number; months: string[] }] }>()
@@ -135,7 +137,7 @@ function back() {
     :style="{ width: preview ? '54rem' : '34rem', maxWidth: '96vw' }" :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     @update:visible="v => { if (!v && !busy) emit('close') }">
     <form v-if="!preview" id="statement-inspect" @submit.prevent="inspect">
-      <fieldset :disabled="busy || loading" class="review-form m-0 p-0 border-0 min-w-0">
+      <fieldset :disabled="busy || loading" class="wt-fields review-form m-0 p-0 border-0 min-w-0">
         <p class="review-note m-0">Your CSV goes to this WealthTrack server for preview. You choose which bookings to keep.</p>
         <label>Statement format <select v-model="provider" required>
           <option value="" disabled>Choose a provider</option><option value="n26">N26 personal activity CSV</option><option value="tr">Trade Republic partial activity CSV</option>
@@ -159,7 +161,7 @@ function back() {
       <template v-if="!preview.already_applied">
         <details class="wt-card p-3 mb-3">
           <summary class="cursor-pointer">Categorize similar new bookings</summary>
-          <div class="review-form mt-3">
+          <div class="wt-fields review-form mt-3">
             <p class="review-note m-0">Groups new card purchases or clearly labeled income. Bookings with suggested links, transfer types or existing decisions stay outside the group.</p>
             <label>Booking direction <select v-model="bulkKind"><option value="expense">Card purchases · Flexible expenses</option><option value="income">Payroll, interest and dividends</option></select></label>
             <label>Bulk category <input v-model="bulkCategory" list="review-category-names"></label>
@@ -168,20 +170,20 @@ function back() {
           </div>
         </details>
       </template>
-      <label class="review-field">Show bookings <select v-model="filter" @change="page = 0; editing = undefined">
+      <label class="wt-fields review-field">Show bookings <select v-model="filter" @change="page = 0; editing = undefined">
         <option value="all">All ({{ preview.rows.length }})</option>
         <option v-for="(label, key) in statusNames" :key="key" :value="key">{{ label }} ({{ preview.rows.filter(r => r.status === key).length }})</option>
       </select></label>
       <p v-if="!visible.length" class="review-note">No bookings match this filter.</p>
       <article v-for="r in visible" :key="r.row" class="wt-card p-3 my-2 review-break" :aria-label="`Statement row ${r.row}`">
         <div class="flex flex-wrap gap-2 justify-between"><strong>{{ r.label }}</strong><strong>{{ sourceAmount(r) }}</strong></div>
-        <div class="review-note">Row {{ r.row }} · {{ r.date || 'Undated' }} · {{ r.type }} · {{ statusNames[r.status] }}</div>
+        <div class="review-note">Row {{ r.row }} · {{ r.date ? formatDay(r.date) : 'Undated' }} · {{ r.type }} · {{ statusNames[r.status] }}</div>
         <div v-if="r.reference" class="review-note">{{ r.reference }}</div>
         <div v-if="r.transaction_id" class="review-note">Transaction {{ r.transaction_id }}</div>
         <p v-if="r.issue" class="review-error text-sm">{{ r.issue }}</p>
-        <p v-if="r.existing" class="review-note">Existing booking · {{ r.existing.label }} · {{ r.existing.date || 'Undated' }} · {{ observed(r.existing.amount_cents) }} · {{ decisionLabel(r.existing.decision) }}</p>
+        <p v-if="r.existing" class="review-note">Existing booking · {{ r.existing.label }} · {{ r.existing.date ? formatDay(r.existing.date) : 'Undated' }} · <ObservedAmount :cents="r.existing.amount_cents" /> · {{ decisionLabel(r.existing.decision) }}</p>
         <template v-if="!preview.already_applied">
-          <label class="review-field mt-2">Row action <select :value="choices[r.row].action" :disabled="busy || stale" @change="setAction(r, ($event.target as HTMLSelectElement).value as Choice['action'])">
+          <label class="wt-fields review-field mt-2">Row action <select :value="choices[r.row].action" :disabled="busy || stale" @change="setAction(r, ($event.target as HTMLSelectElement).value as Choice['action'])">
             <option v-if="r.status !== 'conflict'" value="accept">{{ r.status === 'ambiguous' || r.status === 'duplicate' ? 'Reuse saved booking' : 'Import booking' }}</option>
             <option value="skip">Skip this row</option>
             <option v-if="r.status === 'ambiguous'" value="additional">Record an additional identical booking</option>
@@ -211,10 +213,10 @@ function back() {
     </template>
     <p v-if="error" class="review-error" role="alert">{{ error }}</p>
     <template #footer>
-      <div class="flex gap-2 flex-wrap justify-end">
-        <Button v-if="preview && !preview.already_applied" label="Change file" severity="secondary" :disabled="busy" @click="back" />
-        <Button :label="preview?.already_applied ? 'Close' : 'Cancel'" severity="secondary" :disabled="busy" @click="emit('close')" />
-        <Button v-if="!state && !loading" label="Retry owners" @click="references" />
+      <div class="flex gap-2 flex-wrap justify-end w-full">
+        <Button v-if="preview && !preview.already_applied" label="Change file" severity="secondary" text class="mr-auto" :disabled="busy" @click="back" />
+        <Button :label="preview?.already_applied ? 'Close' : 'Cancel'" severity="secondary" outlined :disabled="busy" @click="emit('close')" />
+        <Button v-if="!state && !loading" label="Retry" aria-label="Retry owners" text @click="references" />
         <Button v-else-if="!preview" label="Preview statement" type="submit" form="statement-inspect" :disabled="busy || loading || !state" />
         <Button v-else-if="stale" label="Preview again" :disabled="busy" @click="inspect" />
         <Button v-else-if="!preview.already_applied" :label="busy ? 'Applying…' : 'Apply selected rows'" :disabled="busy || selected === 0" @click="apply" />

@@ -44,7 +44,7 @@ const options = computed(() => trendChartOptions(theme.value === 'dark', today.v
 <template>
   <ChartCard title="Net Worth Trend">
     <div class="h-[280px]">
-      <Line :data="chartData" :options="options" />
+      <Line aria-label="Net worth trend chart" :data="chartData" :options="options" />
     </div>
     <slot />
   </ChartCard>

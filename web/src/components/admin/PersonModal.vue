@@ -54,16 +54,17 @@ function handleSubmit() {
     :draggable="false"
   >
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
-      <InputText v-model="name" class="w-full" autofocus />
+      <label for="person-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
+      <InputText id="person-name" v-model="name" class="w-full" autofocus />
     </div>
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">ID (slug) — read only</label>
+      <label for="person-slug" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">ID (slug) — read only</label>
       <input
+        id="person-slug"
         type="text"
         :value="slugPreview"
         readonly
-        class="w-full bg-gray-50 dark:bg-zinc-950 cursor-not-allowed px-3 py-2 text-sm border border-gray-200 dark:border-zinc-700 rounded-md text-gray-500 dark:text-zinc-400"
+        class="wt-field w-full cursor-not-allowed"
       />
       <p v-if="slugConflict" class="text-xs text-red-600 mt-1">A person with id '{{ slugPreview }}' already exists.</p>
     </div>
@@ -71,7 +72,7 @@ function handleSubmit() {
     <p v-if="saveError" class="text-xs text-red-600 mt-2">{{ saveError }}</p>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <Button label="Cancel" outlined @click="onCancel" type="button" />
+        <Button label="Cancel" severity="secondary" outlined @click="onCancel" type="button" />
         <Button :label="saving ? 'Saving…' : 'Save'" :disabled="saving || slugConflict" @click="handleSubmit" type="button" />
       </div>
     </template>

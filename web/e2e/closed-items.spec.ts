@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -40,7 +41,7 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
   const row = page.getByRole('row').filter({ hasText: asset.name })
-  await expect(row.getByText(`Closed ${month(-1)}`)).toBeVisible()
+  await expect(row.getByText(`Closed ${formatMonth(month(-1), 'short')}`)).toBeVisible()
   const stored = (await (await request.get('/api/v1/assets')).json()).find((item: { id: string }) => item.id === asset.id)
   expect(stored.closed_at).toBe(month(-1))
   const summary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
@@ -49,7 +50,7 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   expect(projection.projection.asset_metadata.some((item: { asset_id: string }) => item.asset_id === asset.id)).toBe(false)
 
   await page.goto(`/monthly-update?month=${month(-1)}&person=${person.id}`)
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in ${month(-1)}`) }).last()).toHaveValue('0')
+  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in ${formatMonth(month(-1), 'short')}`) }).last()).toHaveValue('0')
   await page.goto(`/monthly-update?month=${month(0)}&person=${person.id}`)
   await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name}`) })).toHaveCount(0)
   await page.goto('/projections')
@@ -102,7 +103,7 @@ test('future closure remains active through its month and income may close with 
   await dialog.getByLabel('Closing month').fill(month(1))
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('row').filter({ hasText: asset.name }).getByText(`Closes after ${month(1)}`)).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: asset.name }).getByText(`Closes after ${formatMonth(month(1), 'short')}`)).toBeVisible()
   await page.goto(`/monthly-update?month=${month(1)}&person=${person.id}`)
   await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name}`) }).last()).toBeVisible()
   await page.goto(`/monthly-update?month=${month(2)}&person=${person.id}`)
@@ -147,15 +148,15 @@ test('a closed-only portfolio keeps its payoff change and historical analytics v
   expect(summary.asset_breakdown).toHaveLength(0)
   expect(summary.monthly_coverage.total).toBe(0)
   const now = new Date()
-  const baseline = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(now.getFullYear(), now.getMonth() - 2, 1))
+  const baseline = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(new Date(now.getFullYear(), now.getMonth() - 2, 1))
   await page.goto('/analytics')
   await page.getByRole('button', { name: person.name, exact: true }).click()
   await page.getByRole('button', { name: '1Y', exact: true }).click()
-  const period = page.getByText('Period Change', { exact: true }).locator('..')
+  const period = page.getByText('Period change', { exact: true }).locator('..')
   await expect(period).toContainText('+500,00')
   await expect(period).toContainText(`Since ${baseline}`)
   await page.getByText('View analytics timeline (all categories) data', { exact: true }).click()
   const table = page.getByRole('table', { name: 'analytics timeline (all categories) values by month', exact: true })
-  const past = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: month(-2), exact: true }) })
+  const past = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: formatMonth(month(-2), 'short'), exact: true }) })
   await expect(past).toContainText('-500,00')
 })

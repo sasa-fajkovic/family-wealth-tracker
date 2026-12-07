@@ -5,6 +5,8 @@ import { getSummary, getPersons, getAssets, ApiError } from '../api/client'
 import type { SummaryResponse, RangeKey, Person, Asset } from '../types/index'
 import ChartTypeSelector from '../components/ChartTypeSelector.vue'
 import ChartCard from '../components/ui/ChartCard.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
+import MetricCard from '../components/ui/MetricCard.vue'
 import PlannedToggle from '../components/ui/PlannedToggle.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import PageShell from '../components/ui/PageShell.vue'
@@ -18,6 +20,8 @@ import { useChartType } from '../composables/useChartType'
 import { useDataRefresh } from '../composables/useDataRefresh'
 import { useShowPlanned } from '../composables/useShowPlanned'
 import { useSharedFilters } from '../composables/useSharedFilters'
+import { formatMonth } from '../utils/format'
+import { eurFmt } from '../utils/formatters'
 
 const RANGES: { label: string; value: RangeKey }[] = [
   { label: 'YTD', value: 'ytd' }, { label: '6M',  value: '6m'  },
@@ -42,8 +46,6 @@ let referenceSequence = 0
 const { chartType, setChartType } = useChartType('cashinflow-chart-type-v2', 'trend')
 const { referenceDataVersion, dataPointsVersion } = useDataRefresh()
 const router = useRouter()
-
-const eurFmt = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 
 async function loadReferenceData() {
   const sequence = ++referenceSequence
@@ -276,7 +278,7 @@ const displayData = computed(() => buildDisplayData(data.value))
 const chartDisplayData = computed(() => (plannedData.value ? buildDisplayData(plannedData.value) : displayData.value))
 const actualRange = computed(() => {
   const months = data.value?.months ?? []
-  return months.length ? `${months[0]} – ${data.value?.current_month ?? months[months.length - 1]}` : null
+  return months.length ? `${formatMonth(months[0], 'short')} – ${formatMonth(data.value?.current_month ?? months[months.length - 1], 'short')}` : null
 })
 const plannedTimeline = computed(() => {
   const source = chartDisplayData.value
@@ -285,7 +287,7 @@ const plannedTimeline = computed(() => {
   const future = source.months.map((month, index) => ({ month, index })).filter(item => item.month > current)
   const observed = future.filter(item => source.asset_series.some(series => series.observation_status?.[item.index] === 'observed'))
   if (!observed.length) return null
-  return { start: future[0].month, end: future[future.length - 1].month, count: observed.length }
+  return { start: formatMonth(future[0].month, 'short'), end: formatMonth(future[future.length - 1].month, 'short'), count: observed.length }
 })
 
 const assetCategoryById = computed(() => new Map(assets.value.map(a => [a.id, a.category_id])))
@@ -351,13 +353,13 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
       <div v-if="error" class="mb-4">
         <Message severity="error" class="w-full">Could not load data.</Message>
         <div class="mt-2">
-          <Button label="Retry" link :disabled="loading" @click="retryCount++" />
+          <Button label="Retry" text :disabled="loading" @click="retryCount++" />
         </div>
       </div>
 
       <div v-if="referenceError" class="mb-4">
         <Message severity="warn" class="w-full">Person filter and income drilldown unavailable: {{ referenceError }}</Message>
-        <Button label="Retry people and items" link :disabled="referenceLoading" @click="loadReferenceData" />
+        <Button label="Retry" aria-label="Retry people and items" text :disabled="referenceLoading" @click="loadReferenceData" />
       </div>
 
       <!-- Summary cards -->
@@ -370,45 +372,35 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
             : 'sm:grid-cols-2 lg:max-w-xl'"
         >
           <div class="wt-metrics grid-cols-2 self-start">
-            <div class="wt-metric-card">
-              <p class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Income in selected period</p>
-              <p class="text-base font-bold text-green-700 dark:text-green-400 tabular-nums sm:text-lg">{{ monthsWithData ? eurFmt.format(totalInflow) : '—' }}</p>
-            </div>
-            <div class="wt-metric-card">
-              <p class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Average per recorded month</p>
-              <p class="text-base font-bold text-gray-900 dark:text-zinc-100 tabular-nums sm:text-lg">{{ monthsWithData ? eurFmt.format(avgMonthlyInflow) : '—' }}</p>
-              <p class="text-xs text-gray-500">{{ noSourcesSelected ? 'No sources selected' : `${monthsWithData} ${monthsWithData === 1 ? 'month' : 'months'} with income entries · ${missingMonths} ${missingMonths === 1 ? 'month' : 'months'} with no income entry` }}</p>
-            </div>
+            <MetricCard label="Income in selected period" :value="monthsWithData ? eurFmt.format(totalInflow) : '—'" />
+            <MetricCard label="Average per recorded month" :value="monthsWithData ? eurFmt.format(avgMonthlyInflow) : '—'"
+              :note="noSourcesSelected ? 'No sources selected' : `${monthsWithData} ${monthsWithData === 1 ? 'month' : 'months'} with income entries · ${missingMonths} ${missingMonths === 1 ? 'month' : 'months'} with no income entry`" />
           </div>
 
           <!-- "All" view: top 5 income sources, click-to-drill into a person -->
           <div v-if="person === null && topSources.length > 0" class="min-w-0 wt-card p-4">
-            <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-3">
-              Income by Person
-            </p>
+            <h2 class="mb-1 text-sm font-semibold text-gray-900 dark:text-zinc-100">Income by person</h2>
             <p class="mb-3 text-xs text-gray-500 dark:text-zinc-400">Amounts are recorded totals for the selected period; percentages are shares of net income.</p>
             <div class="flex flex-col gap-1.5">
               <button
                 v-for="row in topSources"
                 :key="row.category_id"
                 type="button"
-                :aria-label="`Show only ${row.category_name}`"
-                class="flex w-full appearance-none items-center gap-3 rounded-md border-0 bg-transparent px-2 py-1 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 dark:focus-visible:ring-emerald-500/40"
+                class="flex w-full appearance-none items-center gap-3 rounded-md border-0 bg-transparent px-2 py-1 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/70"
                 @click="selectTopSource(row)"
               >
                 <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: row.color }" />
                 <span class="min-w-0 flex-1 text-sm text-gray-700 dark:text-zinc-300 truncate">{{ row.category_name }}</span>
                 <span class="text-sm font-semibold text-gray-900 dark:text-zinc-100 tabular-nums">{{ eurFmt.format(row.value) }}</span>
                 <span class="text-xs text-gray-500 dark:text-zinc-400 tabular-nums w-12 text-right">{{ row.pct_of_total.toFixed(1) }}%</span>
+                <span class="sr-only"> · Show only this person</span>
               </button>
             </div>
           </div>
 
           <!-- Per-person view: full source list, click to enable/disable each source -->
           <div v-else-if="person !== null && personSources.length > 0" class="min-w-0 wt-card p-4">
-            <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-3">
-              Income Sources
-            </p>
+            <h2 class="mb-1 text-sm font-semibold text-gray-900 dark:text-zinc-100">Income sources</h2>
             <p class="mb-3 text-xs text-gray-500 dark:text-zinc-400">Amounts are recorded totals for the selected period; percentages are shares of net income.</p>
             <div class="flex flex-col gap-1.5">
               <button
@@ -416,8 +408,7 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
                 :key="row.category_id"
                 type="button"
                 :aria-pressed="!row.disabled"
-                :aria-label="`${row.disabled ? 'Enable' : 'Disable'} ${row.category_name}`"
-                class="flex w-full appearance-none items-center gap-3 rounded-md border-0 bg-transparent px-2 py-1 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 dark:focus-visible:ring-emerald-500/40"
+                class="flex w-full appearance-none items-center gap-3 rounded-md border-0 bg-transparent px-2 py-1 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/70"
                 :class="row.disabled ? 'opacity-50' : ''"
                 @click="toggleSource(row.category_id)"
               >
@@ -445,12 +436,9 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
 
       <Skeleton v-if="loading" height="420px" border-radius="8px" />
 
-      <div v-else-if="isEmpty" class="wt-card p-4">
-        <div class="text-center py-16 text-gray-500 dark:text-zinc-400">
-          <p class="text-lg font-medium mb-2">No income data yet</p>
-          <p class="text-sm">Create a category marked as <strong>Income</strong> in Admin, then add data points for it.</p>
-        </div>
-      </div>
+      <EmptyState v-else-if="isEmpty" class="wt-card" icon="pi pi-wallet" title="No income data yet">
+        Create a category marked as <strong>Income</strong> in Admin, then add data points for it.
+      </EmptyState>
 
       <ChartCard v-else-if="chartDisplayData" :title="chartTitle" :subtitle="chartSubtitle">
         <WealthChart :data="chartDisplayData" :chart-type="chartType" @point-click="onChartPointClick" />

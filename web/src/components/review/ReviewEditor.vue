@@ -7,8 +7,10 @@ import { reviewChanged } from '../../composables/useReview'
 import type { BudgetBucket } from '../../types/budget'
 import type { Change, Decision, MonthReview, ReviewState, ReviewTarget } from '../../types/review'
 import { amountInput, budgetGroups, budgetMoney, inputCents } from '../../utils/budget'
-import { observed, sourceCaption } from '../../utils/review'
+import { formatDay } from '../../utils/format'
+import { sourceCaption } from '../../utils/review'
 import DecisionFields from './DecisionFields.vue'
+import ObservedAmount from './ObservedAmount.vue'
 
 const props = defineProps<{ report: MonthReview; target: ReviewTarget }>()
 const emit = defineEmits<{ close: []; reload: [] }>()
@@ -72,12 +74,12 @@ async function save(undo = false) {
     :style="{ width: '33rem', maxWidth: '95vw' }" :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     @update:visible="v => { if (!v && !busy) emit('close') }">
     <form id="review-edit" @submit.prevent="save()">
-      <fieldset class="review-form m-0 p-0 border-0 min-w-0" :disabled="busy || stale">
+      <fieldset class="wt-fields review-form m-0 p-0 border-0 min-w-0" :disabled="busy || stale">
         <template v-if="source">
           <p class="review-note m-0">{{ sourceCaption(source) }} · {{ source.owner_id }}</p>
           <p v-if="source.issue" class="review-error m-0">{{ source.issue }}</p>
           <DecisionFields v-if="ledger" v-model="decision" :state="ledger" :source="source" :month="report.month" />
-          <Button v-else-if="error" label="Retry matching records" @click="loadLedger" />
+          <p v-else-if="error" class="review-error m-0" role="alert">{{ error }} <Button label="Retry" aria-label="Retry matching records" text @click="loadLedger" /></p>
           <span v-else role="status">Loading matching records…</span>
         </template>
         <template v-else-if="target.kind === 'category'">
@@ -93,17 +95,17 @@ async function save(undo = false) {
             <label class="!flex items-center gap-2"><input v-model="complete" type="checkbox"> Itemized review complete</label>
             <p class="review-note m-0">{{ complete ? 'Closing confirms that all details are recorded. An empty list records an explicit zero.' : 'The category stays open for more detail. An empty list has an unknown actual.' }}</p>
           </template>
-          <fieldset v-if="eligible.length && (mode === 'total' || complete)" class="review-form min-w-0 m-0 border-0 p-0">
+          <fieldset v-if="eligible.length && (mode === 'total' || complete)" class="wt-fields review-form min-w-0 m-0 border-0 p-0">
             <legend class="text-sm font-semibold">Planned estimates covered by this category</legend>
             <p class="review-note m-0">{{ mode === 'total' ? 'Select the estimates this total resolves. Unchecked bills still need confirmation. Their recorded amounts are already included in the monthly total.' : 'Select estimates covered by the completed itemization. Confirm each remaining bill separately.' }}</p>
             <label v-for="r in eligible" :key="r.id" class="!flex items-center gap-2">
-              <input v-model="covered" type="checkbox" :value="r.id">{{ r.label }} · {{ budgetMoney(r.amount_cents) }} · {{ r.date || 'Unscheduled' }}
+              <input v-model="covered" type="checkbox" :value="r.id">{{ r.label }} · {{ budgetMoney(r.amount_cents) }} · {{ r.date ? formatDay(r.date) : 'Unscheduled' }}
             </label>
           </fieldset>
-          <p class="review-note m-0">Itemized details total {{ observed(category?.itemized_cents ?? null) }}. {{ mode === 'total' ? 'Enter the entire category’s spending for this month, including every individual expense already recorded here.' : 'Only the individual details count toward spending.' }}</p>
+          <p class="review-note m-0">Itemized details total <ObservedAmount :cents="category?.itemized_cents ?? null" />. {{ mode === 'total' ? 'Enter the entire category’s spending for this month, including every individual expense already recorded here.' : 'Only the individual details count toward spending.' }}</p>
         </template>
         <template v-else>
-          <p v-if="row" class="review-note m-0">Planned {{ budgetMoney(row.amount_cents) }} · {{ row.date || 'Unscheduled' }}<span v-if="row.confidence"> · {{ row.confidence }} date</span></p>
+          <p v-if="row" class="review-note m-0">Planned {{ budgetMoney(row.amount_cents) }} · {{ row.date ? formatDay(row.date) : 'Unscheduled' }}<span v-if="row.confidence"> · {{ row.confidence }} date</span></p>
           <template v-else>
             <label>Name <input v-model="name" required></label>
             <label>Category <input v-model="categoryName" required list="review-category-names"></label>
@@ -114,14 +116,14 @@ async function save(undo = false) {
           <p v-if="item?.source_id || row?.actual?.source_id" class="review-note m-0">Saving a manual correction returns the matched statement booking to review.</p>
         </template>
       </fieldset>
-      <p v-if="error" class="review-error" role="alert">{{ error }}</p>
+      <p v-if="error && (!source || ledger)" class="review-error" role="alert">{{ error }}</p>
     </form>
     <template #footer>
       <div class="flex flex-wrap gap-2 justify-end w-full">
-        <Button v-if="row?.actual || item" :label="row ? 'Undo confirmation' : 'Remove manual item'" severity="danger" text :disabled="busy || stale" @click="save(true)" />
-        <Button label="Cancel" severity="secondary" :disabled="busy" @click="emit('close')" />
+        <Button v-if="row?.actual || item" :label="row ? 'Undo confirmation' : 'Remove manual item'" severity="danger" text class="mr-auto" :disabled="busy || stale" @click="save(true)" />
+        <Button label="Cancel" severity="secondary" outlined :disabled="busy" @click="emit('close')" />
         <Button v-if="stale" label="Reload review" @click="emit('reload')" />
-        <Button v-else label="Save review" type="submit" form="review-edit" :disabled="busy || (!!source && !ledger)" />
+        <Button v-else label="Save" type="submit" form="review-edit" :disabled="busy || (!!source && !ledger)" />
       </div>
     </template>
   </Dialog>

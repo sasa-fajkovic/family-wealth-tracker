@@ -24,6 +24,7 @@ async function createAssetCategory(request: import('@playwright/test').APIReques
   })
 }
 
+function startsWith(text: string) { return new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }
 function rowContaining(page: import('@playwright/test').Page, text: string) {
   return page.locator('tbody tr').filter({ hasText: text }).first()
 }
@@ -304,7 +305,7 @@ test.describe('Monthly Update page', () => {
     const input = page.locator('table').getByRole('spinbutton', { name: new RegExp(`Value for ${assetName}`) })
     await input.fill('55000')
 
-    await page.getByRole('button', { name: /Save All/ }).click()
+    await page.getByRole('button', { name: /Save all/ }).click()
     await expect(page.getByText(/Saved —/)).toBeVisible()
     await expect(page.getByText(/1 created/)).toBeVisible()
 
@@ -369,7 +370,7 @@ test.describe('Monthly Update page', () => {
 
     const input = page.locator('table').getByRole('spinbutton', { name: new RegExp(`Value for ${assetName}`) })
     await input.fill('1000')
-    await page.getByRole('button', { name: /Save All/ }).click()
+    await page.getByRole('button', { name: /Save all/ }).click()
 
     await expect(page.locator('table').getByText(/Liability — value must be zero or negative/)).toBeVisible()
   })
@@ -436,7 +437,7 @@ test.describe('Projections page', () => {
 
   test('sensitivity toggle for liabilities is present without income warning', async ({ page }) => {
     await page.goto('/projections')
-    await expect(page.getByRole('button', { name: /Toggle: exclude liabilities/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Hide liabilities/i })).toBeVisible()
     await expect(page.getByRole('button', { name: /Show information about income/i })).toHaveCount(0)
     await expect(page.getByText(/Income excluded from projections/)).toHaveCount(0)
   })
@@ -463,7 +464,7 @@ test.describe('Projections page', () => {
 
     await page.goto('/projections')
     await page.waitForLoadState('networkidle')
-    await page.getByRole('button', { name: /Toggle: exclude liabilities/i }).click()
+    await page.getByRole('button', { name: /Hide liabilities/i }).click()
 
     const liabilityRow = page.locator('#assumptions-panel button:disabled').filter({ hasText: category.name })
     await expect(liabilityRow).toBeVisible()
@@ -605,13 +606,13 @@ test.describe('Income page', () => {
 
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
-    await expect(page.getByRole('paragraph').filter({ hasText: 'Income by Person' })).toBeVisible()
-    await expect(page.getByRole('button', { name: `Show only ${personA.name}` })).toBeVisible()
-    await expect(page.getByRole('button', { name: `Show only ${personB.name}` })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Income by person', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: new RegExp(`^${personA.name}.*Show only this person$`) })).toBeVisible()
+    await expect(page.getByRole('button', { name: new RegExp(`^${personB.name}.*Show only this person$`) })).toBeVisible()
 
-    await page.getByRole('button', { name: `Show only ${personA.name}` }).click()
-    await expect(page.getByText('Income Sources', { exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: `Disable ${salaryA.name}` })).toBeVisible()
+    await page.getByRole('button', { name: new RegExp(`^${personA.name}.*Show only this person$`) }).click()
+    await expect(page.getByRole('heading', { name: 'Income sources', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: startsWith(salaryA.name), pressed: true })).toBeVisible()
   })
 
   test('pie chart does not render the generic net worth trend strip', async ({ page, request }) => {
@@ -634,7 +635,7 @@ test.describe('Income page', () => {
     await page.waitForLoadState('networkidle')
     await page.getByTitle('Pie').click()
 
-    await expect(page.getByRole('paragraph').filter({ hasText: 'Income by Person' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Income by person', exact: true })).toBeVisible()
     await expect(page.getByText('Net Worth Trend')).toHaveCount(0)
   })
 })
@@ -664,8 +665,8 @@ test.describe('Analytics page', () => {
     })
 
     await page.goto('/analytics')
-    await expect(page.getByText('Net Worth').first()).toBeVisible()
-    await expect(page.getByText('Gross Assets').first()).toBeVisible()
+    await expect(page.getByText('Net worth').first()).toBeVisible()
+    await expect(page.getByText('Gross assets').first()).toBeVisible()
     await expect(page.getByText('Net Worth Trend')).toBeVisible()
   })
 
@@ -760,7 +761,7 @@ test.describe('Home this-month cards', () => {
     await page.waitForLoadState('networkidle')
     const month = page.getByRole('region', { name: 'This month' })
     for (const name of ['Net worth', 'What’s left', 'Review', 'Balances']) {
-      await expect(month.getByRole('heading', { name, exact: true })).toBeVisible()
+      await expect(month.getByText(name, { exact: true })).toBeVisible()
     }
     await expect(month.getByRole('link', { name: 'Open plan', exact: true })).toHaveAttribute('href', '/budget')
     await expect(month.getByRole('link', { name: 'Open review', exact: true })).toHaveAttribute('href', '/review')
@@ -922,7 +923,7 @@ test('monthly failed save keeps the entered value', async ({ page, request }) =>
   const input = page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name}`) }).last()
   await input.fill('789')
   await page.route('**/api/v1/data-points/batch', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Save failed' }) }))
-  await page.getByRole('button', { name: /Save All/ }).click()
+  await page.getByRole('button', { name: /Save all/ }).click()
   await expect(page.getByText('Save failed')).toBeVisible()
   await expect(input).toHaveValue('789')
 })
@@ -937,7 +938,7 @@ test('failed month load cannot save old rows into the selected month', async ({ 
   await page.getByRole('button', { name: 'Next month' }).click()
   await expect(page.getByRole('button', { name: 'Month: April 2026', exact: true })).toBeVisible()
   await expect(page.getByText(/Could not load data/)).toBeVisible()
-  await expect(page.getByRole('button', { name: /Save All/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Save all/ })).toBeDisabled()
   const response = await request.get(`/api/v1/data-points?year_month=2026-04`)
   expect((await response.json()).some((dp: { asset_id: string }) => dp.asset_id === asset.id)).toBe(false)
 })
@@ -994,7 +995,7 @@ test('mobile monthly status and navigation expose state', async ({ page, request
   await expect(nav.getByRole('link', { name: 'Balances', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).not.toHaveAttribute('aria-current', 'page')
   const bar = await nav.boundingBox()
-  const save = await page.getByRole('button', { name: /Save All/ }).boundingBox()
+  const save = await page.getByRole('button', { name: /Save all/ }).boundingBox()
   expect(save!.y + save!.height).toBeLessThanOrEqual(bar!.y)
 })
 
@@ -1016,11 +1017,11 @@ test('income average includes recorded zero and negative months and excludes pla
   await expect(page.getByText('2 months with income entries · 10 months with no income entry')).toBeVisible()
   const avg = page.getByText('Average per recorded month').locator('..')
   await expect(avg).toContainText('-50,00')
-  await expect(page.getByRole('button', { name: `Disable ${source.name}` })).toBeVisible()
+  await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toBeVisible()
   await page.getByText('Show future entries').click()
   await expect(avg).toContainText('-50,00')
   await expect(page.getByText('2 months with income entries · 10 months with no income entry')).toBeVisible()
-  await page.getByRole('button', { name: `Disable ${source.name}` }).click()
+  await page.getByRole('button', { name: startsWith(source.name), pressed: true }).click()
   await expect(page.getByText('No sources selected')).toBeVisible()
   await expect(avg).toContainText('—')
   await expect(avg).not.toContainText('0,00')

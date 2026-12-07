@@ -2,9 +2,11 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import Button from 'primevue/button'
 import { ApiError, editReview, getMonthReview } from '../api/client'
+import ObservedAmount from '../components/review/ObservedAmount.vue'
 import ReviewEditor from '../components/review/ReviewEditor.vue'
 import StatementImport from '../components/review/StatementImport.vue'
 import '../components/review/review.css'
+import MetricCard from '../components/ui/MetricCard.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import MonthPicker from '../components/ui/MonthPicker.vue'
@@ -13,7 +15,8 @@ import { usePlanningMonth } from '../composables/useBudgetMonth'
 import { reviewChanged, reviewVersion } from '../composables/useReview'
 import type { MonthReview, ReviewOccurrence, ReviewTarget } from '../types/review'
 import { budgetGroups, budgetMoney, monthName } from '../utils/budget'
-import { decisionLabel, observed, providerNames, sourceAmount } from '../utils/review'
+import { formatDay } from '../utils/format'
+import { confirmedProgress, decisionLabel, providerNames, sourceAmount } from '../utils/review'
 
 const { month, selectMonth } = usePlanningMonth()
 const report = shallowRef<MonthReview>()
@@ -43,6 +46,7 @@ const manualBySource = computed(() => {
   }
   return links
 })
+const progress = computed(() => confirmedProgress(report.value?.occurrences ?? []))
 const totalCategories = computed(() => new Set(report.value?.categories.filter(c => c.mode === 'total').map(c => c.category)))
 watch([month, retry], async ([selected], _, invalidate) => {
   let current = true
@@ -112,36 +116,36 @@ async function confirm(row: ReviewOccurrence) {
         </div>
         <div v-if="notice" class="wt-card p-3 mb-3 flex flex-wrap items-center gap-2">
           <span role="status">Applied {{ notice.count }} statement {{ notice.count === 1 ? 'row' : 'rows' }}.</span>
-          <label v-if="notice.months.some(m => m !== month)" class="review-field">Review a booking month
+          <label v-if="notice.months.some(m => m !== month)" class="wt-fields review-field">Review a booking month
             <select :value="notice.months.includes(month) ? month : ''" @change="selectMonth(($event.target as HTMLSelectElement).value)">
               <option value="" disabled>Choose month</option><option v-for="m in notice.months" :key="m" :value="m">{{ monthName(m) }}</option>
             </select>
           </label>
         </div>
         <section class="wt-metrics grid-cols-2 lg:grid-cols-4 mb-2" aria-label="Monthly planned and recorded amounts">
-          <div v-for="(label, key) in metrics" :key="key" class="wt-metric-card review-break">
-            <span class="text-sm">{{ label }}</span>
-            <strong class="block text-lg mt-1 tabular-nums">{{ observed(report.totals.confirmed[key]) }}</strong>
-            <small class="review-note">Planned {{ budgetMoney(report.totals.planned[key]) }}</small>
-          </div>
+          <MetricCard v-for="(label, key) in metrics" :key="key" :label="label" value="—" :note="`Planned ${budgetMoney(report.totals.planned[key])}`"
+            :tone="key === 'remaining_cents' && (report.totals.confirmed[key] ?? 0) < 0 ? 'negative' : 'neutral'">
+            <template #value><ObservedAmount :cents="report.totals.confirmed[key]" /></template>
+          </MetricCard>
         </section>
-        <p class="review-note mt-2 mb-5">Actuals use booking dates. Variance is actual minus planned. {{ report.unresolved_occurrences }} unresolved planned {{ report.unresolved_occurrences === 1 ? 'item' : 'items' }} · {{ report.unresolved_sources }} unresolved statement {{ report.unresolved_sources === 1 ? 'booking' : 'bookings' }} · {{ report.unresolved_categories }} open flexible {{ report.unresolved_categories === 1 ? 'category' : 'categories' }}.</p>
+        <p class="review-note mt-2 mb-5">Still open: {{ report.unresolved_occurrences }} planned {{ report.unresolved_occurrences === 1 ? 'item' : 'items' }} · {{ report.unresolved_sources }} statement {{ report.unresolved_sources === 1 ? 'booking' : 'bookings' }} · {{ report.unresolved_categories }} flexible {{ report.unresolved_categories === 1 ? 'category' : 'categories' }}</p>
         <datalist id="review-category-names"><option v-for="name in categories" :key="name" :value="name" /></datalist>
         <p v-if="actionError" class="review-error" role="alert">{{ actionError }} <Button text label="Reload review" @click="reload" /></p>
         <section class="wt-card mb-4 p-4" aria-label="Planned items">
-          <h2 class="text-lg m-0 mb-1">Planned items</h2>
-          <p v-if="!report.occurrences.length" class="review-note">No planned items this month.</p>
+          <h2 class="text-lg m-0">Planned items</h2>
+          <p v-if="report.occurrences.length" class="review-note mb-1" data-testid="review-progress">{{ progress.label }}</p>
+          <p v-else class="review-note">No planned items this month.</p>
           <article v-for="r in report.occurrences" :key="r.id" class="review-line" :data-review-occurrence="r.id">
             <div class="review-break min-w-0">
               <strong>{{ r.label }}</strong>
-              <div class="review-note">{{ r.category }} · {{ r.date || 'Unscheduled' }}<span v-if="r.confidence"> · {{ r.confidence }} date</span><span v-if="r.scheduled_month !== r.month"> · From {{ monthName(r.scheduled_month) }}</span></div>
-              <small v-if="r.actual">{{ r.actual.source_id ? 'Statement match' : 'Manual confirmation' }} · {{ r.actual.date }}</small>
+              <div class="review-note">{{ r.category }} · {{ r.date ? formatDay(r.date) : 'Unscheduled' }}<span v-if="r.confidence"> · {{ r.confidence }} date</span><span v-if="r.scheduled_month !== r.month"> · From {{ monthName(r.scheduled_month) }}</span></div>
+              <small v-if="r.actual">{{ r.actual.source_id ? 'Statement match' : 'Manual confirmation' }} · {{ formatDay(r.actual.date) }}</small>
               <small v-else>{{ r.covered_by_category ? 'Covered by category review' : 'Awaiting confirmation' }}</small>
             </div>
-            <div class="review-values"><span>Plan {{ budgetMoney(r.amount_cents) }}</span><strong>Actual {{ observed(r.actual?.amount_cents ?? null) }}</strong><small>Variance {{ observed(r.variance_cents) }}</small></div>
+            <div class="review-values"><span>Plan {{ budgetMoney(r.amount_cents) }}</span><strong>Actual <ObservedAmount :cents="r.actual?.amount_cents ?? null" /></strong><small v-if="r.actual">Variance <ObservedAmount :cents="r.variance_cents" /></small></div>
             <div class="flex flex-wrap gap-1">
-              <Button v-if="!r.actual && r.date" label="Confirm as planned" :aria-label="`Confirm ${occurrenceName(r)} as planned`" :disabled="!!saving" @click="confirm(r)" />
-              <Button :label="r.actual ? 'Correct' : 'Enter actual'" severity="secondary" :aria-label="`Edit actual for ${occurrenceName(r)}`" :data-review-opener="r.id"
+              <Button v-if="!r.actual && r.date" label="Confirm as planned" :aria-label="`Confirm as planned: ${occurrenceName(r)}`" :disabled="!!saving" @click="confirm(r)" />
+              <Button :label="r.actual ? 'Correct' : 'Enter actual'" severity="secondary" outlined :aria-label="`${r.actual ? 'Correct' : 'Enter actual'}: ${occurrenceName(r)}`" :data-review-opener="r.id"
                 :disabled="!!saving" @click="open({kind:'occurrence', row:r}, $event)" />
             </div>
           </article>
@@ -149,7 +153,7 @@ async function confirm(row: ReviewOccurrence) {
         <section class="wt-card mb-4 p-4" aria-label="Flexible category totals">
           <div class="flex flex-wrap justify-between items-center gap-2">
             <h2 class="text-lg m-0">Flexible category totals</h2>
-            <Button text label="Add category total" data-review-opener="category" @click="open({kind:'category'}, $event)" />
+            <Button text icon="pi pi-plus" label="Add category total" data-review-opener="category" @click="open({kind:'category'}, $event)" />
           </div>
           <p v-if="!report.categories.length" class="review-note">Enter a monthly category total or record individual items.</p>
           <article v-for="c in report.categories" :key="c.category" class="review-line">
@@ -157,11 +161,11 @@ async function confirm(row: ReviewOccurrence) {
               <div class="review-note">{{ c.mode === 'total' ? (c.approximate ? 'Approximate monthly total' : 'Entered monthly total') : c.complete ? 'Itemized review complete' : 'Itemized review open' }} · {{ c.detail_ids.length }} details</div>
             </div>
             <div class="review-values">
-              <small v-if="c.mode === 'total'">Whole-category total {{ observed(c.total_cents) }} · Net itemized {{ observed(c.itemized_cents) }}</small>
+              <small v-if="c.mode === 'total'">Whole-category total <ObservedAmount :cents="c.total_cents" /> · Net itemized <ObservedAmount :cents="c.itemized_cents" /></small>
               <small v-if="c.mode === 'total' && c.total_cents !== null && c.itemized_cents !== null && c.total_cents < c.itemized_cents" class="review-error">Recorded details exceed the entered total by {{ budgetMoney(c.itemized_cents - c.total_cents) }}.</small>
-              <span>Plan {{ budgetMoney(c.planned_cents) }}</span><strong>Actual {{ observed(c.actual_cents) }}</strong><small>Variance {{ observed(c.variance_cents) }}</small></div>
+              <span>Plan {{ budgetMoney(c.planned_cents) }}</span><strong>Actual <ObservedAmount :cents="c.actual_cents" /></strong><small v-if="c.actual_cents !== null">Variance <ObservedAmount :cents="c.variance_cents" /></small></div>
             <div class="flex flex-wrap gap-1">
-              <Button v-if="c.mode === 'items'" :label="c.complete ? 'Reopen review' : 'Finish itemized review'" severity="secondary"
+              <Button v-if="c.mode === 'items'" :label="c.complete ? 'Reopen review' : 'Finish itemized review'" severity="secondary" outlined
                 :aria-label="`${c.complete ? 'Reopen review' : 'Finish itemized review'} for ${c.category}`" :data-review-opener="'complete:'+c.category"
                 @click="open({kind:'category', category:c, intent:c.complete ? 'reopen' : 'finish'}, $event)" />
               <Button text label="Edit total" :aria-label="`Edit total for ${c.category}`" :data-review-opener="'category:'+c.category" @click="open({kind:'category', category:c}, $event)" />
@@ -172,19 +176,19 @@ async function confirm(row: ReviewOccurrence) {
           <h2 class="text-lg m-0">Recorded cash</h2>
           <p v-if="!report.actuals.length" class="review-note">No itemized cash recorded for this booking month.</p>
           <article v-for="a in report.actuals" :key="a.id" class="review-line">
-            <div class="review-break"><strong>{{ a.label }}</strong><div class="review-note">{{ a.date }} · {{ a.category }} · {{ budgetGroups[a.bucket] }}</div></div>
+            <div class="review-break"><strong>{{ a.label }}</strong><div class="review-note">{{ formatDay(a.date) }} · {{ a.category }} · {{ budgetGroups[a.bucket] }}</div></div>
             <div class="review-values"><strong>{{ budgetMoney(a.amount_cents) }}</strong><small>{{ a.refund_of ? 'Linked refund' : a.source_id ? 'Statement' : 'Manual' }}<span v-if="a.bucket === 'flexible' && totalCategories.has(a.category)"> · Detail under total</span></small></div>
-            <Button v-if="!a.occurrence_id && a.manual_id && !a.refund_of" text label="Edit item" :aria-label="`Edit manual item ${a.label}`" :data-review-opener="a.id" @click="open({kind:'item', item:a}, $event)" />
+            <Button v-if="!a.occurrence_id && a.manual_id && !a.refund_of" text label="Edit item" :aria-label="`Edit item: ${a.label}`" :data-review-opener="a.id" @click="open({kind:'item', item:a}, $event)" />
           </article>
         </section>
         <section class="wt-card p-4 mb-4" aria-label="Statement bookings">
           <div class="flex flex-wrap justify-between items-center gap-2">
             <h2 class="text-lg m-0">Statement bookings</h2>
-            <label v-if="report.sources.length" class="review-field">Show bookings <select v-model="filter" @change="slice = 0"><option value="all">All bookings</option><option value="unreviewed">Unresolved only</option></select></label>
+            <label v-if="report.sources.length" class="wt-fields review-field">Show bookings <select v-model="filter" @change="slice = 0"><option value="all">All bookings</option><option value="unreviewed">Unresolved only</option></select></label>
           </div>
           <p v-if="!sources.length" class="review-note">No {{ filter === 'all' ? 'statement' : 'unresolved' }} bookings for this month.</p>
           <article v-for="s in sources.slice(slice*25, (slice+1)*25)" :key="s.id" class="review-line" :data-source-id="s.id">
-            <div class="review-break"><strong>{{ s.label }}</strong><div class="review-note">{{ s.date || 'Undated' }} · {{ providerNames[s.provider] }} · {{ s.account_id }} · {{ s.owner_id }}</div>
+            <div class="review-break"><strong>{{ s.label }}</strong><div class="review-note">{{ s.date ? formatDay(s.date) : 'Undated' }} · {{ providerNames[s.provider] }} · {{ s.account_id }} · {{ s.owner_id }}</div>
               <div v-for="match in s.matches" :key="match.occurrence_id" class="text-sm">
                 <Button v-if="plannedById.has(match.occurrence_id)" text :label="`View match · ${match.label}`" :data-review-opener="s.id+match.occurrence_id"
                   @click="open({kind:'occurrence', row:plannedById.get(match.occurrence_id)!}, $event)" />

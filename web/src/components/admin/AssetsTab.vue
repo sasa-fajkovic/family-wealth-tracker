@@ -11,6 +11,8 @@ import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
 import Dialog from 'primevue/dialog'
 import { useDataRefresh } from '../../composables/useDataRefresh'
+import { formatMonth } from '../../utils/format'
+import EmptyState from '../ui/EmptyState.vue'
 
 type ModalState = { mode: 'create' } | { mode: 'edit'; item: Asset }
 type DeleteState =
@@ -92,7 +94,7 @@ const tabLabel = computed(() => TYPE_LABELS[props.categoryType] ?? 'Items')
 function closedLabel(month: string): string {
   const now = new Date()
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-  return month < currentMonth ? `Closed ${month}` : `Closes after ${month}`
+  return month < currentMonth ? `Closed ${formatMonth(month, 'short')}` : `Closes after ${formatMonth(month, 'short')}`
 }
 
 async function handleSave(payload: CreateAssetPayload | UpdateAssetPayload) {
@@ -169,7 +171,7 @@ async function handleForceConfirm() {
     <div v-if="error" class="mb-4">
       <Message severity="error" class="w-full">Could not load data: {{ error }}</Message>
       <div class="mt-2">
-        <Button label="Retry" link size="small" @click="retryCount++" />
+        <Button label="Retry" text size="small" @click="retryCount++" />
       </div>
     </div>
 
@@ -188,12 +190,9 @@ async function handleForceConfirm() {
       />
     </div>
 
-    <div v-if="!loading && !error && displayRows.length === 0"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400">
-      <i class="pi pi-inbox text-4xl mb-4 opacity-40" />
-      <p class="text-base font-medium mb-1">No {{ tabLabel.toLowerCase() }} yet</p>
-      <p class="text-sm">Click <strong>+ Add {{ tabLabel }}</strong> to get started.</p>
-    </div>
+    <EmptyState v-if="!loading && !error && displayRows.length === 0" icon="pi pi-inbox" :title="`No ${tabLabel.toLowerCase()} yet`">
+      Click <strong>+ Add {{ tabLabel }}</strong> to get started.
+    </EmptyState>
 
     <DataTable
       v-if="!loading && !error && displayRows.length > 0"
@@ -274,7 +273,7 @@ async function handleForceConfirm() {
       </template>
       <template #footer>
         <div class="flex justify-end gap-2">
-          <Button label="Cancel" text size="small" @click="deleteState = null" />
+          <Button label="Cancel" severity="secondary" outlined size="small" @click="deleteState = null" />
           <Button
             v-if="deleteState?.phase === 'force'"
             label="Delete permanently"

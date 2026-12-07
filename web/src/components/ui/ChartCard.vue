@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
           :type="props.disableExpand ? undefined : 'button'"
           :class="[
             'min-w-0 text-left w-full bg-transparent border-0 p-0 m-0',
-            !props.disableExpand && 'group cursor-pointer hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 dark:focus-visible:ring-indigo-500/40 rounded',
+            !props.disableExpand && 'group cursor-pointer hover:opacity-90 rounded',
           ]"
           @click="open"
         >
@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
         <button
           v-if="expanded"
           type="button"
-          class="inline-flex items-center justify-center w-8 h-8 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 dark:focus-visible:ring-indigo-500/40"
+          class="inline-flex items-center justify-center w-8 h-8 rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           aria-label="Close fullscreen"
           @click="close"
         >
