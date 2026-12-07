@@ -17,25 +17,6 @@ def write_csv(path, rows):
         csv.writer(stream, lineterminator="\n").writerows(rows)
 
 
-def receipt_pdf(month):
-    lines = ["Lantern Orchard Market", "Fictional purchase receipt", f"Date: {month}-16",
-             "Demo basket: fruit and bread", "Total EUR 24.00", "Paid by card"]
-    content = "BT /F1 18 Tf 32 270 Td 30 TL\n" + "\nT*\n".join(f"({line}) Tj" for line in lines) + "\nET\n"
-    objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
-               "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 310] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-               "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-               f"<< /Length {len(content)} >>\nstream\n{content}endstream"]
-    document = "%PDF-1.4\n"
-    offsets = []
-    for index, obj in enumerate(objects, 1):
-        offsets.append(len(document))
-        document += f"{index} 0 obj\n{obj}\nendobj\n"
-    startxref = len(document)
-    document += "xref\n0 6\n0000000000 65535 f \n"
-    document += "".join(f"{offset:010d} 00000 n \n" for offset in offsets)
-    return (document + f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{startxref}\n%%EOF\n").encode("ascii")
-
-
 def create_demo(target, month):
     def when(offset):
         return month_offset(month, offset)
@@ -118,7 +99,6 @@ def create_demo(target, month):
                   type="BUY", asset_class="Fund", name="Fictional Comet Fund", shares="1", price="15.00", amount="-15.00",
                   fee="0.00", tax="0.00", currency="EUR", description="Demo buy", transaction_id="DEMO-CLOVER-001")
     write_csv(samples / "clover-tr.csv", [tr_header, [tr_row.get(key, "") for key in tr_header]])
-    (samples / "orchard-receipt.pdf").write_bytes(receipt_pdf(month))
     print(f"Fictional demo created for {month} in {target}. Mount {data} and upload files from {samples}.")
 
 

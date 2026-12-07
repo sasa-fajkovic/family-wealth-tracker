@@ -38,7 +38,6 @@ const links = [
   { to: '/budget', label: 'Budget', exact: false },
   { to: '/calendar', label: 'Calendar', exact: false },
   { to: '/review', label: 'Review', exact: false },
-  { to: '/receipts', label: 'Receipts', exact: false },
   { to: '/analytics', label: 'Analytics', exact: false },
   { to: '/income', label: 'Income', exact: false },
   { to: '/projections', label: 'Projections', exact: false },

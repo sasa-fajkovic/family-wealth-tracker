@@ -117,7 +117,7 @@ function onImported() {
               History / Corrections
             </RouterLink>
             <Button label="Import" icon="pi pi-upload" severity="secondary" size="small" class="order-3 lg:order-2" @click="importDialogVisible = true" />
-            <Button label="Export" title="Download database and data points. Back up the data volume separately for original receipt files." icon="pi pi-download" severity="secondary" size="small" class="order-4 lg:order-3" @click="exportData" />
+            <Button label="Export" icon="pi pi-download" severity="secondary" size="small" class="order-4 lg:order-3" @click="exportData" />
             <Button :label="createButtonLabel" icon="pi pi-plus" size="small" class="order-2 lg:order-4" @click="openCreateDialog" />
           </div>
         </div>

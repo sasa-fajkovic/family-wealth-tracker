@@ -9,7 +9,6 @@ import { bootstrapDatabase } from './bootstrap.js'
 import { pruneAuditLogs } from './audit/index.js'
 import categoriesRouter from './routes/categories.js'
 import planningRouter from './routes/planning.js'
-import receiptsRouter from './routes/receipts.js'
 import reviewRouter from './routes/review.js'
 import budgetRouter from './routes/budget.js'
 import assetsRouter from './routes/assets.js'
@@ -43,7 +42,6 @@ app.onError((err, c) => {
 // STEP 2: API routes — must be registered before serveStatic so /api/v1/* never hits the filesystem
 app.get('/api/v1/health', (c) => c.json({ status: 'ok' }))
 app.route('/api/v1/projection-plan', planningRouter)
-app.route('/api/v1/receipts', receiptsRouter)
 app.route('/api/v1/review', reviewRouter)
 app.route('/api/v1/budget', budgetRouter)
 app.route('/api/v1/categories', categoriesRouter)

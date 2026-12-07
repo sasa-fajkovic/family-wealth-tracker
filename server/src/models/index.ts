@@ -2,7 +2,6 @@
 // These interfaces are the single source of truth for all data shapes.
 
 import type { Planning } from './planning.js'
-import type { ReceiptBook } from './receipts.js'
 import type { Ledger } from './review.js'
 import type { Budget } from './budget.js'
 
@@ -55,5 +54,4 @@ export interface Database {
   budget?: Budget
   review?: Ledger
   planning?: Planning
-  receipts?: ReceiptBook
 }

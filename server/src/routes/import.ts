@@ -153,7 +153,6 @@ function databaseCollections(db: Database) {
   return {
     categories: db.categories, assets: db.assets, persons: db.persons,
     projection_scenarios: db.planning ? [{ id: 'planning' }] : [],
-    receipts: db.receipts?.items ?? [], receipt_rules: (db.receipts?.rules ?? []).map(r => ({ id: r.merchant })),
     manual_actuals: db.review?.manual ?? [], category_actuals: (db.review?.categories ?? []).map(c => ({ id: JSON.stringify([c.month, c.category]) })),
     statement_sources: db.review?.sources ?? [], statement_imports: db.review?.imports ?? [],
     budget_rules: db.budget?.rules ?? [], budget_one_offs: db.budget?.one_offs ?? [],
