@@ -393,12 +393,14 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
   <div class="h-[440px]">
     <Bar
       v-if="chartType === 'bar'"
+      aria-label="Projection bar chart of historical and projected values by month"
       :data="(chartData as ChartData<'bar'>)"
       :options="(chartOptions as ChartOptions<'bar'>)"
       :plugins="[boundaryPlugin]"
     />
     <Line
       v-else
+      aria-label="Projection line chart of historical and projected values by month"
       :data="(chartData as ChartData<'line'>)"
       :options="(chartOptions as ChartOptions<'line'>)"
       :plugins="[boundaryPlugin]"

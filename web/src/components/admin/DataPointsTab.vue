@@ -13,11 +13,12 @@ import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
 import { useConfirm } from 'primevue/useconfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
+import { formatDateTime, formatEur, formatMonth } from '../../utils/format'
+import EmptyState from '../ui/EmptyState.vue'
 
 const confirm = useConfirm()
 
 const PAGE_SIZE = 25
-const eurFormatter = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 const TEN_MINUTES_MS = 10 * 60 * 1000
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -68,20 +69,14 @@ const allRows = computed(() => rows.value.map(row => {
     categoryName: categoryMap.value[asset?.category_id ?? '']?.name ?? '—',
     personId: asset?.person_id ?? null,
     personName: personMap.value[asset?.person_id ?? '']?.name ?? '—',
-    valueFormatted: eurFormatter.format(row.value),
-    addedAt: formatCreatedAt(row.created_at),
+    valueFormatted: formatEur(row.value),
+    monthLabel: formatMonth(row.year_month, 'short'),
+    addedAt: formatDateTime(row.created_at),
     isRecent: Date.now() - new Date(row.created_at).getTime() < TEN_MINUTES_MS,
   }
 }))
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function formatCreatedAt(iso: string) {
-  return new Date(iso).toLocaleString('en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  })
-}
 
 // ── Data loading ──────────────────────────────────────────────────────────────
 
@@ -180,7 +175,7 @@ async function handleDelete(id: string) {
 function openConfirm(id: string) {
   confirm.require({
     message: 'Delete this recorded entry? This cannot be undone.',
-    header: 'Confirm Delete',
+    header: 'Delete entry',
     icon: 'pi pi-exclamation-triangle',
     acceptProps: { severity: 'danger', label: 'Delete' },
     rejectProps: { outlined: true, severity: 'secondary', label: 'Cancel' },
@@ -239,14 +234,14 @@ function openConfirm(id: string) {
 
     <div v-if="referenceError" class="mb-4">
       <Message severity="warn" class="w-full">Could not load item names and filters: {{ referenceError }}</Message>
-      <Button label="Retry item names" link size="small" :disabled="referenceLoading" @click="loadReferenceData" />
+      <Button label="Retry" aria-label="Retry item names" text size="small" :disabled="referenceLoading" @click="loadReferenceData" />
     </div>
 
     <!-- Error -->
     <div v-if="error" class="mb-4">
       <Message severity="error" class="w-full">Could not load data: {{ error }}</Message>
       <div class="mt-2">
-        <Button label="Retry" link size="small" :disabled="loading" @click="dataRetryCount++" />
+        <Button label="Retry" text size="small" :disabled="loading" @click="dataRetryCount++" />
       </div>
     </div>
 
@@ -254,26 +249,13 @@ function openConfirm(id: string) {
     <Skeleton v-if="loading" height="8rem" border-radius="8px" />
 
     <!-- Empty state: no data at all and no filters active -->
-    <div
-      v-else-if="!error && totalCount === 0 && !hasFilters"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400"
-    >
-      <i class="pi pi-chart-line text-4xl mb-4 opacity-40" />
-      <p class="text-base font-medium mb-1">No recorded entries yet</p>
-      <p class="text-sm">Use Balances › Update to record values, then review them here.</p>
-    </div>
+    <EmptyState v-else-if="!error && totalCount === 0 && !hasFilters" icon="pi pi-chart-line" title="No recorded entries yet" message="Use Balances › Update to record values, then review them here." />
 
     <!-- Content -->
     <template v-else-if="!loading && !error">
       <!-- ── Mobile card list (hidden on sm+) ──────────────────────────────── -->
       <div class="block sm:hidden">
-        <div
-          v-if="allRows.length === 0"
-          class="flex flex-col items-center justify-center py-10 text-center text-gray-500 dark:text-zinc-400"
-        >
-          <i class="pi pi-filter-slash text-3xl mb-3 opacity-40" />
-          <p class="text-sm">No recorded entries match the current filters.</p>
-        </div>
+        <EmptyState v-if="allRows.length === 0" icon="pi pi-filter-slash" title="No recorded entries match the current filters." />
         <div v-else class="space-y-2">
           <div
             v-for="row in allRows"
@@ -287,7 +269,7 @@ function openConfirm(id: string) {
                 <p class="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
                   {{ row.categoryName }} · {{ row.personName }}
                 </p>
-                <p class="text-xs text-gray-500 dark:text-zinc-400">{{ row.year_month }}</p>
+                <p class="text-xs text-gray-500 dark:text-zinc-400">{{ row.monthLabel }}</p>
               </div>
               <div class="text-right shrink-0">
                 <p class="font-semibold text-sm text-gray-900 dark:text-zinc-100">{{ row.valueFormatted }}</p>
@@ -304,7 +286,7 @@ function openConfirm(id: string) {
                 text
                 severity="danger"
                 class="min-h-11 min-w-11"
-                :aria-label="`Delete recorded entry for ${row.assetName} in ${row.year_month}`"
+                :aria-label="`Delete recorded entry for ${row.assetName} in ${row.monthLabel}`"
                 @click="openConfirm(row.id)"
               />
             </div>
@@ -322,12 +304,11 @@ function openConfirm(id: string) {
           size="small"
         >
           <template #empty>
-            <div class="flex flex-col items-center justify-center py-10 text-center text-gray-500 dark:text-zinc-400">
-              <i class="pi pi-filter-slash text-3xl mb-3 opacity-40" />
-              <p class="text-sm">No recorded entries match the current filters.</p>
-            </div>
+            <EmptyState icon="pi pi-filter-slash" title="No recorded entries match the current filters." />
           </template>
-          <Column field="year_month" header="Entry month" />
+          <Column field="year_month" header="Entry month">
+            <template #body="{ data: row }">{{ row.monthLabel }}</template>
+          </Column>
           <Column field="assetName" header="Item" />
           <Column field="categoryName" header="Category" />
           <Column field="personName" header="Person" />
@@ -346,7 +327,7 @@ function openConfirm(id: string) {
                   text
                   size="small"
                   severity="danger"
-                  :aria-label="`Delete recorded entry for ${row.assetName} in ${row.year_month}`"
+                  :aria-label="`Delete recorded entry for ${row.assetName} in ${row.monthLabel}`"
                   @click="openConfirm(row.id)"
                 />
               </div>

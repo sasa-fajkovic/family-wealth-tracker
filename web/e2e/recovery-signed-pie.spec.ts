@@ -1,12 +1,13 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
   expect(response.ok()).toBeTruthy()
   return response.json()
 }
-function month() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 function startsWith(text: string) { return new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }
+function month() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 async function fixture(request: APIRequestContext, type = 'asset') {
   const suffix = `${Date.now()}-${Math.random()}`
   const person = await create(request, 'persons', { name: `Recovery person ${suffix}` })
@@ -63,7 +64,7 @@ test('monthly retry preserves deep link and unsaved changes', async ({ page, req
   await expect(page.getByText('Could not load data:', { exact: false })).toBeVisible()
   unblock()
   await page.getByRole('button', { name: 'Retry', exact: true }).click()
-  const input = page.getByRole('spinbutton', { name: `Value for ${asset.name} in ${month()}` }).last()
+  const input = page.getByRole('spinbutton', { name: `Value for ${asset.name} in ${formatMonth(month(), 'short')}` }).last()
   await expect(input).toBeVisible()
   await expect(page.getByText(person.name, { exact: true }).first()).toBeVisible()
   await input.fill('123')
@@ -83,7 +84,7 @@ test('projection assumptions retry and closing-month hint', async ({ page, reque
   unblock()
   await page.getByRole('button', { name: 'Retry assumptions' }).click()
   const row = page.locator('#assumptions-panel').getByText(asset.name, { exact: true }).locator('..')
-  await expect(row).toContainText(`Closed in ${month()}; no future forecast.`)
+  await expect(row).toContainText(`Closed in ${formatMonth(month(), 'short')}; no future forecast.`)
 })
 
 test('income pie keeps signed totals and explains positive-only shares', async ({ page, request }) => {
@@ -101,7 +102,7 @@ test('income pie keeps signed totals and explains positive-only shares', async (
   expect(box).not.toBeNull()
   await page.mouse.click(box!.x + box!.width / 2 + Math.min(box!.width, box!.height) / 4, box!.y + box!.height / 2)
   await expect(page).toHaveURL(/monthly-update/)
-  await expect(page.getByRole('spinbutton', { name: `Value for ${asset.name} in ${month()}` }).last()).toBeVisible()
+  await expect(page.getByRole('spinbutton', { name: `Value for ${asset.name} in ${formatMonth(month(), 'short')}` }).last()).toBeVisible()
   await page.goto('/income')
   await page.getByRole('button', { name: startsWith(asset.name), pressed: true }).click()
   await expect(page.getByText('No positive values to show in the pie chart for this month.')).toBeVisible()

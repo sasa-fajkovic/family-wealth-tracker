@@ -14,10 +14,12 @@ import Dialog from 'primevue/dialog'
 import Skeleton from 'primevue/skeleton'
 import Checkbox from 'primevue/checkbox'
 import { useDataRefresh } from '../composables/useDataRefresh'
+import EmptyState from '../components/ui/EmptyState.vue'
 import MonthPicker from '../components/ui/MonthPicker.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import SectionTabs from '../components/ui/SectionTabs.vue'
+import { formatEur, formatMonth } from '../utils/format'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -50,13 +52,12 @@ interface SaveSummary {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-const eurFormatter = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 const assetNameSorter = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 const MIN_JUMP_YEAR = 1900
 const MAX_JUMP_YEAR = 2100
 
 function formatValue(v: number | null): string {
-  return v === null ? '—' : eurFormatter.format(v)
+  return v === null ? '—' : formatEur(v)
 }
 
 function currentMonthStr(): string {
@@ -137,6 +138,7 @@ const itemsToSaveCount = computed(() =>
 )
 
 const displayedMonth = computed(() => rowsMonth.value)
+const displayedMonthLabel = computed(() => formatMonth(displayedMonth.value, 'short'))
 const isPlannedMonth = computed(() => displayedMonth.value > currentMonthStr())
 const dirty = computed(() => rows.value.some(r => r.inputValue !== r.existingValue))
 const pendingDecision = ref<((decision: 'save' | 'discard' | 'stay') => void) | null>(null)
@@ -427,7 +429,7 @@ async function saveAll(): Promise<void> {
   <PageShell>
     <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal header="Unsaved changes" :closable="false" :draggable="false" :style="{ width: '26rem' }">
       <p>Save your changes before leaving this month?</p>
-      <template #footer><Button label="Save" @click="decide('save')" /><Button label="Discard" severity="danger" outlined @click="decide('discard')" /><Button label="Stay" autofocus severity="secondary" @click="decide('stay')" /></template>
+      <template #footer><Button label="Stay" autofocus severity="secondary" outlined @click="decide('stay')" /><Button label="Discard" severity="danger" text @click="decide('discard')" /><Button label="Save" @click="decide('save')" /></template>
     </Dialog>
     <!-- ── Header ──────────────────────────────────────────────────────────── -->
     <PageHeader title="Balances">
@@ -518,7 +520,7 @@ async function saveAll(): Promise<void> {
     <div v-if="error && !initLoading" class="mb-4">
       <Message severity="error" class="w-full">Could not load data: {{ error }}</Message>
       <div class="mt-2">
-        <Button label="Retry" link size="small" :disabled="initLoading || loading || dirty || saving" @click="retryLoad" />
+        <Button label="Retry" text size="small" :disabled="initLoading || loading || dirty || saving" @click="retryLoad" />
       </div>
     </div>
 
@@ -526,25 +528,14 @@ async function saveAll(): Promise<void> {
     <Skeleton v-if="initLoading" height="20rem" border-radius="8px" />
 
     <!-- ── Empty state (no assets) ────────────────────────────────────────── -->
-    <div
-      v-else-if="!error && rows.length === 0"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400"
-    >
-      <i class="pi pi-inbox text-4xl mb-4 opacity-40" />
-      <p class="text-base font-medium mb-1">No items found</p>
-      <p class="text-sm">Add assets, liabilities, or income sources in <strong>Admin</strong> to start recording values.</p>
-    </div>
+    <EmptyState v-else-if="!error && rows.length === 0" icon="pi pi-inbox" title="No items found">
+      Add assets, liabilities, or income sources in <strong>Admin</strong> to start recording values.
+    </EmptyState>
 
     <!-- ── Content ─────────────────────────────────────────────────────────── -->
     <template v-else-if="!initLoading && !error">
       <!-- Filtered empty state -->
-      <div
-        v-if="filteredRows.length === 0"
-        class="flex flex-col items-center justify-center py-10 text-center text-gray-500 dark:text-zinc-400"
-      >
-        <i class="pi pi-filter-slash text-3xl mb-3 opacity-40" />
-        <p class="text-sm">No rows match the current filters.</p>
-      </div>
+      <EmptyState v-if="filteredRows.length === 0" icon="pi pi-filter-slash" title="No rows match the current filters." />
 
       <!-- ── Mobile cards (hidden on sm+) ─────────────────────────────────── -->
       <div class="block sm:hidden space-y-3">
@@ -573,33 +564,30 @@ async function saveAll(): Promise<void> {
               >{{ typeLabel(row.categoryType) }}</span>
             </div>
             <div class="max-w-[45%] text-right text-xs text-gray-500 dark:text-zinc-400">
-              <p>Earlier recorded value<span class="block">{{ row.prevMonth ?? 'No earlier entry' }}</span></p>
+              <p>Earlier recorded value<span class="block">{{ row.prevMonth ? formatMonth(row.prevMonth, 'short') : 'No earlier entry' }}</span></p>
               <p class="font-medium text-gray-700 dark:text-zinc-300">{{ formatValue(row.prevValue) }}</p>
             </div>
           </div>
           <div>
-            <label class="block text-xs text-gray-500 dark:text-zinc-400 mb-1">{{ displayedMonth }}</label>
+            <label class="block text-xs text-gray-500 dark:text-zinc-400 mb-1">{{ displayedMonthLabel }}</label>
             <input
               type="number"
               :value="row.inputValue ?? ''"
               :placeholder="row.categoryType === 'liability' ? 'e.g. -50000' : 'e.g. 10000'"
               step="1"
-              :aria-label="`Value for ${row.assetName} in ${displayedMonth}`"
+              :aria-label="`Value for ${row.assetName} in ${displayedMonthLabel}`"
               :aria-invalid="!!row.rowError"
               :aria-errormessage="row.rowError ? `error-${row.assetId}` : undefined"
-              class="wt-number-input wt-month-value-input w-full"
+              class="wt-field wt-number-input wt-month-value-input w-full"
               :disabled="loading || saving || rowsMonth !== selectedMonth || !!error"
-              :class="[
-                row.rowError ? 'wt-month-value-input-error' : '',
-                row.categoryType === 'liability' ? 'text-red-600 dark:text-red-300' : 'text-gray-900 dark:text-zinc-100',
-              ]"
+              :class="row.categoryType === 'liability' ? 'text-red-600 dark:text-red-300' : ''"
               @input="handleValueInput(row, $event)"
             />
             <p class="text-xs mt-1">{{ row.rowError ? 'Error' : row.inputValue !== row.existingValue ? 'Unsaved' : row.existingDpId ? (isPlannedMonth ? 'Planned · saved' : 'Saved') : 'No entry' }}</p>
             <p v-if="row.rowError" :id="`error-${row.assetId}`" role="alert" class="text-xs text-red-600 dark:text-red-400 mt-1">{{ row.rowError }}</p>
             <p
               v-else-if="row.categoryType === 'liability' && row.inputValue === null"
-              class="text-xs text-orange-500 dark:text-orange-400 mt-1"
+              class="text-xs text-amber-800 dark:text-amber-300 mt-1"
             >Enter a negative value (e.g. -50000 for €50k debt)</p>
           </div>
         </div>
@@ -618,7 +606,7 @@ async function saveAll(): Promise<void> {
               <th class="text-left py-2 pr-3 font-medium text-gray-500 dark:text-zinc-400 text-xs uppercase tracking-wide">Category</th>
               <th class="text-left py-2 pr-3 font-medium text-gray-500 dark:text-zinc-400 text-xs uppercase tracking-wide">Person</th>
               <th class="text-right py-2 pr-3 font-medium text-gray-500 dark:text-zinc-400 text-xs uppercase tracking-wide">Earlier recorded value</th>
-              <th class="text-right py-2 pr-3 font-medium text-gray-500 dark:text-zinc-400 text-xs uppercase tracking-wide">{{ displayedMonth }}</th>
+              <th class="text-right py-2 pr-3 font-medium text-gray-500 dark:text-zinc-400 text-xs uppercase tracking-wide">{{ displayedMonthLabel }}</th>
               <th class="text-left py-2 font-medium text-gray-500 dark:text-zinc-400 text-xs uppercase tracking-wide">Status</th>
             </tr>
           </thead>
@@ -644,7 +632,7 @@ async function saveAll(): Promise<void> {
               <td class="py-2 pr-3 text-gray-600 dark:text-zinc-400">{{ row.categoryName }}</td>
               <td class="py-2 pr-3 text-gray-600 dark:text-zinc-400">{{ row.personName }}</td>
               <td class="py-2 pr-3 text-right text-gray-500 dark:text-zinc-400 tabular-nums">
-                {{ formatValue(row.prevValue) }}<span class="block text-xs">{{ row.prevMonth ?? 'No earlier entry' }}</span>
+                {{ formatValue(row.prevValue) }}<span class="block text-xs">{{ row.prevMonth ? formatMonth(row.prevMonth, 'short') : 'No earlier entry' }}</span>
               </td>
               <td class="py-2 pr-3">
                 <div class="flex flex-col items-end gap-1">
@@ -653,20 +641,17 @@ async function saveAll(): Promise<void> {
                     :value="row.inputValue ?? ''"
                     :placeholder="row.categoryType === 'liability' ? 'e.g. -50000' : 'e.g. 10000'"
                     step="1"
-                    :aria-label="`Value for ${row.assetName} in ${displayedMonth}`"
+                    :aria-label="`Value for ${row.assetName} in ${displayedMonthLabel}`"
               :aria-invalid="!!row.rowError"
                     :aria-errormessage="row.rowError ? `desktop-error-${row.assetId}` : undefined"
-                    class="wt-number-input wt-month-value-input w-36"
+                    class="wt-field wt-number-input wt-month-value-input w-36"
                     :disabled="loading || saving || rowsMonth !== selectedMonth || !!error"
-                    :class="[
-                      row.rowError ? 'wt-month-value-input-error' : '',
-                      row.categoryType === 'liability' ? 'text-red-600 dark:text-red-300' : 'text-gray-900 dark:text-zinc-100',
-                    ]"
+                    :class="row.categoryType === 'liability' ? 'text-red-600 dark:text-red-300' : ''"
                     @input="handleValueInput(row, $event)"
                   />
                   <p
                     v-if="row.categoryType === 'liability' && row.inputValue === null"
-                    class="text-xs text-orange-500 dark:text-orange-400"
+                    class="text-xs text-amber-800 dark:text-amber-300"
                   >Negative value</p>
                 </div>
               </td>
@@ -699,7 +684,7 @@ async function saveAll(): Promise<void> {
           @click="copyForward"
         />
         <Button
-          :label="saving ? 'Saving…' : `Save All${itemsToSaveCount > 0 ? ` (${itemsToSaveCount})` : ''}`"
+          :label="saving ? 'Saving…' : `Save all${itemsToSaveCount > 0 ? ` (${itemsToSaveCount})` : ''}`"
           icon="pi pi-save"
           class="min-h-11"
           :loading="saving"

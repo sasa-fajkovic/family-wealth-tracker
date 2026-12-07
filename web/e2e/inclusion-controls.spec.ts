@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -115,9 +116,9 @@ test('category defaults and asset overrides control current wealth and planned p
   const plannedRow = assumptions.getByText(plannedName, { exact: true }).locator('..')
   await expect(plannedRow).not.toContainText('Current wealth:')
   await expect(plannedRow.locator('..')).toContainText('Category defaults · Current wealth: excluded · Projections: included')
-  await expect(plannedRow).toContainText(`Starts ${month(3)}`)
+  await expect(plannedRow).toContainText(`Starts ${formatMonth(month(3), 'short')}`)
   const outsideRow = assumptions.getByText(outside.name, { exact: true }).locator('..')
-  await expect(outsideRow).toContainText(`Starts ${month(72)} (outside the selected horizon)`)
+  await expect(outsideRow).toContainText(`Starts ${formatMonth(month(72), 'short')} (outside the selected horizon)`)
   const noneRow = assumptions.getByText(none.name, { exact: true }).locator('..')
   await expect(noneRow).toContainText('No future entry. Current values are not used in this forecast.')
   const actualRow = assumptions.getByText(actualOnly.name, { exact: true }).locator('..')
@@ -128,8 +129,8 @@ test('category defaults and asset overrides control current wealth and planned p
   const headers = await table.getByRole('columnheader').allTextContents()
   const categoryColumn = headers.indexOf(categoryName)
   expect(categoryColumn).toBeGreaterThanOrEqual(0)
-  for (const offset of [1, 2]) await expect(table.getByRole('row').filter({ hasText: month(offset) }).locator('td').nth(categoryColumn - 1)).toHaveText('—')
-  await expect(table.getByRole('row').filter({ hasText: month(3) }).locator('td').nth(categoryColumn - 1)).toContainText('700,00')
+  for (const offset of [1, 2]) await expect(table.getByRole('row').filter({ hasText: formatMonth(month(offset), 'short') }).locator('td').nth(categoryColumn - 1)).toHaveText('—')
+  await expect(table.getByRole('row').filter({ hasText: formatMonth(month(3), 'short') }).locator('td').nth(categoryColumn - 1)).toContainText('700,00')
 
   await page.goto('/admin')
   await page.getByRole('tab', { name: 'Categories' }).click()

@@ -7,6 +7,8 @@ import { ApiError } from '../../api/client'
 import type { Balances, Owner, PlanState, ScenarioPlan, Simulation } from '../../types/planning'
 import { eurFmt } from '../../utils/formatters'
 import { shiftMonth } from '../../utils/budget'
+import { formatMonth } from '../../utils/format'
+import MetricCard from '../ui/MetricCard.vue'
 import EuroField from './EuroField.vue'
 import ScenarioChart from './ScenarioChart.vue'
 
@@ -26,6 +28,7 @@ const stale = computed(() => !!result.value && calculated.value !== JSON.stringi
 const owner = (): Owner | undefined => subject.value === 'all' ? undefined : subject.value === 'pool' ? null : subject.value.slice(2)
 const ownerName = (id: Owner) => config.value?.persons.find(p => p.id === id)?.name ?? 'Household pool'
 const fmt = (c: number) => eurFmt.format(c / 100)
+const short = (month: string) => formatMonth(month, 'short')
 const selected = computed(() => result.value?.months[index.value])
 const last = computed(() => result.value && result.value.months[result.value.months.length - 1])
 const rentOptions = computed(() => config.value?.sources.filter(source => source.income_rule) ?? [])
@@ -92,7 +95,7 @@ defineExpose({ confirmDiscard })
 onMounted(load)
 </script>
 <template>
-  <section class="scenario py-5">
+  <section class="scenario wt-fields py-5">
     <header class="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div><h2 class="text-lg font-semibold">Planning scenario</h2>
         <p class="mt-1 text-sm text-gray-600 dark:text-zinc-400">Model future cash flows and ownership from a recorded opening balance.</p></div>
@@ -101,7 +104,7 @@ onMounted(load)
       </label>
     </header>
     <p v-if="error" role="alert" class="mb-3 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">{{ error }}
-      <button v-if="conflict || !config" type="button" class="ml-2 underline" @click="confirmDiscard() && load()">Reload saved scenario</button>
+      <Button v-if="conflict || !config" type="button" label="Reload saved scenario" text class="ml-2" @click="confirmDiscard() && load()" />
     </p>
     <p v-if="!draft && busy" role="status">Loading scenario…</p>
     <template v-if="draft && config">
@@ -119,7 +122,7 @@ onMounted(load)
                 <label class="plan-field">Investments %<input v-model.number="draft.investment_pct" type="number" min="0" max="100" step="0.01" required></label>
                 <label class="plan-field">Investment growth % / year<input v-model.number="draft.investment_growth_pct" type="number" min="-100" max="100" step="0.01" required></label>
               </div>
-              <p class="hint">Unallocated {{ (100 - draft.cash_pct - draft.investment_pct).toLocaleString() }}%. Only the shares assigned to cash or investments increase projected wealth. A deficit reduces cash. New investments begin growing next month.</p>
+              <p class="hint">Unallocated {{ (100 - draft.cash_pct - draft.investment_pct).toLocaleString('de-DE') }}%. Only the shares assigned to cash or investments increase projected wealth. A deficit reduces cash. New investments begin growing next month.</p>
             </details>
             <details><summary>Opening cash accounts</summary>
               <p class="hint">Select recorded assets to treat as cash. Other included balances retain their tracking assignment and applicable growth rate.</p>
@@ -172,9 +175,9 @@ onMounted(load)
                   <EuroField :id="'transfer-' + t.id" v-model="t.amount_cents" label="Transfer amount" />
                   <label class="plan-field">Destination<select aria-label="Destination" v-model="t.destination"><option value="cash">Cash</option><option value="investments">Brokerage investments</option></select></label>
                 </div>
-                <Button type="button" label="Remove transfer" severity="secondary" size="small" text @click="draft.transfers.splice(i,1)" />
+                <Button type="button" label="Remove transfer" severity="danger" size="small" text @click="draft.transfers.splice(i,1)" />
               </div>
-              <Button type="button" label="Add transfer" severity="secondary" size="small" outlined class="mt-3" @click="addTransfer" />
+              <Button type="button" label="Add transfer" icon="pi pi-plus" severity="secondary" size="small" outlined class="mt-3" @click="addTransfer" />
             </details>
             <div class="flex flex-wrap gap-2"><Button type="submit" label="Preview" severity="secondary" outlined /><Button type="button" label="Save scenario" :disabled="!dirty || conflict" @click="run(true)" /></div>
           </fieldset>
@@ -182,25 +185,26 @@ onMounted(load)
         </form>
         <section v-if="result && selected && last" class="min-w-0 space-y-4" aria-label="Scenario results">
           <p v-if="stale" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">Showing the last preview. Preview your changes to update the figures.</p>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div class="wt-card plan-card"><span class="caption">Recorded opening · {{ result.as_of }}</span><strong>{{ result.recorded.some(r => r.amount_cents !== null) ? fmt(result.opening.net_worth_cents) : 'No recorded balance' }}</strong></div>
-            <div class="wt-card plan-card"><span class="caption">Scenario net worth · {{ last.month }}</span><strong>{{ fmt(last.net_worth_cents) }}</strong></div>
-            <div class="wt-card plan-card"><span class="caption">Scenario cash · {{ last.month }}</span><strong :class="last.cash_cents < 0 && 'text-red-600 dark:text-red-400'">{{ fmt(last.cash_cents) }}</strong></div>
+          <div class="wt-metrics grid-cols-1 sm:grid-cols-3">
+            <MetricCard v-if="result.recorded.some(r => r.amount_cents !== null)" label="Recorded opening" :value="fmt(result.opening.net_worth_cents)" :note="`As of ${short(result.as_of)}`" />
+            <MetricCard v-else label="Recorded opening" value="—" note="No recorded balance" />
+            <MetricCard label="Scenario net worth" :value="fmt(last.net_worth_cents)" :note="`In ${short(last.month)}`" />
+            <MetricCard label="Scenario cash" :value="fmt(last.cash_cents)" :tone="last.cash_cents < 0 ? 'negative' : 'neutral'" :note="`In ${short(last.month)}`" />
           </div>
           <div class="wt-card plan-card"><h2 class="mb-3 font-semibold">Projected balances</h2><ScenarioChart :result="result" /></div>
           <div class="wt-card plan-card">
             <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-semibold">Monthly balance sheet</h2>
-              <label class="plan-field">Scenario month<select aria-label="Scenario month" v-model.number="index"><option v-for="(m,i) in result.months" :key="m.month" :value="i">{{ m.month }}</option></select></label>
+              <label class="plan-field">Scenario month<select aria-label="Scenario month" v-model.number="index"><option v-for="(m,i) in result.months" :key="m.month" :value="i">{{ short(m.month) }}</option></select></label>
             </div>
             <dl class="mt-3 grid gap-x-6 sm:grid-cols-2"><div v-for="[key,label] in moneyRows" :key="key" class="flex justify-between gap-2 border-b py-2 text-sm dark:border-zinc-800"><dt>{{ label }}</dt><dd class="tabular-nums">{{ fmt(selected[key]) }}</dd></div></dl>
             <div class="mt-3 flex justify-between font-semibold"><span>Net worth</span><span>{{ fmt(selected.net_worth_cents) }}</span></div>
-            <p class="hint">Remaining expected surplus through {{ selected.month }} · {{ fmt(selected.unallocated_cents) }} outside net worth.</p>
+            <p class="hint">Remaining expected surplus through {{ short(selected.month) }} · {{ fmt(selected.unallocated_cents) }} outside net worth.</p>
             <p v-if="selected.funding_gap_cents > 0" class="hint text-red-700 dark:text-red-300">Owner-level cash shortfalls total {{ fmt(selected.funding_gap_cents) }} this month.</p>
-            <details class="mt-4"><summary>Expected movements · {{ selected.month }}</summary><ul class="mt-2 text-sm"><li v-for="(e,i) in selected.events" :key="i" class="flex justify-between gap-2 py-1"><span>{{ e.label }} · {{ ownerName(e.owner_id) }}</span><span class="shrink-0 tabular-nums">{{ fmt(e.amount_cents) }}</span></li></ul><p v-if="!selected.events.length" class="hint">No scheduled cash movements.</p></details>
+            <details class="mt-4"><summary>Expected movements · {{ short(selected.month) }}</summary><ul class="mt-2 text-sm"><li v-for="(e,i) in selected.events" :key="i" class="flex justify-between gap-2 py-1"><span>{{ e.label }} · {{ ownerName(e.owner_id) }}</span><span class="shrink-0 tabular-nums">{{ fmt(e.amount_cents) }}</span></li></ul><p v-if="!selected.events.length" class="hint">No scheduled cash movements.</p></details>
           </div>
           <details class="wt-card plan-card"><summary>Opening balances and calculation</summary>
-            <p class="hint">Opening uses the latest recorded balance on or before {{ result.as_of }} for each included asset. Earlier balances carry forward under their stored owner assignment. {{ result.missing_opening }} missing balances contribute no opening value. This scenario omits {{ result.ignored_future_points }} later-dated legacy data points. Asset projections continue to use their existing anchors.</p>
-            <ul class="mt-2 text-sm"><li v-for="r in result.recorded" :key="r.id" class="flex flex-wrap justify-between gap-x-2 py-1"><span>{{ r.label }} · {{ ownerName(r.owner_id) }} · {{ r.observation_month ?? 'missing' }}</span><span>{{ r.amount_cents === null ? '—' : fmt(r.amount_cents) }}</span></li></ul>
+            <p class="hint">Opening uses the latest recorded balance on or before {{ short(result.as_of) }} for each included asset. Earlier balances carry forward under their stored owner assignment. {{ result.missing_opening }} missing balances contribute no opening value. This scenario omits {{ result.ignored_future_points }} later-dated legacy data points. Asset projections continue to use their existing anchors.</p>
+            <ul class="mt-2 text-sm"><li v-for="r in result.recorded" :key="r.id" class="flex flex-wrap justify-between gap-x-2 py-1"><span>{{ r.label }} · {{ ownerName(r.owner_id) }} · {{ r.observation_month ? short(r.observation_month) : 'missing' }}</span><span>{{ r.amount_cents === null ? '—' : fmt(r.amount_cents) }}</span></li></ul>
             <p class="hint">Recorded noncash assets grow at their configured annual rates when included in projections. Opening liabilities stay flat. Cash earns zero. Net worth sums the asset and liability balances above. Growth applies to the opening monthly balance. Loan interest uses the outstanding balance × annual rate ÷ 12. Principal repayments exchange cash for reduced debt. Assumptions never become observations automatically.</p>
           </details>
         </section>
@@ -211,12 +215,10 @@ onMounted(load)
 <style scoped>
 .scenario { @apply text-gray-900 dark:text-zinc-100; }
 .plan-card { padding: 1rem; }
-.plan-card strong { @apply mt-1 block break-words text-xl font-semibold tracking-tight tabular-nums; }
-.caption, .hint { @apply text-xs leading-relaxed text-gray-600 dark:text-zinc-400; }
+.hint { @apply text-xs leading-relaxed text-gray-600 dark:text-zinc-400; }
 .hint { @apply mt-2; }
 .plan-grid { @apply grid grid-cols-1 gap-3 min-[400px]:grid-cols-2; }
 .scenario :deep(.plan-field) { @apply flex min-w-0 flex-col gap-1 text-xs font-medium text-gray-600 dark:text-zinc-300; }
-.scenario :deep(.plan-field input), .plan-field select { @apply min-h-10 w-full min-w-0 px-2 py-1.5 text-sm; border: 1px solid var(--wt-field-border); border-radius: var(--wt-radius); background: var(--wt-surface); color: var(--wt-text); }
 .scenario details summary { @apply cursor-pointer text-sm font-semibold; }
 form details { @apply border-t border-gray-200 pt-3 dark:border-zinc-700; }
 .check { @apply my-2 flex items-center gap-2 text-sm; }

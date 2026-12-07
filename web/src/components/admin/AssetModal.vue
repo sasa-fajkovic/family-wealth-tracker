@@ -147,50 +147,51 @@ function handleSubmit() {
     :draggable="false"
   >
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
-      <InputText v-model="name" class="w-full" />
+      <label for="asset-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
+      <InputText id="asset-name" v-model="name" class="w-full" />
     </div>
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">ID (slug) — read only</label>
-      <input type="text" :value="slugPreview" readonly
-        class="w-full bg-gray-50 dark:bg-zinc-950 cursor-not-allowed px-3 py-2 text-sm border border-gray-200 dark:border-zinc-700 rounded-md text-gray-500 dark:text-zinc-400" />
+      <label for="asset-slug" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">ID (slug) — read only</label>
+      <input id="asset-slug" type="text" :value="slugPreview" readonly class="wt-field w-full cursor-not-allowed" />
       <p v-if="slugConflict" class="text-xs text-red-600 mt-1">An entry with id '{{ slugPreview }}' already exists.</p>
     </div>
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Category</label>
-      <Select v-model="categoryId" :options="categories" option-label="name" option-value="id" class="w-full" />
+      <label id="asset-category-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Category</label>
+      <Select v-model="categoryId" aria-labelledby="asset-category-label" :options="categories" option-label="name" option-value="id" class="w-full" />
     </div>
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Annual projection rate (%) — optional</label>
-      <InputNumber v-model="rateInput" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" class="w-full" placeholder="e.g. 8" />
+      <label for="asset-rate" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Annual projection rate (%) — optional</label>
+      <InputNumber v-model="rateInput" input-id="asset-rate" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" class="w-full" placeholder="e.g. 8" />
       <p v-if="selectedCategory?.type !== 'cash-inflow'" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Leave blank to inherit the category rate; 0% overrides it. This is an assumption for future balances, not a measured return.</p>
       <p v-if="selectedCategory?.type === 'liability'" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Zero keeps the projected debt balance unchanged; a negative rate assumes it shrinks annually. This does not record repayments or income.</p>
       <p v-if="selectedCategory?.type === 'cash-inflow'" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">This rate is stored but unused for income. Income totals use recorded entries; future entries are plans.</p>
     </div>
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Notes (optional)</label>
-      <InputText v-model="notes" class="w-full" />
+      <label for="asset-notes" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Notes (optional)</label>
+      <InputText id="asset-notes" v-model="notes" class="w-full" />
     </div>
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Person</label>
-      <Select v-model="personId" :options="personOptions" option-label="name" option-value="id" class="w-full" />
+      <label id="asset-person-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Person</label>
+      <Select v-model="personId" aria-labelledby="asset-person-label" :options="personOptions" option-label="name" option-value="id" class="w-full" />
     </div>
     <div class="mb-3 grid grid-cols-2 gap-3">
       <div>
-        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Monthly entry from (optional)</label>
+        <label for="asset-show-from" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Monthly entry from (optional)</label>
         <input
+          id="asset-show-from"
           type="month"
           v-model="showFrom"
-          class="w-full bg-white dark:bg-zinc-900 px-3 py-2 text-sm border border-gray-200 dark:border-zinc-700 rounded-md text-gray-900 dark:text-zinc-100"
+          class="wt-field w-full"
           placeholder="YYYY-MM"
         />
       </div>
       <div>
-        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Monthly entry through (optional)</label>
+        <label for="asset-show-until" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Monthly entry through (optional)</label>
         <input
+          id="asset-show-until"
           type="month"
           v-model="showUntil"
-          class="w-full bg-white dark:bg-zinc-900 px-3 py-2 text-sm border border-gray-200 dark:border-zinc-700 rounded-md text-gray-900 dark:text-zinc-100"
+          class="wt-field w-full"
           placeholder="YYYY-MM"
         />
       </div>
@@ -220,7 +221,7 @@ function handleSubmit() {
         <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium"><input v-model="isClosed" type="checkbox" class="accent-emerald-600" /> Closed</label>
         <div v-if="isClosed" class="mt-2">
           <label for="closing-month" class="mb-1 block text-xs font-medium text-gray-600 dark:text-zinc-300">Closing month</label>
-          <input id="closing-month" v-model="closeMonth" type="month" required :aria-invalid="!!validationError && !closeMonth" aria-describedby="closing-help" class="w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100" />
+          <input id="closing-month" v-model="closeMonth" type="month" required :aria-invalid="!!validationError && !closeMonth" aria-describedby="closing-help" class="wt-field w-full" />
           <p id="closing-help" class="mt-2 text-xs text-gray-500 dark:text-zinc-400">{{ selectedCategory?.type === 'cash-inflow' ? 'This item remains active through the closing month.' : 'Record a final zero value for the closing month before closing. This item remains active through that month.' }}</p>
         </div>
       </div>
@@ -230,7 +231,7 @@ function handleSubmit() {
     <p v-if="saveError" role="alert" class="text-xs text-red-600 mt-2">{{ saveError }}</p>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <Button label="Cancel" outlined @click="onCancel" type="button" />
+        <Button label="Cancel" severity="secondary" outlined @click="onCancel" type="button" />
         <Button :label="saving ? 'Saving…' : 'Save'" :disabled="saving || slugConflict" @click="handleSubmit" type="button" />
       </div>
     </template>

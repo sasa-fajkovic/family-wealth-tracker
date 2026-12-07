@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
 
 test('home links to missing entries for the current month', async ({ page, request }) => {
   const suffix = Date.now()
@@ -28,7 +29,7 @@ test('home links to missing entries for the current month', async ({ page, reque
   await link.click()
   await expect(page.getByLabel('No entry only')).toBeChecked()
   await expect(page.getByRole('button', { name: `Month: ${new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(now)}`, exact: true })).toBeVisible()
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${missing.name} in ${current}`) }).last()).toBeVisible()
+  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${missing.name} in ${formatMonth(current, 'short')}`) }).last()).toBeVisible()
   await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${saved.name}`) })).toHaveCount(0)
 })
 

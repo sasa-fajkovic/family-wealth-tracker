@@ -58,8 +58,8 @@ test('latest projection response wins after rapid horizon changes', async ({ pag
   const earlier = page.waitForResponse(response => response.url().includes('years=5'))
   release?.()
   await earlier
-  await expect(page.getByText(/^Forecast as of 2222-01\. Values change evenly/)).toBeVisible()
-  await expect(page.getByText(/Forecast as of 1111-01/)).toHaveCount(0)
+  await expect(page.getByText(/^Forecast as of Jan 2222\. Values change evenly/)).toBeVisible()
+  await expect(page.getByText(/Forecast as of Jan 1111/)).toHaveCount(0)
 })
 
 test('latest selected month wins when earlier month loads slowly', async ({ page, request }) => {
@@ -80,11 +80,11 @@ test('latest selected month wins when earlier month loads slowly', async ({ page
   await started
   await page.getByRole('button', { name: 'Next month', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Month: May 2026', exact: true })).toBeVisible()
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in 2026-05`) }).last()).toHaveValue('222')
+  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
   const earlier = page.waitForResponse(response => response.url().includes('year_month=2026-04'))
   release?.()
   await earlier
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in 2026-05`) }).last()).toHaveValue('222')
+  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
 })
 
 test('projection chart table includes both phases and follows category visibility', async ({ page, request }) => {

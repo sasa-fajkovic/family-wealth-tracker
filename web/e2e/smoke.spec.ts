@@ -305,7 +305,7 @@ test.describe('Monthly Update page', () => {
     const input = page.locator('table').getByRole('spinbutton', { name: new RegExp(`Value for ${assetName}`) })
     await input.fill('55000')
 
-    await page.getByRole('button', { name: /Save All/ }).click()
+    await page.getByRole('button', { name: /Save all/ }).click()
     await expect(page.getByText(/Saved —/)).toBeVisible()
     await expect(page.getByText(/1 created/)).toBeVisible()
 
@@ -370,7 +370,7 @@ test.describe('Monthly Update page', () => {
 
     const input = page.locator('table').getByRole('spinbutton', { name: new RegExp(`Value for ${assetName}`) })
     await input.fill('1000')
-    await page.getByRole('button', { name: /Save All/ }).click()
+    await page.getByRole('button', { name: /Save all/ }).click()
 
     await expect(page.locator('table').getByText(/Liability — value must be zero or negative/)).toBeVisible()
   })
@@ -437,7 +437,7 @@ test.describe('Projections page', () => {
 
   test('sensitivity toggle for liabilities is present without income warning', async ({ page }) => {
     await page.goto('/projections')
-    await expect(page.getByRole('button', { name: /Toggle: exclude liabilities/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Hide liabilities/i })).toBeVisible()
     await expect(page.getByRole('button', { name: /Show information about income/i })).toHaveCount(0)
     await expect(page.getByText(/Income excluded from projections/)).toHaveCount(0)
   })
@@ -464,7 +464,7 @@ test.describe('Projections page', () => {
 
     await page.goto('/projections')
     await page.waitForLoadState('networkidle')
-    await page.getByRole('button', { name: /Toggle: exclude liabilities/i }).click()
+    await page.getByRole('button', { name: /Hide liabilities/i }).click()
 
     const liabilityRow = page.locator('#assumptions-panel button:disabled').filter({ hasText: category.name })
     await expect(liabilityRow).toBeVisible()
@@ -923,7 +923,7 @@ test('monthly failed save keeps the entered value', async ({ page, request }) =>
   const input = page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name}`) }).last()
   await input.fill('789')
   await page.route('**/api/v1/data-points/batch', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Save failed' }) }))
-  await page.getByRole('button', { name: /Save All/ }).click()
+  await page.getByRole('button', { name: /Save all/ }).click()
   await expect(page.getByText('Save failed')).toBeVisible()
   await expect(input).toHaveValue('789')
 })
@@ -938,7 +938,7 @@ test('failed month load cannot save old rows into the selected month', async ({ 
   await page.getByRole('button', { name: 'Next month' }).click()
   await expect(page.getByRole('button', { name: 'Month: April 2026', exact: true })).toBeVisible()
   await expect(page.getByText(/Could not load data/)).toBeVisible()
-  await expect(page.getByRole('button', { name: /Save All/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Save all/ })).toBeDisabled()
   const response = await request.get(`/api/v1/data-points?year_month=2026-04`)
   expect((await response.json()).some((dp: { asset_id: string }) => dp.asset_id === asset.id)).toBe(false)
 })
@@ -995,7 +995,7 @@ test('mobile monthly status and navigation expose state', async ({ page, request
   await expect(nav.getByRole('link', { name: 'Balances', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).not.toHaveAttribute('aria-current', 'page')
   const bar = await nav.boundingBox()
-  const save = await page.getByRole('button', { name: /Save All/ }).boundingBox()
+  const save = await page.getByRole('button', { name: /Save all/ }).boundingBox()
   expect(save!.y + save!.height).toBeLessThanOrEqual(bar!.y)
 })
 

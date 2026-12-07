@@ -120,22 +120,21 @@ function handleSubmit() {
     :draggable="false"
   >
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
-      <InputText v-model="name" class="w-full" />
+      <label for="category-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
+      <InputText id="category-name" v-model="name" class="w-full" />
     </div>
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">ID (slug) — read only</label>
-      <input type="text" :value="slugPreview" readonly
-        class="w-full bg-gray-50 dark:bg-zinc-950 cursor-not-allowed px-3 py-2 text-sm border border-gray-200 dark:border-zinc-700 rounded-md text-gray-500 dark:text-zinc-400" />
+      <label for="category-slug" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">ID (slug) — read only</label>
+      <input id="category-slug" type="text" :value="slugPreview" readonly class="wt-field w-full cursor-not-allowed" />
       <p v-if="slugConflict" class="text-xs text-red-600 mt-1">A category with id '{{ slugPreview }}' already exists.</p>
     </div>
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Type</label>
-      <Select v-model="categoryType" :options="TYPE_OPTIONS" option-label="label" option-value="value" class="w-full" />
+      <label id="category-type-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Type</label>
+      <Select v-model="categoryType" aria-labelledby="category-type-label" :options="TYPE_OPTIONS" option-label="label" option-value="value" class="w-full" />
     </div>
     <div class="mb-3">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Annual projection rate (%)</label>
-      <InputNumber v-model="rateInput" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" :max="isLiability ? 0 : undefined" class="w-full" placeholder="e.g. 8" />
+      <label for="category-rate" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Annual projection rate (%)</label>
+      <InputNumber v-model="rateInput" input-id="category-rate" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" :max="isLiability ? 0 : undefined" class="w-full" placeholder="e.g. 8" />
       <p v-if="categoryType !== 'cash-inflow'" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">An assumed annual rate for future balances, not a measured return. Items inherit it unless overridden.</p>
       <p v-if="isLiability" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Zero keeps the projected debt balance unchanged; a negative rate assumes it shrinks annually. This does not record repayments or income.</p>
       <p v-if="categoryType === 'cash-inflow'" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">This rate is stored but unused for income. Income totals use recorded entries; future entries are plans.</p>
@@ -159,7 +158,7 @@ function handleSubmit() {
     <p v-if="saveError" class="text-xs text-red-600 mt-2">{{ saveError }}</p>
     <template #footer>
       <div class="flex justify-end gap-2">
-        <Button label="Cancel" outlined @click="onCancel" type="button" />
+        <Button label="Cancel" severity="secondary" outlined @click="onCancel" type="button" />
         <Button :label="saving ? 'Saving…' : 'Save'" :disabled="saving || slugConflict" @click="handleSubmit" type="button" />
       </div>
     </template>

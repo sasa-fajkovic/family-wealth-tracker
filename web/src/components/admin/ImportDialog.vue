@@ -194,7 +194,7 @@ async function submit(force = false) {
 
     <template #footer>
       <div class="flex justify-end gap-2">
-        <Button v-if="!success" label="Cancel" outlined :disabled="submitting" @click="close" type="button" />
+        <Button v-if="!success" label="Cancel" severity="secondary" outlined :disabled="submitting" @click="close" type="button" />
         <Button
           v-if="!success && !preview"
           :label="submitting ? 'Checking…' : 'Preview import'"
