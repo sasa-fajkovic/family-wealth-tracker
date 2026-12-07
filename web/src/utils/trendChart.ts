@@ -2,6 +2,7 @@ import type { ActiveElement, Chart, ChartEvent, ChartOptions, TooltipItem } from
 import type { SummaryResponse } from '../types/index'
 import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
 import { compactFmt, eurFmt } from './formatters'
+import { flatTicks } from './chartAxes'
 
 export function trendLabels(summary: SummaryResponse) {
   return summary.months.map(month => month.slice(0, 7))
@@ -41,7 +42,7 @@ export function trendChartOptions(dark: boolean, today: number, labels: string[]
       x: {
         grid: { color: tokens.grid },
         border: { display: false },
-        ticks: { color: tokens.tick, font: { size: 11 }, maxTicksLimit: 8 },
+        ticks: { ...flatTicks, color: tokens.tick, font: { size: 11 }, maxTicksLimit: 8 },
       },
       y: {
         grid: { color: tokens.grid },

@@ -25,6 +25,8 @@ import type { SummaryResponse } from '../types/index'
 import { hasObservation } from '../utils/observations'
 import type { ChartType } from '../composables/useChartType'
 import { useTheme } from '../composables/useTheme'
+import { usePhoneLayout } from '../composables/usePhoneLayout'
+import { flatTicks, legendLabels } from '../utils/chartAxes'
 import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
 import { eurFmt, compactFmt } from '../utils/formatters'
 import { formatMonth } from '../utils/format'
@@ -56,6 +58,7 @@ const emit = defineEmits<{
 }>()
 
 const { theme } = useTheme()
+const phone = usePhoneLayout()
 
 const visibleSeries = computed(() =>
   props.data.series.filter(s => !props.hiddenCategories.has(s.category_id))
@@ -309,12 +312,10 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
     plugins: {
       legend: {
         display: !isTrend,
+        position: phone.value ? 'bottom' : 'top',
         labels: {
-          font: { size: 12 },
+          ...legendLabels(phone.value),
           color: t.legend,
-          boxWidth: 12,
-          boxHeight: 12,
-          boxPadding: 4,
           filter: (item) => item.text !== 'Total',
         },
         onClick: () => {},
@@ -354,7 +355,7 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { color: t.tick, font: { size: 12 }, maxTicksLimit: 12 },
+        ticks: { ...flatTicks, color: t.tick, font: { size: 12 }, maxTicksLimit: 12 },
       },
       y: {
         stacked: isBar || isArea,
@@ -372,7 +373,7 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
 </script>
 
 <template>
-  <div class="h-[420px]">
+  <div class="h-[280px] sm:h-[420px]">
     <Pie
       v-if="chartType === 'pie' && positivePieSeries.length"
       aria-label="Pie chart of current month values by category"

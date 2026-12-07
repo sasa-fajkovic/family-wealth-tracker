@@ -5,6 +5,7 @@ import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement
 import { useTheme } from '../../composables/useTheme'
 import { buildTooltipDefaults, getChartTokens, wealthColors } from '../../theme/tokens'
 import { compactFmt, eurFmt } from '../../utils/formatters'
+import { flatTicks } from '../../utils/chartAxes'
 import type { Simulation } from '../../types/planning'
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend)
 const props = defineProps<{ result: Simulation }>()
@@ -21,7 +22,7 @@ const options = computed<ChartOptions<'line'>>(() => {
   return { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
     plugins: { datalabels: { display: false }, legend: { position: 'bottom', labels: { color: t.legend, usePointStyle: true, boxWidth: 9 } },
       tooltip: { ...buildTooltipDefaults(t), callbacks: { label: context => context.dataset.label + ' ' + eurFmt.format(Number(context.raw)) } } },
-    scales: { x: { ticks: { maxTicksLimit: 6, color: t.tick }, grid: { display: false } },
+    scales: { x: { ticks: { ...flatTicks, maxTicksLimit: 6, color: t.tick }, grid: { display: false } },
       y: { ticks: { color: t.tick, callback: n => compactFmt.format(Number(n)) }, grid: { color: t.grid } } } }
 })
 </script>
