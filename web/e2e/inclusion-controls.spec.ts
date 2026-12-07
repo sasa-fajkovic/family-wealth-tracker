@@ -108,8 +108,8 @@ test('category defaults and asset overrides control current wealth and planned p
   expect(series.values.slice(0, 3)).toEqual([0, 0, 700])
 
   await page.goto('/monthly-update')
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${plannedName}`) }).last()).toBeVisible()
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${actualOnly.name}`) }).last()).toBeVisible()
+  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${plannedName}`) }).last()).toBeVisible()
+  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${actualOnly.name}`) }).last()).toBeVisible()
   await page.goto('/projections')
   await page.getByRole('button', { name: '5Y', exact: true }).click()
   const assumptions = page.locator('#assumptions-panel')

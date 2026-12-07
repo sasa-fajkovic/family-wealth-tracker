@@ -222,7 +222,7 @@ test.describe('Monthly Update page', () => {
     await page.goto('/monthly-update')
     await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
     // Target the desktop table input (mobile cards are CSS-hidden at desktop width)
-    const input = page.locator('table').getByRole('spinbutton', { name: new RegExp(`Value for ${assetName}`) })
+    const input = page.locator('table').getByRole('textbox', { name: new RegExp(`Value for ${assetName}`) })
     await input.fill('75000')
     await expect(input).toHaveValue('75000')
   })
@@ -302,8 +302,8 @@ test.describe('Monthly Update page', () => {
     await setMonthlyUpdatePeriod(page, '2026-05')
     await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
 
-    const input = page.locator('table').getByRole('spinbutton', { name: new RegExp(`Value for ${assetName}`) })
-    await input.fill('55000')
+    const input = page.locator('table').getByRole('textbox', { name: new RegExp(`Value for ${assetName}`) })
+    await input.fill('55.000,50')
 
     await page.getByRole('button', { name: /Save all/ }).click()
     await expect(page.getByText(/Saved —/)).toBeVisible()
@@ -315,7 +315,7 @@ test.describe('Monthly Update page', () => {
     expect(Array.isArray(data)).toBeTruthy()
     const saved = (data as { asset_id: string; value: number; year_month: string }[])
       .find(d => d.year_month === '2026-05')
-    expect(saved?.value).toBe(55000)
+    expect(saved?.value).toBe(55000.5)
   })
 
   test('copy forward fills empty inputs from previous month', async ({ page, request }) => {
@@ -340,7 +340,7 @@ test.describe('Monthly Update page', () => {
     await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
 
     // Before copy: input should be empty
-    const input = page.locator('table').getByRole('spinbutton', { name: new RegExp(`Value for ${assetName}`) })
+    const input = page.locator('table').getByRole('textbox', { name: new RegExp(`Value for ${assetName}`) })
     await expect(input).toHaveValue('')
 
     await page.getByRole('button', { name: 'Copy earlier values' }).click()
@@ -368,7 +368,7 @@ test.describe('Monthly Update page', () => {
     await setMonthlyUpdatePeriod(page, '2026-06')
     await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
 
-    const input = page.locator('table').getByRole('spinbutton', { name: new RegExp(`Value for ${assetName}`) })
+    const input = page.locator('table').getByRole('textbox', { name: new RegExp(`Value for ${assetName}`) })
     await input.fill('1000')
     await page.getByRole('button', { name: /Save all/ }).click()
 
@@ -894,7 +894,7 @@ test('monthly unsaved changes can be kept, discarded, or saved before navigation
     name: uniqueName('Guard Asset'), category_id: category.id, projected_yearly_growth: null, person_id: person.id,
   })
   await page.goto('/monthly-update')
-  const input = page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name}`) }).last()
+  const input = page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name}`) }).last()
   await input.fill('123')
   await page.getByRole('link', { name: 'Analytics' }).click()
   await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible()
@@ -920,7 +920,7 @@ test('monthly failed save keeps the entered value', async ({ page, request }) =>
     name: uniqueName('Failure Asset'), category_id: category.id, projected_yearly_growth: null, person_id: person.id,
   })
   await page.goto('/monthly-update')
-  const input = page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name}`) }).last()
+  const input = page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name}`) }).last()
   await input.fill('789')
   await page.route('**/api/v1/data-points/batch', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Save failed' }) }))
   await page.getByRole('button', { name: /Save all/ }).click()
@@ -933,7 +933,7 @@ test('failed month load cannot save old rows into the selected month', async ({ 
   const category = await createAssetCategory(request)
   const asset = await createJson(request, '/api/v1/assets', { name: uniqueName('Month failure asset'), category_id: category.id, projected_yearly_growth: null, person_id: person.id })
   await page.goto('/monthly-update?month=2026-03')
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name}`) }).last()).toBeVisible()
+  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name}`) }).last()).toBeVisible()
   await page.route('**/api/v1/data-points?year_month=2026-04', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Load failed"}' }))
   await page.getByRole('button', { name: 'Next month' }).click()
   await expect(page.getByRole('button', { name: 'Month: April 2026', exact: true })).toBeVisible()
@@ -989,7 +989,7 @@ test('mobile monthly status and navigation expose state', async ({ page, request
   await page.goto('/monthly-update')
   const card = page.getByTestId('monthly-row').filter({ hasText: asset.name }).first()
   await expect(card.getByText('No entry', { exact: true })).toBeVisible()
-  await card.getByRole('spinbutton').fill('42')
+  await card.getByRole('textbox').fill('42')
   await expect(card.getByText('Unsaved', { exact: true })).toBeVisible()
   const nav = page.getByRole('navigation', { name: 'Primary' })
   await expect(nav.getByRole('link', { name: 'Balances', exact: true })).toHaveAttribute('aria-current', 'page')
@@ -1058,7 +1058,7 @@ test('unsaved dialog supports keyboard escape to stay', async ({ page, request }
   const category = await createAssetCategory(request)
   const asset = await createJson(request, '/api/v1/assets', { name: uniqueName('Keyboard guard asset'), category_id: category.id, projected_yearly_growth: null, person_id: person.id })
   await page.goto('/monthly-update')
-  const input = page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name}`) }).last()
+  const input = page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name}`) }).last()
   await input.fill('100')
   await page.getByRole('link', { name: 'Analytics' }).click()
   const dialog = page.getByRole('dialog', { name: 'Unsaved changes' })

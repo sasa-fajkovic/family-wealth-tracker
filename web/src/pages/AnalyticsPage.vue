@@ -51,6 +51,7 @@ import { useSharedFilters } from '../composables/useSharedFilters'
 import { plannedBarColor, plannedPointRadius, plannedSegment, todayIndex } from '../utils/plannedChart'
 import { getChartTokens, buildTooltipDefaults, wealthColors } from '../theme/tokens'
 import { eurFmt, compactFmt } from '../utils/formatters'
+import { flatTicks } from '../utils/chartAxes'
 import { formatMonth, formatSignedEur } from '../utils/format'
 
 ChartJS.register(
@@ -423,7 +424,7 @@ const trendOptions = computed((): ChartOptions<'line'> => {
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
+        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
       },
       y: {
         grid: { color: t.grid },
@@ -516,7 +517,7 @@ const horizontalBarOptions = computed((): ChartOptions<'bar'> => {
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { color: t.tick, font: { size: 11 }, callback: (v) => compactFmt.format(v as number) },
+        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, callback: (v) => compactFmt.format(v as number) },
       },
       y: {
         grid: { display: false },
@@ -588,7 +589,7 @@ const assetsLiabilitiesOptions = computed((): ChartOptions<'bar'> => {
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
+        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
       },
       y: {
         grid: { color: t.grid },
@@ -725,7 +726,7 @@ const mixedOptions = computed((): ChartOptions<'bar'> => {
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
+        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
       },
       y: {
         grid: { color: t.grid },
@@ -863,7 +864,7 @@ const scatterOptions = computed((): ChartOptions<'scatter'> => {
         grid: { color: t.grid },
         border: { display: false },
         title: { display: true, text: 'Balance magnitude (€)', color: t.tick, font: { size: 11 } },
-        ticks: { color: t.tick, font: { size: 11 }, callback: (v) => compactFmt.format(v as number) },
+        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, callback: (v) => compactFmt.format(v as number) },
       },
       y: {
         grid: { color: t.grid },
@@ -931,7 +932,7 @@ const bubbleOptions = computed((): ChartOptions<'bubble'> => {
         grid: { color: t.grid },
         border: { display: false },
         title: { display: true, text: 'Balance magnitude (€)', color: t.tick, font: { size: 11 } },
-        ticks: { color: t.tick, font: { size: 11 }, callback: (v) => compactFmt.format(v as number) },
+        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, callback: (v) => compactFmt.format(v as number) },
       },
       y: {
         grid: { color: t.grid },

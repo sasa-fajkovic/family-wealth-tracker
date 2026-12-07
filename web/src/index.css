@@ -383,6 +383,17 @@
   justify-content: center;
 }
 
+@media (pointer: coarse) {
+  .p-button, .wt-link-button, .p-togglebutton, .p-tab, .wt-touch-row { min-height: 44px; }
+  .p-button-icon-only { width: 44px; }
+  .p-select, .p-inputtext { min-height: 44px; }
+  .p-select-label { padding-block: 9px; }
+  summary { min-height: 44px; padding-block: .625rem; }
+  .wt-section-tabs a { min-width: 44px; justify-content: center; }
+  .wt-month-trigger { min-height: 44px; }
+  .wt-chart-title { display: flex; flex-direction: column; justify-content: center; min-height: 44px; }
+}
+
 /* ── Control bar ─────────────────────────────────────────────────────────── */
 
 /* .wt-control-strip — horizontally scrollable lane for SelectButton groups
@@ -396,6 +407,15 @@
 }
 .wt-control-strip::-webkit-scrollbar {
   display: none; /* Chrome / Safari */
+}
+.wt-control-strip.wt-fade-end {
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+}
+.wt-control-strip.wt-fade-start {
+  mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+}
+.wt-control-strip.wt-fade-start.wt-fade-end {
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
 }
 
 .wt-metrics {
@@ -427,6 +447,10 @@
 .wt-metric-note { color: var(--wt-text-muted); font-size: .8125rem; line-height: 1.25rem; overflow-wrap: anywhere; }
 .wt-tone-positive { color: var(--wt-positive); }
 .wt-tone-negative { color: var(--wt-danger); }
+@media (max-width: 379px) {
+  .wt-metric-card { padding-inline: .75rem; }
+  .wt-metric-value { font-size: 1.125rem; }
+}
 
 .wt-visibility {
   display: inline-flex;
@@ -519,6 +543,14 @@
   }
 }
 
+.p-dialog { max-width: calc(100vw - 2rem); }
+.p-dialog-footer { flex-wrap: wrap; }
+.p-confirmdialog { width: calc(100vw - 2rem); max-width: 26rem; }
+.wt-sheet .p-dialog-footer {
+  border-top: 1px solid var(--wt-surface-border);
+  padding-top: .75rem;
+}
+
 /* ── Form controls inside dialogs ────────────────────────────────────────── */
 
 /* Ensure PrimeVue form components meet the 44 px touch target inside dialogs.
@@ -607,4 +639,40 @@
   padding: 0.4rem 0.65rem;
   text-align: left;
   white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .wt-stack-table .p-datatable-table, .wt-stack-table .p-datatable-tbody { display: block; width: 100%; }
+  .wt-stack-table .p-datatable-thead {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .wt-stack-table .p-datatable-tbody > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem .5rem;
+    padding: .5rem 0;
+    border-bottom: 1px solid var(--wt-surface-border);
+    background: transparent;
+  }
+  .wt-stack-table .p-datatable-tbody > tr > td {
+    display: block;
+    width: auto !important;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 !important;
+    border: 0 !important;
+    font-size: .8125rem;
+  }
+  .wt-stack-table .p-datatable-tbody > tr > td.wt-cell-main { flex: 1 1 calc(100% - 6.5rem); order: -2; font-size: .875rem; }
+  .wt-stack-table .p-datatable-tbody > tr > td.wt-cell-actions { flex: none; order: -1; margin-left: auto; }
+  .wt-stack-table .wt-cell-actions > div { gap: .25rem; }
+  .wt-stack-table .wt-cell-actions .p-button { width: 44px; min-height: 44px; }
+  .wt-stack-table .p-datatable-empty-message > td { flex: 1 1 100%; }
+  .wt-stack-table .wt-hide-stacked, .wt-stack-table td:has(> .wt-hide-stacked:only-child) { display: none !important; }
 }

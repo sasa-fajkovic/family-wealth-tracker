@@ -19,7 +19,7 @@ test('monthly earlier recorded value can precede the previous calendar month and
   await expect(row).toContainText('Jan 2024')
   await expect(row).toContainText('123,00')
   await expect(row).toContainText('No entry')
-  const input = row.getByRole('spinbutton')
+  const input = row.getByRole('textbox')
   await expect(input).toHaveValue('')
   await page.getByRole('button', { name: 'Copy earlier values', exact: true }).click()
   await expect(input).toHaveValue('123')

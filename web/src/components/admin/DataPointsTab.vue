@@ -76,6 +76,16 @@ const allRows = computed(() => rows.value.map(row => {
   }
 }))
 
+const monthGroups = computed(() => {
+  const groups: { key: string; label: string; rows: typeof allRows.value }[] = []
+  for (const row of allRows.value) {
+    const last = groups[groups.length - 1]
+    if (last?.rows[0].year_month === row.year_month) last.rows.push(row)
+    else groups.push({ key: `${groups.length}-${row.year_month}`, label: row.monthLabel, rows: [row] })
+  }
+  return groups
+})
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 // ── Data loading ──────────────────────────────────────────────────────────────
@@ -187,7 +197,7 @@ function openConfirm(id: string) {
 <template>
   <div>
     <!-- Filters -->
-    <div class="flex flex-wrap items-center gap-3 mb-4">
+    <div class="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
       <Select
         v-model="filterPersonId"
         :options="persons"
@@ -196,7 +206,7 @@ function openConfirm(id: string) {
         placeholder="All people"
         aria-label="Filter by person"
         show-clear
-        class="w-40"
+        class="w-full min-w-0 sm:w-40"
         @update:model-value="() => { filterAssetId = null; applyFilter() }"
       />
       <Select
@@ -207,7 +217,7 @@ function openConfirm(id: string) {
         placeholder="All categories"
         aria-label="Filter by category"
         show-clear
-        class="w-44"
+        class="w-full min-w-0 sm:w-44"
         @update:model-value="() => { filterAssetId = null; applyFilter() }"
       />
       <Select
@@ -218,7 +228,7 @@ function openConfirm(id: string) {
         placeholder="All items"
         aria-label="Filter by item"
         show-clear
-        class="w-44"
+        class="w-full min-w-0 sm:w-44"
         @update:model-value="applyFilter"
       />
       <Button
@@ -256,42 +266,38 @@ function openConfirm(id: string) {
       <!-- ── Mobile card list (hidden on sm+) ──────────────────────────────── -->
       <div class="block sm:hidden">
         <EmptyState v-if="allRows.length === 0" icon="pi pi-filter-slash" title="No recorded entries match the current filters." />
-        <div v-else class="space-y-2">
-          <div
-            v-for="row in allRows"
-            :key="row.id"
-            class="wt-card p-3"
-            :class="row.isRecent ? 'border-l-4 border-l-amber-400' : ''"
-          >
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <p class="font-medium text-sm text-gray-900 dark:text-zinc-100 truncate">{{ row.assetName }}</p>
-                <p class="text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
-                  {{ row.categoryName }} · {{ row.personName }}
-                </p>
-                <p class="text-xs text-gray-500 dark:text-zinc-400">{{ row.monthLabel }}</p>
-              </div>
-              <div class="text-right shrink-0">
-                <p class="font-semibold text-sm text-gray-900 dark:text-zinc-100">{{ row.valueFormatted }}</p>
-                <span
-                  v-if="row.isRecent"
-                  class="inline-block text-xs px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 mt-0.5"
-                >New</span>
-              </div>
-            </div>
-            <p v-if="row.notes" class="text-xs text-gray-500 dark:text-zinc-400 mt-1.5 truncate">{{ row.notes }}</p>
-            <div class="mt-2 flex justify-end border-t border-gray-100 pt-2 dark:border-zinc-700">
-              <Button
-                icon="pi pi-trash"
-                text
-                severity="danger"
-                class="min-h-11 min-w-11"
-                :aria-label="`Delete recorded entry for ${row.assetName} in ${row.monthLabel}`"
-                @click="openConfirm(row.id)"
-              />
-            </div>
-          </div>
-        </div>
+        <template v-else>
+          <section v-for="group in monthGroups" :key="group.key" class="mb-4" :aria-label="`Entries for ${group.label}`">
+            <h2 class="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">{{ group.label }}</h2>
+            <ul class="wt-card m-0 list-none divide-y divide-[color:var(--wt-surface-border)] p-0">
+              <li
+                v-for="row in group.rows"
+                :key="row.id"
+                data-testid="history-row"
+                class="flex items-center gap-1 py-1.5 pl-3 pr-1"
+                :class="row.isRecent ? 'border-l-4 border-l-amber-400 bg-amber-500/5' : ''"
+              >
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-baseline justify-between gap-2">
+                    <p class="truncate text-sm font-medium text-gray-900 dark:text-zinc-100">{{ row.assetName }}</p>
+                    <p class="shrink-0 text-sm font-semibold tabular-nums text-gray-900 dark:text-zinc-100">{{ row.valueFormatted }}</p>
+                  </div>
+                  <p class="truncate text-xs text-gray-500 dark:text-zinc-400">
+                    <span v-if="row.isRecent" class="mr-1 rounded bg-amber-100 px-1 font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">New</span>{{ [row.categoryName, row.personName, row.notes].filter(Boolean).join(' · ') }}
+                  </p>
+                </div>
+                <Button
+                  icon="pi pi-trash"
+                  text
+                  severity="danger"
+                  class="min-h-11 min-w-11 shrink-0"
+                  :aria-label="`Delete recorded entry for ${row.assetName} in ${row.monthLabel}`"
+                  @click="openConfirm(row.id)"
+                />
+              </li>
+            </ul>
+          </section>
+        </template>
       </div>
 
       <!-- ── Desktop table (hidden below sm) ──────────────────────────────── -->

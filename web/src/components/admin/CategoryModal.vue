@@ -115,7 +115,8 @@ function handleSubmit() {
     :header="mode === 'create' ? 'Add Category' : 'Edit Category'"
     :visible="true"
     @update:visible="(v) => !v && onCancel()"
-    :style="{ width: '32rem' }"
+    :style="{ width: '100%', maxWidth: '32rem' }"
+    :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     modal
     :draggable="false"
   >
@@ -148,8 +149,8 @@ function handleSubmit() {
     </div>
     <fieldset v-if="categoryType !== 'cash-inflow'" class="mb-4 space-y-3 rounded-lg border border-gray-200 p-3 dark:border-zinc-700">
       <legend class="px-1 text-xs font-semibold text-gray-600 dark:text-zinc-300">Inclusion defaults</legend>
-      <div class="flex items-center gap-3"><ToggleSwitch v-model="includeCurrent" input-id="category-include-current" /><label for="category-include-current" class="text-sm">Include in current wealth</label></div>
-      <div class="flex items-center gap-3"><ToggleSwitch v-model="includeProjection" input-id="category-include-projections" /><label for="category-include-projections" class="text-sm">Include in projections</label></div>
+      <div class="flex items-center gap-3"><ToggleSwitch v-model="includeCurrent" input-id="category-include-current" /><label for="category-include-current" class="inline-flex min-h-11 items-center text-sm">Include in current wealth</label></div>
+      <div class="flex items-center gap-3"><ToggleSwitch v-model="includeProjection" input-id="category-include-projections" /><label for="category-include-projections" class="inline-flex min-h-11 items-center text-sm">Include in projections</label></div>
       <p class="m-0 text-xs text-gray-500 dark:text-zinc-400">Current wealth inclusion also applies to historical wealth totals. Item overrides take precedence; recorded entries remain accessible.</p>
       <p v-if="!includeCurrent && includeProjection" class="m-0 text-xs text-gray-500 dark:text-zinc-400">Starts projections at the first entry after the current month. Earlier estimates are excluded; no future entry means no projected contribution.</p>
     </fieldset>
@@ -157,7 +158,7 @@ function handleSubmit() {
     <p v-if="validationError" class="text-xs text-red-600 mt-2">{{ validationError }}</p>
     <p v-if="saveError" class="text-xs text-red-600 mt-2">{{ saveError }}</p>
     <template #footer>
-      <div class="flex justify-end gap-2">
+      <div class="flex flex-wrap justify-end gap-2">
         <Button label="Cancel" severity="secondary" outlined @click="onCancel" type="button" />
         <Button :label="saving ? 'Saving…' : 'Save'" :disabled="saving || slugConflict" @click="handleSubmit" type="button" />
       </div>

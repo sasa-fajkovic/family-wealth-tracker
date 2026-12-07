@@ -97,7 +97,7 @@ function onImported() {
     <div class="overflow-hidden">
       <Tabs v-model:value="activeTab" class="wt-admin-tabs">
         <div class="flex min-w-0 flex-col gap-3 border-b pb-3 xl:flex-row xl:items-center">
-          <div class="min-w-0 overflow-x-auto">
+          <div class="wt-control-strip min-w-0" v-active-scroll>
             <TabList class="min-w-max">
               <Tab value="0" class="min-h-12">{{ tabLabels.assets }}</Tab>
               <Tab value="1" class="min-h-12">{{ tabLabels.liabilities }}</Tab>
@@ -106,10 +106,10 @@ function onImported() {
               <Tab value="4" class="min-h-12">{{ tabLabels.people }}</Tab>
             </TabList>
           </div>
-          <div class="flex flex-wrap gap-2 xl:ml-auto xl:flex-nowrap">
-            <Button label="Import" icon="pi pi-upload" severity="secondary" size="small" class="order-2 lg:order-1" @click="importDialogVisible = true" />
-            <Button label="Export" icon="pi pi-download" severity="secondary" size="small" class="order-3 lg:order-2" @click="exportData" />
-            <Button :label="createButtonLabel" icon="pi pi-plus" size="small" class="order-1 lg:order-3" @click="openCreateDialog" />
+          <div class="grid grid-cols-2 gap-2 min-[380px]:flex min-[380px]:flex-wrap xl:ml-auto xl:flex-nowrap">
+            <Button label="Import" icon="pi pi-upload" severity="secondary" size="small" class="order-2 min-[380px]:flex-auto sm:flex-none lg:order-1" @click="importDialogVisible = true" />
+            <Button label="Export" icon="pi pi-download" severity="secondary" size="small" class="order-3 min-[380px]:flex-auto sm:flex-none lg:order-2" @click="exportData" />
+            <Button :label="createButtonLabel" icon="pi pi-plus" size="small" class="order-1 col-span-2 min-[380px]:flex-auto sm:flex-none lg:order-3" @click="openCreateDialog" />
           </div>
         </div>
         <TabPanels class="!bg-transparent !p-0">

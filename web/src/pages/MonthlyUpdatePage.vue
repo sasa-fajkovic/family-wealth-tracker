@@ -19,7 +19,7 @@ import MonthPicker from '../components/ui/MonthPicker.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import SectionTabs from '../components/ui/SectionTabs.vue'
-import { formatEur, formatMonth } from '../utils/format'
+import { amountText, formatEur, formatMonth, parseAmount } from '../utils/format'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -36,6 +36,7 @@ interface MonthlyRow {
   existingDpId: string | null
   existingValue: number | null
   inputValue: number | null
+  inputText: string
   rowError: string | null
   showFrom: string | null
   showUntil: string | null
@@ -222,6 +223,7 @@ function buildRows(currDps: DataPoint[], prevDps: DataPoint[]): void {
         existingDpId: currDp?.id ?? null,
         existingValue: currDp?.value ?? null,
         inputValue: currDp?.value ?? null,
+        inputText: amountText(currDp?.value ?? null),
         rowError: null,
         showFrom: asset.show_from ?? null,
         showUntil: asset.show_until ?? null,
@@ -320,14 +322,15 @@ function copyForward(): void {
   for (const row of visibleRows.value) {
     if (row.inputValue === null && row.existingValue === null && row.prevValue !== null) {
       row.inputValue = row.prevValue
+      row.inputText = amountText(row.prevValue)
       row.rowError = null
     }
   }
 }
 
 function handleValueInput(row: MonthlyRow, e: Event): void {
-  const v = (e.target as HTMLInputElement).valueAsNumber
-  row.inputValue = isNaN(v) ? null : v
+  row.inputText = (e.target as HTMLInputElement).value
+  row.inputValue = parseAmount(row.inputText)
   row.rowError = null
   saveError.value = null
 }
@@ -369,6 +372,11 @@ async function saveAll(): Promise<void> {
   let localFailed = 0
 
   for (const row of rows.value) {
+    if (Number.isNaN(row.inputValue)) {
+      row.rowError = 'Enter a number, e.g. 1234,56'
+      localFailed++
+      continue
+    }
     if (row.inputValue === null) {
       if (row.existingDpId) { row.rowError = 'Enter a value; use History to delete an entry'; localFailed++; continue }
       skipped++
@@ -427,7 +435,7 @@ async function saveAll(): Promise<void> {
 
 <template>
   <PageShell>
-    <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal header="Unsaved changes" :closable="false" :draggable="false" :style="{ width: '26rem' }">
+    <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal header="Unsaved changes" :closable="false" :draggable="false" :style="{ width: 'calc(100vw - 2rem)', maxWidth: '26rem' }">
       <p>Save your changes before leaving this month?</p>
       <template #footer><Button label="Stay" autofocus severity="secondary" outlined @click="decide('stay')" /><Button label="Discard" severity="danger" text @click="decide('discard')" /><Button label="Save" @click="decide('save')" /></template>
     </Dialog>
@@ -440,7 +448,7 @@ async function saveAll(): Promise<void> {
     <p class="mb-4 text-xs text-gray-500 dark:text-zinc-400">Earlier recorded value is the latest entry before the selected month; its date is shown. Copying fills empty inputs for this month’s items, including filtered-out rows; review and save to record them.</p>
 
     <!-- ── Filters + Actions ───────────────────────────────────────────────── -->
-    <div class="flex flex-wrap items-center gap-3 mb-4">
+    <div class="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
       <Select
         v-model="filterPersonId"
         :options="persons"
@@ -448,7 +456,7 @@ async function saveAll(): Promise<void> {
         option-value="id"
         placeholder="All people"
         show-clear
-        class="w-36"
+        class="w-full min-w-0 sm:w-36"
       />
       <Select
         v-model="filterCategoryId"
@@ -457,7 +465,7 @@ async function saveAll(): Promise<void> {
         option-value="id"
         placeholder="All categories"
         show-clear
-        class="w-44"
+        class="w-full min-w-0 sm:w-44"
       />
       <Select
         v-model="filterType"
@@ -466,15 +474,15 @@ async function saveAll(): Promise<void> {
         option-value="value"
         placeholder="All types"
         show-clear
-        class="w-36"
+        class="w-full min-w-0 sm:w-36"
       />
-      <div class="flex items-center gap-2">
+      <label
+        for="missing-only"
+        class="flex min-h-11 cursor-pointer select-none items-center gap-2 text-sm text-gray-700 dark:text-zinc-300"
+      >
         <Checkbox v-model="filterMissingOnly" :binary="true" input-id="missing-only" />
-        <label
-          for="missing-only"
-          class="text-sm text-gray-700 dark:text-zinc-300 cursor-pointer select-none"
-        >No entry only</label>
-      </div>
+        No entry only
+      </label>
       <Button
         v-if="hasFilters"
         label="Clear"
@@ -543,7 +551,7 @@ async function saveAll(): Promise<void> {
           v-for="row in filteredRows"
           :key="row.assetId"
           data-testid="monthly-row"
-          class="wt-card p-4"
+          class="wt-card p-3"
           :class="row.rowError
             ? 'border-l-4 border-l-red-500'
             : hasBigChange(row)
@@ -552,29 +560,30 @@ async function saveAll(): Promise<void> {
                 ? 'border-l-4 border-l-emerald-400'
                 : ''"
         >
-          <div class="flex items-start justify-between gap-2 mb-3">
+          <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <p class="break-words font-medium text-sm text-gray-900 dark:text-zinc-100">{{ row.assetName }}</p>
-              <p class="break-words text-xs text-gray-500 dark:text-zinc-400 mt-0.5">
+              <p class="break-words text-xs text-gray-500 dark:text-zinc-400">
                 {{ row.categoryName }} · {{ row.personName }}
               </p>
-              <span
-                class="inline-block mt-1 text-xs px-1.5 py-0.5 rounded"
-                :class="typeBadgeClass(row.categoryType)"
-              >{{ typeLabel(row.categoryType) }}</span>
             </div>
-            <div class="max-w-[45%] text-right text-xs text-gray-500 dark:text-zinc-400">
-              <p>Earlier recorded value<span class="block">{{ row.prevMonth ? formatMonth(row.prevMonth, 'short') : 'No earlier entry' }}</span></p>
-              <p class="font-medium text-gray-700 dark:text-zinc-300">{{ formatValue(row.prevValue) }}</p>
-            </div>
+            <span
+              class="shrink-0 text-xs px-1.5 py-0.5 rounded"
+              :class="typeBadgeClass(row.categoryType)"
+            >{{ typeLabel(row.categoryType) }}</span>
           </div>
-          <div>
-            <label class="block text-xs text-gray-500 dark:text-zinc-400 mb-1">{{ displayedMonthLabel }}</label>
+          <p class="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-gray-500 dark:text-zinc-400">
+            <span>Earlier recorded value · {{ row.prevMonth ? formatMonth(row.prevMonth, 'short') : 'No earlier entry' }}</span>
+            <span class="font-medium tabular-nums text-gray-700 dark:text-zinc-300">{{ formatValue(row.prevValue) }}</span>
+          </p>
+          <div class="mt-2">
+            <p class="mb-1 flex justify-between gap-2 text-xs"><span class="text-gray-500 dark:text-zinc-400">{{ displayedMonthLabel }}</span><span>{{ row.rowError ? 'Error' : row.inputValue !== row.existingValue ? 'Unsaved' : row.existingDpId ? (isPlannedMonth ? 'Planned · saved' : 'Saved') : 'No entry' }}</span></p>
             <input
-              type="number"
-              :value="row.inputValue ?? ''"
+              type="text"
+              autocomplete="off"
+              :value="row.inputText"
               :placeholder="row.categoryType === 'liability' ? 'e.g. -50000' : 'e.g. 10000'"
-              step="1"
+              :inputmode="row.categoryType === 'liability' ? undefined : 'decimal'"
               :aria-label="`Value for ${row.assetName} in ${displayedMonthLabel}`"
               :aria-invalid="!!row.rowError"
               :aria-errormessage="row.rowError ? `error-${row.assetId}` : undefined"
@@ -583,7 +592,6 @@ async function saveAll(): Promise<void> {
               :class="row.categoryType === 'liability' ? 'text-red-600 dark:text-red-300' : ''"
               @input="handleValueInput(row, $event)"
             />
-            <p class="text-xs mt-1">{{ row.rowError ? 'Error' : row.inputValue !== row.existingValue ? 'Unsaved' : row.existingDpId ? (isPlannedMonth ? 'Planned · saved' : 'Saved') : 'No entry' }}</p>
             <p v-if="row.rowError" :id="`error-${row.assetId}`" role="alert" class="text-xs text-red-600 dark:text-red-400 mt-1">{{ row.rowError }}</p>
             <p
               v-else-if="row.categoryType === 'liability' && row.inputValue === null"
@@ -637,10 +645,11 @@ async function saveAll(): Promise<void> {
               <td class="py-2 pr-3">
                 <div class="flex flex-col items-end gap-1">
                   <input
-                    type="number"
-                    :value="row.inputValue ?? ''"
+                    type="text"
+                    autocomplete="off"
+                    :value="row.inputText"
                     :placeholder="row.categoryType === 'liability' ? 'e.g. -50000' : 'e.g. 10000'"
-                    step="1"
+                    :inputmode="row.categoryType === 'liability' ? undefined : 'decimal'"
                     :aria-label="`Value for ${row.assetName} in ${displayedMonthLabel}`"
               :aria-invalid="!!row.rowError"
                     :aria-errormessage="row.rowError ? `desktop-error-${row.assetId}` : undefined"
@@ -672,13 +681,15 @@ async function saveAll(): Promise<void> {
         </table>
       </div>
     </template>
-      <div class="wt-card sticky bottom-[var(--wt-bottom-bar)] z-20 flex w-full flex-wrap items-center gap-2 p-2">
-        <span class="mr-auto text-sm" role="status">{{ itemsToSaveCount }} pending · {{ visibleRows.filter(r => r.existingDpId).length }}/{{ visibleRows.length }} {{ isPlannedMonth ? 'planned entries saved' : 'saved' }}</span>
+      <div class="wt-card sticky bottom-[var(--wt-bottom-bar)] z-20 flex items-center gap-2 p-2 max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 sm:flex-wrap">
+        <span class="mr-auto min-w-0 flex-1 text-xs leading-tight sm:flex-none sm:text-sm" role="status">{{ itemsToSaveCount }} pending · {{ visibleRows.filter(r => r.existingDpId).length }}/{{ visibleRows.length }} {{ isPlannedMonth ? 'planned entries saved' : 'saved' }}</span>
         <Button
           label="Copy earlier values"
+          aria-label="Copy earlier values"
           icon="pi pi-copy"
           outlined
-          class="min-h-11"
+          class="min-h-11 shrink-0 max-sm:w-11 max-sm:px-0"
+          :pt="{ label: { class: 'max-sm:sr-only' } }"
           :disabled="!hasCopyForwardCandidates || loading || saving || rowsMonth !== selectedMonth || !!error"
           title="Copy each item’s latest earlier recorded value into empty inputs; review and save to record it"
           @click="copyForward"
@@ -686,7 +697,7 @@ async function saveAll(): Promise<void> {
         <Button
           :label="saving ? 'Saving…' : `Save all${itemsToSaveCount > 0 ? ` (${itemsToSaveCount})` : ''}`"
           icon="pi pi-save"
-          class="min-h-11"
+          class="min-h-11 shrink-0"
           :loading="saving"
           :disabled="itemsToSaveCount === 0 || saving || loading || rowsMonth !== selectedMonth || !!error"
           @click="saveAll"

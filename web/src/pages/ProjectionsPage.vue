@@ -325,7 +325,7 @@ const categoryBreakdownGroups = computed(() => {
   <PageShell>
     <PageHeader title="Analytics" />
     <SectionTabs />
-    <div class="wt-control-strip mb-2">
+    <div class="wt-control-strip mb-2" v-active-scroll>
       <SelectButton
         :key="viewKey"
         :model-value="projectionView"
@@ -531,7 +531,7 @@ const categoryBreakdownGroups = computed(() => {
                       :aria-pressed="!effectiveHidden.has(cat.id)"
                       :disabled="excludeLiabilities && cat.type === 'liability'"
                       :class="[
-                        'flex w-full items-center justify-between gap-2 py-1 rounded border-0 bg-transparent text-left transition-opacity',
+                        'wt-touch-row flex w-full items-center justify-between gap-2 py-1 rounded border-0 bg-transparent text-left transition-opacity',
                         excludeLiabilities && cat.type === 'liability'
                           ? 'cursor-not-allowed opacity-50'
                           : 'cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/60',
@@ -637,7 +637,7 @@ const categoryBreakdownGroups = computed(() => {
                     <button
                       v-if="assetsForCategory(row.category_id).length > 0"
                       type="button"
-                      class="ml-5 mb-1 inline-flex items-center gap-1 rounded-sm border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/30"
+                      class="wt-touch-row ml-5 mb-1 inline-flex items-center gap-1 rounded-sm border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/30"
                       @click="toggleCategoryDetails(row.category_id)"
                     >
                       <ChevronUp v-if="expandedCategoryId === row.category_id" class="h-3 w-3" aria-hidden="true" />
@@ -798,7 +798,9 @@ const categoryBreakdownGroups = computed(() => {
   .forecast-settings .control-group { grid-template-columns: 5.75rem minmax(0, 1fr); align-items: baseline; }
   .preset-group .wt-soft-select { gap: 0; }
   .control-group :deep(.p-togglebutton-content) { padding-inline: .35rem; }
-  .liability-visibility { min-height: 44px; margin-block: 2px; }
   .field-error { grid-column: 2; }
+}
+@media (max-width: 639px), (pointer: coarse) {
+  .liability-visibility { min-height: 44px; margin-block: 2px; }
 }
 </style>

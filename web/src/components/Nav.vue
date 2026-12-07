@@ -49,7 +49,7 @@ const themeLabel = computed(() => theme.value === 'dark' ? 'Switch to light mode
 
 <style scoped>
 .wt-nav { background: var(--wt-surface); border-bottom: 1px solid var(--wt-surface-border); }
-.wordmark { flex: none; color: var(--wt-text); font-size: 1.15rem; font-weight: 720; letter-spacing: -.055em; }
+.wordmark { display: inline-flex; align-items: center; min-height: 44px; flex: none; color: var(--wt-text); font-size: 1.15rem; font-weight: 720; letter-spacing: -.055em; }
 .top-links { display: none; align-items: center; height: 100%; gap: .25rem; min-width: 0; }
 .nav-link {
   display: inline-flex;

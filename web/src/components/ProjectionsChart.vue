@@ -24,6 +24,8 @@ import ChartDataLabels from 'chartjs-plugin-datalabels'
 import type { ProjectionsResponse } from '../types/index'
 import { visibleProjectionSeries } from '../utils/projectionSeries'
 import { useTheme } from '../composables/useTheme'
+import { usePhoneLayout } from '../composables/usePhoneLayout'
+import { flatTicks, legendLabels } from '../utils/chartAxes'
 import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
 import { eurFmt, compactFmt } from '../utils/formatters'
 
@@ -55,6 +57,7 @@ const emit = defineEmits<{
 }>()
 
 const { theme } = useTheme()
+const phone = usePhoneLayout()
 
 // All months combined: historical + projection
 const allMonths = computed(() => [
@@ -327,12 +330,10 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
     onClick: onChartClick,
     plugins: {
       legend: {
+        position: phone.value ? 'bottom' : 'top',
         labels: {
-          font: { size: 12 },
+          ...legendLabels(phone.value),
           color: t.legend,
-          boxWidth: 12,
-          boxHeight: 12,
-          boxPadding: 4,
           filter: (item: LegendItem, data) => {
             const ds = data.datasets[item.datasetIndex as number] as ProjDS
             return !ds._hideFromLegend
@@ -372,7 +373,7 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { color: t.tick, font: { size: 11 }, maxTicksLimit: 12 },
+        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 12 },
       },
       y: {
         stacked: isBar || isArea,
@@ -390,7 +391,7 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
 </script>
 
 <template>
-  <div class="h-[440px]">
+  <div class="h-[300px] sm:h-[440px]">
     <Bar
       v-if="chartType === 'bar'"
       aria-label="Projection bar chart of historical and projected values by month"

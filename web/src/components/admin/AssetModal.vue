@@ -142,7 +142,8 @@ function handleSubmit() {
     :header="`${mode === 'create' ? 'Add' : 'Edit'} ${entityLabel ?? 'Asset'}`"
     :visible="true"
     @update:visible="(v) => !v && onCancel()"
-    :style="{ width: '32rem' }"
+    :style="{ width: '100%', maxWidth: '32rem' }"
+    :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     modal
     :draggable="false"
   >
@@ -230,7 +231,7 @@ function handleSubmit() {
     <p v-if="validationError" role="alert" class="text-xs text-red-600 mt-2">{{ validationError }}</p>
     <p v-if="saveError" role="alert" class="text-xs text-red-600 mt-2">{{ saveError }}</p>
     <template #footer>
-      <div class="flex justify-end gap-2">
+      <div class="flex flex-wrap justify-end gap-2">
         <Button label="Cancel" severity="secondary" outlined @click="onCancel" type="button" />
         <Button :label="saving ? 'Saving…' : 'Save'" :disabled="saving || slugConflict" @click="handleSubmit" type="button" />
       </div>
