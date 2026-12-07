@@ -23,12 +23,12 @@ test('setup failures persist through chart reloads and recover independently', a
   const { person, category, asset } = await fixture(request)
   await create(request, 'data-points/batch', { items: [{ asset_id: asset.id, year_month: month(), value: 55 }] })
   for (const [path, button, error] of [
-    ['/', 'Retry people and items', 'Could not load people and items'],
+    ['/', 'Retry items', 'Could not load items'],
     ['/income', 'Retry people and items', 'Person filter and income drilldown unavailable'],
     ['/analytics', 'Retry person filter', 'Person filter unavailable'],
     ['/data-points', 'Retry item names', 'Could not load item names and filters'],
   ]) {
-    const unblock = await block(page, 'persons', path === '/income' ? 500 : 0)
+    const unblock = await block(page, path === '/' ? 'assets' : 'persons', path === '/income' ? 500 : 0)
     await page.goto(path)
     await expect(page.getByText(error, { exact: false })).toBeVisible()
     if (path === '/') {
@@ -42,7 +42,8 @@ test('setup failures persist through chart reloads and recover independently', a
     unblock()
     await page.getByRole('button', { name: button }).click()
     await expect(page.getByText(error, { exact: false })).toHaveCount(0)
-    if (path !== '/data-points') await expect(page.getByRole('button', { name: person.name, exact: true })).toBeVisible()
+    if (path === '/') await expect(page.getByText('No data to display', { exact: true })).toHaveCount(0)
+    else if (path !== '/data-points') await expect(page.getByRole('button', { name: person.name, exact: true })).toBeVisible()
     else {
       await page.getByRole('combobox', { name: 'Filter by item' }).click()
       await page.getByRole('option', { name: asset.name, exact: true }).click()

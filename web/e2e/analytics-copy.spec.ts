@@ -59,9 +59,12 @@ test('analytics names calendar-month value changes and selected-period income ex
   await expect(incomeRow).toContainText('300,00')
   await expect(incomeRow).toContainText('Income in selected period')
   await expect(incomeRow).not.toContainText('Change vs')
+  const personal = (await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()).monthly_coverage
+  expect(personal).toEqual({ observed: 3, carried: 1, missing: 0, total: 4 })
+  const household = (await (await request.get('/api/v1/summary?range=1y')).json()).monthly_coverage
   await page.goto('/')
-  const coverage = page.getByRole('link', { name: 'Monthly entries: 3/4 recorded', exact: true }).locator('..')
-  await expect(coverage).toContainText('1 using an earlier recorded value')
-  await expect(coverage).toContainText('0 with no value available')
-  await expect(page.getByText(/1 item uses an earlier recorded value/)).toBeVisible()
+  await expect(page.getByRole('button', { name: person.name, exact: true })).toHaveCount(0)
+  const coverage = page.getByTestId('home-balances')
+  await expect(coverage).toContainText(`${household.observed} of ${household.total} recorded`)
+  await expect(coverage).toContainText(`${household.carried} using an earlier value`)
 })

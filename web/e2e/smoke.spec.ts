@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
 
 /**
  * Smoke tests against the built Hono app, including API-backed CRUD flows.
@@ -27,24 +28,27 @@ function rowContaining(page: import('@playwright/test').Page, text: string) {
   return page.locator('tbody tr').filter({ hasText: text }).first()
 }
 
-const MONTH_LABELS = Array.from({ length: 12 }, (_, index) =>
-  new Intl.DateTimeFormat(undefined, { month: 'long' }).format(new Date(2024, index, 1)),
-)
-
 async function setMonthlyUpdatePeriod(page: import('@playwright/test').Page, yearMonth: string) {
-  const [year, month] = yearMonth.split('-')
-  const yearInput = page.getByRole('spinbutton', { name: 'Jump to year' })
-  await yearInput.fill(year)
-  await yearInput.press('Enter')
-  await page.getByRole('combobox', { name: 'Select month' }).click()
-  await page.getByRole('option', { name: MONTH_LABELS[Number(month) - 1], exact: true }).click()
+  const target = Number(yearMonth.slice(0, 4))
+  await page.locator('[data-month-trigger]').click()
+  const picker = page.getByRole('dialog', { name: 'Choose month' })
+  const shownYear = picker.locator('strong')
+  let year = Number(await shownYear.textContent())
+  while (year !== target) {
+    await picker.getByRole('button', { name: year > target ? 'Previous year' : 'Next year' }).click()
+    year += year > target ? -1 : 1
+    await expect(shownYear).toHaveText(String(year))
+  }
+  await picker.getByRole('button', { name: formatMonth(yearMonth), exact: true }).click()
+  await expect(page.getByRole('button', { name: `Month: ${formatMonth(yearMonth)}`, exact: true })).toBeVisible()
 }
 
-test.describe('Dashboard', () => {
+test.describe('Home', () => {
   test('loads page title and chart controls', async ({ page }) => {
     await page.goto('/')
-    await expect(page).toHaveTitle(/WealthTrack/)
-    await expect(page.getByRole('link', { name: 'Dashboard' })).toBeVisible()
+    await expect(page).toHaveTitle('Home — WealthTrack')
+    await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByText('YTD')).toBeVisible()
     await expect(page.getByText('Max')).toBeVisible()
     await expect(page.getByText('Net Worth Trend')).toBeVisible()
@@ -54,8 +58,10 @@ test.describe('Dashboard', () => {
 test.describe('Data Points page', () => {
   test('History route renders the corrections surface', async ({ page }) => {
     await page.goto('/data-points')
-    await expect(page).toHaveTitle(/History \/ Corrections/)
-    await expect(page.getByRole('heading', { name: 'History / Corrections' })).toBeVisible()
+    await expect(page).toHaveTitle('Balances · History — WealthTrack')
+    await expect(page.getByRole('heading', { name: 'Balances', level: 1 })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Balances views' }).getByRole('link', { name: 'History', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('link', { name: 'Balances', exact: true })).toHaveAttribute('aria-current', 'page')
   })
 
   test('renders existing data points without legacy add modal', async ({ page, request }) => {
@@ -75,8 +81,8 @@ test.describe('Data Points page', () => {
     })
 
     await page.goto('/data-points')
-    await expect(page).toHaveTitle(/History \/ Corrections/)
-    await expect(page.getByRole('heading', { name: 'History / Corrections' })).toBeVisible()
+    await expect(page).toHaveTitle(/Balances · History/)
+    await expect(page.getByRole('heading', { name: 'Balances', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add Data Point' })).toHaveCount(0)
 
     await page.getByRole('combobox', { name: 'Filter by person' }).click()
@@ -89,7 +95,9 @@ test.describe('Data Points page', () => {
 test.describe('Admin page', () => {
   test('renders tab list with Assets, Categories, People', async ({ page }) => {
     await page.goto('/admin')
-    await expect(page).toHaveTitle(/Admin/)
+    await expect(page).toHaveTitle('Admin — WealthTrack')
+    await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'History', exact: true })).toHaveCount(0)
     await expect(page.getByRole('tab', { name: 'Assets' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Categories' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'People' })).toBeVisible()
@@ -169,30 +177,34 @@ test.describe('Admin page', () => {
 test.describe('Monthly Update page', () => {
   test('loads page title, month selector, and nav link', async ({ page }) => {
     await page.goto('/monthly-update')
-    await expect(page).toHaveTitle(/Monthly Update/)
-    await expect(page.getByRole('heading', { name: 'Monthly update', level: 1 })).toBeVisible()
-    await expect(page.getByRole('combobox', { name: 'Select month' })).toBeVisible()
-    await expect(page.getByRole('spinbutton', { name: 'Jump to year' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Monthly Update' })).toBeVisible()
+    await expect(page).toHaveTitle('Balances · Update — WealthTrack')
+    await expect(page.getByRole('heading', { name: 'Balances', level: 1 })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Month: / })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'This month', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Balances', exact: true })).toHaveAttribute('aria-current', 'page')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await expect(page.getByRole('link', { name: 'History / Corrections' })).toBeVisible()
+    const tabs = page.getByRole('navigation', { name: 'Balances views' })
+    await expect(tabs.getByRole('link', { name: 'Update', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(tabs.getByRole('link', { name: 'History', exact: true })).toHaveAttribute('href', '/data-points')
   })
 
   test('can jump directly to old years without month-by-month navigation', async ({ page }) => {
     await page.goto('/monthly-update')
 
-    const yearInput = page.getByRole('spinbutton', { name: 'Jump to year' })
-    await yearInput.fill('2010')
-    await yearInput.press('Enter')
-    await expect(yearInput).toHaveValue('2010')
-    await page.getByRole('button', { name: 'Next year' }).click()
-    await expect(yearInput).toHaveValue('2011')
-    await page.getByRole('button', { name: 'Previous year' }).click()
-    await expect(yearInput).toHaveValue('2010')
+    await page.locator('[data-month-trigger]').click()
+    const picker = page.getByRole('dialog', { name: 'Choose month' })
+    const year = picker.locator('strong')
+    for (let value = Number(await year.textContent()); value > 2010; value--) {
+      await picker.getByRole('button', { name: 'Previous year' }).click()
+      await expect(year).toHaveText(String(value - 1))
+    }
+    await picker.getByRole('button', { name: 'Next year' }).click()
+    await expect(year).toHaveText('2011')
+    await picker.getByRole('button', { name: 'Previous year' }).click()
+    await expect(year).toHaveText('2010')
 
-    await page.getByRole('combobox', { name: 'Select month' }).click()
-    await page.getByRole('option', { name: 'January', exact: true }).click()
-    await expect(page.getByRole('combobox', { name: 'Select month' })).toContainText('January')
+    await picker.getByRole('button', { name: 'January 2010', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Month: January 2010', exact: true })).toBeVisible()
   })
 
   test('shows asset rows and allows entering values', async ({ page, request }) => {
@@ -742,14 +754,32 @@ test.describe('Analytics page', () => {
   })
 })
 
-test.describe('Dashboard metric cards', () => {
-  test('shows metric cards on dashboard', async ({ page }) => {
+test.describe('Home this-month cards', () => {
+  test('shows this month cards and next payments on home', async ({ page }) => {
     await page.goto('/')
-    // Metric cards should be present after load (even if data is empty)
     await page.waitForLoadState('networkidle')
-    await expect(page.getByText('Net Worth').first()).toBeVisible()
-    await expect(page.getByText('Gross Assets').first()).toBeVisible()
-    await expect(page.getByText('Period Change').first()).toBeVisible()
+    const month = page.getByRole('region', { name: 'This month' })
+    for (const name of ['Net worth', 'What’s left', 'Review', 'Balances']) {
+      await expect(month.getByRole('heading', { name, exact: true })).toBeVisible()
+    }
+    await expect(month.getByRole('link', { name: 'Open plan', exact: true })).toHaveAttribute('href', '/budget')
+    await expect(month.getByRole('link', { name: 'Open review', exact: true })).toHaveAttribute('href', '/review')
+    await expect(month.getByRole('button', { name: /^Retry/ })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Next payments', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open calendar', exact: true })).toHaveAttribute('href', '/calendar')
+  })
+
+  test('a failed card shows a dash and retries on its own', async ({ page }) => {
+    let fail = true
+    await page.route('**/api/v1/review/months/*', route => fail ? route.fulfill({ status: 503, json: { error: 'Unavailable' } }) : route.continue())
+    await page.goto('/')
+    const review = page.getByTestId('home-review')
+    await expect(review.getByRole('button', { name: 'Retry review', exact: true })).toBeVisible()
+    await expect(review).toContainText('—')
+    await expect(page.getByTestId('home-left').getByRole('button', { name: /^Retry/ })).toHaveCount(0)
+    fail = false
+    await review.getByRole('button', { name: 'Retry review', exact: true }).click()
+    await expect(review).toContainText(/\d+ of \d+ confirmed/)
   })
 })
 
@@ -769,9 +799,11 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     const logo = page.getByRole('link', { name: 'WealthTrack' })
     await logo.focus()
     // Tab through nav links - all major links should be reachable
-    const navLinks = ['Dashboard', 'Analytics', 'Income', 'Projections', 'Monthly Update', 'Admin']
+    const navLinks = ['Home', 'Budget', 'Balances', 'Analytics', 'Admin']
+    const nav = page.getByRole('navigation', { name: 'Primary' })
+    await expect(nav.getByRole('link')).toHaveCount(navLinks.length)
     for (const linkName of navLinks) {
-      const link = page.getByRole('link', { name: linkName })
+      const link = nav.getByRole('link', { name: linkName, exact: true })
       await expect(link).toBeVisible()
       await expect(link).toHaveAttribute('href')
     }
@@ -902,8 +934,8 @@ test('failed month load cannot save old rows into the selected month', async ({ 
   await page.goto('/monthly-update?month=2026-03')
   await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name}`) }).last()).toBeVisible()
   await page.route('**/api/v1/data-points?year_month=2026-04', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Load failed"}' }))
-  await page.getByRole('combobox', { name: 'Select month' }).click()
-  await page.getByRole('option', { name: 'April', exact: true }).click()
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await expect(page.getByRole('button', { name: 'Month: April 2026', exact: true })).toBeVisible()
   await expect(page.getByText(/Could not load data/)).toBeVisible()
   await expect(page.getByRole('button', { name: /Save All/ })).toBeDisabled()
   const response = await request.get(`/api/v1/data-points?year_month=2026-04`)
@@ -932,17 +964,20 @@ test('import preview cannot be applied to a different file while awaiting respon
   await expect(dialog.getByRole('button', { name: 'Preview import' })).toBeEnabled()
 })
 
-test('person and range filters persist across dashboard, analytics, and income', async ({ page, request }) => {
+test('range persists across home, analytics, and income while the person filter stays off home', async ({ page, request }) => {
   const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Shared filter person') })
   await page.goto('/')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
+  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await expect(page.getByRole('button', { name: '1Y', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: person.name, exact: true }).click()
-  await page.getByRole('link', { name: 'Analytics' }).click()
+  await page.getByRole('navigation', { name: 'Analytics views' }).getByRole('link', { name: 'Income', exact: true }).click()
+  await expect(page).toHaveTitle('Analytics · Income — WealthTrack')
   await expect(page.getByRole('button', { name: '1Y', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: person.name, exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('link', { name: 'Income' }).click()
+  await page.getByRole('link', { name: 'Home', exact: true }).click()
   await expect(page.getByRole('button', { name: '1Y', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: person.name, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: person.name, exact: true })).toHaveCount(0)
 })
 
 test('mobile monthly status and navigation expose state', async ({ page, request }) => {
@@ -955,10 +990,12 @@ test('mobile monthly status and navigation expose state', async ({ page, request
   await expect(card.getByText('No entry', { exact: true })).toBeVisible()
   await card.getByRole('spinbutton').fill('42')
   await expect(card.getByText('Unsaved', { exact: true })).toBeVisible()
-  const menu = page.getByRole('button', { name: 'Open navigation menu' })
-  await expect(menu).toHaveAttribute('aria-expanded', 'false')
-  await menu.click()
-  await expect(page.getByRole('button', { name: 'Close navigation menu' })).toHaveAttribute('aria-expanded', 'true')
+  const nav = page.getByRole('navigation', { name: 'Primary' })
+  await expect(nav.getByRole('link', { name: 'Balances', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Home', exact: true })).not.toHaveAttribute('aria-current', 'page')
+  const bar = await nav.boundingBox()
+  const save = await page.getByRole('button', { name: /Save All/ }).boundingBox()
+  expect(save!.y + save!.height).toBeLessThanOrEqual(bar!.y)
 })
 
 test('income average includes recorded zero and negative months and excludes planned months', async ({ page, request }) => {
@@ -989,22 +1026,29 @@ test('income average includes recorded zero and negative months and excludes pla
   await expect(avg).not.toContainText('0,00')
 })
 
-test('dashboard completion counts visible wealth and income entries for the selected person', async ({ page, request }) => {
+test('home balances card counts household wealth and income entries and links to missing ones', async ({ page, request }) => {
   const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Coverage person') })
   const category = await createAssetCategory(request, 'Coverage asset')
   const income = await createJson(request, '/api/v1/categories', { name: uniqueName('Coverage income'), projected_yearly_growth: 0, color: '#14b8a6', type: 'cash-inflow' })
   const current = new Date()
   const ym = (offset: number) => { const d = new Date(current.getFullYear(), current.getMonth() + offset, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
   const asset = await createJson(request, '/api/v1/assets', { name: uniqueName('Coverage observed'), category_id: category.id, projected_yearly_growth: null, person_id: person.id })
-  await createJson(request, '/api/v1/assets', { name: uniqueName('Coverage income'), category_id: income.id, projected_yearly_growth: null, person_id: person.id })
-  await createJson(request, '/api/v1/assets', { name: uniqueName('Coverage future'), category_id: category.id, projected_yearly_growth: null, person_id: person.id, show_from: ym(1) })
+  const salary = await createJson(request, '/api/v1/assets', { name: uniqueName('Coverage income'), category_id: income.id, projected_yearly_growth: null, person_id: person.id })
+  const future = await createJson(request, '/api/v1/assets', { name: uniqueName('Coverage future'), category_id: category.id, projected_yearly_growth: null, person_id: person.id, show_from: ym(1) })
   await createJson(request, '/api/v1/data-points', { asset_id: asset.id, year_month: ym(0), value: 100 })
+  const personal = (await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()).monthly_coverage
+  expect(personal).toMatchObject({ observed: 1, total: 2 })
+  const household = (await (await request.get('/api/v1/summary?range=1y')).json()).monthly_coverage
   await page.goto('/')
-  await page.getByRole('button', { name: person.name, exact: true }).click()
-  const completion = page.getByRole('link', { name: /Monthly entries/ })
-  await expect(completion).toContainText('1/2 recorded')
-  await completion.click()
-  await expect(page.getByTestId('monthly-row').filter({ visible: true })).toHaveCount(2)
+  const card = page.getByTestId('home-balances')
+  await expect(card).toContainText(`${household.observed} of ${household.total} recorded`)
+  await card.getByRole('link', { name: 'Enter missing', exact: true }).click()
+  await expect(page).toHaveURL(/\/monthly-update/)
+  await expect(page.getByLabel('No entry only')).toBeChecked()
+  const rows = page.getByTestId('monthly-row').filter({ visible: true })
+  await expect(rows.filter({ hasText: salary.name })).toHaveCount(1)
+  await expect(rows.filter({ hasText: asset.name })).toHaveCount(0)
+  await expect(rows.filter({ hasText: future.name })).toHaveCount(0)
 })
 
 
@@ -1028,15 +1072,29 @@ test('unsaved dialog supports keyboard escape to stay', async ({ page, request }
   await expect(input).toHaveValue('100')
 })
 
-test('mobile navigation remains usable in both themes', async ({ page }) => {
+test('mobile bottom navigation remains usable in both themes', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Primary' })
+  await expect(page.getByRole('button', { name: 'Open navigation menu' })).toHaveCount(0)
   for (let i = 0; i < 2; i++) {
-    await page.getByRole('button', { name: 'Open navigation menu' }).click()
-    await expect(page.getByRole('link', { name: 'Monthly Update' })).toBeVisible()
+    await expect(nav.getByRole('link')).toHaveCount(5)
+    for (const name of ['Home', 'Budget', 'Balances', 'Analytics', 'Admin']) {
+      const box = await nav.getByRole('link', { name, exact: true }).boundingBox()
+      expect(box!.height).toBeGreaterThanOrEqual(56)
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390)
+      expect(box!.y + box!.height).toBeLessThanOrEqual(844)
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('button', { name: 'Open navigation menu' })).toHaveAttribute('aria-expanded', 'false')
     await page.getByRole('button', { name: /Switch to (light|dark) mode/ }).click()
   }
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const bar = await nav.boundingBox()
+  const content = await page.locator('.wt-page-inner > *').last().boundingBox()
+  expect(content!.y + content!.height).toBeLessThanOrEqual(bar!.y)
+  await nav.getByRole('link', { name: 'Balances', exact: true }).click()
+  await expect(page).toHaveURL(/\/monthly-update$/)
+  await expect(nav.getByRole('link', { name: 'Balances', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Home', exact: true })).not.toHaveAttribute('aria-current', 'page')
 })
