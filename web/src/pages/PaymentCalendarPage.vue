@@ -2,10 +2,11 @@
 import { computed, reactive, watch } from 'vue'
 import Button from 'primevue/button'
 import BudgetEditor from '../components/budget/BudgetEditor.vue'
-import BudgetMonthNav from '../components/budget/BudgetMonthNav.vue'
 import CalendarPayment from '../components/budget/CalendarPayment.vue'
+import MonthPicker from '../components/ui/MonthPicker.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
+import SectionTabs from '../components/ui/SectionTabs.vue'
 import { useBudgetMonth } from '../composables/useBudgetMonth'
 import type { BudgetOccurrence } from '../types/budget'
 import { monthName } from '../utils/budget'
@@ -45,14 +46,14 @@ const hasDated = computed(() => days.value.some(day => day.rows.length))
 
 <template>
   <PageShell>
-      <PageHeader title="Payment calendar">
-        <template #actions><BudgetMonthNav :month="month" @select="selectMonth" /></template>
+      <PageHeader title="Budget">
+        <template #actions><MonthPicker :month="month" label="Budget month" @select="selectMonth" /></template>
       </PageHeader>
+      <SectionTabs />
       <p v-if="error" role="alert">{{ error }} <Button label="Retry" text @click="reload" /></p>
       <p v-else-if="!data" role="status">Loading calendar…</p>
       <template v-else>
-        <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
-          <h2 class="m-0 text-xl">{{ monthName(month) }}</h2>
+        <div class="flex flex-wrap justify-end gap-2 mb-3">
           <Button icon="pi pi-plus" label="One-off item" severity="secondary" data-budget-opener="new-one-off" @click="openEditor({ kind: 'new-one-off', month }, $event)" />
         </div>
         <p v-if="!hasDated" class="wt-card px-4 py-3 text-sm" role="status">No payments have a date this month.</p>

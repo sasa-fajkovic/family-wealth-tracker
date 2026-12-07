@@ -2,12 +2,13 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import Button from 'primevue/button'
 import { ApiError, editReview, getMonthReview } from '../api/client'
-import BudgetMonthNav from '../components/budget/BudgetMonthNav.vue'
 import ReviewEditor from '../components/review/ReviewEditor.vue'
 import StatementImport from '../components/review/StatementImport.vue'
 import '../components/review/review.css'
 import PageShell from '../components/ui/PageShell.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
+import MonthPicker from '../components/ui/MonthPicker.vue'
+import SectionTabs from '../components/ui/SectionTabs.vue'
 import { usePlanningMonth } from '../composables/useBudgetMonth'
 import { reviewChanged, reviewVersion } from '../composables/useReview'
 import type { MonthReview, ReviewOccurrence, ReviewTarget } from '../types/review'
@@ -68,7 +69,7 @@ watch([target, report, error], async ([editor, data, failure]) => {
   if (!opener || editor || (!data && !failure)) return
   await nextTick()
   const trigger = document.querySelector<HTMLElement>(`[data-review-opener="${CSS.escape(opener)}"]`)
-  const fallback = document.querySelector<HTMLElement>('input[aria-label="Budget month"]')
+  const fallback = document.querySelector<HTMLElement>('[data-month-trigger]')
   const focusTarget = trigger || fallback
   focusTarget?.focus()
   opener = ''
@@ -98,18 +99,16 @@ async function confirm(row: ReviewOccurrence) {
 
 <template>
   <PageShell>
-      <PageHeader title="Monthly review">
-        <template #actions><BudgetMonthNav :month="month" @select="selectMonth" /></template>
+      <PageHeader title="Budget">
+        <template #actions><MonthPicker :month="month" label="Budget month" @select="selectMonth" /></template>
       </PageHeader>
+      <SectionTabs />
       <p v-if="error" role="alert" class="review-error">{{ error }} <Button label="Retry" text @click="reload" /></p>
       <p v-else-if="!report" role="status">Loading review…</p>
       <template v-else>
-        <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
-          <h2 class="m-0 text-xl">{{ monthName(month) }}</h2>
-          <div class="flex flex-wrap gap-2">
-            <Button label="Import statement" icon="pi pi-file-import" data-review-opener="import" @click="open('import', $event)" />
-            <Button label="Manual item" severity="secondary" icon="pi pi-plus" data-review-opener="item" @click="open({kind:'item'}, $event)" />
-          </div>
+        <div class="flex flex-wrap justify-end gap-2 mb-3">
+          <Button label="Import statement" icon="pi pi-file-import" data-review-opener="import" @click="open('import', $event)" />
+          <Button label="Manual item" severity="secondary" icon="pi pi-plus" data-review-opener="item" @click="open({kind:'item'}, $event)" />
         </div>
         <div v-if="notice" class="wt-card p-3 mb-3 flex flex-wrap items-center gap-2">
           <span role="status">Applied {{ notice.count }} statement {{ notice.count === 1 ? 'row' : 'rows' }}.</span>

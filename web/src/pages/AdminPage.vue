@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, nextTick, ref } from 'vue'
 import Button from 'primevue/button'
 import ConfirmDialog from 'primevue/confirmdialog'
 import Tabs from 'primevue/tabs'
@@ -17,10 +16,6 @@ import PageHeader from '../components/ui/PageHeader.vue'
 import { useDataRefresh } from '../composables/useDataRefresh'
 
 const { notifyReferenceDataChanged, notifyDataPointsChanged } = useDataRefresh()
-
-onMounted(() => {
-  document.title = 'Admin — WealthTrack'
-})
 
 type CreateAction = {
   openCreate: () => void
@@ -112,15 +107,9 @@ function onImported() {
             </TabList>
           </div>
           <div class="flex flex-wrap gap-2 xl:ml-auto xl:flex-nowrap">
-            <RouterLink
-              to="/data-points"
-              class="wt-soft-link order-1 lg:order-1"
-            >
-              History / Corrections
-            </RouterLink>
-            <Button label="Import" icon="pi pi-upload" severity="secondary" size="small" class="order-3 lg:order-2" @click="importDialogVisible = true" />
-            <Button label="Export" icon="pi pi-download" severity="secondary" size="small" class="order-4 lg:order-3" @click="exportData" />
-            <Button :label="createButtonLabel" icon="pi pi-plus" size="small" class="order-2 lg:order-4" @click="openCreateDialog" />
+            <Button label="Import" icon="pi pi-upload" severity="secondary" size="small" class="order-2 lg:order-1" @click="importDialogVisible = true" />
+            <Button label="Export" icon="pi pi-download" severity="secondary" size="small" class="order-3 lg:order-2" @click="exportData" />
+            <Button :label="createButtonLabel" icon="pi pi-plus" size="small" class="order-1 lg:order-3" @click="openCreateDialog" />
           </div>
         </div>
         <TabPanels class="!bg-transparent !p-0">
