@@ -6,6 +6,8 @@ import type { SummaryResponse, RangeKey, Person, Asset } from '../types/index'
 import ChartTypeSelector from '../components/ChartTypeSelector.vue'
 import ChartCard from '../components/ui/ChartCard.vue'
 import PlannedToggle from '../components/ui/PlannedToggle.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
+import PageShell from '../components/ui/PageShell.vue'
 import WealthChart from '../components/WealthChart.vue'
 import SelectButton from 'primevue/selectbutton'
 import Skeleton from 'primevue/skeleton'
@@ -320,8 +322,8 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
 </script>
 
 <template>
-  <div class="wt-page">
-    <div class="wt-page-inner">
+  <PageShell>
+      <PageHeader title="Income" />
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         <div class="wt-control-strip -mx-4 px-4 sm:mx-0 sm:px-0" v-active-scroll>
           <SelectButton :allow-empty="false" v-model="range" :options="RANGES" option-label="label" option-value="value" class="whitespace-nowrap wt-touch-select wt-soft-select wt-range-select" />
@@ -451,6 +453,5 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
       <ChartCard v-else-if="chartDisplayData" :title="chartTitle" :subtitle="chartSubtitle">
         <WealthChart :data="chartDisplayData" :chart-type="chartType" @point-click="onChartPointClick" />
       </ChartCard>
-    </div>
-  </div>
+  </PageShell>
 </template>

@@ -37,6 +37,8 @@ import Message from 'primevue/message'
 import Button from 'primevue/button'
 import ChartCard from '../components/ui/ChartCard.vue'
 import PlannedToggle from '../components/ui/PlannedToggle.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
+import PageShell from '../components/ui/PageShell.vue'
 import { useTheme } from '../composables/useTheme'
 import { useDataRefresh } from '../composables/useDataRefresh'
 import { useShowPlanned } from '../composables/useShowPlanned'
@@ -952,8 +954,8 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
 </script>
 
 <template>
-  <div class="wt-page">
-    <div class="wt-page-inner">
+  <PageShell>
+      <PageHeader title="Analytics" />
       <!-- Controls -->
       <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
         <div class="wt-control-strip -mx-4 px-4 sm:mx-0 sm:px-0" v-active-scroll>
@@ -1262,6 +1264,5 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
           <p class="text-sm">Add assets and data points to see analytics.</p>
         </div>
       </template>
-    </div>
-  </div>
+  </PageShell>
 </template>

@@ -170,7 +170,7 @@ test.describe('Monthly Update page', () => {
   test('loads page title, month selector, and nav link', async ({ page }) => {
     await page.goto('/monthly-update')
     await expect(page).toHaveTitle(/Monthly Update/)
-    await expect(page.getByRole('heading', { name: 'Monthly Update' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Monthly update', level: 1 })).toBeVisible()
     await expect(page.getByRole('combobox', { name: 'Select month' })).toBeVisible()
     await expect(page.getByRole('spinbutton', { name: 'Jump to year' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Monthly Update' })).toBeVisible()
@@ -631,7 +631,7 @@ test.describe('Analytics page', () => {
   test('renders analytics page with range controls', async ({ page }) => {
     await page.goto('/analytics')
     await expect(page).toHaveTitle(/Analytics|WealthTrack/)
-    await expect(page.getByRole('heading', { name: 'Analytics' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: '1Y', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Max', exact: true })).toBeVisible()
   })

@@ -5,11 +5,11 @@
  * Provides:
  *  - `min-height: 100svh` (stable on mobile as browser chrome toggles)
  *  - Safe-area-inset padding for iOS notch / Android cutouts
- *  - Full-width content column via .wt-page-inner
+ *  - Centered content column capped at --wt-page-max via .wt-page-inner
  *
  * Usage:
  *   <PageShell>
- *     <h1>Page title</h1>
+ *     <PageHeader title="Page title" />
  *     ...content...
  *   </PageShell>
  *
@@ -20,9 +20,9 @@ defineOptions({ inheritAttrs: true })
 </script>
 
 <template>
-  <div class="wt-page">
+  <main class="wt-page">
     <div class="wt-page-inner">
       <slot />
     </div>
-  </div>
+  </main>
 </template>

@@ -7,6 +7,7 @@ import ReviewEditor from '../components/review/ReviewEditor.vue'
 import StatementImport from '../components/review/StatementImport.vue'
 import '../components/review/review.css'
 import PageShell from '../components/ui/PageShell.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
 import { usePlanningMonth } from '../composables/useBudgetMonth'
 import { reviewChanged, reviewVersion } from '../composables/useReview'
 import type { MonthReview, ReviewOccurrence, ReviewTarget } from '../types/review'
@@ -97,11 +98,9 @@ async function confirm(row: ReviewOccurrence) {
 
 <template>
   <PageShell>
-    <main class="max-w-6xl mx-auto">
-      <header class="flex flex-wrap justify-between items-end gap-3 mb-5">
-        <h1 class="m-0 text-2xl font-bold tracking-tight">Monthly review</h1>
-        <BudgetMonthNav :month="month" @select="selectMonth" />
-      </header>
+      <PageHeader title="Monthly review">
+        <template #actions><BudgetMonthNav :month="month" @select="selectMonth" /></template>
+      </PageHeader>
       <p v-if="error" role="alert" class="review-error">{{ error }} <Button label="Retry" text @click="reload" /></p>
       <p v-else-if="!report" role="status">Loading review…</p>
       <template v-else>
@@ -210,7 +209,6 @@ async function confirm(row: ReviewOccurrence) {
       </template>
       <StatementImport v-if="target === 'import'" :month="month" @applied="result => notice = result" @close="target = undefined" />
       <ReviewEditor v-else-if="report && target" :report="report" :target="target" @close="target = undefined" @reload="reload" />
-    </main>
   </PageShell>
 </template>
 

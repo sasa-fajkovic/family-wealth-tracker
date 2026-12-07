@@ -7,6 +7,8 @@ import { visibleProjectionSeries as getVisibleProjectionSeries } from '../utils/
 import PlanningScenario from '../components/planning/PlanningScenario.vue'
 import ProjectionsChart from '../components/ProjectionsChart.vue'
 import ChartCard from '../components/ui/ChartCard.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
+import PageShell from '../components/ui/PageShell.vue'
 import SelectButton from 'primevue/selectbutton'
 import Skeleton from 'primevue/skeleton'
 import Message from 'primevue/message'
@@ -312,9 +314,8 @@ const categoryBreakdownGroups = computed(() => {
 </script>
 
 <template>
-  <main class="wt-page wt-page-inner projections">
-    <header>
-      <h1 class="page-title">Projections</h1>
+  <PageShell>
+    <PageHeader title="Projections" />
       <div role="group" aria-label="Projection view" class="wt-view-tabs">
         <button
           v-for="tab in ([{ value: 'trend', label: 'Asset projections' }, { value: 'planning', label: 'Planning scenario' }] as const)"
@@ -324,7 +325,6 @@ const categoryBreakdownGroups = computed(() => {
           @click="changeView(tab.value)"
         >{{ tab.label }}</button>
       </div>
-    </header>
     <PlanningScenario ref="planPanel" v-if="projectionView === 'planning'" />
     <div v-else>
       <div class="forecast-controls">
@@ -723,18 +723,11 @@ const categoryBreakdownGroups = computed(() => {
         </div>
       </template>
     </div>
-  </main>
+  </PageShell>
 </template>
 
 
 <style scoped>
-.page-title {
-  margin-bottom: .45rem;
-  font-size: clamp(1.6rem, 3vw, 2.25rem);
-  font-weight: 650;
-  letter-spacing: -.045em;
-  line-height: 1.15;
-}
 .forecast-controls {
   display: flex;
   flex-wrap: wrap;
