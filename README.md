@@ -145,7 +145,7 @@ npm --prefix server run lint
 npm --prefix web run typecheck
 npm --prefix web run lint
 npm --prefix web run test:harness
-npm --prefix web run test:e2e -- --workers=1
+npm --prefix web run test:e2e
 make build
 ```
 

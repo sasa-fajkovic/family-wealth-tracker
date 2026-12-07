@@ -42,7 +42,7 @@ Receipt processing runs offline. Poppler reads text from up to three PDF pages. 
 
 ## Validate from a fresh checkout
 
-Use Node 24.15+ within the 24.x line, npm and an available loopback port 4173. The commands install each lockfile, check both packages, build, and run Chromium against the test harness's own production server. The browser cases share one writable dataset, so run the suite with one worker for repeatable results.
+Use Node 24.15+ within the 24.x line, npm and an available loopback port 4173. The commands install each lockfile, check both packages, build, and run Chromium against the test harness's own production server. The browser cases share one writable dataset, so the Playwright configuration runs them with one worker.
 
 ```sh
 npm ci --prefix server
@@ -55,7 +55,7 @@ npm --prefix web run lint
 npm --prefix web run typecheck
 npm --prefix web run test:harness
 make build
-(unset BASE_URL E2E_ALLOW_SYNTHETIC_DATA; npm --prefix web run test:e2e -- --workers=1)
+(unset BASE_URL E2E_ALLOW_SYNTHETIC_DATA; npm --prefix web run test:e2e)
 ```
 
 On Linux, the [CI workflow](../.github/workflows/ci.yml) installs Chromium with `--with-deps` for its system libraries. The [Playwright configuration](../web/playwright.config.ts) recreates `web/.playwright-data/` and performs writes. Reserve that directory for the suite. For manual checks, bind the demo to loopback and use its generated volume. The Makefile's default data directory may belong to another installation.
