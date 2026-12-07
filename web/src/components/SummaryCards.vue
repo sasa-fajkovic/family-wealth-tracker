@@ -48,7 +48,7 @@ function showAll() {
 <template>
   <div class="flex flex-col gap-4">
     <!-- Category Breakdown -->
-    <div class="p-4 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm">
+    <div class="wt-card p-4">
       <div class="flex items-center justify-between mb-3">
         <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide">Category Breakdown</p>
         <button
@@ -89,7 +89,7 @@ function showAll() {
             <button
               v-if="assetsForCategory(row.category_id).length > 0"
               type="button"
-              class="ml-5 mt-1 inline-flex items-center gap-1 rounded-full border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:text-indigo-300 dark:hover:bg-indigo-950/30 dark:focus-visible:ring-indigo-500/40"
+              class="ml-5 mt-1 inline-flex items-center gap-1 rounded-sm border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:text-indigo-300 dark:hover:bg-indigo-950/30 dark:focus-visible:ring-indigo-500/40"
               @click="toggleCategoryDetails(row.category_id)"
             >
               <ChevronUp v-if="expandedCategoryId === row.category_id" class="h-3 w-3" aria-hidden="true" />
@@ -144,7 +144,7 @@ function showAll() {
             <button
               v-if="assetsForCategory(row.category_id).length > 0"
               type="button"
-              class="ml-5 mt-1 inline-flex items-center gap-1 rounded-full border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:text-indigo-300 dark:hover:bg-indigo-950/30 dark:focus-visible:ring-indigo-500/40"
+              class="ml-5 mt-1 inline-flex items-center gap-1 rounded-sm border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:text-indigo-300 dark:hover:bg-indigo-950/30 dark:focus-visible:ring-indigo-500/40"
               @click="toggleCategoryDetails(row.category_id)"
             >
               <ChevronUp v-if="expandedCategoryId === row.category_id" class="h-3 w-3" aria-hidden="true" />

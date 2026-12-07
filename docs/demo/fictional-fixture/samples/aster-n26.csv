@@ -1,0 +1,4 @@
+Booking Date,Value Date,Partner Name,Partner Iban,Type,Payment Reference,Account Name,Amount (EUR),Original Amount,Original Currency,Exchange Rate
+2024-02-12,2024-02-12,Cloudstep gym,,Direct Debit,Demo membership,Aster demo,-32.00,,,
+2024-02-16,2024-02-16,Lantern Orchard Market,,Card Payment,"Basket, fruit and bread",Aster demo,-24.00,,,
+2024-02-25,2024-02-25,Lantern Works,,Salary,Demo payroll,Aster demo,3200.00,,,

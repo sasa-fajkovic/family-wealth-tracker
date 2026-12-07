@@ -57,7 +57,7 @@ metrics:
 ### Task 1 — Models, Seed, Bootstrap
 
 - **`server/src/models/index.ts`**: Added `Person` interface (`id: string`, `name: string`); added `person_id?: string | null` to `Asset`; added `persons: Person[]` to `Database`.
-- **`server/src/models/seed.ts`**: Added `SEED_PERSONS` export — four entries: sasa, matea, elliot, oskar.
+- **`server/src/models/seed.ts`**: Added `SEED_PERSONS` export — four entries: rowan, casey, avery, morgan.
 - **`server/src/bootstrap.ts`**: Fresh DB path now writes `persons: SEED_PERSONS`. Existing DB path: additive migration seeds persons when `db.persons` is absent or empty — never overwrites user data.
 
 ### Task 2 — Persons Route + Extensions

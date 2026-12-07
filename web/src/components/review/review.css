@@ -1,0 +1,13 @@
+.review-form { display: grid; gap: .85rem; }
+.review-form label, .review-field { display: grid; gap: .3rem; min-width: 0; font-size: .875rem; font-weight: 600; }
+.review-form input:not([type="checkbox"]), .review-form select, .review-field input, .review-field select {
+  box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 44px; padding: .5rem .65rem;
+  color: var(--wt-text); background: var(--wt-surface); border: 1px solid var(--wt-field-border);
+  border-radius: var(--wt-radius); font: inherit; font-weight: 400;
+}
+.p-dark .review-form input, .p-dark .review-form select, .p-dark .review-field input, .p-dark .review-field select { color-scheme: dark; }
+.review-note { color: #52525b; font-size: .875rem; overflow-wrap: anywhere; }
+.p-dark .review-note { color: #b6b6bf; }
+.review-error { color: #ae213d; overflow-wrap: anywhere; }
+.p-dark .review-error { color: #fda4af; }
+.review-break { overflow-wrap: anywhere; }

@@ -15,7 +15,7 @@
 | PEOPLE-05 | Asset can be assigned to a person | Edit asset in Admin → Person dropdown → select person → save → Person column shows name |
 | PEOPLE-06 | Dashboard person filter pills render | Open / → person pills visible below range selector |
 | PEOPLE-07 | Selecting a person pill filters the chart | Click person pill → chart updates to that person's assets only |
-| PEOPLE-08 | Seed persons (Sasa/Matea/Elliot/Oskar) appear on fresh + existing DB | Fresh: server first boot creates DB with 4 persons. Existing: restart server → 4 persons seeded if absent |
+| PEOPLE-08 | Seed persons (Rowan/Casey/Avery/Morgan) appear on fresh + existing DB | Fresh: server first boot creates DB with 4 persons. Existing: restart server → 4 persons seeded if absent |
 
 ## Critical Findings Checklist
 

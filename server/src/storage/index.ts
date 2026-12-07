@@ -1,7 +1,8 @@
 import { readFile, mkdir, writeFile, readdir, unlink, open } from 'node:fs/promises'
 import { dirname, join, basename, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { parse, stringify } from 'yaml'
+import { parse } from 'yaml'
+import { encodeDatabase } from './yaml.js'
 import writeFileAtomic from 'write-file-atomic'
 import { validationException } from '../util/validationException.js'
 import { dbMutex } from './mutex.js'
@@ -75,8 +76,9 @@ async function _readYaml(): Promise<Database> {
 }
 
 async function _writeYaml(db: Database): Promise<void> {
+  const raw = encodeDatabase(db)
   await _snapshotPriorState(DB_PATH)
-  await writeFileAtomic(DB_PATH, stringify(db, { lineWidth: 0 }))
+  await writeFileAtomic(DB_PATH, raw)
 }
 
 async function _readCsv(): Promise<DataPoint[]> {
@@ -124,13 +126,14 @@ export async function readDbAndDataPoints(): Promise<{ db: Database; dataPoints:
 // writeFileAtomic writes to a temp file then renames atomically (POSIX rename(2)) — STOR-03.
 // runExclusive serialises all concurrent callers so reads never race with writes — STOR-02.
 export async function mutateDb(
-  fn: (db: Database) => Database,
+  fn: (db: Database) => Database | undefined,
   audit?: { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) },
 ): Promise<void> {
   await dbMutex.runExclusive(async () => {
     await recoverPendingTransaction()
     const db = await _readYaml()
     const updated = fn(db)
+    if (!updated) return
     try {
       validateDatabase(updated)
       validatePoints(await _readCsv(), updated, true)
@@ -234,13 +237,14 @@ export async function recoverPendingTransaction(): Promise<void> {
 }
 
 async function _writePair(db: Database, points: DataPoint[]): Promise<void> {
+  const yaml = encodeDatabase(db)
   await _snapshotPriorState(DB_PATH)
   await _snapshotPriorState(CSV_PATH)
   const payload: TransactionPayload = {
     version: 1,
     targets: { yaml: resolve(DB_PATH), csv: resolve(CSV_PATH) },
     before: { yaml: await readOptional(DB_PATH), csv: await readOptional(CSV_PATH) },
-    after: { yaml: stringify(db, { lineWidth: 0 }), csv: encodeDataPoints(points) },
+    after: { yaml, csv: encodeDataPoints(points) },
   }
   await mkdir(dirname(DB_PATH), { recursive: true })
   await writeFileAtomic(TRANSACTION_PATH, JSON.stringify({ ...payload, hash: transactionHash(payload) }), { fsync: true, mode: 0o600 })

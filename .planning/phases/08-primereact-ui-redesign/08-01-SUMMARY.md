@@ -48,7 +48,7 @@ key-decisions:
 
 patterns-established:
   - "Pattern: PrimeReact CSS order — theme.css → primereact.css → primeicons.css → index.css (Tailwind last)"
-  - "Pattern: Person slugs are URL-safe strings matching server-side Person.id (e.g. 'sasa', 'matea')"
+  - "Pattern: Person slugs are URL-safe strings matching server-side Person.id (e.g. 'rowan', 'casey')"
 
 requirements-completed: [PEOPLE-01, PEOPLE-02, PEOPLE-03]
 

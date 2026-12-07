@@ -1,26 +1,30 @@
 # WealthTrack
 
-A self-hosted family net worth tracker with dead-simple data entry and beautiful visualizations. No cloud, no subscriptions — your data stays on your machine.
+WealthTrack tracks household balances, monthly budgets and actual spending in a self-hosted app. Each person has their own accounts and holdings.
 
 ![Docker](https://img.shields.io/badge/docker-ready-blue)
 ![License](https://img.shields.io/github/license/sasa-fajkovic/family-wealth-tracker)
 
 ## Preview
 
-| Overview (light) | Projections (dark) |
-|---|---|
-| ![WealthTrack overview in light theme](docs/demo/overview-light.gif) | ![WealthTrack projections in dark theme](docs/demo/projections-dark.gif) |
+These four screens show the fictional household in the [local demo walkthrough](#try-the-fictional-household).
 
-| Income (light) | Monthly update and admin (dark) |
+| Household dashboard | Payment calendar |
 |---|---|
-| ![Income dashboard in light theme](docs/demo/cash-inflow-light.gif) | ![Monthly update and admin screens in dark theme](docs/demo/monthly-admin-dark.gif) |
+| ![Fictional household balances in light theme](docs/demo/household.png) | ![Fictional December payment calendar with the gym date moved to the 13th](docs/demo/calendar.png) |
+
+| Monthly review | Planning scenario |
+|---|---|
+| ![Fictional statement bookings matched to salary, a gym payment and groceries](docs/demo/review.png) | ![Fictional household property scenario in dark theme](docs/demo/scenario.png) |
 
 ## Features
 
 - 📊 Track net worth across categories (stocks, real estate, crypto, cash, liabilities, …)
 - 📈 Interactive charts — area, line, bar, and pie
 - 🔮 Projections page with configurable growth rates and milestones
-- 💸 Income tracking
+- 💸 Income tracking, recurring budgets, a due-date calendar and monthly review
+- 🧾 Local N26 and Trade Republic CSV import, receipt review and payment links
+- 🏠 Owner-specific planning scenarios for property, loans and contingent income
 - 🌙 Dark / light theme
 - 🗃️ Data stored in plain YAML + CSV files — easy to back up and edit
 - 🐳 Single Docker image, single port
@@ -32,8 +36,8 @@ A self-hosted family net worth tracker with dead-simple data entry and beautiful
 docker run -d \
   --name wealthtrack \
   --memory=512m --memory-swap=1024m \
-  -p 8080:8080 \
-  -v $(pwd)/data:/data \
+  -p 127.0.0.1:8080:8080 \
+  -v "$(pwd)/data:/data" \
   ghcr.io/sasa-fajkovic/family-wealth-tracker:latest
 
 # Open in browser
@@ -50,7 +54,7 @@ services:
     mem_limit: 512m
     memswap_limit: 1024m
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./data:/data
     restart: unless-stopped
@@ -60,6 +64,8 @@ services:
 docker compose up -d
 ```
 
+These examples bind to localhost. WealthTrack has no built-in sign-in. For access from another device, use a household-controlled HTTPS reverse proxy with authentication.
+
 Data is persisted in `./data/` on the host (created automatically on first run).
 
 Docker examples and `make docker-run` cap RAM at 512 MiB. The combined RAM-plus-swap
@@ -67,6 +73,30 @@ budget is 1 GiB on hosts with swap-controller support; without it only the RAM c
 is enforced. For larger workloads, override both with
 `make docker-run MEMORY=1g MEMORY_SWAP=2g` or adjust the Compose values. Keep the same
 limits when recreating a container during a release or rollback.
+
+### Try the fictional household
+
+From this checkout, use Python 3.8+ and Docker to start a separate local instance. A regular install starts with an empty inventory and no household records. The demo initializer requires a **new directory** and creates data for the current month. An optional `--month 2024-02` lets you replay a past month.
+
+```bash
+python3 scripts/create-demo.py ../wealthtrack-demo
+docker build -t wealthtrack-demo:local .
+docker run -d --name wealthtrack-demo \
+  --memory=512m --memory-swap=1024m \
+  -p 127.0.0.1:8081:8080 \
+  --mount "type=bind,src=$(cd ../wealthtrack-demo/data && pwd),dst=/data" \
+  wealthtrack-demo:local
+```
+
+Open [the demo on localhost](http://127.0.0.1:8081). Use the month printed by the initializer. All names, balances, transactions and documents in this household are invented.
+
+1. In **Budget**, open **Cloudstep gym** (€32). Select **This occurrence only**, move its date from the 12th to the 13th and save. **Calendar** shows the new date and the undated grocery estimate. Advance one month for the scheduled gym increase to €35 and the salary increase to €3,320.
+2. Return to the demo month. In **Review**, import `samples/aster-n26.csv` from the generated directory. Select **N26**, owner **Aster · adult** and account identifier `aster-current`. Match the €32 gym and €3,200 salary to their planned items. Classify the €24 **Lantern Orchard Market** card payment as a flexible expense in **Groceries**. Apply, then preview the same file with the same account again. The three saved bookings keep their decisions.
+3. For a second owner, preview `samples/clover-tr.csv` using **Trade Republic**, **Clover · child** and `clover-brokerage`. The €15 fund purchase is investment activity. The export only covers part of the account activity. The household’s recorded investment balances are in **Monthly Update**.
+4. In **Receipts**, upload `samples/orchard-receipt.pdf`. Check the merchant, the 16th of the demo month, **EUR 24.00** and **Purchase**. Choose the matching Orchard statement payment, set **Groceries** and save. Reopening the receipt shows the same payment. Monthly spending still includes one €24 purchase.
+5. In **Projections → Planning scenario**, the opening balances are from the preceding month. Switch between the household and **Clover** or **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent in months +1 through +4. The rent links to its budget rule. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available in **Dashboard**.
+
+Use `docker stop wealthtrack-demo` to stop this instance and `docker start wealthtrack-demo` to revisit it.
 
 ### Permissions
 
@@ -79,6 +109,8 @@ chown -R 1000:1000 /path/to/data
 ```
 
 ## Development
+
+For work on the `v2` branch, start with the [developer handoff](docs/v2-handoff.md). It maps the API contracts to their tests and explains how to reproduce a fictional household locally.
 
 ### Prerequisites
 
@@ -113,7 +145,7 @@ npm --prefix server run lint
 npm --prefix web run typecheck
 npm --prefix web run lint
 npm --prefix web run test:harness
-npm --prefix web run test:e2e
+npm --prefix web run test:e2e -- --workers=1
 make build
 ```
 
@@ -140,7 +172,7 @@ make docker-build
 make docker-run
 ```
 
-Open [http://localhost:8080](http://localhost:8080).
+Open [http://localhost:8080](http://localhost:8080). The Make target publishes the port on all host interfaces and defaults to the sibling `family-wealth-tracker-data` directory. For a loopback-only run use the Docker Quick Start above.
 
 ## Makefile reference
 
@@ -160,8 +192,9 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 
 | File | Description |
 |---|---|
-| `database.yaml` | Categories, people, assets, growth assumptions and visibility windows |
+| `database.yaml` | People, assets, categories, budget rules, review ledger, planning scenarios and receipt metadata |
 | `datapoints.csv` | Granular data point entries |
+| `receipt-originals/` | Private content-addressed receipt files; back up with the database. See [receipt intake and complete backup](docs/receipts.md). |
 | `logs/` | Audit log of mutations |
 | `snapshots/` | Prior file versions retained before writes |
 | `database.yaml.transaction.json` | Temporary durable journal for paired YAML/CSV updates; recovered before serving requests |
@@ -303,8 +336,11 @@ explicit repair. Omitting notes when updating a value preserves existing notes;
 an explicit empty string clears them. Startup refuses malformed data rather than
 reinitializing it, and reports existing duplicate keys and orphan observations.
 
-Back up `database.yaml` and `datapoints.csv` as a consistent pair while the app is
-stopped. Restore them together with the app stopped. An interrupted paired write
+Stop the container and back up the entire mounted data directory, including
+`database.yaml`, `datapoints.csv`, `receipt-originals/` and any transaction journal.
+Restore that directory to a new location while the app is stopped and mount it
+when starting the restored instance. Admin YAML and CSV exports contain metadata
+and observations. Original receipt documents travel with the data directory. An interrupted paired write
 is recovered from its transaction journal before requests are served; a damaged
 journal or unexpected file edits stop recovery for manual inspection. Preserve
 the journal and both files when diagnosing recovery failures.

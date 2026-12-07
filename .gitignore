@@ -17,6 +17,8 @@ logs/
 
 # Local data — never commit personal finance data
 /data/
+/financial-data-export/
+/.agent-handoff/
 server/data/
 
 # Editor

@@ -100,7 +100,6 @@ const boundaryPlugin: Plugin<'line' | 'bar'> = {
     const histLen = props.data.historical.months.length
     const dark = theme.value === 'dark'
     const lineColor  = dark ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)'
-    const labelColor = dark ? 'rgba(161,161,170,0.85)' : 'rgba(107,114,128,0.85)'
     if (histLen < 1 || props.data.projection.months.length < 1) return
     const { ctx, chartArea, scales } = chart
     const xScale = scales['x']
@@ -120,17 +119,6 @@ const boundaryPlugin: Plugin<'line' | 'bar'> = {
     ctx.stroke()
     ctx.restore()
 
-    // Labels just below the top edge of the chart area
-    ctx.save()
-    ctx.font = '10px ui-sans-serif,system-ui,sans-serif'
-    ctx.fillStyle = labelColor
-    ctx.textBaseline = 'top'
-    const labelY = chartArea.top + 4
-    ctx.textAlign = 'right'
-    ctx.fillText('Historical', midX - 5, labelY)
-    ctx.textAlign = 'left'
-    ctx.fillText('Projected', midX + 5, labelY)
-    ctx.restore()
   },
 }
 
@@ -416,4 +404,15 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
       :plugins="[boundaryPlugin]"
     />
   </div>
+  <div class="phase-key" :class="{ 'bar-key': chartType === 'bar' }">
+    <span>Historical</span><span>Projected</span>
+  </div>
 </template>
+<style scoped>
+.phase-key { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: .5rem; color: var(--wt-text-muted); font-size: .75rem; }
+.phase-key span { display: inline-flex; align-items: center; gap: .35rem; }
+.phase-key span::before { content: ''; width: 1.15rem; border-top: 2px solid currentColor; }
+.phase-key span:last-child::before { border-top-style: dashed; }
+.bar-key span::before { width: .65rem; height: .65rem; background: currentColor; border: 1px solid currentColor; }
+.bar-key span:last-child::before { background: transparent; border: 1px solid currentColor; }
+</style>

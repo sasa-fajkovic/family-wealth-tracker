@@ -99,8 +99,8 @@ function onImported() {
     <ConfirmDialog />
     <div class="overflow-hidden">
       <Tabs v-model:value="activeTab" class="wt-admin-tabs">
-        <div class="flex flex-col gap-3 bg-gray-50/70 px-2 py-2 dark:bg-zinc-900/60 lg:flex-row lg:items-center">
-          <div class="overflow-x-auto">
+        <div class="flex min-w-0 flex-col gap-3 border-b pb-3 xl:flex-row xl:items-center">
+          <div class="min-w-0 overflow-x-auto">
             <TabList class="min-w-max">
               <Tab value="0" class="min-h-12">{{ tabLabels.assets }}</Tab>
               <Tab value="1" class="min-h-12">{{ tabLabels.liabilities }}</Tab>
@@ -109,7 +109,7 @@ function onImported() {
               <Tab value="4" class="min-h-12">{{ tabLabels.people }}</Tab>
             </TabList>
           </div>
-          <div class="flex flex-wrap justify-end gap-2 lg:ml-auto lg:flex-nowrap">
+          <div class="flex flex-wrap gap-2 xl:ml-auto xl:flex-nowrap">
             <RouterLink
               to="/data-points"
               class="wt-soft-link order-1 lg:order-1"
@@ -117,16 +117,16 @@ function onImported() {
               History / Corrections
             </RouterLink>
             <Button label="Import" icon="pi pi-upload" severity="secondary" size="small" class="order-3 lg:order-2" @click="importDialogVisible = true" />
-            <Button label="Export" icon="pi pi-download" severity="secondary" size="small" class="order-4 lg:order-3" @click="exportData" />
+            <Button label="Export" title="Download database and data points. Back up the data volume separately for original receipt files." icon="pi pi-download" severity="secondary" size="small" class="order-4 lg:order-3" @click="exportData" />
             <Button :label="createButtonLabel" icon="pi pi-plus" size="small" class="order-2 lg:order-4" @click="openCreateDialog" />
           </div>
         </div>
         <TabPanels class="!bg-transparent !p-0">
-          <TabPanel value="0" class="!p-4 sm:!p-5"><AssetsTab ref="assetTabRef" category-type="asset" @update:count="assetCount = $event" /></TabPanel>
-          <TabPanel value="1" class="!p-4 sm:!p-5"><AssetsTab ref="liabilityTabRef" category-type="liability" @update:count="liabilityCount = $event" /></TabPanel>
-          <TabPanel value="2" class="!p-4 sm:!p-5"><AssetsTab ref="incomeTabRef" category-type="cash-inflow" @update:count="incomeCount = $event" /></TabPanel>
-          <TabPanel value="3" class="!p-4 sm:!p-5"><CategoriesTab ref="categoriesTabRef" @update:count="categoryCount = $event" /></TabPanel>
-          <TabPanel value="4" class="!p-4 sm:!p-5"><PeopleTab ref="peopleTabRef" @update:count="peopleCount = $event" /></TabPanel>
+          <TabPanel value="0" class="!px-0 !py-4"><AssetsTab ref="assetTabRef" category-type="asset" @update:count="assetCount = $event" /></TabPanel>
+          <TabPanel value="1" class="!px-0 !py-4"><AssetsTab ref="liabilityTabRef" category-type="liability" @update:count="liabilityCount = $event" /></TabPanel>
+          <TabPanel value="2" class="!px-0 !py-4"><AssetsTab ref="incomeTabRef" category-type="cash-inflow" @update:count="incomeCount = $event" /></TabPanel>
+          <TabPanel value="3" class="!px-0 !py-4"><CategoriesTab ref="categoriesTabRef" @update:count="categoryCount = $event" /></TabPanel>
+          <TabPanel value="4" class="!px-0 !py-4"><PeopleTab ref="peopleTabRef" @update:count="peopleCount = $event" /></TabPanel>
         </TabPanels>
       </Tabs>
     </div>

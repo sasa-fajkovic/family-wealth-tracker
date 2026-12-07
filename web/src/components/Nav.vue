@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import Button from 'primevue/button'
+import { isMonth } from '../utils/budget'
 import { useTheme } from '../composables/useTheme'
 
 const { theme, toggle } = useTheme()
@@ -34,6 +35,10 @@ onUnmounted(() => {
 
 const links = [
   { to: '/', label: 'Dashboard', exact: true },
+  { to: '/budget', label: 'Budget', exact: false },
+  { to: '/calendar', label: 'Calendar', exact: false },
+  { to: '/review', label: 'Review', exact: false },
+  { to: '/receipts', label: 'Receipts', exact: false },
   { to: '/analytics', label: 'Analytics', exact: false },
   { to: '/income', label: 'Income', exact: false },
   { to: '/projections', label: 'Projections', exact: false },
@@ -41,50 +46,35 @@ const links = [
   { to: '/admin', label: 'Admin', exact: false },
 ]
 
+function destination(path: string) {
+  const planning = ['/budget', '/calendar', '/review']
+  if (planning.includes(path) && planning.includes(route.path) && isMonth(route.query.month)) {
+    return { path, query: { month: route.query.month } }
+  }
+  return path
+}
+
 const themeLabel = (t: string) => t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
 
-function desktopLinkClass(active: boolean) {
-  if (active) {
-    return theme.value === 'dark'
-      ? 'bg-zinc-800 text-zinc-50 shadow-sm ring-1 ring-zinc-700'
-      : 'bg-gray-100 text-gray-950 shadow-sm ring-1 ring-gray-200'
-  }
-  return theme.value === 'dark'
-    ? 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100'
-    : 'text-gray-500 hover:bg-gray-100/70 hover:text-gray-900'
-}
-
-function mobileLinkClass(active: boolean) {
-  if (active) {
-    return theme.value === 'dark'
-      ? 'bg-zinc-800 text-zinc-50'
-      : 'bg-gray-100 text-gray-950'
-  }
-  return theme.value === 'dark'
-    ? 'text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-100'
-    : 'text-gray-500 hover:bg-gray-100/70 hover:text-gray-900'
-}
 </script>
 
 <template>
   <!-- wt-nav applies safe-area-inset-left/right for notched devices -->
   <nav
     ref="menuRef"
-    class="wt-nav sticky top-0 z-30 h-14 border-b flex items-center justify-between relative transition-colors"
-    :class="theme === 'dark' ? 'bg-zinc-900 border-zinc-700' : 'bg-white border-gray-200'"
+    class="wt-nav sticky top-0 z-30 h-14 flex items-center justify-between"
   >
     <RouterLink
       to="/"
-      class="text-lg font-semibold transition-colors"
-      :class="theme === 'dark' ? 'text-zinc-100' : 'text-gray-900'"
+      class="wordmark"
     >WealthTrack</RouterLink>
 
     <!-- Desktop nav -->
-    <div class="hidden lg:flex items-center gap-6">
+    <div class="hidden xl:flex items-center h-full gap-1">
       <RouterLink
         v-for="link in links"
         :key="link.to"
-        :to="link.to"
+        :to="destination(link.to)"
         :end="link.exact"
         custom
         v-slot="{ href, navigate, isActive, isExactActive }"
@@ -92,10 +82,7 @@ function mobileLinkClass(active: boolean) {
         <a
           :href="href"
           :aria-current="(link.exact ? isExactActive : isActive) ? 'page' : undefined"
-          :class="[
-            'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-            desktopLinkClass(link.exact ? isExactActive : isActive),
-          ]"
+          class="nav-link"
           @click="navigate"
         >
           {{ link.label }}
@@ -114,7 +101,7 @@ function mobileLinkClass(active: boolean) {
     </div>
 
     <!-- Mobile controls: theme toggle + hamburger, both 44px -->
-    <div class="flex lg:hidden items-center gap-1">
+    <div class="flex xl:hidden items-center gap-1">
       <button
         class="wt-touch-target border-0 bg-transparent cursor-pointer rounded"
         :class="theme === 'dark' ? 'text-zinc-400' : 'text-gray-500'"
@@ -138,13 +125,12 @@ function mobileLinkClass(active: boolean) {
     <div
       v-if="open"
       id="mobile-navigation"
-      class="wt-nav-menu absolute top-14 left-0 right-0 border-b z-50 flex flex-col py-2 transition-colors"
-      :class="theme === 'dark' ? 'bg-zinc-900 border-zinc-700' : 'bg-white border-gray-200'"
+      class="wt-nav-menu absolute top-14 left-0 right-0 z-50 flex flex-col py-2"
     >
       <RouterLink
         v-for="link in links"
         :key="link.to"
-        :to="link.to"
+        :to="destination(link.to)"
         :end="link.exact"
         custom
         v-slot="{ href, navigate, isActive, isExactActive }"
@@ -152,10 +138,7 @@ function mobileLinkClass(active: boolean) {
         <a
           :href="href"
           :aria-current="(link.exact ? isExactActive : isActive) ? 'page' : undefined"
-          :class="[
-            'mx-2 flex min-h-[44px] items-center rounded-lg px-4 text-sm font-medium transition-colors',
-            mobileLinkClass(link.exact ? isExactActive : isActive),
-          ]"
+          class="nav-link mobile-link"
           @click="(event) => { navigate(event); open = false }"
         >
           {{ link.label }}
@@ -164,3 +147,24 @@ function mobileLinkClass(active: boolean) {
     </div>
   </nav>
 </template>
+
+
+<style scoped>
+.wt-nav, .wt-nav-menu { background: var(--wt-surface); border-bottom: 1px solid var(--wt-surface-border); }
+.wordmark { color: var(--wt-text); font-size: 1.15rem; font-weight: 720; letter-spacing: -.055em; }
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  padding-inline: .65rem;
+  border-block: 2px solid transparent;
+  color: var(--wt-text-muted);
+  font-size: .8125rem;
+  font-weight: 550;
+}
+.nav-link:hover { color: var(--wt-text); background: var(--wt-hover); }
+.nav-link[aria-current="page"] { color: var(--wt-text); border-bottom-color: var(--wt-accent); }
+.wt-nav-menu { max-height: calc(100dvh - 3.5rem); overflow-y: auto; }
+.mobile-link { min-height: 44px; height: auto; padding-inline: 1.25rem; border: 0; border-left: 3px solid transparent; }
+.mobile-link[aria-current="page"] { border-color: var(--wt-accent); background: var(--wt-selected); }
+</style>

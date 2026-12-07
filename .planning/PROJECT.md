@@ -38,7 +38,7 @@ See your full net worth picture — past and future — in one glance, with zero
 
 ## Context
 
-- **Spec source**: Full implementation plan in Notion (https://www.notion.so/346f8dd9931b81298f13d37294e844ab)
+- **Spec source**: See [requirements](REQUIREMENTS.md) and [roadmap](ROADMAP.md).
 - **Task tracking**: ClickUp list "WealthTrack App" (901217299498) — 32 tasks, task 1 done
 - **Existing scaffold**: React + TypeScript frontend (Vite, Tailwind, Recharts) is set up; Go entry point will be replaced with Node.js
 - **Storage**: Single `database.yaml` file. Read entirely on each request, written back atomically. One data point per asset per month used for charting (latest `updated_at` wins); others preserved.

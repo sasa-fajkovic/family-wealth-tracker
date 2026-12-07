@@ -212,10 +212,10 @@ export const SEED_CATEGORIES: Category[] = [
 import type { Person } from './index.js'
 
 export const SEED_PERSONS: Person[] = [
-  { id: 'sasa',   name: 'Sasa'   },
-  { id: 'matea',  name: 'Matea'  },
-  { id: 'elliot', name: 'Elliot' },
-  { id: 'oskar',  name: 'Oskar'  },
+  { id: 'rowan',   name: 'Rowan'   },
+  { id: 'casey',  name: 'Casey'  },
+  { id: 'avery', name: 'Avery' },
+  { id: 'morgan',  name: 'Morgan'  },
 ]
 ```
 

@@ -496,7 +496,7 @@ async function saveAll(): Promise<void> {
 </script>
 
 <template>
-  <div class="px-4 sm:px-6 py-6">
+  <div class="wt-page-inner">
     <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal header="Unsaved changes" :closable="false" :draggable="false" :style="{ width: '26rem' }">
       <p>Save your changes before leaving this month?</p>
       <template #footer><Button label="Save" @click="decide('save')" /><Button label="Discard" severity="danger" outlined @click="decide('discard')" /><Button label="Stay" autofocus severity="secondary" @click="decide('stay')" /></template>
@@ -805,7 +805,7 @@ async function saveAll(): Promise<void> {
         </table>
       </div>
     </template>
-      <div class="sticky bottom-0 z-20 flex w-full flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white p-2 shadow-md dark:border-zinc-700 dark:bg-zinc-900">
+      <div class="wt-card sticky bottom-0 z-20 flex w-full flex-wrap items-center gap-2 p-2">
         <span class="mr-auto text-sm" role="status">{{ itemsToSaveCount }} pending · {{ visibleRows.filter(r => r.existingDpId).length }}/{{ visibleRows.length }} {{ isPlannedMonth ? 'planned entries saved' : 'saved' }}</span>
         <Button
           label="Copy earlier values"

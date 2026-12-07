@@ -20,7 +20,7 @@ defineOptions({ inheritAttrs: true })
 </script>
 
 <template>
-  <div class="wt-page bg-gray-50 dark:bg-zinc-950">
+  <div class="wt-page">
     <div class="wt-page-inner">
       <slot />
     </div>

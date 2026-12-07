@@ -43,8 +43,8 @@ export interface DataPoint {
 }
 
 export interface Person {
-  id: string    // URL-safe slug, e.g. 'sasa', 'matea'
-  name: string  // Display name, e.g. 'Sasa', 'Matea'
+  id: string    // URL-safe slug, e.g. 'rowan', 'casey'
+  name: string  // Display name, e.g. 'Rowan', 'Casey'
 }
 
 // ── API Request Payloads ───────────────────────────────────────────────────────

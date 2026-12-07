@@ -4,13 +4,14 @@ import { useRouter } from 'vue-router'
 import { getProjections, getCategories, getAssets, ApiError } from '../api/client'
 import type { ProjectionsResponse, ProjectionScenario, Category, Asset } from '../types/index'
 import { visibleProjectionSeries as getVisibleProjectionSeries } from '../utils/projectionSeries'
+import PlanningScenario from '../components/planning/PlanningScenario.vue'
 import ProjectionsChart from '../components/ProjectionsChart.vue'
 import ChartCard from '../components/ui/ChartCard.vue'
 import SelectButton from 'primevue/selectbutton'
 import Skeleton from 'primevue/skeleton'
 import Message from 'primevue/message'
 import Button from 'primevue/button'
-import { AreaChart, LineChart, BarChart2, ChevronDown, ChevronUp } from '@lucide/vue'
+import { AreaChart, LineChart, BarChart2, ChevronDown, ChevronUp, Eye, EyeOff } from '@lucide/vue'
 import { useDataRefresh } from '../composables/useDataRefresh'
 
 // ── Horizon ───────────────────────────────────────────────────────────────────
@@ -21,6 +22,13 @@ const HORIZONS = [
   { label: '30Y', value: 30 },
 ]
 const horizon = ref(10)
+const settingsOpen = ref(false)
+const isPresetHorizon = computed(() => HORIZONS.some(preset => preset.value === horizon.value))
+const projectionView = ref<'trend' | 'planning'>('trend')
+const planPanel = ref<InstanceType<typeof PlanningScenario> | null>(null)
+function changeView(view: 'trend' | 'planning') {
+  if (view === 'planning' || planPanel.value?.confirmDiscard() !== false) projectionView.value = view
+}
 const customHorizonInput = ref<string | number>('')
 const horizonError = ref('')
 
@@ -304,30 +312,49 @@ const categoryBreakdownGroups = computed(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-zinc-950">
-    <div class="px-4 sm:px-6 py-6">
-
-      <!-- ── Controls ─────────────────────────────────────────────────────── -->
-      <div class="flex flex-col gap-3 mb-4">
-
-        <!-- Row 1: Horizon + Chart type -->
-        <div class="grid gap-2 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start">
-          <div class="flex min-w-0 flex-wrap items-center gap-2">
-            <div class="wt-control-strip max-w-full" v-active-scroll>
-              <SelectButton
-                :allow-empty="false"
-                v-model="horizon"
-                :options="HORIZONS"
-                option-label="label"
-                option-value="value"
-                aria-label="Projection horizon"
-                class="whitespace-nowrap wt-touch-select wt-soft-select wt-range-select"
-              />
-            </div>
-            <!-- Custom horizon input -->
-            <div class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-gray-600 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-              <label for="custom-horizon" class="text-xs text-gray-500 dark:text-zinc-400 sr-only">Custom years</label>
-              <span class="text-xs font-medium text-gray-500 dark:text-zinc-400">Custom</span>
+  <main class="wt-page wt-page-inner projections">
+    <header>
+      <h1 class="page-title">Projections</h1>
+      <div role="group" aria-label="Projection view" class="wt-view-tabs">
+        <button
+          v-for="tab in ([{ value: 'trend', label: 'Asset projections' }, { value: 'planning', label: 'Planning scenario' }] as const)"
+          :key="tab.value"
+          type="button"
+          :aria-pressed="projectionView === tab.value"
+          @click="changeView(tab.value)"
+        >{{ tab.label }}</button>
+      </div>
+    </header>
+    <PlanningScenario ref="planPanel" v-if="projectionView === 'planning'" />
+    <div v-else>
+      <div class="forecast-controls">
+        <div class="control-group preset-group">
+          <span class="control-label">Horizon<span v-if="!isPresetHorizon"> · {{ horizon }} years</span></span>
+          <SelectButton
+            v-model="horizon"
+            :allow-empty="false"
+            :options="HORIZONS"
+            option-label="label"
+            option-value="value"
+            aria-label="Projection horizon"
+            class="wt-soft-select"
+          />
+        </div>
+        <button
+          type="button"
+          class="settings-toggle"
+          :aria-expanded="settingsOpen"
+          aria-controls="forecast-settings"
+          @click="settingsOpen = !settingsOpen"
+        >
+          Chart settings
+          <ChevronUp v-if="settingsOpen" :size="14" aria-hidden="true" />
+          <ChevronDown v-else :size="14" aria-hidden="true" />
+        </button>
+        <div id="forecast-settings" class="forecast-settings" :class="{ 'settings-open': settingsOpen }" @focusin="settingsOpen = true">
+          <div class="control-group">
+            <label for="custom-horizon" class="control-label">Custom horizon</label>
+            <form class="custom-horizon" @submit.prevent="applyCustomHorizon" novalidate>
               <input
                 id="custom-horizon"
                 v-model="customHorizonInput"
@@ -338,83 +365,65 @@ const categoryBreakdownGroups = computed(() => {
                 aria-label="Custom horizon in years"
                 :aria-invalid="!!horizonError"
                 :aria-errormessage="horizonError ? 'horizon-error' : undefined"
-                class="wt-number-input wt-ghost-number-input h-9 w-10 rounded-full bg-gray-50 px-1 text-center text-sm font-semibold text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-200 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:ring-emerald-500/40"
-                @keydown.enter="applyCustomHorizon"
+                class="wt-number-input"
               />
-              <span class="text-xs text-gray-400 dark:text-zinc-500">years</span>
-              <button
-                class="min-h-8 rounded-full bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 dark:focus-visible:ring-emerald-500/40"
-                aria-label="Apply custom horizon"
-                @click="applyCustomHorizon"
-              >
-                Apply
-              </button>
-            </div>
+              <span>years</span>
+              <button type="submit" aria-label="Apply custom horizon">Apply</button>
+            </form>
+            <p v-if="horizonError" id="horizon-error" role="alert" class="field-error">{{ horizonError }}</p>
           </div>
-          <p v-if="horizonError" id="horizon-error" role="alert" class="text-sm text-red-600">{{ horizonError }}</p>
-          <!-- Chart type selector -->
-          <SelectButton
-            :allow-empty="false"
-            :model-value="chartType"
-            :options="CHART_OPTIONS"
-            option-label="label"
-            option-value="value"
-            aria-label="Chart type"
-            class="wt-touch-select wt-soft-select wt-chart-type-select"
-            @update:model-value="(v) => { if (v != null) chartType = v }"
-          >
-            <template #option="slotProps">
-              <span :title="slotProps.option.label" class="flex items-center justify-center gap-1.5">
-                <AreaChart  v-if="slotProps.option.value === 'area'" :size="16" />
-                <LineChart  v-else-if="slotProps.option.value === 'line'" :size="16" />
-                <BarChart2  v-else :size="16" />
-                <span class="text-xs">
-                  {{ slotProps.option.value === 'area' ? 'Area' : slotProps.option.value === 'line' ? 'Line' : 'Bar' }}
-                </span>
-              </span>
-            </template>
-          </SelectButton>
-        </div>
-
-        <p v-if="data" class="text-sm text-gray-600 dark:text-zinc-400">Forecast as of {{ data.projection.asOf }}. Values change evenly between known values and future entries, including entries beyond the displayed horizon. After the last future entry, or when there are none, assumed annual rates compound over time. Income is not invested; expenses, taxes and inflation are not included.</p>
-        <!-- Row 2: Scenario selector -->
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2">
-          <span class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide min-w-[70px]">Rate sensitivity</span>
-          <div class="wt-control-strip min-w-0 max-w-full" v-active-scroll>
+          <div class="control-group">
+            <span class="control-label">Rate sensitivity</span>
             <SelectButton
-              :allow-empty="false"
               v-model="scenario"
+              :allow-empty="false"
               :options="SCENARIOS"
               option-label="label"
               option-value="value"
               aria-label="Projection rate sensitivity"
-              class="whitespace-nowrap wt-touch-select wt-soft-select"
-            />
+              class="wt-soft-select"
+            >
+              <template #option="{ option }">
+                <span>{{ option.label.split(' ')[0] }}<span class="sr-only sm:not-sr-only"> rates</span></span>
+              </template>
+            </SelectButton>
           </div>
-          <span class="text-xs text-gray-400 dark:text-zinc-500 hidden sm:block">
-            <template v-if="scenario === 'conservative'">0.5× stored growth rates</template>
-            <template v-else-if="scenario === 'aggressive'">1.5× stored growth rates</template>
-            <template v-else>Stored growth rates (default)</template>
-          </span>
-        </div>
-
-        <!-- Row 3: Sensitivity toggles -->
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide">Chart visibility</span>
-          <button
-            :class="[
-              'inline-flex items-center gap-1.5 min-h-10 px-3 text-xs font-medium rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:focus-visible:ring-indigo-500/40 min-w-[44px]',
-              excludeLiabilities
-                ? 'bg-gray-100/70 dark:bg-zinc-800/80 border-transparent text-gray-600 dark:text-zinc-300 hover:bg-gray-200/70 dark:hover:bg-zinc-700'
-                : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300',
-            ]"
-            :aria-pressed="excludeLiabilities"
-            aria-label="Toggle: exclude liabilities from projection chart"
-            @click="excludeLiabilities = !excludeLiabilities"
-          >
-            <span class="w-2 h-2 rounded-full" :class="excludeLiabilities ? 'bg-gray-300 dark:bg-zinc-600' : 'bg-rose-500'" />
-            {{ excludeLiabilities ? 'Liabilities hidden from chart' : 'Liabilities shown in chart' }}
-          </button>
+          <div class="control-group">
+            <span class="control-label">Chart type</span>
+            <SelectButton
+              :model-value="chartType"
+              :allow-empty="false"
+              :options="CHART_OPTIONS"
+              option-label="label"
+              option-value="value"
+              aria-label="Chart type"
+              class="wt-soft-select"
+              @update:model-value="(v) => { if (v != null) chartType = v }"
+            >
+              <template #option="{ option }">
+                <span :title="option.label" class="flex items-center justify-center gap-1">
+                  <AreaChart v-if="option.value === 'area'" :size="15" aria-hidden="true" />
+                  <LineChart v-else-if="option.value === 'line'" :size="15" aria-hidden="true" />
+                  <BarChart2 v-else :size="15" aria-hidden="true" />
+                  {{ option.value === 'area' ? 'Area' : option.value === 'line' ? 'Line' : 'Bar' }}
+                </span>
+              </template>
+            </SelectButton>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Chart visibility</span>
+            <button
+              type="button"
+              class="wt-visibility liability-visibility"
+              :aria-pressed="excludeLiabilities"
+              aria-label="Toggle: exclude liabilities from projection chart"
+              @click="excludeLiabilities = !excludeLiabilities"
+            >
+              <EyeOff v-if="excludeLiabilities" aria-hidden="true" />
+              <Eye v-else aria-hidden="true" />
+              <span>Liabilities {{ excludeLiabilities ? 'hidden' : 'shown' }}<span class="hidden sm:inline">{{ excludeLiabilities ? ' from chart' : ' in chart' }}</span></span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -443,10 +452,28 @@ const categoryBreakdownGroups = computed(() => {
         <div class="flex flex-col gap-4">
 
           <!-- ── Top row: growth assumptions + chart ─────────────────────── -->
-          <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(0,4fr)] lg:items-start">
+          <div class="forecast-grid">
+            <div class="forecast-chart">
+              <ChartCard title="Net Worth Forecast">
+                <p v-if="data.projection.available && !data.projection.available.some(Boolean)" class="mb-3 text-sm text-gray-600 dark:text-zinc-400">No projected values are available in this horizon.</p>
+                <ProjectionsChart
+                  :data="data"
+                  :chart-type="chartType"
+                  :hidden-categories="effectiveHidden"
+                  @point-click="onProjectionsPointClick"
+                />
+              </ChartCard>
+              <p class="forecast-note">Forecast as of {{ data.projection.asOf }}. Values change evenly between known values and future entries, including entries beyond the displayed horizon. After the last future entry, or when there are none, assumed annual rates compound over time. Income is not invested; expenses, taxes and inflation are not included.</p>
+              <details class="chart-data"><summary class="cursor-pointer">View projection chart data</summary>
+                <div class="overflow-x-auto"><table class="wt-data-table"><caption class="sr-only">Historical and projected values for visible categories</caption>
+                  <thead><tr><th scope="col">Month</th><th scope="col">Timeframe</th><th scope="col">Total</th><th v-for="series in visibleProjectionSeries" :key="series.id" scope="col">{{ series.name }}</th></tr></thead>
+                  <tbody><tr v-for="row in projectionTableRows" :key="`${row.phase}-${row.month}`"><th scope="row">{{ row.month }}</th><td>{{ row.phase }}</td><td>{{ visibleProjectionSeries.some(series => projectionTableValue(series, row.phase, row.index) !== null) ? fmt.format(visibleProjectionSeries.reduce((sum, series) => sum + (projectionTableValue(series, row.phase, row.index) ?? 0), 0)) : '—' }}</td><td v-for="series in visibleProjectionSeries" :key="series.id">{{ projectionTableValue(series, row.phase, row.index) === null ? '—' : fmt.format(projectionTableValue(series, row.phase, row.index)!) }}</td></tr></tbody>
+                </table></div>
+              </details>
+            </div>
             <!-- Assumed annual rates Panel -->
-            <div class="rounded-xl bg-white shadow-sm ring-1 ring-gray-200 dark:bg-zinc-900 dark:ring-zinc-800">
-              <div class="flex min-h-[44px] items-center px-4 py-3">
+            <div class="assumptions">
+              <div class="mb-2">
                 <p class="text-xs font-semibold text-gray-600 dark:text-zinc-300 uppercase tracking-wide">
                   Assumed annual rates
                 </p>
@@ -454,10 +481,10 @@ const categoryBreakdownGroups = computed(() => {
 
               <div
                 id="assumptions-panel"
-                class="px-4 pb-4 lg:max-h-[420px] lg:overflow-y-auto"
+                class="lg:max-h-[420px] lg:overflow-y-auto"
               >
                 <!-- Scenario reminder -->
-                <div class="text-xs text-gray-500 dark:text-zinc-400 mb-3 rounded-lg bg-gray-50 px-3 py-2 dark:bg-zinc-800/60">
+                <div class="text-xs text-gray-500 dark:text-zinc-400 mb-3">
                   <template v-if="scenario === 'conservative'">
                     Applied rates: 0.5× stored rates
                   </template>
@@ -529,23 +556,7 @@ const categoryBreakdownGroups = computed(() => {
               </div>
             </div>
 
-            <div class="min-w-0">
-            <details class="mb-3 text-sm"><summary class="cursor-pointer">View projection chart data</summary>
-              <div class="overflow-x-auto"><table class="wt-data-table"><caption class="sr-only">Historical and projected values for visible categories</caption>
-                <thead><tr><th scope="col">Month</th><th scope="col">Timeframe</th><th scope="col">Total</th><th v-for="series in visibleProjectionSeries" :key="series.id" scope="col">{{ series.name }}</th></tr></thead>
-                <tbody><tr v-for="row in projectionTableRows" :key="`${row.phase}-${row.month}`"><th scope="row">{{ row.month }}</th><td>{{ row.phase }}</td><td>{{ visibleProjectionSeries.some(series => projectionTableValue(series, row.phase, row.index) !== null) ? fmt.format(visibleProjectionSeries.reduce((sum, series) => sum + (projectionTableValue(series, row.phase, row.index) ?? 0), 0)) : '—' }}</td><td v-for="series in visibleProjectionSeries" :key="series.id">{{ projectionTableValue(series, row.phase, row.index) === null ? '—' : fmt.format(projectionTableValue(series, row.phase, row.index)!) }}</td></tr></tbody>
-              </table></div>
-            </details>
-            <ChartCard title="Net Worth Forecast">
-              <p v-if="data.projection.available && !data.projection.available.some(Boolean)" class="mb-3 text-sm text-gray-600 dark:text-zinc-400">No projected values are available in this horizon.</p>
-              <ProjectionsChart
-                :data="data"
-                :chart-type="chartType"
-                :hidden-categories="effectiveHidden"
-                @point-click="onProjectionsPointClick"
-              />
-            </ChartCard>
-            </div>
+
           </div>
 
           <!-- ── Detail panels below chart ───────────────────────────────── -->
@@ -567,7 +578,7 @@ const categoryBreakdownGroups = computed(() => {
               <div
                 v-for="group in categoryBreakdownGroups"
                 :key="group.label"
-                class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
+                class="wt-card p-4"
               >
                 <div class="mb-3 flex items-center justify-between">
                   <p
@@ -620,7 +631,7 @@ const categoryBreakdownGroups = computed(() => {
                     <button
                       v-if="assetsForCategory(row.category_id).length > 0"
                       type="button"
-                      class="ml-5 mb-1 inline-flex items-center gap-1 rounded-full border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:text-indigo-300 dark:hover:bg-indigo-950/30 dark:focus-visible:ring-indigo-500/40"
+                      class="ml-5 mb-1 inline-flex items-center gap-1 rounded-sm border-0 bg-transparent px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200 dark:text-indigo-300 dark:hover:bg-indigo-950/30 dark:focus-visible:ring-indigo-500/40"
                       @click="toggleCategoryDetails(row.category_id)"
                     >
                       <ChevronUp v-if="expandedCategoryId === row.category_id" class="h-3 w-3" aria-hidden="true" />
@@ -650,13 +661,13 @@ const categoryBreakdownGroups = computed(() => {
                     </div>
                   </div>
                 </div>
-                <div v-else class="flex min-h-28 items-center justify-center rounded-lg border border-dashed border-gray-200 text-sm text-gray-400 dark:border-zinc-800 dark:text-zinc-500">
+                <div v-else class="flex min-h-16 items-center justify-center border-t border-gray-200 text-sm text-gray-400 dark:border-zinc-800 dark:text-zinc-500">
                   No {{ group.label.toLowerCase() }} data
                 </div>
               </div>
 
               <!-- Projection Milestones -->
-              <div class="flex h-full flex-col rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+              <div class="flex h-full flex-col wt-card p-4">
                 <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-3">
                   Forecast values
                 </p>
@@ -712,5 +723,83 @@ const categoryBreakdownGroups = computed(() => {
         </div>
       </template>
     </div>
-  </div>
+  </main>
 </template>
+
+
+<style scoped>
+.page-title {
+  margin-bottom: .45rem;
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  line-height: 1.15;
+}
+.forecast-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem clamp(1.25rem, 3vw, 3.25rem);
+  align-items: flex-start;
+  padding-block: 1rem .75rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--wt-surface-border);
+}
+.control-group { display: grid; align-content: start; min-width: 0; }
+.control-label { color: var(--wt-text-muted); font-size: .75rem; font-weight: 600; }
+.forecast-settings { display: contents; }
+.settings-toggle { display: none; }
+.custom-horizon {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .35rem;
+  font-size: .8125rem;
+  color: var(--wt-text-muted);
+}
+.custom-horizon input {
+  width: 3ch;
+  box-sizing: content-box;
+  padding: .2rem .3rem;
+  border: 0;
+  border-bottom: 1px solid var(--wt-field-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--wt-text);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.custom-horizon button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--wt-accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.custom-horizon button:hover { color: var(--wt-text); }
+.liability-visibility { justify-self: start; padding-inline: .5rem; min-height: 32px; margin-block: 6px; border: 1px solid var(--wt-field-border); border-radius: var(--wt-radius); }
+.liability-visibility[aria-pressed="true"] { border-style: dashed; background: var(--wt-hover); }
+.liability-visibility:hover { background: var(--wt-hover); }
+.field-error { color: var(--wt-danger); font-size: .8125rem; }
+.forecast-grid { display: grid; gap: 1.25rem; align-items: start; }
+.forecast-chart { min-width: 0; }
+.forecast-note, .chart-data { margin-top: .65rem; font-size: .8125rem; color: var(--wt-text-muted); }
+.forecast-note { line-height: 1.55; }
+.assumptions { min-width: 0; border-top: 1px solid var(--wt-surface-border); padding-top: 1rem; }
+@media (min-width: 1024px) {
+  .forecast-grid { grid-template-columns: minmax(0, 3fr) minmax(15rem, 1fr); gap: 1.5rem; }
+  .assumptions { border: 0; border-left: 1px solid var(--wt-surface-border); padding: .25rem 0 .25rem 1.25rem; }
+}
+@media (max-width: 639px) {
+  .forecast-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 .25rem; padding-block: .5rem; margin-bottom: 1rem; }
+  .settings-toggle { display: inline-flex; min-height: 44px; align-items: center; gap: .25rem; font-size: .8125rem; font-weight: 600; color: var(--wt-text-muted); }
+  .settings-toggle:hover { color: var(--wt-text); }
+  .forecast-settings { display: none; }
+  .forecast-settings.settings-open { display: grid; grid-column: 1 / -1; margin-top: .35rem; padding-top: .35rem; border-top: 1px solid var(--wt-surface-border); }
+  .forecast-settings .control-group { grid-template-columns: 5.75rem minmax(0, 1fr); align-items: baseline; }
+  .preset-group .wt-soft-select { gap: 0; }
+  .control-group :deep(.p-togglebutton-content) { padding-inline: .35rem; }
+  .liability-visibility { min-height: 44px; margin-block: 2px; }
+  .field-error { grid-column: 2; }
+}
+</style>

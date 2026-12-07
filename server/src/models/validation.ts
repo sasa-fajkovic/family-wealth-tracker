@@ -1,10 +1,16 @@
 import { z } from 'zod'
 import { hasRecordedClosingZero } from '../calc/closure.js'
 import type { Database, DataPoint } from './index.js'
+import { monthSchema, idSchema as id } from './fields.js'
+import { validateReviewVariances } from '../calc/monthReview.js'
+import { validateLedger } from '../calc/ledger.js'
+import { planningSchema, validatePlanningOwners } from './planning.js'
+import { receiptsSchema } from './receipts.js'
+import { ledgerSchema } from './review.js'
+import { budgetSchema } from './budget.js'
 
-export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+export { monthSchema } from './fields.js'
 export const growthSchema = z.number().finite().min(-1)
-const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/)
 const name = z.string().trim().min(1)
 const timestamp = z.string().datetime({ offset: true }).refine(value => Number.isFinite(Date.parse(value)), 'Invalid timestamp')
 export const categorySchema = z.object({
@@ -32,6 +38,10 @@ export const pointSchema = z.object({
 export const databaseSchema = z.object({
   categories: z.array(categorySchema), assets: z.array(assetSchema),
   persons: z.array(z.object({ id, name }).strict()),
+  budget: budgetSchema.optional(),
+  review: ledgerSchema.optional(),
+  planning: planningSchema.optional(),
+  receipts: receiptsSchema.optional(),
 }).strict()
 
 export interface ValidationIssue {
@@ -65,7 +75,8 @@ export function validateDatabase(value: unknown): Database {
     field: issue.path.map(String).join('.') || 'database', message: issue.message,
   })))
   const db = result.data
-  for (const [collection, records] of Object.entries(db)) {
+  for (const collection of ['categories', 'assets', 'persons'] as const) {
+    const records = db[collection]
     const seen = new Set<string>()
     for (const record of records) {
       if (seen.has(record.id)) throw new ValidationError([{ record: record.id, field: `${collection}.id`, message: 'Duplicate entity id' }])
@@ -79,6 +90,17 @@ export function validateDatabase(value: unknown): Database {
     if (category.type === 'liability' && (asset.projected_yearly_growth ?? category.projected_yearly_growth) > 0) {
       throw new ValidationError([{ record: asset.id, field: 'projected_yearly_growth', message: 'Liability growth must be zero or negative' }])
     }
+  }
+  if (db.review) {
+    try {
+      validateLedger(db.review, db.persons)
+      if (db.budget) validateReviewVariances(db.budget, db.review)
+    }
+    catch (error) { throw new ValidationError([{ field: 'review', message: (error as Error).message }]) }
+  }
+  if (db.planning) {
+    try { validatePlanningOwners(db.planning, db) }
+    catch (error) { throw new ValidationError([{ field: 'planning', message: (error as Error).message }]) }
   }
   return db
 }

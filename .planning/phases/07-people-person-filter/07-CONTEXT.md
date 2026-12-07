@@ -13,7 +13,7 @@ Phase 7 adds a lightweight "person" dimension to WealthTrack:
 - The Dashboard can be filtered by person (or "All" for the full household view)
 - The Admin panel gets a new "People" tab for managing persons
 
-Seed persons (named by the household): Sasa, Matea, Elliot, Oskar
+Example seed persons: Rowan, Casey, Avery, Morgan
 
 This phase is intentionally minimal — Person is just an id + name. No income, no roles, no auth. Person assignment on assets is optional (unassigned = household-level asset).
 
@@ -30,7 +30,7 @@ This phase is intentionally minimal — Person is just an id + name. No income, 
 ### Person Model
 - `Person` type: `{ id: string; name: string }` — id is URL-safe slug derived from name
 - Stored in `database.yaml` under a `persons:` key (same flat-file, no new files)
-- Bootstrap seeds 4 persons on first run: Sasa (id: sasa), Matea (id: matea), Elliot (id: elliot), Oskar (id: oskar)
+- Bootstrap seeds 4 persons on first run: Rowan (id: rowan), Casey (id: casey), Avery (id: avery), Morgan (id: morgan)
 
 ### Asset Model Extension
 - Add `person_id?: string` to the `Asset` interface — optional, nullable
@@ -49,7 +49,7 @@ This phase is intentionally minimal — Person is just an id + name. No income, 
 
 ### Dashboard Person Filter
 - Filter pills rendered below the range selector (or above the chart)
-- Pills: "All" (default, selected) · "Sasa" · "Matea" · "Elliot" · "Oskar" (dynamic from API)
+- Pills: "All" (default, selected) · "Rowan" · "Casey" · "Avery" · "Morgan" (dynamic from API)
 - Selecting a person pill appends `?person=slug` to the summary API call
 - Active person stored in component state (not URL — keeps implementation simple)
 - Default: "All" (no filter)
@@ -113,17 +113,17 @@ This phase is intentionally minimal — Person is just an id + name. No income, 
 ### Seed Persons (exact values)
 | id     | name   |
 |--------|--------|
-| sasa   | Sasa   |
-| matea  | Matea  |
-| elliot | Elliot |
-| oskar  | Oskar  |
+| rowan   | Rowan   |
+| casey  | Casey  |
+| avery | Avery |
+| morgan  | Morgan  |
 
 ### API Contracts
 - `GET /api/v1/persons` returns `Person[]` — same shape as `/categories` but without color/growth_rate
 - `POST /api/v1/persons` body: `{ name: string }` → server derives id via toSlug
 - `PUT /api/v1/persons/:id` body: `{ name: string }` — id immutable
 - `DELETE /api/v1/persons/:id` → 409 if person has assets; 204 otherwise
-- `GET /api/v1/summary?person=sasa` — passes person slug to filter; absent/empty = all assets
+- `GET /api/v1/summary?person=rowan` — passes person slug to filter; absent/empty = all assets
 
 ### Dashboard Filter Location
 - Person filter pills appear BETWEEN the range selector and the chart
