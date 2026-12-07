@@ -9,11 +9,11 @@ WealthTrack tracks household balances, monthly budgets and actual spending in a 
 
 These four screens show the fictional household in the [local demo walkthrough](#try-the-fictional-household).
 
-| Household dashboard | Payment calendar |
+| Home | Payment calendar |
 |---|---|
-| ![Fictional household balances in light theme](docs/demo/household.png) | ![Fictional December payment calendar with the gym date moved to the 13th](docs/demo/calendar.png) |
+| ![Fictional household home screen in light theme with this month's totals, next payments and net worth trend](docs/demo/household.png) | ![Fictional December payment calendar with the gym date moved to the 13th](docs/demo/calendar.png) |
 
-| Monthly review | Planning scenario |
+| Budget review | Planning scenario |
 |---|---|
 | ![Fictional statement bookings matched to salary, a gym payment and groceries](docs/demo/review.png) | ![Fictional household property scenario in dark theme](docs/demo/scenario.png) |
 
@@ -90,10 +90,10 @@ docker run -d --name wealthtrack-demo \
 
 Open [the demo on localhost](http://127.0.0.1:8081). Use the month printed by the initializer. All names, balances, transactions and documents in this household are invented.
 
-1. In **Budget**, open **Cloudstep gym** (€32). Select **This occurrence only**, move its date from the 12th to the 13th and save. **Calendar** shows the new date and the undated grocery estimate. Advance one month for the scheduled gym increase to €35 and the salary increase to €3,320.
-2. Return to the demo month. In **Review**, import `samples/aster-n26.csv` from the generated directory. Select **N26**, owner **Aster · adult** and account identifier `aster-current`. Match the €32 gym and €3,200 salary to their planned items. Classify the €24 **Lantern Orchard Market** card payment as a flexible expense in **Groceries**. Apply, then preview the same file with the same account again. The three saved bookings keep their decisions.
-3. For a second owner, preview `samples/clover-tr.csv` using **Trade Republic**, **Clover · child** and `clover-brokerage`. The €15 fund purchase is investment activity. The export only covers part of the account activity. The household’s recorded investment balances are in **Monthly Update**.
-4. In **Projections → Planning scenario**, the opening balances are from the preceding month. Switch between the household and **Clover** or **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent in months +1 through +4. The rent links to its budget rule. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available in **Dashboard**.
+1. In **Budget › Plan**, edit **Cloudstep gym** (€32). Keep **This occurrence only**, change **Day** from 12 to 13 and save. **Budget › Calendar** shows the new date and the undated grocery estimate. Move to the next month for the scheduled gym increase to €35 and the salary increase to €3,320.
+2. Return to the demo month. In **Budget › Review**, choose **Import statement** and `samples/aster-n26.csv` from the generated directory. Select the **N26** format, owner **Aster · adult** and account identifier `aster-current`, then **Preview statement**. Use **Review choices** to match the €32 gym and €3,200 salary to their planned items. Classify the €24 **Lantern Orchard Market** card payment as an **Expense** in **Groceries** with expense group **Flexible plan**. Choose **Apply selected rows**, then preview the same file with the same account again. The three saved bookings keep their decisions.
+3. For a second owner, preview `samples/clover-tr.csv` using **Trade Republic**, **Clover · child** and `clover-brokerage`. The €15 fund purchase is investment activity. The export only covers part of the account activity. The household’s recorded investment balances are in **Balances › Update**.
+4. In **Analytics › Projections → Planning scenario**, the opening balances are from the preceding month. Switch **View owner** between **Whole household**, **Clover** and **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent in months +1 through +4. The rent links to its budget rule. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available on **Home**.
 
 Use `docker stop wealthtrack-demo` to stop this instance and `docker start wealthtrack-demo` to revisit it.
 
@@ -282,7 +282,7 @@ Assets inherit each setting when its override is missing or `null`; explicit
 
 Current-wealth inclusion classifies all recorded months, so changing it also
 recalculates historical wealth charts, allocation and period changes. Inventory,
-Monthly Update and data-point history remain accessible. The wealth chart's
+Balances › Update and Balances › History remain accessible. The wealth chart's
 planned timeline follows current-wealth membership too.
 
 Projection-only assets ignore every past and current-month estimate. Their
