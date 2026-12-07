@@ -18,6 +18,6 @@ const { showPlanned } = useShowPlanned()
   >
     <Eye v-if="showPlanned" aria-hidden="true" />
     <EyeOff v-else aria-hidden="true" />
-    Show future entries
+    Future entries
   </button>
 </template>

@@ -84,7 +84,7 @@ test('planned income appears on timeline while cards stay actual and pie preserv
   await expect(average).toContainText('650,00')
   await expect(page.getByText('Summary cards show income recorded in the selected period only.')).toBeVisible()
   await expect(page.getByText('Future entries hidden.')).toBeVisible()
-  const toggle = page.getByRole('button', { name: 'Show future entries' })
+  const toggle = page.getByRole('button', { name: 'Future entries', exact: true })
   await page.getByTitle('Pie', { exact: true }).click()
   await expect(toggle).toBeDisabled()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
@@ -127,7 +127,7 @@ test('timeline reports when selected sources have no planned income', async ({ p
   await create(request, 'data-points', { asset_id: source.id, year_month: month(0), value: 0 })
   await page.goto('/income')
   await page.getByRole('button', { name: person.name, exact: true }).click()
-  await page.getByRole('button', { name: 'Show future entries' }).click()
+  await page.getByRole('button', { name: 'Future entries', exact: true }).click()
   await expect(page.getByText('No future income entries for the selected sources.')).toBeVisible()
   await expect(page.getByText('Income in selected period', { exact: true }).locator('..')).toContainText('0,00')
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toContainText('0,00')
@@ -139,7 +139,7 @@ test('planned income controls fit 320px in both themes', async ({ page }) => {
   for (let theme = 0; theme < 2; theme++) {
     await page.getByTitle('Pie', { exact: true }).click()
     await expect(page.getByText('Choose a timeline chart to show future entries.')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Show future entries' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Future entries', exact: true })).toBeDisabled()
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
     await page.getByRole('button', { name: /Switch to (light|dark) mode/ }).click()
   }
@@ -156,7 +156,7 @@ test('planned-only sources can be excluded and re-enabled without changing actua
   ] })
   await page.goto('/income')
   await page.getByRole('button', { name: person.name, exact: true }).click()
-  const toggle = page.getByRole('button', { name: 'Show future entries' })
+  const toggle = page.getByRole('button', { name: 'Future entries', exact: true })
   const sourceToggle = page.getByRole('button', { name: startsWith(source.name), pressed: true })
   await expect(sourceToggle).toHaveCount(0)
   const total = page.getByText('Income in selected period', { exact: true }).locator('..')
@@ -186,7 +186,7 @@ test('observed zero income remains visible in line and area charts for all and i
     { asset_id: source.id, year_month: month(3), value: 0 },
   ] })
   await page.goto('/income')
-  await page.getByRole('button', { name: 'Show future entries' }).click()
+  await page.getByRole('button', { name: 'Future entries', exact: true }).click()
   for (const grouping of ['All', person.name]) {
     await page.getByRole('button', { name: grouping, exact: true }).click()
     for (const type of ['Line', 'Stacked Area']) {

@@ -437,7 +437,7 @@ test.describe('Projections page', () => {
 
   test('sensitivity toggle for liabilities is present without income warning', async ({ page }) => {
     await page.goto('/projections')
-    await expect(page.getByRole('button', { name: /Hide liabilities/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Liabilities', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: /Show information about income/i })).toHaveCount(0)
     await expect(page.getByText(/Income excluded from projections/)).toHaveCount(0)
   })
@@ -464,7 +464,7 @@ test.describe('Projections page', () => {
 
     await page.goto('/projections')
     await page.waitForLoadState('networkidle')
-    await page.getByRole('button', { name: /Hide liabilities/i }).click()
+    await page.getByRole('button', { name: 'Liabilities', exact: true }).click()
 
     const liabilityRow = page.locator('#assumptions-panel button:disabled').filter({ hasText: category.name })
     await expect(liabilityRow).toBeVisible()
@@ -1018,7 +1018,7 @@ test('income average includes recorded zero and negative months and excludes pla
   const avg = page.getByText('Average per recorded month').locator('..')
   await expect(avg).toContainText('-50,00')
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toBeVisible()
-  await page.getByText('Show future entries').click()
+  await page.getByRole('button', { name: 'Future entries', exact: true }).click()
   await expect(avg).toContainText('-50,00')
   await expect(page.getByText('2 months with income entries · 10 months with no income entry')).toBeVisible()
   await page.getByRole('button', { name: startsWith(source.name), pressed: true }).click()
