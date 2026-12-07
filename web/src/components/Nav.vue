@@ -158,9 +158,9 @@ const themeLabel = (t: string) => t === 'dark' ? 'Switch to light mode' : 'Switc
   height: 100%;
   padding-inline: .65rem;
   border-block: 2px solid transparent;
-  color: var(--wt-text-muted);
-  font-size: .8125rem;
-  font-weight: 550;
+  color: var(--wt-nav-text);
+  font-size: .875rem;
+  font-weight: 500;
 }
 .nav-link:hover { color: var(--wt-text); background: var(--wt-hover); }
 .nav-link[aria-current="page"] { color: var(--wt-text); border-bottom-color: var(--wt-accent); }
