@@ -268,7 +268,7 @@ function openConfirm(id: string) {
         <EmptyState v-if="allRows.length === 0" icon="pi pi-filter-slash" title="No recorded entries match the current filters." />
         <template v-else>
           <section v-for="group in monthGroups" :key="group.key" class="mb-4" :aria-label="`Entries for ${group.label}`">
-            <h2 class="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">{{ group.label }}</h2>
+            <h2 class="mb-1.5 text-[.8125rem] font-medium text-[color:var(--wt-text-muted)]">{{ group.label }}</h2>
             <ul class="wt-card m-0 list-none divide-y divide-[color:var(--wt-surface-border)] p-0">
               <li
                 v-for="row in group.rows"
@@ -286,14 +286,16 @@ function openConfirm(id: string) {
                     <span v-if="row.isRecent" class="mr-1 rounded bg-amber-100 px-1 font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">New</span>{{ [row.categoryName, row.personName, row.notes].filter(Boolean).join(' · ') }}
                   </p>
                 </div>
-                <Button
-                  icon="pi pi-trash"
-                  text
-                  severity="danger"
-                  class="min-h-11 min-w-11 shrink-0"
-                  :aria-label="`Delete recorded entry for ${row.assetName} in ${row.monthLabel}`"
-                  @click="openConfirm(row.id)"
-                />
+                <div class="wt-admin-actions shrink-0">
+                  <Button
+                    icon="pi pi-trash"
+                    text
+                    severity="danger"
+                    class="min-h-11 min-w-11"
+                    :aria-label="`Delete recorded entry for ${row.assetName} in ${row.monthLabel}`"
+                    @click="openConfirm(row.id)"
+                  />
+                </div>
               </li>
             </ul>
           </section>
@@ -303,31 +305,40 @@ function openConfirm(id: string) {
       <!-- ── Desktop table (hidden below sm) ──────────────────────────────── -->
       <div class="hidden sm:block">
         <DataTable
+          class="wt-admin-table"
           :value="allRows"
           :row-class="(row: typeof allRows[number]) => row.isRecent ? 'row-recent' : ''"
           :pt="{ table: { 'aria-label': 'Data points table' } }"
-          striped-rows
           size="small"
         >
           <template #empty>
             <EmptyState icon="pi pi-filter-slash" title="No recorded entries match the current filters." />
           </template>
-          <Column field="year_month" header="Entry month">
+          <Column field="year_month" header="Entry month" body-class="whitespace-nowrap">
             <template #body="{ data: row }">{{ row.monthLabel }}</template>
           </Column>
-          <Column field="assetName" header="Item" />
-          <Column field="categoryName" header="Category" />
+          <Column field="assetName" header="Item">
+            <template #body="{ data: row }"><span class="font-medium">{{ row.assetName }}</span></template>
+          </Column>
+          <Column field="categoryName" header="Category">
+            <template #body="{ data: row }">
+              <span class="inline-flex items-center gap-2">
+                <span class="wt-admin-dot" aria-hidden="true" :style="{ backgroundColor: categoryMap[row.categoryId ?? '']?.color ?? '#64748b' }" />
+                {{ row.categoryName }}
+              </span>
+            </template>
+          </Column>
           <Column field="personName" header="Person" />
-          <Column field="value" header="Value">
+          <Column field="value" header="Value" header-class="wt-col-num" body-class="wt-col-num font-semibold">
             <template #body="{ data: row }">{{ row.valueFormatted }}</template>
           </Column>
-          <Column field="notes" header="Notes">
+          <Column field="notes" header="Notes" body-class="wt-admin-muted">
             <template #body="{ data: row }">{{ row.notes ?? '—' }}</template>
           </Column>
-          <Column field="addedAt" header="Created at (local time)" />
-          <Column header="Actions" style="width: 5rem">
+          <Column field="addedAt" header="Created at (local time)" body-class="wt-admin-muted whitespace-nowrap" />
+          <Column header="Actions" header-class="wt-col-actions" style="width: 3.5rem">
             <template #body="{ data: row }">
-              <div class="flex items-center justify-end gap-1">
+              <div class="wt-admin-actions">
                 <Button
                   icon="pi pi-trash"
                   text
