@@ -202,51 +202,40 @@ async function handleForceConfirm() {
       :sort-order="sortOrder"
       :pt="{ table: { 'aria-label': `${tabLabel} table` } }"
       @sort="(e) => { sortField = (e.sortField as string) ?? sortField; sortOrder = (e.sortOrder as 1 | -1) ?? sortOrder }"
-      striped-rows
       size="small"
     >
       <Column field="name" header="Name" sortable body-class="wt-cell-main">
         <template #body="{ data: row }">
           <div class="min-w-0 sm:min-w-44">
-            <p class="break-words font-medium text-gray-900 dark:text-zinc-100">{{ row.name }}</p>
-            <span v-if="row.closed_at" class="inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:bg-zinc-800 dark:text-zinc-300">{{ closedLabel(row.closed_at) }}</span>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">{{ row.id }}</p>
+            <p class="wt-admin-name">{{ row.name }}</p>
+            <p class="wt-admin-meta"><template v-if="row.closed_at"><span class="wt-admin-status">{{ closedLabel(row.closed_at) }}</span> · </template>{{ row.id }}</p>
           </div>
         </template>
       </Column>
-      <Column field="categoryName" header="Category" sortable>
+      <Column field="categoryName" header="Category" sortable body-class="wt-cell-meta">
         <template #body="{ data: row }">
-          <div class="inline-flex items-center gap-2 rounded-full bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700 dark:bg-zinc-800 dark:text-zinc-300">
-            <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: categoryMap[row.category_id]?.color ?? '#64748b' }" />
+          <span class="inline-flex items-center gap-2">
+            <span class="wt-admin-dot" aria-hidden="true" :style="{ backgroundColor: categoryMap[row.category_id]?.color ?? '#64748b' }" />
             {{ row.categoryName }}
-          </div>
+          </span>
         </template>
       </Column>
-      <Column field="growthFormatted" header="Annual projection rate (%)">
+      <Column field="personName" header="Person" body-class="wt-cell-meta" />
+      <Column field="growthFormatted" header="Annual projection rate (%)" header-class="wt-col-num" body-class="wt-col-num wt-cell-meta">
         <template #body="{ data: row }">
-          <span
-            class="inline-flex rounded-full px-2 py-1 text-xs font-semibold tabular-nums"
-            :class="row.projected_yearly_growth === null
-              ? 'bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-400'
-              : row.projected_yearly_growth < 0
-                ? 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300'
-                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'"
-          ><span v-if="categoryType !== 'cash-inflow'" class="sm:hidden">Rate&nbsp;</span>{{ categoryType === 'cash-inflow' ? 'Not used for income' : row.projected_yearly_growth === null ? `${((categoryMap[row.category_id]?.projected_yearly_growth ?? 0) * 100).toFixed(1)}% inherited` : row.growthFormatted }}</span>
+          <span v-if="categoryType === 'cash-inflow'" class="wt-admin-muted">Not used for income</span>
+          <template v-else-if="row.projected_yearly_growth === null"><span class="sm:hidden">Rate&nbsp;</span>{{ ((categoryMap[row.category_id]?.projected_yearly_growth ?? 0) * 100).toFixed(2) }}%<span class="wt-admin-muted"> inherited</span></template>
+          <template v-else><span class="sm:hidden">Rate&nbsp;</span>{{ row.growthFormatted }}</template>
         </template>
       </Column>
-      <Column field="notes" header="Notes">
+      <Column field="notes" header="Notes" body-class="wt-cell-meta">
         <template #body="{ data: row }">
-          <details v-if="row.notes" class="max-w-56 text-gray-500 dark:text-zinc-400"><summary class="cursor-pointer truncate"><span class="sm:hidden">Note:&nbsp;</span>{{ row.notes }}</summary><p class="whitespace-pre-wrap break-words">{{ row.notes }}</p></details><span v-else class="wt-hide-stacked">—</span>
+          <details v-if="row.notes" class="wt-admin-note"><summary>{{ row.notes }}</summary><p>{{ row.notes }}</p></details><span v-else class="wt-hide-stacked wt-admin-muted">—</span>
         </template>
       </Column>
-      <Column field="personName" header="Person">
+      <Column header="Actions" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
         <template #body="{ data: row }">
-          <span class="text-gray-700 dark:text-zinc-300"><i class="pi pi-user sm:hidden mr-1 text-xs" aria-hidden="true" />{{ row.personName }}</span>
-        </template>
-      </Column>
-      <Column header="Actions" style="width: 8rem" body-class="wt-cell-actions">
-        <template #body="{ data: row }">
-          <div class="flex items-center justify-end gap-1">
+          <div class="wt-admin-actions">
             <Button icon="pi pi-pencil" text size="small" :aria-label="`Edit ${tabLabel.toLowerCase()} ${row.name}`"
               @click="() => { const orig = rows.find(r => r.id === row.id); if (orig) modal = { mode: 'edit', item: orig } }" />
             <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="`Delete ${tabLabel.toLowerCase()} ${row.name}`"

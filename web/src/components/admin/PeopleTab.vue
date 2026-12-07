@@ -148,25 +148,23 @@ defineExpose({ openCreate })
 
     <DataTable
       v-else-if="!loading && !error"
-      class="wt-stack-table"
+      class="wt-admin-table wt-stack-table"
       :value="rows"
       :sort-field="sortField"
       :sort-order="sortOrder"
       :pt="{ table: { 'aria-label': 'People table' } }"
       @sort="(e) => { sortField = (e.sortField as string) ?? sortField; sortOrder = (e.sortOrder as 1 | -1) ?? sortOrder }"
-      striped-rows
       size="small"
     >
       <Column field="name" header="Name" sortable body-class="wt-cell-main">
         <template #body="{ data: row }">
-          <p class="break-words max-sm:font-medium">{{ row.name }}</p>
-          <p class="sm:hidden text-xs text-gray-500 dark:text-zinc-400">{{ row.id }}</p>
+          <p class="wt-admin-name">{{ row.name }}</p>
+          <p class="wt-admin-meta">{{ row.id }}</p>
         </template>
       </Column>
-      <Column field="id" header="Slug (ID)" sortable body-class="wt-hide-stacked" />
-      <Column header="Actions" style="width: 8rem" body-class="wt-cell-actions">
+      <Column header="Actions" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
         <template #body="{ data: row }">
-          <div class="flex items-center gap-2">
+          <div class="wt-admin-actions">
             <Button icon="pi pi-pencil" text size="small" :aria-label="`Edit person ${row.name}`" @click="modal = { mode: 'edit', item: row }" />
             <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="`Delete person ${row.name}`"
               :disabled="rows.length === 1"

@@ -155,7 +155,7 @@ defineExpose({ openCreate })
 
 <template>
   <div>
-    <div class="flex flex-wrap items-center gap-3 mb-4">
+    <div class="flex flex-wrap items-center gap-3 mb-3">
       <Select
         v-model="typeFilter"
         :options="TYPE_FILTER_OPTIONS"
@@ -163,7 +163,6 @@ defineExpose({ openCreate })
         option-value="value"
         placeholder="All types"
         show-clear
-        size="small"
         class="w-40"
       />
     </div>
@@ -183,13 +182,12 @@ defineExpose({ openCreate })
 
     <DataTable
       v-else-if="!loading && !error"
-      class="wt-stack-table"
+      class="wt-admin-table wt-stack-table"
       :value="filteredRows"
       :sort-field="sortField"
       :sort-order="sortOrder"
       :pt="{ table: { 'aria-label': 'Categories table' } }"
       @sort="(e) => { sortField = (e.sortField as string) ?? sortField; sortOrder = (e.sortOrder as 1 | -1) ?? sortOrder }"
-      striped-rows
       size="small"
     >
       <template #empty>
@@ -197,36 +195,27 @@ defineExpose({ openCreate })
       </template>
       <Column field="name" header="Name" sortable body-class="wt-cell-main">
         <template #body="{ data: row }">
-          <p class="break-words max-sm:font-medium">{{ row.name }}</p>
-          <p class="sm:hidden text-xs text-gray-500 dark:text-zinc-400">{{ row.id }}</p>
-        </template>
-      </Column>
-      <Column field="id" header="Slug" body-class="wt-hide-stacked" />
-      <Column field="type" header="Type" sortable>
-        <template #body="{ data: row }">
-          <span :class="{
-            'text-blue-600 dark:text-blue-400': row.type === 'asset',
-            'text-green-700 dark:text-green-400': row.type === 'cash-inflow',
-            'text-red-600 dark:text-red-400': row.type === 'liability',
-          }">
-            {{ row.type === 'asset' ? 'Asset' : row.type === 'cash-inflow' ? 'Income' : 'Liability' }}
-          </span>
-        </template>
-      </Column>
-      <Column field="projected_yearly_growth" header="Annual projection rate (%)" sortable>
-        <template #body="{ data: row }"><span v-if="row.type !== 'cash-inflow'" class="sm:hidden">Rate&nbsp;</span>{{ row.type === 'cash-inflow' ? 'Not used for income' : `${(row.projected_yearly_growth * 100).toFixed(2)}%` }}</template>
-      </Column>
-      <Column header="Color">
-        <template #body="{ data: row }">
-          <div class="flex items-center gap-2">
-            <span aria-hidden="true" class="inline-block w-4 h-4 rounded border border-gray-200 dark:border-zinc-700 flex-shrink-0" :style="{ backgroundColor: row.color }" />
-            <span class="text-sm font-medium text-gray-500 dark:text-zinc-400">{{ row.color }}</span>
+          <div class="flex min-w-0 items-start gap-2.5">
+            <span class="wt-admin-dot mt-[.4rem]" aria-hidden="true" :style="{ backgroundColor: row.color }" />
+            <div class="min-w-0">
+              <p class="wt-admin-name">{{ row.name }}</p>
+              <p class="wt-admin-meta">{{ row.id }}</p>
+            </div>
           </div>
         </template>
       </Column>
-      <Column header="Actions" style="width: 8rem" body-class="wt-cell-actions">
+      <Column field="type" header="Type" sortable body-class="wt-cell-meta">
+        <template #body="{ data: row }">{{ row.type === 'asset' ? 'Asset' : row.type === 'cash-inflow' ? 'Income' : 'Liability' }}</template>
+      </Column>
+      <Column field="projected_yearly_growth" header="Annual projection rate (%)" sortable header-class="wt-col-num" body-class="wt-col-num wt-cell-meta">
         <template #body="{ data: row }">
-          <div class="flex items-center gap-2">
+          <span v-if="row.type === 'cash-inflow'" class="wt-admin-muted">Not used for income</span>
+          <template v-else><span class="sm:hidden">Rate&nbsp;</span>{{ (row.projected_yearly_growth * 100).toFixed(2) }}%</template>
+        </template>
+      </Column>
+      <Column header="Actions" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
+        <template #body="{ data: row }">
+          <div class="wt-admin-actions">
             <Button icon="pi pi-pencil" text size="small" :aria-label="`Edit category ${row.name}`" @click="modal = { mode: 'edit', item: row }" />
             <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="`Delete category ${row.name}`" @click="handleDeleteClick(row)" />
           </div>
