@@ -51,7 +51,7 @@ import { useSharedFilters } from '../composables/useSharedFilters'
 import { plannedBarColor, plannedPointRadius, plannedSegment, todayIndex } from '../utils/plannedChart'
 import { getChartTokens, buildTooltipDefaults, wealthColors } from '../theme/tokens'
 import { eurFmt, compactFmt } from '../utils/formatters'
-import { flatTicks } from '../utils/chartAxes'
+import { flatTicks, monthTicks, monthTooltipTitle } from '../utils/chartAxes'
 import { formatMonth, formatSignedEur } from '../utils/format'
 
 ChartJS.register(
@@ -414,6 +414,7 @@ const trendOptions = computed((): ChartOptions<'line'> => {
       tooltip: {
         ...buildTooltipDefaults(t),
         callbacks: {
+          title: monthTooltipTitle,
           label: (ctx: TooltipItem<'line'>) => ` ${eurFmt.format((ctx.parsed as { y: number }).y)}`,
         },
       },
@@ -424,7 +425,7 @@ const trendOptions = computed((): ChartOptions<'line'> => {
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
+        ticks: { ...monthTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
       },
       y: {
         grid: { color: t.grid },
@@ -579,6 +580,7 @@ const assetsLiabilitiesOptions = computed((): ChartOptions<'bar'> => {
       tooltip: {
         ...buildTooltipDefaults(t),
         callbacks: {
+          title: monthTooltipTitle,
           label: (ctx: TooltipItem<'bar'>) => `${ctx.dataset.label}: ${eurFmt.format((ctx.parsed as { y: number }).y)}`,
         },
       },
@@ -589,7 +591,7 @@ const assetsLiabilitiesOptions = computed((): ChartOptions<'bar'> => {
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
+        ticks: { ...monthTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
       },
       y: {
         grid: { color: t.grid },
@@ -716,6 +718,7 @@ const mixedOptions = computed((): ChartOptions<'bar'> => {
       tooltip: {
         ...buildTooltipDefaults(t),
         callbacks: {
+          title: monthTooltipTitle,
           label: (ctx: TooltipItem<'bar'>) => `${ctx.dataset.label}: ${eurFmt.format((ctx.parsed as { y: number }).y)}`,
         },
       },
@@ -726,7 +729,7 @@ const mixedOptions = computed((): ChartOptions<'bar'> => {
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { ...flatTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
+        ticks: { ...monthTicks, color: t.tick, font: { size: 11 }, maxTicksLimit: 8 },
       },
       y: {
         grid: { color: t.grid },

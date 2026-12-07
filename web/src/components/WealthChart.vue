@@ -26,7 +26,7 @@ import { hasObservation } from '../utils/observations'
 import type { ChartType } from '../composables/useChartType'
 import { useTheme } from '../composables/useTheme'
 import { usePhoneLayout } from '../composables/usePhoneLayout'
-import { flatTicks, legendLabels } from '../utils/chartAxes'
+import { legendLabels, monthTicks, monthTooltipTitle } from '../utils/chartAxes'
 import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
 import { eurFmt, compactFmt } from '../utils/formatters'
 import { formatMonth } from '../utils/format'
@@ -323,6 +323,7 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
       tooltip: {
         ...buildTooltipDefaults(t),
         callbacks: {
+          title: monthTooltipTitle,
           label: (ctx: TooltipItem<'line'> | TooltipItem<'bar'>) => {
             const y = (ctx.parsed as { y: number }).y
             return isTrend ? ` ${eurFmt.format(y)}` : `${ctx.dataset.label}: ${eurFmt.format(y)}`
@@ -355,7 +356,7 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
       x: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { ...flatTicks, color: t.tick, font: { size: 12 }, maxTicksLimit: 12 },
+        ticks: { ...monthTicks, color: t.tick, font: { size: 12 }, maxTicksLimit: 12 },
       },
       y: {
         stacked: isBar || isArea,

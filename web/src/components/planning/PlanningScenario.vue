@@ -191,9 +191,9 @@ onMounted(load)
             <MetricCard label="Scenario net worth" :value="fmt(last.net_worth_cents)" :note="`In ${short(last.month)}`" />
             <MetricCard label="Scenario cash" :value="fmt(last.cash_cents)" :tone="last.cash_cents < 0 ? 'negative' : 'neutral'" :note="`In ${short(last.month)}`" />
           </div>
-          <div class="wt-card plan-card"><h2 class="mb-3 font-semibold">Projected balances</h2><ScenarioChart :result="result" /></div>
+          <div class="wt-card plan-card"><h2 class="mb-3 text-base font-semibold">Projected balances</h2><ScenarioChart :result="result" /></div>
           <div class="wt-card plan-card">
-            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-semibold">Monthly balance sheet</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-base font-semibold">Monthly balance sheet</h2>
               <label class="plan-field">Scenario month<select aria-label="Scenario month" v-model.number="index"><option v-for="(m,i) in result.months" :key="m.month" :value="i">{{ short(m.month) }}</option></select></label>
             </div>
             <dl class="mt-3 grid gap-x-6 sm:grid-cols-2"><div v-for="[key,label] in moneyRows" :key="key" class="flex justify-between gap-2 border-b py-2 text-sm dark:border-zinc-800"><dt>{{ label }}</dt><dd class="tabular-nums">{{ fmt(selected[key]) }}</dd></div></dl>
