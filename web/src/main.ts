@@ -8,6 +8,7 @@ import './index.css'
 import App from './App.vue'
 import router from './router'
 import { vActiveScroll } from './directives/activeScroll'
+import './utils/crispCharts'
 
 const app = createApp(App)
 app.use(PrimeVue, {
