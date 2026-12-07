@@ -221,10 +221,9 @@ async function handleForceConfirm() {
         </template>
       </Column>
       <Column field="personName" header="Person" body-class="wt-cell-meta" />
-      <Column field="growthFormatted" header="Annual projection rate (%)" header-class="wt-col-num" body-class="wt-col-num wt-cell-meta">
+      <Column v-if="categoryType !== 'cash-inflow'" field="growthFormatted" header="Annual projection rate (%)" header-class="wt-col-num" body-class="wt-col-num wt-cell-meta">
         <template #body="{ data: row }">
-          <span v-if="categoryType === 'cash-inflow'" class="wt-admin-muted">Not used for income</span>
-          <template v-else-if="row.projected_yearly_growth === null"><span class="sm:hidden">Rate&nbsp;</span>{{ ((categoryMap[row.category_id]?.projected_yearly_growth ?? 0) * 100).toFixed(2) }}%<span class="wt-admin-muted"> inherited</span></template>
+          <template v-if="row.projected_yearly_growth === null"><span class="sm:hidden">Rate&nbsp;</span>{{ ((categoryMap[row.category_id]?.projected_yearly_growth ?? 0) * 100).toFixed(2) }}%<span class="wt-admin-muted"> inherited</span></template>
           <template v-else><span class="sm:hidden">Rate&nbsp;</span>{{ row.growthFormatted }}</template>
         </template>
       </Column>

@@ -161,10 +161,10 @@
 .p-inputtext:focus:enabled, .p-select.p-focus { border-color: var(--wt-accent); }
 
 /* Recently-added DataPoint rows (< 10 min old) — subtle amber left border + faint tint */
-.row-recent > td {
+.wt-admin-table .p-datatable-tbody > tr.row-recent > td {
   background-color: rgba(245, 158, 11, 0.07) !important;
 }
-.row-recent > td:first-child {
+.wt-admin-table .p-datatable-tbody > tr.row-recent > td:first-child {
   box-shadow: inset 3px 0 0 rgba(245, 158, 11, 0.75);
 }
 
