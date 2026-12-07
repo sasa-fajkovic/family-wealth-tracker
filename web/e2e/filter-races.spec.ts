@@ -62,30 +62,45 @@ test('latest projection response wins after rapid horizon changes', async ({ pag
   await expect(page.getByText(/Forecast as of Jan 1111/)).toHaveCount(0)
 })
 
-test('latest selected month wins when earlier month loads slowly', async ({ page, request }) => {
-  const person = await (await request.post('/api/v1/persons', { data: { name: `Month race person ${Date.now()}` } })).json()
-  const category = await (await request.post('/api/v1/categories', { data: { name: `Month race category ${Date.now()}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' } })).json()
-  const asset = await (await request.post('/api/v1/assets', { data: { name: `Month race asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
-  for (const [year_month, value] of [['2026-04', 111], ['2026-05', 222]] as const) {
-    await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month, value } })
-  }
-  let release: (() => void) | undefined
-  const gate = new Promise<void>(resolve => { release = resolve })
-  let seen: (() => void) | undefined
-  const started = new Promise<void>(resolve => { seen = resolve })
-  await page.route('**/api/v1/data-points?year_month=2026-04', async route => { seen?.(); await gate; await route.continue() })
-  await page.goto('/monthly-update?month=2026-03')
-  await expect(page.getByRole('button', { name: 'Month: March 2026', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Next month', exact: true }).click()
-  await started
-  await page.getByRole('button', { name: 'Next month', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Month: May 2026', exact: true })).toBeVisible()
-  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
-  const earlier = page.waitForResponse(response => response.url().includes('year_month=2026-04'))
-  release?.()
-  await earlier
-  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
-})
+for (const firstClick of ['after the page loads', 'while the page is still loading'] as const) {
+  test(`latest selected month wins when earlier month loads slowly, first click ${firstClick}`, async ({ page, request }) => {
+    const person = await (await request.post('/api/v1/persons', { data: { name: `Month race person ${Date.now()}` } })).json()
+    const category = await (await request.post('/api/v1/categories', { data: { name: `Month race category ${Date.now()}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' } })).json()
+    const asset = await (await request.post('/api/v1/assets', { data: { name: `Month race asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
+    for (const [year_month, value] of [['2026-04', 111], ['2026-05', 222]] as const) {
+      await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month, value } })
+    }
+    let release: (() => void) | undefined
+    const gate = new Promise<void>(resolve => { release = resolve })
+    let seen: (() => void) | undefined
+    const started = new Promise<void>(resolve => { seen = resolve })
+    let releaseMarch: (() => void) | undefined
+    const marchGate = new Promise<void>(resolve => { releaseMarch = resolve })
+    let marchSeen: (() => void) | undefined
+    const marchStarted = new Promise<void>(resolve => { marchSeen = resolve })
+    if (firstClick === 'while the page is still loading') {
+      await page.route('**/api/v1/data-points?year_month=2026-03', async route => { marchSeen?.(); await marchGate; await route.continue() })
+    }
+    await page.route('**/api/v1/data-points?year_month=2026-04', async route => { seen?.(); await gate; await route.continue() })
+    await page.goto('/monthly-update?month=2026-03')
+    await expect(page.getByRole('button', { name: 'Month: March 2026', exact: true })).toBeVisible()
+    if (firstClick === 'after the page loads') {
+      await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in `) }).first()).toBeVisible()
+    } else {
+      await marchStarted
+    }
+    await page.getByRole('button', { name: 'Next month', exact: true }).click()
+    releaseMarch?.()
+    await started
+    await page.getByRole('button', { name: 'Next month', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Month: May 2026', exact: true })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
+    const earlier = page.waitForResponse(response => response.url().includes('year_month=2026-04'))
+    release?.()
+    await earlier
+    await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
+  })
+}
 
 test('projection chart table includes both phases and follows category visibility', async ({ page, request }) => {
   const person = await (await request.post('/api/v1/persons', { data: { name: `Projection table person ${Date.now()}` } })).json()
