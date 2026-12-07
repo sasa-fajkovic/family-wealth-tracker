@@ -1,0 +1,3 @@
+docs/demo/fictional-fixture/**/*.csv text eol=lf
+docs/demo/fictional-fixture/**/*.yaml text eol=lf
+docs/demo/fictional-fixture/**/*.pdf binary

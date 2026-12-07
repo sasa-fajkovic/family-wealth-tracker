@@ -320,8 +320,8 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-zinc-950">
-    <div class="px-4 sm:px-6 py-6">
+  <div class="wt-page">
+    <div class="wt-page-inner">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         <div class="wt-control-strip -mx-4 px-4 sm:mx-0 sm:px-0" v-active-scroll>
           <SelectButton :allow-empty="false" v-model="range" :options="RANGES" option-label="label" option-value="value" class="whitespace-nowrap wt-touch-select wt-soft-select wt-range-select" />
@@ -365,12 +365,12 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
             ? 'lg:grid-cols-[minmax(20rem,36rem)_minmax(0,1fr)]'
             : 'sm:grid-cols-2 lg:max-w-xl'"
         >
-          <div class="grid grid-cols-2 gap-3 self-start">
-            <div class="bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 shadow-sm">
+          <div class="wt-metrics grid-cols-2 self-start">
+            <div class="wt-metric-card">
               <p class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Income in selected period</p>
               <p class="text-base font-bold text-green-600 dark:text-green-400 tabular-nums sm:text-lg">{{ monthsWithData ? eurFmt.format(totalInflow) : '—' }}</p>
             </div>
-            <div class="bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 shadow-sm">
+            <div class="wt-metric-card">
               <p class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Average per recorded month</p>
               <p class="text-base font-bold text-gray-900 dark:text-zinc-100 tabular-nums sm:text-lg">{{ monthsWithData ? eurFmt.format(avgMonthlyInflow) : '—' }}</p>
               <p class="text-xs text-gray-500">{{ noSourcesSelected ? 'No sources selected' : `${monthsWithData} ${monthsWithData === 1 ? 'month' : 'months'} with income entries · ${missingMonths} ${missingMonths === 1 ? 'month' : 'months'} with no income entry` }}</p>
@@ -378,7 +378,7 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
           </div>
 
           <!-- "All" view: top 5 income sources, click-to-drill into a person -->
-          <div v-if="person === null && topSources.length > 0" class="min-w-0 bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 shadow-sm">
+          <div v-if="person === null && topSources.length > 0" class="min-w-0 wt-card p-4">
             <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-3">
               Income by Person
             </p>
@@ -401,7 +401,7 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
           </div>
 
           <!-- Per-person view: full source list, click to enable/disable each source -->
-          <div v-else-if="person !== null && personSources.length > 0" class="min-w-0 bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 shadow-sm">
+          <div v-else-if="person !== null && personSources.length > 0" class="min-w-0 wt-card p-4">
             <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-3">
               Income Sources
             </p>
@@ -441,7 +441,7 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
 
       <Skeleton v-if="loading" height="420px" border-radius="8px" />
 
-      <div v-else-if="isEmpty" class="bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-4">
+      <div v-else-if="isEmpty" class="wt-card p-4">
         <div class="text-center py-16 text-gray-400 dark:text-zinc-500">
           <p class="text-lg font-medium mb-2">No income data yet</p>
           <p class="text-sm">Create a category marked as <strong>Income</strong> in Admin, then add data points for it.</p>

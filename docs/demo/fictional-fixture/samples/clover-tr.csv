@@ -1,0 +1,2 @@
+datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,transaction_id,counterparty_name,counterparty_iban,payment_reference,mcc_code
+2024-02-09T12:00:00Z,2024-02-09,BROKERAGE,Trading,BUY,Fund,Fictional Comet Fund,,1,15.00,-15.00,0.00,0.00,EUR,,,,Demo buy,DEMO-CLOVER-001,,,,

@@ -952,8 +952,8 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-zinc-950">
-    <div class="px-4 sm:px-6 py-6">
+  <div class="wt-page">
+    <div class="wt-page-inner">
       <!-- Controls -->
       <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
         <div class="wt-control-strip -mx-4 px-4 sm:mx-0 sm:px-0" v-active-scroll>
@@ -1001,22 +1001,22 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
         <SummaryDataTable :data="timeline ?? data" title="analytics timeline (all categories)" />
         <p class="mb-3 text-xs text-gray-500 dark:text-zinc-400">Balances as of {{ currentMonthLabel }}. Changes compare tracked values, including updates and added or removed holdings.</p>
         <!-- Metric cards row -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-          <div class="bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 shadow-sm">
+        <div class="wt-metrics grid-cols-2 sm:grid-cols-4 mb-5">
+          <div class="wt-metric-card">
             <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Net Worth</p>
             <p class="text-lg font-bold text-gray-900 dark:text-zinc-100 tabular-nums">{{ hasObservation(data, data.months.length - 1) ? eurFmt.format(data.current_total) : '—' }}</p>
           </div>
-          <div class="bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 shadow-sm">
+          <div class="wt-metric-card">
             <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Gross Assets</p>
             <p class="text-lg font-bold text-gray-900 dark:text-zinc-100 tabular-nums">{{ hasObservation(data, data.months.length - 1, undefined, 'asset') ? eurFmt.format(data.gross_assets) : '—' }}</p>
             <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Asset values before subtracting debt</p>
           </div>
-          <div class="bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 shadow-sm">
+          <div class="wt-metric-card">
             <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Period Change</p>
             <p :class="['text-lg font-bold tabular-nums', data.period_delta_available ? deltaClass(data.period_delta_abs) : 'text-gray-500 dark:text-zinc-400']">{{ data.period_delta_available ? signedEur(data.period_delta_abs) : '—' }}</p>
             <p v-if="data.period_delta_available && data.period_start_month" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Since {{ monthLabel(data.period_start_month) }}</p>
           </div>
-          <div class="bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-3 shadow-sm">
+          <div class="wt-metric-card">
             <p class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Value Change</p>
             <p :class="['text-lg font-bold tabular-nums', data.months.length >= 2 && hasObservation(data, data.months.length - 2) && hasObservation(data, data.months.length - 1) ? deltaClass(data.monthly_delta_abs) : 'text-gray-500 dark:text-zinc-400']">
               {{ data.months.length >= 2 && hasObservation(data, data.months.length - 2) && hasObservation(data, data.months.length - 1) ? signedEur(data.monthly_delta_abs) : '—' }}
@@ -1078,7 +1078,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
 
         <!-- Row 3: Category Drilldown -->
         <div class="min-w-0 mb-4">
-          <div data-testid="analytics-drilldown" class="bg-white dark:bg-zinc-900 rounded-lg border border-gray-200 dark:border-zinc-700 p-4 shadow-sm min-w-0">
+          <div data-testid="analytics-drilldown" class="wt-card p-4 min-w-0">
             <div class="mb-3">
               <div class="flex flex-col gap-3">
                 <div>

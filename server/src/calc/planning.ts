@@ -1,0 +1,165 @@
+import type { Database, DataPoint } from '../models/index.js'
+import { emptyBudget } from '../models/budget.js'
+import type { Planning } from '../models/planning.js'
+import { budgetMonth } from './budget.js'
+import { payments } from './ledger.js'
+import { resolveInclusion } from './inclusion.js'
+import { isActiveInMonth } from './closure.js'
+import { compoundMonthlyRate, resolveGrowthRate } from './projections.js'
+import { toMonthKey } from './utils.js'
+
+function cents(value: number) {
+  const rounded = Math.round(value)
+  if (!Number.isSafeInteger(rounded)) throw new RangeError('Scenario exceeds safe cent precision')
+  return rounded
+}
+
+function shifted(month: string, count: number) {
+  const [year, part] = month.split('-').map(Number)
+  const index = year * 12 + part - 1 + count
+  if (index >= 120000) throw new RangeError('Scenario extends beyond year 9999')
+  return toMonthKey(Math.floor(index / 12), index % 12 + 1)
+}
+
+function balances() {
+  return { cash_cents: 0, investments_cents: 0, unallocated_cents: 0, recorded_assets_cents: 0, recorded_debt_cents: 0,
+    property_cents: 0, deposit_cents: 0, loan_cents: 0 }
+}
+
+export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId?: string | null) {
+  if (ownerId != null && !db.persons.some(person => person.id === ownerId)) throw new RangeError('Unknown projection owner')
+  const included = (owner: string | null) => ownerId === undefined || ownerId === owner
+  const states = new Map<string | null, ReturnType<typeof balances>>([[null, balances()], ...db.persons.map(person => [person.id, balances()] as const)])
+  function snapshot() {
+    const total = balances()
+    let fundingGap = 0
+    for (const [owner, state] of states) {
+      if (!included(owner)) continue
+      fundingGap = cents(fundingGap - Math.min(0, state.cash_cents))
+      for (const key of Object.keys(total) as (keyof typeof total)[]) total[key] = cents(total[key] + state[key])
+    }
+    const netWorth = total.cash_cents + total.investments_cents + total.recorded_assets_cents + total.recorded_debt_cents
+      + total.property_cents + total.deposit_cents + total.loan_cents
+    return { ...total, funding_gap_cents: fundingGap, net_worth_cents: cents(netWorth) }
+  }
+  const asOf = p.as_of
+  const latest = new Map<string, DataPoint>()
+  for (const point of points) {
+    if (point.year_month > asOf) continue
+    const old = latest.get(point.asset_id)
+    if (!old || point.year_month > old.year_month || (point.year_month === old.year_month && Date.parse(point.updated_at) >= Date.parse(old.updated_at))) latest.set(point.asset_id, point)
+  }
+  const recorded = []
+  const stocks: { account: ReturnType<typeof balances>; key: 'recorded_assets_cents' | 'recorded_debt_cents'; value: number; rate: number }[] = []
+  const cashIds = new Set(p.cash_asset_ids)
+  for (const asset of db.assets) {
+    const cat = db.categories.find(c => c.id === asset.category_id)
+    if (!cat || !isActiveInMonth(asset, asOf)) continue
+    const flags = resolveInclusion(asset, cat)
+    if (!flags.effective_include_in_current_wealth) continue
+    const observation = latest.get(asset.id)
+    const value = observation ? cents(observation.value * 100) : null
+    const key = cat.type === 'liability' ? 'recorded_debt_cents' : cashIds.has(asset.id) ? 'cash_cents' : 'recorded_assets_cents'
+    if (included(asset.person_id)) recorded.push({ id: asset.id, label: asset.name, owner_id: asset.person_id, observation_month: observation?.year_month ?? null, amount_cents: value, bucket: key })
+    if (value === null) continue
+    const account = states.get(asset.person_id)!
+    account[key] = cents(account[key] + value)
+    if (key === 'recorded_assets_cents' && flags.effective_include_in_projections) {
+      stocks.push({ account, key, value, rate: compoundMonthlyRate(resolveGrowthRate(asset, db.categories)) })
+    }
+  }
+  const opening = snapshot()
+  const settled = new Set(db.review ? payments(db.review).filter(a => a.occurrence_id && a.date.slice(0, 7) <= asOf).map(a => a.occurrence_id) : [])
+  const owners = new Map(p.budget_owners.map(s => [s.source, s.owner_id]))
+  const excluded = new Set(p.excluded_budget_sources)
+  const property = p.property
+  const investmentRate = compoundMonthlyRate(p.investment_growth_pct / 100)
+  const propertyRate = compoundMonthlyRate(property.annual_growth_pct / 100)
+  const budget = db.budget ?? emptyBudget()
+  const months = []
+  for (let i = 1; i <= p.years * 12; i++) {
+    const month = shifted(asOf, i)
+    const events: { label: string; owner_id: string | null; amount_cents: number }[] = []
+    const event = (label: string, owner: string | null, amount: number) => {
+      if (included(owner)) events.push({ label, owner_id: owner, amount_cents: amount })
+    }
+    const income = new Map<string | null, number>()
+    const addIncome = (owner: string | null, amount: number) => income.set(owner, cents((income.get(owner) ?? 0) + amount))
+    for (const stock of stocks) {
+      const gain = cents(stock.value * stock.rate)
+      stock.value = cents(stock.value + gain)
+      stock.account[stock.key] = cents(stock.account[stock.key] + gain)
+    }
+    for (const state of states.values()) state.investments_cents = cents(state.investments_cents * (1 + investmentRate))
+    const estate = states.get(property.owner_id)!
+    if (property.enabled) {
+      estate.property_cents = cents(estate.property_cents * (1 + propertyRate))
+      const interest = cents(-estate.loan_cents * property.loan_interest_pct / 1200)
+      const repayment = Math.min(-estate.loan_cents, property.monthly_principal_cents)
+      if (interest || repayment) {
+        addIncome(property.owner_id, -interest - repayment)
+        estate.loan_cents += repayment
+        event('Loan interest', property.owner_id, -interest)
+        event('Loan principal', property.owner_id, -repayment)
+      }
+      if (month === property.loan_month) {
+        estate.cash_cents += property.loan_cents
+        estate.loan_cents -= property.loan_cents
+        event('Loan draw', property.owner_id, property.loan_cents)
+      }
+      if (month === property.deposit_month) {
+        estate.cash_cents -= property.deposit_cents
+        estate.deposit_cents += property.deposit_cents
+        event('Purchase deposit', property.owner_id, -property.deposit_cents)
+      }
+      if (month === property.closing_month) {
+        const remainder = property.price_cents - estate.deposit_cents
+        estate.cash_cents -= remainder
+        estate.deposit_cents = 0
+        estate.property_cents += property.value_cents
+        event('Purchase closing', property.owner_id, -remainder)
+      }
+      if (!property.rent_rule_id && property.rent_month && month >= property.rent_month) {
+        addIncome(property.owner_id, property.monthly_rent_cents)
+        event('Expected rent', property.owner_id, property.monthly_rent_cents)
+      }
+    }
+    if (p.include_budget || property.rent_rule_id) for (const row of budgetMonth(budget, month).occurrences) {
+      if (settled.has(row.id)) continue
+      const key = row.source === 'one-off' ? row.id : row.id.slice(0, row.id.lastIndexOf(':'))
+      const linked = property.rent_rule_id !== null && key === 'rule:' + property.rent_rule_id
+      if (linked ? (!property.enabled || !property.rent_month || month < property.rent_month || row.bucket !== 'income') : !p.include_budget || excluded.has(key)) continue
+      const owner = linked ? property.owner_id : owners.get(key) ?? null
+      const amount = row.bucket === 'income' ? row.amount_cents : -row.amount_cents
+      addIncome(owner, amount)
+      event(row.label, owner, amount)
+    }
+    if (p.vsop.enabled && month === p.vsop.month) {
+      addIncome(p.vsop.owner_id, p.vsop.payout_cents)
+      event('Contingent VSOP payout', p.vsop.owner_id, p.vsop.payout_cents)
+    }
+    let netFlow = 0
+    for (const [owner, net] of income) {
+      const account = states.get(owner)!
+      if (net > 0) {
+        const cash = cents(net * p.cash_pct / 100)
+        const investment = Math.min(net - cash, cents(net * p.investment_pct / 100))
+        account.cash_cents += cash
+        account.investments_cents += investment
+        account.unallocated_cents += net - cash - investment
+      } else account.cash_cents += net
+      if (included(owner)) netFlow = cents(netFlow + net)
+    }
+    for (const t of p.transfers.filter(t => t.month === month)) {
+      states.get(t.from_owner)!.cash_cents -= t.amount_cents
+      states.get(t.to_owner)![t.destination === 'cash' ? 'cash_cents' : 'investments_cents'] += t.amount_cents
+      event('Transfer out', t.from_owner, -t.amount_cents)
+      event('Transfer to ' + t.destination, t.to_owner, t.amount_cents)
+    }
+    const closing = snapshot()
+    months.push({ month, ...closing, expected_flow_cents: netFlow, events })
+  }
+  const owned = new Set(db.assets.filter(a => included(a.person_id)).map(a => a.id))
+  return { as_of: asOf, opening, recorded, months, ignored_future_points: points.filter(dp => dp.year_month > asOf && owned.has(dp.asset_id)).length,
+    missing_opening: recorded.filter(r => r.amount_cents === null).length }
+}

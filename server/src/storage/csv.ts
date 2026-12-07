@@ -14,7 +14,7 @@ function quoteField(v: string): string {
 
 // Character-by-character RFC 4180 state machine.
 // Correctly handles: quoted fields, embedded commas, embedded newlines, escaped double-quotes.
-function parseCsvRows(raw: string): string[][] {
+export function parseCsvRows(raw: string): string[][] {
   const rows: string[][] = []
   let fields: string[] = []
   let field = ''
@@ -59,7 +59,7 @@ function parseCsvRows(raw: string): string[][] {
   }
   if (inQuotes) throw new ValidationError([{ row: rows.length + 1, field: 'record', message: 'Unterminated quoted field' }])
   // Last record — file may not end with newline
-  if (field !== '' || fields.length > 0) {
+  if (field !== '' || fields.length > 0 || closedQuote) {
     fields.push(field)
     rows.push(fields)
   }

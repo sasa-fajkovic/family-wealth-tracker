@@ -1,0 +1,366 @@
+{
+  "persons": [
+    {
+      "id": "aster",
+      "name": "Aster · adult"
+    },
+    {
+      "id": "briar",
+      "name": "Briar · adult"
+    },
+    {
+      "id": "clover",
+      "name": "Clover · child"
+    },
+    {
+      "id": "reed",
+      "name": "Reed · child"
+    }
+  ],
+  "categories": [
+    {
+      "id": "cash",
+      "name": "Cash",
+      "color": "#35736C",
+      "type": "asset",
+      "projected_yearly_growth": 0
+    },
+    {
+      "id": "holdings",
+      "name": "Investments",
+      "color": "#555AA7",
+      "type": "asset",
+      "projected_yearly_growth": 0.03
+    },
+    {
+      "id": "property",
+      "name": "Property",
+      "color": "#AE7848",
+      "type": "asset",
+      "projected_yearly_growth": 0
+    },
+    {
+      "id": "debt",
+      "name": "Mortgage",
+      "color": "#A74D60",
+      "type": "liability",
+      "projected_yearly_growth": 0
+    }
+  ],
+  "assets": [
+    {
+      "id": "aster-cash",
+      "name": "Aster current account",
+      "person_id": "aster",
+      "category_id": "cash",
+      "projected_yearly_growth": null,
+      "created_at": "2023-11-01T12:00:00Z"
+    },
+    {
+      "id": "aster-holdings",
+      "name": "Aster mixed fund",
+      "person_id": "aster",
+      "category_id": "holdings",
+      "projected_yearly_growth": null,
+      "created_at": "2023-11-01T12:00:00Z"
+    },
+    {
+      "id": "briar-cash",
+      "name": "Briar current account",
+      "person_id": "briar",
+      "category_id": "cash",
+      "projected_yearly_growth": null,
+      "created_at": "2023-11-01T12:00:00Z"
+    },
+    {
+      "id": "briar-studio",
+      "name": "Fictional Willow Studio",
+      "person_id": "briar",
+      "category_id": "property",
+      "projected_yearly_growth": null,
+      "created_at": "2023-11-01T12:00:00Z"
+    },
+    {
+      "id": "briar-loan",
+      "name": "Willow Studio mortgage balance",
+      "person_id": "briar",
+      "category_id": "debt",
+      "projected_yearly_growth": null,
+      "created_at": "2023-11-01T12:00:00Z"
+    },
+    {
+      "id": "clover-cash",
+      "name": "Clover allowance account",
+      "person_id": "clover",
+      "category_id": "cash",
+      "projected_yearly_growth": null,
+      "created_at": "2023-11-01T12:00:00Z"
+    },
+    {
+      "id": "clover-holdings",
+      "name": "Clover index holding",
+      "person_id": "clover",
+      "category_id": "holdings",
+      "projected_yearly_growth": null,
+      "created_at": "2023-11-01T12:00:00Z"
+    },
+    {
+      "id": "reed-cash",
+      "name": "Reed allowance account",
+      "person_id": "reed",
+      "category_id": "cash",
+      "projected_yearly_growth": null,
+      "created_at": "2023-11-01T12:00:00Z"
+    },
+    {
+      "id": "reed-holdings",
+      "name": "Reed index holding",
+      "person_id": "reed",
+      "category_id": "holdings",
+      "projected_yearly_growth": null,
+      "created_at": "2023-11-01T12:00:00Z"
+    }
+  ],
+  "budget": {
+    "rules": [
+      {
+        "id": "salary",
+        "frequency": "monthly",
+        "revisions": [
+          {
+            "effective_from": "2023-11",
+            "label": "Lantern Works salary",
+            "bucket": "income",
+            "category": "Salary",
+            "amount_cents": 320000,
+            "due": {
+              "day": 25,
+              "confidence": "known"
+            }
+          },
+          {
+            "effective_from": "2024-03",
+            "label": "Lantern Works salary",
+            "bucket": "income",
+            "category": "Salary",
+            "amount_cents": 332000,
+            "due": {
+              "day": 25,
+              "confidence": "known"
+            }
+          }
+        ],
+        "exceptions": []
+      },
+      {
+        "id": "studio-rent",
+        "frequency": "monthly",
+        "revisions": [
+          {
+            "effective_from": "2023-11",
+            "label": "Willow Studio rent",
+            "bucket": "income",
+            "category": "Rental income",
+            "amount_cents": 48000,
+            "due": {
+              "day": 4,
+              "confidence": "known"
+            }
+          }
+        ],
+        "exceptions": []
+      },
+      {
+        "id": "studio-mortgage",
+        "frequency": "monthly",
+        "revisions": [
+          {
+            "effective_from": "2023-11",
+            "label": "Willow mortgage interest",
+            "bucket": "fixed",
+            "category": "Housing",
+            "amount_cents": 8400,
+            "due": {
+              "day": 5,
+              "confidence": "known"
+            }
+          }
+        ],
+        "exceptions": []
+      },
+      {
+        "id": "gym",
+        "frequency": "monthly",
+        "revisions": [
+          {
+            "effective_from": "2023-11",
+            "label": "Cloudstep gym",
+            "bucket": "fixed",
+            "category": "Fitness",
+            "amount_cents": 3200,
+            "due": {
+              "day": 12,
+              "confidence": "known"
+            }
+          },
+          {
+            "effective_from": "2024-03",
+            "label": "Cloudstep gym",
+            "bucket": "fixed",
+            "category": "Fitness",
+            "amount_cents": 3500,
+            "due": {
+              "day": 12,
+              "confidence": "known"
+            }
+          }
+        ],
+        "exceptions": []
+      },
+      {
+        "id": "library",
+        "frequency": "quarterly",
+        "revisions": [
+          {
+            "effective_from": "2023-11",
+            "label": "Lantern library subscription",
+            "bucket": "fixed",
+            "category": "Memberships",
+            "amount_cents": 1800,
+            "due": {
+              "day": 31,
+              "confidence": "known"
+            }
+          }
+        ],
+        "exceptions": []
+      },
+      {
+        "id": "groceries",
+        "frequency": "monthly",
+        "revisions": [
+          {
+            "effective_from": "2023-11",
+            "label": "Grocery estimate",
+            "bucket": "flexible",
+            "category": "Groceries",
+            "amount_cents": 21000
+          }
+        ],
+        "exceptions": []
+      },
+      {
+        "id": "workshop-rent",
+        "frequency": "monthly",
+        "revisions": [
+          {
+            "effective_from": "2024-06",
+            "label": "Prospective workshop rent",
+            "bucket": "income",
+            "category": "Rental income",
+            "amount_cents": 30000,
+            "due": {
+              "day": 6,
+              "confidence": "known"
+            }
+          }
+        ],
+        "exceptions": []
+      }
+    ],
+    "one_offs": [
+      {
+        "id": "bike",
+        "label": "Bike service",
+        "category": "Travel",
+        "bucket": "fixed",
+        "amount_cents": 4000,
+        "timing": {
+          "month": "2024-02",
+          "due": {
+            "day": 19,
+            "confidence": "estimated"
+          }
+        }
+      }
+    ]
+  },
+  "planning": {
+    "as_of": "2024-01",
+    "years": 2,
+    "include_budget": true,
+    "cash_pct": 50,
+    "investment_pct": 0,
+    "investment_growth_pct": 0,
+    "cash_asset_ids": [
+      "aster-cash",
+      "briar-cash",
+      "clover-cash",
+      "reed-cash"
+    ],
+    "excluded_budget_sources": [],
+    "budget_owners": [
+      {
+        "source": "rule:salary",
+        "owner_id": "aster"
+      },
+      {
+        "source": "rule:studio-rent",
+        "owner_id": "briar"
+      },
+      {
+        "source": "rule:studio-mortgage",
+        "owner_id": "briar"
+      },
+      {
+        "source": "rule:gym",
+        "owner_id": "aster"
+      },
+      {
+        "source": "rule:library",
+        "owner_id": "aster"
+      },
+      {
+        "source": "rule:groceries",
+        "owner_id": "aster"
+      },
+      {
+        "source": "one-off:bike",
+        "owner_id": "aster"
+      }
+    ],
+    "property": {
+      "enabled": true,
+      "owner_id": "briar",
+      "deposit_month": "2024-03",
+      "deposit_cents": 200000,
+      "closing_month": "2024-05",
+      "price_cents": 4000000,
+      "value_cents": 4000000,
+      "annual_growth_pct": 0,
+      "loan_month": "2024-04",
+      "loan_cents": 2800000,
+      "loan_interest_pct": 3,
+      "monthly_principal_cents": 9000,
+      "rent_month": "2024-06",
+      "monthly_rent_cents": 0,
+      "rent_rule_id": "workshop-rent"
+    },
+    "vsop": {
+      "enabled": false,
+      "owner_id": "aster",
+      "month": "2024-08",
+      "payout_cents": 150000
+    },
+    "transfers": [
+      {
+        "id": "clover-demo-transfer",
+        "month": "2024-03",
+        "from_owner": "aster",
+        "to_owner": "clover",
+        "amount_cents": 2500,
+        "destination": "investments"
+      }
+    ]
+  }
+}

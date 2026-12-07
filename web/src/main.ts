@@ -16,7 +16,7 @@ app.use(PrimeVue, {
     options: {
       // Force dark mode always — :root is always present
       darkModeSelector: '.p-dark',
-      cssLayer: false,
+      cssLayer: { name: 'primevue', order: 'wt-base, primevue' },
     },
   },
 })

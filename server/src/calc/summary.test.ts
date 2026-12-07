@@ -280,15 +280,15 @@ describe('flow mode', () => {
   })
 
   test('flow: stale data point does not bleed into future months', () => {
-    // Algebra freelance income: last entered 2019-12, range is 2024
-    const asset = makeAsset('algebra', 'cat1')
-    const oldDP = makeDP('algebra', '2019-12', 400, '2019-12-01T00:00:00.000Z')
+    // Former freelance income: last entered 2019-12, range is 2024
+    const asset = makeAsset('former-client', 'cat1')
+    const oldDP = makeDP('former-client', '2019-12', 400, '2019-12-01T00:00:00.000Z')
     const months2024 = ['2024-01', '2024-02', '2024-03']
     const locfData = locfFill(months2024, [oldDP], [asset], 'flow')
-    const algebra = locfData.get('algebra')!
-    assert.equal(algebra.get('2024-01'), 0)
-    assert.equal(algebra.get('2024-02'), 0)
-    assert.equal(algebra.get('2024-03'), 0)
+    const formerClient = locfData.get('former-client')!
+    assert.equal(formerClient.get('2024-01'), 0)
+    assert.equal(formerClient.get('2024-02'), 0)
+    assert.equal(formerClient.get('2024-03'), 0)
   })
 })
 

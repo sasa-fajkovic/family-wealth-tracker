@@ -46,9 +46,9 @@ onMounted(() => {
 
 const containerClass = computed(() => {
   if (expanded.value) {
-    return 'fixed inset-0 z-[1000] bg-white dark:bg-zinc-900 flex flex-col p-4 sm:p-6 overflow-auto'
+    return 'fixed inset-0 z-[1000] wt-chart-fullscreen flex flex-col p-4 sm:p-6 overflow-auto'
   }
-  return 'min-w-0 rounded-lg border border-gray-200 bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 sm:p-4'
+  return 'min-w-0'
 })
 
 const bodyWrapperClass = computed(() => {
@@ -133,6 +133,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.wt-chart-fullscreen { border: 0; border-radius: 0; background: var(--wt-surface); }
 .wt-chart-card :deep(canvas) {
   max-width: 100%;
 }

@@ -41,7 +41,7 @@ export function getChartTokens(dark: boolean): ChartTokens {
   return dark
     ? {
         grid: '#27272a',
-        tick: '#71717a',
+        tick: '#a1aaa8',
         legend: '#a1a1aa',
         tooltipBg: '#18181b',
         tooltipTitle: '#e4e4e7',

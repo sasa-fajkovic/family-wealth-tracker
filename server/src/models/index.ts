@@ -1,6 +1,11 @@
 // Pure type definitions — no imports, no runtime code.
 // These interfaces are the single source of truth for all data shapes.
 
+import type { Planning } from './planning.js'
+import type { ReceiptBook } from './receipts.js'
+import type { Ledger } from './review.js'
+import type { Budget } from './budget.js'
+
 export interface Category {
   id: string                       // URL-safe slug, immutable after create (MODEL-01)
   name: string
@@ -47,4 +52,8 @@ export interface Database {
   categories: Category[]
   assets: Asset[]
   persons: Person[]
+  budget?: Budget
+  review?: Ledger
+  planning?: Planning
+  receipts?: ReceiptBook
 }

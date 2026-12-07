@@ -1,4 +1,7 @@
 // web/src/api/client.ts
+import type { ReceiptEdit, ReceiptFields, ReceiptPreview, ReceiptState } from '../types/receipts'
+import type { Change, Choice, MonthReview, ReviewState, StatementPreview, StatementUpload } from '../types/review'
+import type { BudgetMonth, BudgetState } from '../types/budget'
 import type {
   Category,
   Asset,
@@ -29,7 +32,7 @@ export class ApiError extends Error {
 
 const BASE = '/api/v1'
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
@@ -265,4 +268,51 @@ export async function importFile(target: ImportTarget, file: File, force = false
     return { ok: false, needs_force: true, message: (data as { message: string }).message, orphans: (data as { orphans: { kind: string; ids: string[] }[] }).orphans }
   }
   throw new ApiError(res.status, (data as { error?: string }).error ?? res.statusText)
+}
+
+export function getBudgetState(): Promise<BudgetState> {
+  return apiFetch('/budget')
+}
+
+export function getBudgetMonth(month: string): Promise<BudgetMonth> {
+  return apiFetch(`/budget/months/${encodeURIComponent(month)}`)
+}
+
+export function saveBudgetState(state: BudgetState): Promise<BudgetState> {
+  return apiFetch('/budget', { method: 'PUT', body: JSON.stringify(state) })
+}
+
+export function getMonthReview(month: string): Promise<MonthReview> {
+  return apiFetch(`/review/months/${encodeURIComponent(month)}`)
+}
+
+export function getReviewState(): Promise<ReviewState> {
+  return apiFetch('/review')
+}
+
+export function editReview(revision: string, change: Change): Promise<ReviewState> {
+  return apiFetch('/review/edit', { method: 'POST', body: JSON.stringify({ revision, change }) })
+}
+
+export function previewStatement(input: StatementUpload): Promise<StatementPreview> {
+  return apiFetch('/review/statements/preview', { method: 'POST', body: JSON.stringify(input) })
+}
+
+export function applyStatement(input: StatementUpload, preview: StatementPreview, choices: Choice[]): Promise<ReviewState> {
+  return apiFetch('/review/statements/apply', {
+    method: 'POST', body: JSON.stringify({ ...input, revision: preview.revision, fingerprint: preview.fingerprint, choices }),
+  })
+}
+
+export const getReceipts = () => apiFetch<ReceiptState>('/receipts')
+export function uploadReceipt(file: File) {
+  const body = new FormData()
+  body.set('file', file)
+  return apiFetch<{ id: string; duplicate: boolean }>('/receipts', { method: 'POST', headers: {}, body })
+}
+export function previewReceipt(id: string, fields: ReceiptFields, search: string, signal: AbortSignal) {
+  return apiFetch<ReceiptPreview>('/receipts/' + id + '/preview', { method: 'POST', body: JSON.stringify({ fields, search }), signal })
+}
+export function saveReceipt(id: string, edit: ReceiptEdit) {
+  return apiFetch<ReceiptState>('/receipts/' + id, { method: 'PUT', body: JSON.stringify(edit) })
 }

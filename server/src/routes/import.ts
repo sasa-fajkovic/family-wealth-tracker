@@ -16,6 +16,7 @@
 //  6. writeFileAtomic the new content over the live file.
 //  7. Audit-log success only after step 6 returns.
 
+import { validateRentSource } from '../models/planning.js'
 import { validationException } from '../util/validationException.js'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
@@ -23,7 +24,8 @@ import { HTTPException } from 'hono/http-exception'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve, basename } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import { parse, stringify } from 'yaml'
+import { parse } from 'yaml'
+import { encodeDatabase, MAX_YAML_BYTES } from '../storage/yaml.js'
 import writeFileAtomic from 'write-file-atomic'
 import { DB_PATH, CSV_PATH, recoverPendingTransaction } from '../storage/index.js'
 import { dbMutex } from '../storage/mutex.js'
@@ -34,7 +36,6 @@ import type { Database, DataPoint } from '../models/index.js'
 
 const router = new Hono()
 
-const MAX_YAML_BYTES = 5 * 1024 * 1024   // 5 MB
 const MAX_CSV_BYTES = 20 * 1024 * 1024   // 20 MB
 
 interface ImportSummary {
@@ -129,7 +130,11 @@ function validateDatabase(raw: string): Database {
   } catch (err) {
     throw validationException(err, 'Invalid YAML')
   }
-  try { return validateDatabaseShape(parsed) } catch (error) {
+  try {
+    const db = validateDatabaseShape(parsed)
+    if (db.planning) validateRentSource(db.planning, db)
+    return db
+  } catch (error) {
     throw validationException(error, 'Invalid database')
   }
 }
@@ -141,6 +146,17 @@ function replacementCounts(current: { id: string }[], incoming: { id: string }[]
     added: incoming.filter(record => !existing.has(record.id)).length,
     replaced: incoming.filter(record => existing.has(record.id)).length,
     removed: current.filter(record => !next.has(record.id)).length,
+  }
+}
+
+function databaseCollections(db: Database) {
+  return {
+    categories: db.categories, assets: db.assets, persons: db.persons,
+    projection_scenarios: db.planning ? [{ id: 'planning' }] : [],
+    receipts: db.receipts?.items ?? [], receipt_rules: (db.receipts?.rules ?? []).map(r => ({ id: r.merchant })),
+    manual_actuals: db.review?.manual ?? [], category_actuals: (db.review?.categories ?? []).map(c => ({ id: JSON.stringify([c.month, c.category]) })),
+    statement_sources: db.review?.sources ?? [], statement_imports: db.review?.imports ?? [],
+    budget_rules: db.budget?.rules ?? [], budget_one_offs: db.budget?.one_offs ?? [],
   }
 }
 
@@ -161,6 +177,9 @@ router.post('/database', async (c) => {
 
   const text = buf.toString('utf8')
   const newDb = validateDatabase(text)
+  const canonical = encodeDatabase(newDb)
+  const incoming = databaseCollections(newDb)
+  const counts = Object.fromEntries(Object.entries(incoming).map(([name, records]) => [name, records.length]))
 
   return dbMutex.runExclusive(async () => {
     await recoverPendingTransaction()
@@ -175,10 +194,11 @@ router.post('/database', async (c) => {
     }
     const orphans = findOrphanedDataPoints(newDb, currentPoints)
     if (preview) {
-      const current = validateDatabaseShape(parse((await readOriginal(DB_PATH)).toString('utf8')))
+      const current = databaseCollections(validateDatabaseShape(parse((await readOriginal(DB_PATH)).toString('utf8'))))
+      const changes = Object.fromEntries((Object.keys(incoming) as (keyof typeof incoming)[]).map(name =>
+        [name, replacementCounts(current[name], incoming[name])]))
       return c.json({ preview: true,
-        counts: { categories: newDb.categories.length, assets: newDb.assets.length, persons: newDb.persons.length },
-        changes: { categories: replacementCounts(current.categories, newDb.categories), assets: replacementCounts(current.assets, newDb.assets), persons: replacementCounts(current.persons, newDb.persons) },
+        counts, changes,
         conflicts: [], orphans: orphans.length ? [{ kind: 'asset_id', ids: orphans }] : [], needs_force: orphans.length > 0,
       })
     }
@@ -196,18 +216,14 @@ router.post('/database', async (c) => {
     const backup = original.length > 0 ? await writeBackupAndVerify(DB_PATH, original) : null
 
     // Re-stringify through `yaml` so we always write canonical formatting (instead of the raw upload bytes).
-    await writeFileAtomic(DB_PATH, stringify(newDb, { lineWidth: 0 }))
+    await writeFileAtomic(DB_PATH, canonical)
 
     const summary: ImportSummary = {
       ok: true,
       backup: backup ? basename(backup.path) : '(no prior file — no backup taken)',
       bytes: original.length,
       hash: backup ? backup.hash : '',
-      counts: {
-        categories: newDb.categories.length,
-        assets: newDb.assets.length,
-        persons: newDb.persons.length,
-      },
+      counts,
     }
     await auditLog('database.import', {
       backup: summary.backup,
