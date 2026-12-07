@@ -121,7 +121,8 @@ async function submit(force = false) {
   <Dialog
     :visible="props.visible"
     @update:visible="(v) => !v && close()"
-    :style="{ width: '34rem' }"
+    :style="{ width: '100%', maxWidth: '34rem' }"
+    :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     modal
     :draggable="false"
     :closable="!submitting"
@@ -155,7 +156,7 @@ async function submit(force = false) {
           :disabled="submitting"
           :accept="accept"
           @change="onFileChange"
-          class="w-full text-sm"
+          class="min-h-11 w-full text-sm"
         />
       </div>
 
@@ -193,7 +194,7 @@ async function submit(force = false) {
     </div>
 
     <template #footer>
-      <div class="flex justify-end gap-2">
+      <div class="flex flex-wrap justify-end gap-2">
         <Button v-if="!success" label="Cancel" severity="secondary" outlined :disabled="submitting" @click="close" type="button" />
         <Button
           v-if="!success && !preview"

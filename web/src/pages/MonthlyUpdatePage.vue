@@ -427,7 +427,7 @@ async function saveAll(): Promise<void> {
 
 <template>
   <PageShell>
-    <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal header="Unsaved changes" :closable="false" :draggable="false" :style="{ width: '26rem' }">
+    <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal header="Unsaved changes" :closable="false" :draggable="false" :style="{ width: 'calc(100vw - 2rem)', maxWidth: '26rem' }">
       <p>Save your changes before leaving this month?</p>
       <template #footer><Button label="Stay" autofocus severity="secondary" outlined @click="decide('stay')" /><Button label="Discard" severity="danger" text @click="decide('discard')" /><Button label="Save" @click="decide('save')" /></template>
     </Dialog>

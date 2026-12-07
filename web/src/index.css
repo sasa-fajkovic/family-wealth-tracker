@@ -539,6 +539,14 @@
   }
 }
 
+.p-dialog { max-width: calc(100vw - 2rem); }
+.p-dialog-footer { flex-wrap: wrap; }
+.p-confirmdialog { width: calc(100vw - 2rem); max-width: 26rem; }
+.wt-sheet .p-dialog-footer {
+  border-top: 1px solid var(--wt-surface-border);
+  padding-top: .75rem;
+}
+
 /* ── Form controls inside dialogs ────────────────────────────────────────── */
 
 /* Ensure PrimeVue form components meet the 44 px touch target inside dialogs.

@@ -180,7 +180,7 @@ defineExpose({ openCreate })
     <Dialog
       :visible="!!deleteState"
       :header="deleteState ? `Delete &quot;${deleteState.name}&quot;?` : ''"
-      :style="{ width: '32rem' }"
+      :style="{ width: 'calc(100vw - 2rem)', maxWidth: '32rem' }"
       @update:visible="(v) => !v && (deleteState = null)"
       modal
     >
@@ -208,7 +208,7 @@ defineExpose({ openCreate })
         </div>
       </template>
       <template #footer>
-        <div class="flex justify-end gap-2">
+        <div class="flex flex-wrap justify-end gap-2">
           <Button label="Cancel" severity="secondary" outlined size="small" @click="deleteState = null" />
           <Button
             v-if="deleteState?.phase === 'reassign'"
