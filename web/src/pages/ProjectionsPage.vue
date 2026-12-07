@@ -428,12 +428,12 @@ const categoryBreakdownGroups = computed(() => {
             <button
               type="button"
               class="wt-visibility liability-visibility"
-              :aria-pressed="excludeLiabilities"
+              :aria-pressed="!excludeLiabilities"
               @click="excludeLiabilities = !excludeLiabilities"
             >
               <EyeOff v-if="excludeLiabilities" aria-hidden="true" />
               <Eye v-else aria-hidden="true" />
-              <span>Hide liabilities<span class="hidden sm:inline"> in chart</span></span>
+              <span>Liabilities</span>
             </button>
           </div>
         </div>
@@ -777,7 +777,6 @@ const categoryBreakdownGroups = computed(() => {
 }
 .custom-horizon button:hover { color: var(--wt-text); }
 .liability-visibility { justify-self: start; padding-inline: .5rem; min-height: 32px; margin-block: 6px; border: 1px solid var(--wt-field-border); border-radius: var(--wt-radius); }
-.liability-visibility[aria-pressed="true"] { border-style: dashed; background: var(--wt-hover); }
 .liability-visibility:hover { background: var(--wt-hover); }
 .field-error { color: var(--wt-danger); font-size: .8125rem; }
 .forecast-grid { display: grid; gap: 1.25rem; align-items: start; }
