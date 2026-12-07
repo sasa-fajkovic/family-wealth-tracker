@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { getSummary, getPersons, getAssets, ApiError } from '../api/client'
 import type { SummaryResponse, RangeKey, Person, Asset } from '../types/index'
 import ChartTypeSelector from '../components/ChartTypeSelector.vue'
@@ -8,6 +8,7 @@ import ChartCard from '../components/ui/ChartCard.vue'
 import PlannedToggle from '../components/ui/PlannedToggle.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import PageShell from '../components/ui/PageShell.vue'
+import SectionTabs from '../components/ui/SectionTabs.vue'
 import WealthChart from '../components/WealthChart.vue'
 import SelectButton from 'primevue/selectbutton'
 import Skeleton from 'primevue/skeleton'
@@ -62,7 +63,6 @@ async function loadReferenceData() {
 }
 
 onMounted(() => {
-  document.title = 'Income — WealthTrack'
   loadReferenceData()
 })
 
@@ -323,7 +323,9 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
 
 <template>
   <PageShell>
-      <PageHeader title="Income" />
+      <PageHeader title="Analytics" />
+      <SectionTabs />
+      <p class="mb-3 text-sm text-gray-600 dark:text-zinc-400">Planned income is in <RouterLink to="/budget" class="underline font-medium">Budget › Plan</RouterLink>.</p>
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         <div class="wt-control-strip -mx-4 px-4 sm:mx-0 sm:px-0" v-active-scroll>
           <SelectButton :allow-empty="false" v-model="range" :options="RANGES" option-label="label" option-value="value" class="whitespace-nowrap wt-touch-select wt-soft-select wt-range-select" />

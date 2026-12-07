@@ -9,6 +9,7 @@ import ProjectionsChart from '../components/ProjectionsChart.vue'
 import ChartCard from '../components/ui/ChartCard.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import PageShell from '../components/ui/PageShell.vue'
+import SectionTabs from '../components/ui/SectionTabs.vue'
 import SelectButton from 'primevue/selectbutton'
 import Skeleton from 'primevue/skeleton'
 import Message from 'primevue/message'
@@ -26,10 +27,17 @@ const HORIZONS = [
 const horizon = ref(10)
 const settingsOpen = ref(false)
 const isPresetHorizon = computed(() => HORIZONS.some(preset => preset.value === horizon.value))
-const projectionView = ref<'trend' | 'planning'>('trend')
+type ProjectionView = 'trend' | 'planning'
+const VIEWS: { label: string; value: ProjectionView }[] = [
+  { label: 'Asset projections', value: 'trend' },
+  { label: 'Planning scenario', value: 'planning' },
+]
+const projectionView = ref<ProjectionView>('trend')
+const viewKey = ref(0)
 const planPanel = ref<InstanceType<typeof PlanningScenario> | null>(null)
-function changeView(view: 'trend' | 'planning') {
+function changeView(view: ProjectionView) {
   if (view === 'planning' || planPanel.value?.confirmDiscard() !== false) projectionView.value = view
+  else viewKey.value++
 }
 const customHorizonInput = ref<string | number>('')
 const horizonError = ref('')
@@ -209,7 +217,6 @@ function assetsForCategory(categoryId: string): AssetBreakdownRow[] {
 }
 
 onMounted(() => {
-  document.title = 'Projections — WealthTrack'
   loadAssumptions()
 })
 
@@ -315,16 +322,21 @@ const categoryBreakdownGroups = computed(() => {
 
 <template>
   <PageShell>
-    <PageHeader title="Projections" />
-      <div role="group" aria-label="Projection view" class="wt-view-tabs">
-        <button
-          v-for="tab in ([{ value: 'trend', label: 'Asset projections' }, { value: 'planning', label: 'Planning scenario' }] as const)"
-          :key="tab.value"
-          type="button"
-          :aria-pressed="projectionView === tab.value"
-          @click="changeView(tab.value)"
-        >{{ tab.label }}</button>
-      </div>
+    <PageHeader title="Analytics" />
+    <SectionTabs />
+    <div class="wt-control-strip mb-2">
+      <SelectButton
+        :key="viewKey"
+        :model-value="projectionView"
+        :allow-empty="false"
+        :options="VIEWS"
+        option-label="label"
+        option-value="value"
+        aria-label="Projection view"
+        class="wt-soft-select"
+        @update:model-value="changeView"
+      />
+    </div>
     <PlanningScenario ref="planPanel" v-if="projectionView === 'planning'" />
     <div v-else>
       <div class="forecast-controls">
