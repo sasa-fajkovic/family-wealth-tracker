@@ -386,7 +386,7 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
                 v-for="row in topSources"
                 :key="row.category_id"
                 type="button"
-                class="flex w-full appearance-none items-center gap-3 rounded-md border-0 bg-transparent px-2 py-1 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/70"
+                class="wt-touch-row flex w-full appearance-none items-center gap-3 rounded-md border-0 bg-transparent px-2 py-1 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/70"
                 @click="selectTopSource(row)"
               >
                 <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: row.color }" />
@@ -408,7 +408,7 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
                 :key="row.category_id"
                 type="button"
                 :aria-pressed="!row.disabled"
-                class="flex w-full appearance-none items-center gap-3 rounded-md border-0 bg-transparent px-2 py-1 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/70"
+                class="wt-touch-row flex w-full appearance-none items-center gap-3 rounded-md border-0 bg-transparent px-2 py-1 text-left transition-colors cursor-pointer hover:bg-gray-50 dark:hover:bg-zinc-800/70"
                 :class="row.disabled ? 'opacity-50' : ''"
                 @click="toggleSource(row.category_id)"
               >

@@ -383,6 +383,17 @@
   justify-content: center;
 }
 
+@media (pointer: coarse) {
+  .p-button, .wt-link-button, .p-togglebutton, .p-tab, .wt-touch-row { min-height: 44px; }
+  .p-button-icon-only { width: 44px; }
+  .p-select, .p-inputtext { min-height: 44px; }
+  .p-select-label { padding-block: 9px; }
+  summary { min-height: 44px; padding-block: .625rem; }
+  .wt-section-tabs a { min-width: 44px; justify-content: center; }
+  .wt-month-trigger { min-height: 44px; }
+  .wt-chart-title { display: flex; flex-direction: column; justify-content: center; min-height: 44px; }
+}
+
 /* ── Control bar ─────────────────────────────────────────────────────────── */
 
 /* .wt-control-strip — horizontally scrollable lane for SelectButton groups
@@ -396,6 +407,15 @@
 }
 .wt-control-strip::-webkit-scrollbar {
   display: none; /* Chrome / Safari */
+}
+.wt-control-strip.wt-fade-end {
+  mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent);
+}
+.wt-control-strip.wt-fade-start {
+  mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent);
+}
+.wt-control-strip.wt-fade-start.wt-fade-end {
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
 }
 
 .wt-metrics {
