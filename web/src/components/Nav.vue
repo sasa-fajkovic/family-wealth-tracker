@@ -1,156 +1,56 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import Button from 'primevue/button'
-import { isMonth } from '../utils/budget'
+import { ChartLine, House, Scale, Settings, Wallet } from '@lucide/vue'
 import { useTheme } from '../composables/useTheme'
+import { sectionOf, sections, sectionTarget } from '../router/sections'
 
 const { theme, toggle } = useTheme()
 const route = useRoute()
 
-const open = ref(false)
-const menuRef = ref<HTMLElement | null>(null)
+const icons: Record<string, typeof House> = { Home: House, Budget: Wallet, Balances: Scale, Analytics: ChartLine, Admin: Settings }
+const current = computed(() => sectionOf(route.path))
+const links = computed(() => sections.map(section => ({
+  label: section.label,
+  icon: icons[section.label],
+  active: current.value === section,
+  to: current.value === section ? sectionTarget(section, section.path, route.query) : section.path,
+})))
 
-function handleOutsideClick(e: MouseEvent) {
-  if (open.value && menuRef.value && !menuRef.value.contains(e.target as Node)) {
-    open.value = false
-  }
-}
-
-function handleEscape(e: KeyboardEvent) {
-  if (e.key === 'Escape' && open.value) open.value = false
-}
-
-// Close mobile menu on any route change (covers programmatic and link navigation)
-watch(() => route.path, () => { open.value = false })
-
-onMounted(() => {
-  document.addEventListener('mousedown', handleOutsideClick)
-  document.addEventListener('keydown', handleEscape)
-})
-onUnmounted(() => {
-  document.removeEventListener('mousedown', handleOutsideClick)
-  document.removeEventListener('keydown', handleEscape)
-})
-
-const links = [
-  { to: '/', label: 'Dashboard', exact: true },
-  { to: '/budget', label: 'Budget', exact: false },
-  { to: '/calendar', label: 'Calendar', exact: false },
-  { to: '/review', label: 'Review', exact: false },
-  { to: '/analytics', label: 'Analytics', exact: false },
-  { to: '/income', label: 'Income', exact: false },
-  { to: '/projections', label: 'Projections', exact: false },
-  { to: '/monthly-update', label: 'Monthly Update', exact: false },
-  { to: '/admin', label: 'Admin', exact: false },
-]
-
-function destination(path: string) {
-  const planning = ['/budget', '/calendar', '/review']
-  if (planning.includes(path) && planning.includes(route.path) && isMonth(route.query.month)) {
-    return { path, query: { month: route.query.month } }
-  }
-  return path
-}
-
-const themeLabel = (t: string) => t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
-
+const themeLabel = computed(() => theme.value === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')
 </script>
 
 <template>
-  <!-- wt-nav applies safe-area-inset-left/right for notched devices -->
-  <nav
-    ref="menuRef"
-    class="wt-nav sticky top-0 z-30 h-14 flex items-center justify-between"
-  >
-    <RouterLink
-      to="/"
-      class="wordmark"
-    >WealthTrack</RouterLink>
-
-    <!-- Desktop nav -->
-    <div class="hidden xl:flex items-center h-full gap-1">
-      <RouterLink
-        v-for="link in links"
-        :key="link.to"
-        :to="destination(link.to)"
-        :end="link.exact"
-        custom
-        v-slot="{ href, navigate, isActive, isExactActive }"
-      >
-        <a
-          :href="href"
-          :aria-current="(link.exact ? isExactActive : isActive) ? 'page' : undefined"
-          class="nav-link"
-          @click="navigate"
-        >
-          {{ link.label }}
-        </a>
+  <header class="wt-nav sticky top-0 z-30 h-14 flex items-center gap-6">
+    <RouterLink to="/" class="wordmark">WealthTrack</RouterLink>
+    <nav aria-label="Primary" class="top-links">
+      <RouterLink v-for="link in links" :key="link.label" :to="link.to" custom v-slot="{ href, navigate }">
+        <a :href="href" :aria-current="link.active ? 'page' : undefined" class="nav-link" @click="navigate">{{ link.label }}</a>
       </RouterLink>
-
-      <!-- 44px touch target for theme toggle (WCAG 2.5.5) -->
-      <button
-        class="wt-touch-target border-0 bg-transparent cursor-pointer rounded transition-colors"
-        :class="theme === 'dark' ? 'text-zinc-400 hover:text-zinc-100' : 'text-gray-500 hover:text-gray-900'"
-        :aria-label="themeLabel(theme)"
-        @click="toggle"
-      >
-        <span :class="theme === 'dark' ? 'pi pi-sun' : 'pi pi-moon'" />
-      </button>
-    </div>
-
-    <!-- Mobile controls: theme toggle + hamburger, both 44px -->
-    <div class="flex xl:hidden items-center gap-1">
-      <button
-        class="wt-touch-target border-0 bg-transparent cursor-pointer rounded"
-        :class="theme === 'dark' ? 'text-zinc-400' : 'text-gray-500'"
-        :aria-label="themeLabel(theme)"
-        @click="toggle"
-      >
-        <span :class="theme === 'dark' ? 'pi pi-sun' : 'pi pi-moon'" />
-      </button>
-      <Button
-        :icon="open ? 'pi pi-times' : 'pi pi-bars'"
-        text
-        :aria-label="open ? 'Close navigation menu' : 'Open navigation menu'"
-        :aria-expanded="open"
-        aria-controls="mobile-navigation"
-        class="wt-touch-target"
-        @click="open = !open"
-      />
-    </div>
-
-    <!-- Mobile dropdown; wt-nav-menu adds safe-area bottom padding -->
-    <div
-      v-if="open"
-      id="mobile-navigation"
-      class="wt-nav-menu absolute top-14 left-0 right-0 z-50 flex flex-col py-2"
+    </nav>
+    <button
+      type="button"
+      class="theme-toggle wt-touch-target ml-auto rounded"
+      :aria-label="themeLabel"
+      @click="toggle"
     >
-      <RouterLink
-        v-for="link in links"
-        :key="link.to"
-        :to="destination(link.to)"
-        :end="link.exact"
-        custom
-        v-slot="{ href, navigate, isActive, isExactActive }"
-      >
-        <a
-          :href="href"
-          :aria-current="(link.exact ? isExactActive : isActive) ? 'page' : undefined"
-          class="nav-link mobile-link"
-          @click="(event) => { navigate(event); open = false }"
-        >
-          {{ link.label }}
-        </a>
-      </RouterLink>
-    </div>
+      <span :class="theme === 'dark' ? 'pi pi-sun' : 'pi pi-moon'" aria-hidden="true" />
+    </button>
+  </header>
+  <nav aria-label="Primary" class="wt-bottom-nav">
+    <RouterLink v-for="link in links" :key="link.label" :to="link.to" custom v-slot="{ href, navigate }">
+      <a :href="href" :aria-current="link.active ? 'page' : undefined" class="bottom-link" @click="navigate">
+        <component :is="link.icon" class="bottom-icon" aria-hidden="true" />
+        <span>{{ link.label }}</span>
+      </a>
+    </RouterLink>
   </nav>
 </template>
 
-
 <style scoped>
-.wt-nav, .wt-nav-menu { background: var(--wt-surface); border-bottom: 1px solid var(--wt-surface-border); }
-.wordmark { color: var(--wt-text); font-size: 1.15rem; font-weight: 720; letter-spacing: -.055em; }
+.wt-nav { background: var(--wt-surface); border-bottom: 1px solid var(--wt-surface-border); }
+.wordmark { flex: none; color: var(--wt-text); font-size: 1.15rem; font-weight: 720; letter-spacing: -.055em; }
+.top-links { display: none; align-items: center; height: 100%; gap: .25rem; min-width: 0; }
 .nav-link {
   display: inline-flex;
   align-items: center;
@@ -160,10 +60,44 @@ const themeLabel = (t: string) => t === 'dark' ? 'Switch to light mode' : 'Switc
   color: var(--wt-nav-text);
   font-size: .875rem;
   font-weight: 500;
+  white-space: nowrap;
 }
 .nav-link:hover { color: var(--wt-text); background: var(--wt-hover); }
 .nav-link[aria-current="page"] { color: var(--wt-text); border-bottom-color: var(--wt-accent); }
-.wt-nav-menu { max-height: calc(100dvh - 3.5rem); overflow-y: auto; }
-.mobile-link { min-height: 44px; height: auto; padding-inline: 1.25rem; border: 0; border-left: 3px solid transparent; }
-.mobile-link[aria-current="page"] { border-color: var(--wt-accent); background: var(--wt-selected); }
+.theme-toggle { color: var(--wt-text-muted); }
+.theme-toggle:hover { color: var(--wt-text); background: var(--wt-hover); }
+.wt-bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--wt-surface);
+  border-top: 1px solid var(--wt-surface-border);
+}
+.bottom-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  min-width: 0;
+  min-height: 56px;
+  border-top: 2px solid transparent;
+  color: var(--wt-nav-text);
+  font-size: .6875rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.bottom-link span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bottom-icon { width: 1.25rem; height: 1.25rem; }
+.bottom-link:hover { color: var(--wt-text); background: var(--wt-hover); }
+.bottom-link[aria-current="page"] { color: var(--wt-accent); border-top-color: var(--wt-accent); background: var(--wt-selected); }
+.bottom-link:focus-visible { outline-offset: -2px; }
+@media (min-width: 768px) {
+  .top-links { display: flex; }
+  .wt-bottom-nav { display: none; }
+}
 </style>

@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { pageTitle } from './sections'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -14,6 +15,10 @@ const router = createRouter({
     { path: '/monthly-update', component: () => import('../pages/MonthlyUpdatePage.vue') },
     { path: '/admin',        component: () => import('../pages/AdminPage.vue') },
   ],
+})
+
+router.afterEach((to, _from, failure) => {
+  if (!failure) document.title = pageTitle(to.path)
 })
 
 export default router
