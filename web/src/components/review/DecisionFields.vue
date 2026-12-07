@@ -6,6 +6,7 @@ import { getBudgetMonth } from '../../api/client'
 import type { BudgetOccurrence } from '../../types/budget'
 import type { Allocation, Decision, ReviewState, Source } from '../../types/review'
 import { amountInput, budgetMoney, inputCents, isMonth } from '../../utils/budget'
+import { formatDay, formatMonth } from '../../utils/format'
 import { decisionNames, sourceCaption } from '../../utils/review'
 
 const props = defineProps<{ source: Source; state: ReviewState; month: string; proposals?: Decision[] }>()
@@ -108,11 +109,11 @@ function updateAmount(i: number, amount: string) {
 function proposalLabel(d: Decision) {
   if (d.kind === 'occurrence') {
     const p = plans.value.find(r => r.id === d.occurrence_id)
-    return p ? `${p.label} · ${p.date ?? 'Unscheduled'} · ${budgetMoney(p.amount_cents)}` : `Planned item · ${d.plan_month}`
+    return p ? `${p.label} · ${p.date ? formatDay(p.date) : 'Unscheduled'} · ${budgetMoney(p.amount_cents)}` : `Planned item · ${formatMonth(d.plan_month, 'short')}`
   }
   if (d.kind === 'manual_item') {
     const m = props.state.ledger.manual.find(m => m.id === d.item_id)
-    if (m) return `${m.label} · ${m.date} · ${budgetMoney(m.amount_cents)}`
+    if (m) return `${m.label} · ${formatDay(m.date)} · ${budgetMoney(m.amount_cents)}`
   }
   const id = d.kind === 'transfer' ? d.counterpart_id : d.kind === 'refund' ? d.original_id : null
   const other = peers.value.find(s => s.id === id)
@@ -126,7 +127,7 @@ const isAllocation = (d: Decision): d is Allocation => ['occurrence', 'manual_it
 </script>
 
 <template>
-  <div class="review-form">
+  <div class="wt-fields review-form">
     <div v-if="proposals?.length" class="grid gap-1">
       <strong class="text-sm">Suggested links and decisions</strong>
       <Button v-for="(proposal, i) in proposals" :key="i" severity="secondary" :label="`${decisionNames[proposal.kind]} · ${proposalLabel(proposal)}`"
@@ -140,7 +141,7 @@ const isAllocation = (d: Decision): d is Allocation => ['occurrence', 'manual_it
     <label v-if="model.kind === 'occurrence' || model.kind === 'split'">Plan month to match
       <input v-model="planMonth" type="month" required @change="model.kind === 'occurrence' && choose('occurrence')">
     </label>
-    <p v-if="loadError" role="alert" class="review-error m-0">{{ loadError }} <Button text label="Retry plans" @click="retry++" /></p>
+    <p v-if="loadError" role="alert" class="review-error m-0">{{ loadError }} <Button text label="Retry" aria-label="Retry plans" @click="retry++" /></p>
     <AllocationFields v-if="isAllocation(model)" :model-value="model" :plans="available" :manual="manual" :month="planMonth" @update:model-value="value => model = value" />
     <template v-else-if="model.kind === 'transfer'">
       <label>Opposite booking
@@ -162,16 +163,16 @@ const isAllocation = (d: Decision): d is Allocation => ['occurrence', 'manual_it
     </template>
     <template v-else-if="model.kind === 'split'">
       <p class="review-note m-0">Allocation amounts must add up to {{ budgetMoney(Math.abs(source.amount_cents ?? 0)) }}.</p>
-      <section v-for="(part, i) in model.parts" :key="i" class="review-form wt-card p-3">
+      <section v-for="(part, i) in model.parts" :key="i" class="wt-fields review-form wt-card p-3">
         <strong>Allocation {{ i + 1 }}</strong>
         <label>Allocation amount (€) <input :value="splitAmounts[i]" inputmode="decimal" required @input="updateAmount(i, ($event.target as HTMLInputElement).value)"></label>
         <label>Allocation target <select :value="part.target.kind" @change="editPart(i, {target: allocation(($event.target as HTMLSelectElement).value as Allocation['kind'])})">
           <option v-for="kind in allocKinds" :key="kind" :value="kind">{{ decisionNames[kind] }}</option>
         </select></label>
         <AllocationFields :model-value="part.target" :plans="available" :manual="manual" :month="planMonth" @update:model-value="value => editPart(i, {target:value})" />
-        <Button v-if="model.parts.length > 2" text label="Remove allocation" @click="model = { kind: 'split', parts: model.parts.filter((_, n) => n !== i) }; splitAmounts.splice(i, 1)" />
+        <Button v-if="model.parts.length > 2" text severity="danger" label="Remove allocation" @click="model = { kind: 'split', parts: model.parts.filter((_, n) => n !== i) }; splitAmounts.splice(i, 1)" />
       </section>
-      <Button label="Add allocation" severity="secondary" @click="model = { kind: 'split', parts: [...model.parts, newPart()] }; splitAmounts.push('')" />
+      <Button label="Add allocation" icon="pi pi-plus" severity="secondary" outlined @click="model = { kind: 'split', parts: [...model.parts, newPart()] }; splitAmounts.push('')" />
     </template>
     <p v-if="model.kind === 'occurrence' || model.kind === 'manual_item'" class="review-note m-0">The booking supplies the actual amount and date for the selected item. It counts once.</p>
   </div>

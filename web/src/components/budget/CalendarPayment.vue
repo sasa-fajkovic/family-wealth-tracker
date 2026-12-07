@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { BudgetOccurrence } from '../../types/budget'
 import { budgetMoney, monthName } from '../../utils/budget'
+import { formatDay } from '../../utils/format'
 
 const props = defineProps<{ row: BudgetOccurrence }>()
 defineEmits<{ edit: [event: Event] }>()
@@ -13,11 +14,10 @@ const origin = computed(() => props.row.scheduled_month !== props.row.month ? `F
 
 <template>
   <button type="button" class="calendar-payment" :class="{ 'calendar-income': incoming }"
-    :data-occurrence-id="row.id" :data-budget-opener="row.id" :aria-label="`Edit ${row.label}${origin ? ' from ' + monthName(row.scheduled_month) : ''}`"
-    :aria-describedby="`payment-detail-${row.id}`" @click="$emit('edit', $event)">
+    :data-occurrence-id="row.id" :data-budget-opener="row.id" @click="$emit('edit', $event)">
     <strong class="payment-label">{{ row.label }}</strong>
-    <span :id="`payment-detail-${row.id}`" class="payment-details">
-      <span class="sr-only">{{ row.date || 'Unscheduled' }} </span>
+    <span class="payment-details">
+      <span class="sr-only"> {{ row.date ? formatDay(row.date, true) : 'Unscheduled' }} </span>
       <span class="payment-value">{{ incoming ? '+' : '−' }}{{ budgetMoney(row.amount_cents) }}</span>
       <span class="payment-meta">{{ direction }}<span v-if="row.date"> · {{ dateKind }}</span><span v-if="origin"> · {{ origin }}</span></span>
     </span>
@@ -37,8 +37,7 @@ const origin = computed(() => props.row.scheduled_month !== props.row.month ? `F
 .payment-details { display: grid; gap: .12rem; }
 .payment-label, .payment-value { font-size: .82rem; font-weight: 650; }
 .payment-value { font-variant-numeric: tabular-nums; }
-.payment-meta { color: #52525b; font-size: .75rem; }
-.p-dark .payment-meta { color: #c1c1c9; }
+.payment-meta { color: var(--wt-text-muted); font-size: .75rem; }
 @media (max-width: 767px) {
   .calendar-payment { padding: .55rem .75rem; }
   .payment-label, .payment-value { font-size: .9rem; }

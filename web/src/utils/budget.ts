@@ -1,3 +1,4 @@
+import { formatMonth } from './format'
 import { eurFmt } from './formatters'
 import type { BudgetBucket, BudgetRule } from '../types/budget'
 
@@ -44,7 +45,7 @@ export function shiftMonth(month: string, delta: number) {
 }
 
 export function monthName(month: string) {
-  return new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + '-01T00:00:00Z'))
+  return formatMonth(month)
 }
 
 export function activeRevision(rule: BudgetRule, month: string) {
