@@ -148,6 +148,7 @@ defineExpose({ openCreate })
 
     <DataTable
       v-else-if="!loading && !error"
+      class="wt-stack-table"
       :value="rows"
       :sort-field="sortField"
       :sort-order="sortOrder"
@@ -156,9 +157,14 @@ defineExpose({ openCreate })
       striped-rows
       size="small"
     >
-      <Column field="name" header="Name" sortable />
-      <Column field="id" header="Slug (ID)" sortable />
-      <Column header="Actions" style="width: 8rem">
+      <Column field="name" header="Name" sortable body-class="wt-cell-main">
+        <template #body="{ data: row }">
+          <p class="break-words max-sm:font-medium">{{ row.name }}</p>
+          <p class="sm:hidden text-xs text-gray-500 dark:text-zinc-400">{{ row.id }}</p>
+        </template>
+      </Column>
+      <Column field="id" header="Slug (ID)" sortable body-class="wt-hide-stacked" />
+      <Column header="Actions" style="width: 8rem" body-class="wt-cell-actions">
         <template #body="{ data: row }">
           <div class="flex items-center gap-2">
             <Button icon="pi pi-pencil" text size="small" :aria-label="`Edit person ${row.name}`" @click="modal = { mode: 'edit', item: row }" />

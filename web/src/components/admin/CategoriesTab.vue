@@ -183,6 +183,7 @@ defineExpose({ openCreate })
 
     <DataTable
       v-else-if="!loading && !error"
+      class="wt-stack-table"
       :value="filteredRows"
       :sort-field="sortField"
       :sort-order="sortOrder"
@@ -194,8 +195,13 @@ defineExpose({ openCreate })
       <template #empty>
         <EmptyState icon="pi pi-filter-slash" title="No categories match the selected filter." />
       </template>
-      <Column field="name" header="Name" sortable />
-      <Column field="id" header="Slug" />
+      <Column field="name" header="Name" sortable body-class="wt-cell-main">
+        <template #body="{ data: row }">
+          <p class="break-words max-sm:font-medium">{{ row.name }}</p>
+          <p class="sm:hidden text-xs text-gray-500 dark:text-zinc-400">{{ row.id }}</p>
+        </template>
+      </Column>
+      <Column field="id" header="Slug" body-class="wt-hide-stacked" />
       <Column field="type" header="Type" sortable>
         <template #body="{ data: row }">
           <span :class="{
@@ -208,7 +214,7 @@ defineExpose({ openCreate })
         </template>
       </Column>
       <Column field="projected_yearly_growth" header="Annual projection rate (%)" sortable>
-        <template #body="{ data: row }">{{ row.type === 'cash-inflow' ? 'Not used for income' : `${(row.projected_yearly_growth * 100).toFixed(2)}%` }}</template>
+        <template #body="{ data: row }"><span v-if="row.type !== 'cash-inflow'" class="sm:hidden">Rate&nbsp;</span>{{ row.type === 'cash-inflow' ? 'Not used for income' : `${(row.projected_yearly_growth * 100).toFixed(2)}%` }}</template>
       </Column>
       <Column header="Color">
         <template #body="{ data: row }">
@@ -218,7 +224,7 @@ defineExpose({ openCreate })
           </div>
         </template>
       </Column>
-      <Column header="Actions" style="width: 8rem">
+      <Column header="Actions" style="width: 8rem" body-class="wt-cell-actions">
         <template #body="{ data: row }">
           <div class="flex items-center gap-2">
             <Button icon="pi pi-pencil" text size="small" :aria-label="`Edit category ${row.name}`" @click="modal = { mode: 'edit', item: row }" />

@@ -196,7 +196,7 @@ async function handleForceConfirm() {
 
     <DataTable
       v-if="!loading && !error && displayRows.length > 0"
-      class="wt-admin-table"
+      class="wt-admin-table wt-stack-table"
       :value="displayRows"
       :sort-field="sortField"
       :sort-order="sortOrder"
@@ -205,10 +205,10 @@ async function handleForceConfirm() {
       striped-rows
       size="small"
     >
-      <Column field="name" header="Name" sortable>
+      <Column field="name" header="Name" sortable body-class="wt-cell-main">
         <template #body="{ data: row }">
-          <div class="min-w-44">
-            <p class="font-medium text-gray-900 dark:text-zinc-100">{{ row.name }}</p>
+          <div class="min-w-0 sm:min-w-44">
+            <p class="break-words font-medium text-gray-900 dark:text-zinc-100">{{ row.name }}</p>
             <span v-if="row.closed_at" class="inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:bg-zinc-800 dark:text-zinc-300">{{ closedLabel(row.closed_at) }}</span>
             <p class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">{{ row.id }}</p>
           </div>
@@ -231,20 +231,20 @@ async function handleForceConfirm() {
               : row.projected_yearly_growth < 0
                 ? 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300'
                 : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'"
-          >{{ categoryType === 'cash-inflow' ? 'Not used for income' : row.projected_yearly_growth === null ? `${((categoryMap[row.category_id]?.projected_yearly_growth ?? 0) * 100).toFixed(1)}% inherited` : row.growthFormatted }}</span>
+          ><span v-if="categoryType !== 'cash-inflow'" class="sm:hidden">Rate&nbsp;</span>{{ categoryType === 'cash-inflow' ? 'Not used for income' : row.projected_yearly_growth === null ? `${((categoryMap[row.category_id]?.projected_yearly_growth ?? 0) * 100).toFixed(1)}% inherited` : row.growthFormatted }}</span>
         </template>
       </Column>
       <Column field="notes" header="Notes">
         <template #body="{ data: row }">
-          <details v-if="row.notes" class="max-w-56 text-gray-500 dark:text-zinc-400"><summary class="cursor-pointer truncate">{{ row.notes }}</summary><p class="whitespace-pre-wrap break-words">{{ row.notes }}</p></details><span v-else>—</span>
+          <details v-if="row.notes" class="max-w-56 text-gray-500 dark:text-zinc-400"><summary class="cursor-pointer truncate"><span class="sm:hidden">Note:&nbsp;</span>{{ row.notes }}</summary><p class="whitespace-pre-wrap break-words">{{ row.notes }}</p></details><span v-else class="wt-hide-stacked">—</span>
         </template>
       </Column>
       <Column field="personName" header="Person">
         <template #body="{ data: row }">
-          <span class="text-gray-700 dark:text-zinc-300">{{ row.personName }}</span>
+          <span class="text-gray-700 dark:text-zinc-300"><i class="pi pi-user sm:hidden mr-1 text-xs" aria-hidden="true" />{{ row.personName }}</span>
         </template>
       </Column>
-      <Column header="Actions" style="width: 8rem">
+      <Column header="Actions" style="width: 8rem" body-class="wt-cell-actions">
         <template #body="{ data: row }">
           <div class="flex items-center justify-end gap-1">
             <Button icon="pi pi-pencil" text size="small" :aria-label="`Edit ${tabLabel.toLowerCase()} ${row.name}`"
