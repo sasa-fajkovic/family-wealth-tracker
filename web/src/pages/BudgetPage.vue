@@ -4,6 +4,7 @@ import Button from 'primevue/button'
 import BudgetEditor from '../components/budget/BudgetEditor.vue'
 import BudgetMonthNav from '../components/budget/BudgetMonthNav.vue'
 import PageShell from '../components/ui/PageShell.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
 import { useBudgetMonth } from '../composables/useBudgetMonth'
 import type { BudgetBucket, BudgetOccurrence } from '../types/budget'
 import { activeRevision, budgetGroups, budgetMoney, monthName } from '../utils/budget'
@@ -25,11 +26,9 @@ function dateLabel(row: BudgetOccurrence) {
 
 <template>
   <PageShell>
-    <main class="max-w-6xl mx-auto">
-      <header class="flex flex-wrap justify-between items-end gap-3 mb-5">
-        <h1 class="m-0 text-2xl font-bold tracking-tight">Monthly budget</h1>
-        <BudgetMonthNav :month="month" @select="selectMonth" />
-      </header>
+      <PageHeader title="Monthly budget">
+        <template #actions><BudgetMonthNav :month="month" @select="selectMonth" /></template>
+      </PageHeader>
       <p v-if="error" role="alert">{{ error }} <Button label="Retry" text @click="reload" /></p>
       <p v-else-if="!data" role="status">Loading budget…</p>
       <template v-else>
@@ -75,7 +74,6 @@ function dateLabel(row: BudgetOccurrence) {
         </section>
       </template>
       <BudgetEditor v-if="target && state" :state="state" :target="target" @close="target = undefined" @reload="reload" />
-    </main>
   </PageShell>
 </template>
 

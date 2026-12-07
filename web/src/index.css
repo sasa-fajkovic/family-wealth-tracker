@@ -27,6 +27,7 @@
   --wt-total-line: #111827;
   --wt-radius: 3px;
   --wt-gutter: clamp(1rem, 2.2vw, 2rem);
+  --wt-page-max: 92rem;
 }
 
 .p-dark {
@@ -262,9 +263,10 @@
   min-height: 100svh;
 }
 
-/* Full-width content column with responsive padding and safe-area awareness. */
+/* Content column capped at --wt-page-max with responsive padding and safe-area awareness. */
 .wt-page-inner {
   width: 100%;
+  max-width: calc(var(--wt-page-max) + 2 * var(--wt-gutter));
   margin-inline: auto;
   padding: clamp(1rem, 2vw, 2rem) max(var(--wt-gutter), env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(var(--wt-gutter), env(safe-area-inset-left));
 }
@@ -273,8 +275,48 @@
 
 /* .wt-nav — applied to <nav> so the bar respects device notches. */
 .wt-nav {
-  padding-left: max(var(--wt-gutter), env(safe-area-inset-left));
-  padding-right: max(var(--wt-gutter), env(safe-area-inset-right));
+  padding-left: max(var(--wt-gutter), env(safe-area-inset-left), calc((100% - var(--wt-page-max)) / 2));
+  padding-right: max(var(--wt-gutter), env(safe-area-inset-right), calc((100% - var(--wt-page-max)) / 2));
+}
+
+.wt-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.wt-page-heading {
+  min-width: 0;
+}
+
+.wt-page-title {
+  margin: 0;
+  color: var(--wt-text);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2.75rem;
+  letter-spacing: -0.025em;
+}
+
+.wt-page-description {
+  max-width: 48rem;
+  margin: 0;
+  color: var(--wt-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.wt-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
 }
 
 /* .wt-nav-menu — mobile dropdown; bottom padding for home-indicator bar. */

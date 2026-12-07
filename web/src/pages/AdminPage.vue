@@ -13,6 +13,7 @@ import CategoriesTab from '../components/admin/CategoriesTab.vue'
 import PeopleTab from '../components/admin/PeopleTab.vue'
 import ImportDialog from '../components/admin/ImportDialog.vue'
 import PageShell from '../components/ui/PageShell.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
 import { useDataRefresh } from '../composables/useDataRefresh'
 
 const { notifyReferenceDataChanged, notifyDataPointsChanged } = useDataRefresh()
@@ -97,6 +98,7 @@ function onImported() {
 <template>
   <PageShell>
     <ConfirmDialog />
+    <PageHeader title="Admin" />
     <div class="overflow-hidden">
       <Tabs v-model:value="activeTab" class="wt-admin-tabs">
         <div class="flex min-w-0 flex-col gap-3 border-b pb-3 xl:flex-row xl:items-center">

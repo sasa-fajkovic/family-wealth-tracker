@@ -14,6 +14,8 @@ import Dialog from 'primevue/dialog'
 import Skeleton from 'primevue/skeleton'
 import Checkbox from 'primevue/checkbox'
 import { useDataRefresh } from '../composables/useDataRefresh'
+import PageHeader from '../components/ui/PageHeader.vue'
+import PageShell from '../components/ui/PageShell.vue'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -496,13 +498,14 @@ async function saveAll(): Promise<void> {
 </script>
 
 <template>
-  <div class="wt-page-inner">
+  <PageShell>
     <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal header="Unsaved changes" :closable="false" :draggable="false" :style="{ width: '26rem' }">
       <p>Save your changes before leaving this month?</p>
       <template #footer><Button label="Save" @click="decide('save')" /><Button label="Discard" severity="danger" outlined @click="decide('discard')" /><Button label="Stay" autofocus severity="secondary" @click="decide('stay')" /></template>
     </Dialog>
     <!-- ── Header ──────────────────────────────────────────────────────────── -->
-    <div class="flex flex-wrap items-center gap-3 mb-6">
+    <PageHeader title="Monthly update">
+      <template #actions>
       <RouterLink
         to="/data-points"
         class="wt-soft-link"
@@ -551,7 +554,8 @@ async function saveAll(): Promise<void> {
         </div>
         <button type="button" class="wt-period-current" @click="jumpToCurrentMonth">This month</button>
       </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <p class="mb-4 text-xs text-gray-500 dark:text-zinc-400">Earlier recorded value is the latest entry before the selected month; its date is shown. Copying fills empty inputs for this month’s items, including filtered-out rows; review and save to record them.</p>
 
@@ -825,5 +829,5 @@ async function saveAll(): Promise<void> {
           @click="saveAll"
         />
       </div>
-  </div>
+  </PageShell>
 </template>

@@ -7,6 +7,7 @@ import { getSummary, getPersons, getAssets, getCategories, ApiError } from '../a
 import type { SummaryResponse, RangeKey, Person, Asset, Category } from '../types/index'
 import DashboardTrendCharts from '../components/DashboardTrendCharts.vue'
 import PageShell from '../components/ui/PageShell.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
 import PlannedToggle from '../components/ui/PlannedToggle.vue'
 import SelectButton from 'primevue/selectbutton'
 import Skeleton from 'primevue/skeleton'
@@ -147,6 +148,7 @@ function formatSignedEur(v: number) {
 
 <template>
   <PageShell>
+      <PageHeader title="Dashboard" />
       <!-- Controls row -->
       <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div class="wt-control-strip -mx-4 px-4 sm:mx-0 sm:px-0" v-active-scroll>
