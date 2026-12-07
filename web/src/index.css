@@ -447,6 +447,10 @@
 .wt-metric-note { color: var(--wt-text-muted); font-size: .8125rem; line-height: 1.25rem; overflow-wrap: anywhere; }
 .wt-tone-positive { color: var(--wt-positive); }
 .wt-tone-negative { color: var(--wt-danger); }
+@media (max-width: 379px) {
+  .wt-metric-card { padding-inline: .75rem; }
+  .wt-metric-value { font-size: 1.125rem; }
+}
 
 .wt-visibility {
   display: inline-flex;
