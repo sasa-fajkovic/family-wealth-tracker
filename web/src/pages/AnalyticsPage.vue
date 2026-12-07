@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { hasObservation } from '../utils/observations'
 import SummaryDataTable from '../components/SummaryDataTable.vue'
 import ChartDataTable from '../components/ChartDataTable.vue'
@@ -39,6 +40,8 @@ import ChartCard from '../components/ui/ChartCard.vue'
 import PlannedToggle from '../components/ui/PlannedToggle.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import PageShell from '../components/ui/PageShell.vue'
+import SectionTabs from '../components/ui/SectionTabs.vue'
+import WealthTrendCards from '../components/WealthTrendCards.vue'
 import { useTheme } from '../composables/useTheme'
 import { useDataRefresh } from '../composables/useDataRefresh'
 import { useShowPlanned } from '../composables/useShowPlanned'
@@ -137,6 +140,11 @@ const RANGES: { label: string; value: RangeKey }[] = [
 ]
 
 const { range, person } = useSharedFilters()
+const router = useRouter()
+
+function openMonth(month: string) {
+  router.push({ path: '/monthly-update', query: person.value ? { month, person: person.value } : { month } })
+}
 const persons = ref<Person[]>([])
 const contributorMode = ref<ContributorMode>('categories')
 const drilldownType = ref<DrilldownType>('asset')
@@ -174,7 +182,6 @@ async function loadPersons() {
 }
 
 onMounted(() => {
-  document.title = 'Analytics — WealthTrack'
   loadPersons()
 })
 
@@ -956,6 +963,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
 <template>
   <PageShell>
       <PageHeader title="Analytics" />
+      <SectionTabs />
       <!-- Controls -->
       <div class="flex flex-col sm:flex-row sm:items-center gap-2 mb-3">
         <div class="wt-control-strip -mx-4 px-4 sm:mx-0 sm:px-0" v-active-scroll>
@@ -1046,6 +1054,8 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
             <ChartDataTable title="asset allocation" :columns="['Category', 'Value']" :rows="allocationTableRows" />
           </ChartCard>
         </div>
+
+        <WealthTrendCards :data="timeline ?? data" class="mb-4" @point-click="openMonth" />
 
         <!-- Row 2: Top Contributors -->
         <div class="min-w-0 mb-4">
