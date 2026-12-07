@@ -496,14 +496,14 @@ const categoryBreakdownGroups = computed(() => {
                   </template>
                 </div>
 
-                <div v-if="assumptionsLoading" class="py-3 text-xs text-gray-400">Loading…</div>
+                <div v-if="assumptionsLoading" class="py-3 text-xs text-gray-500">Loading…</div>
 
                 <Message v-else-if="assumptionsError" severity="warn" class="w-full text-sm">
                   Could not load growth assumptions: {{ assumptionsError }}
                   <Button label="Retry assumptions" link :disabled="assumptionsLoading" @click="loadAssumptions(true)" />
                 </Message>
 
-                <div v-else-if="assumptionRows.length === 0" class="text-xs text-gray-400 dark:text-zinc-500 py-2">
+                <div v-else-if="assumptionRows.length === 0" class="text-xs text-gray-500 dark:text-zinc-400 py-2">
                   No wealth categories found. Add categories in Admin.
                 </div>
 
@@ -585,8 +585,8 @@ const categoryBreakdownGroups = computed(() => {
                     :class="[
                       'text-[11px] font-semibold uppercase tracking-wide',
                       group.label === 'Liabilities'
-                        ? 'text-red-500 dark:text-red-400'
-                        : 'text-emerald-600 dark:text-emerald-400',
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-emerald-700 dark:text-emerald-400',
                     ]"
                   >
                     {{ group.label }}
@@ -649,7 +649,7 @@ const categoryBreakdownGroups = computed(() => {
                       >
                         <div class="min-w-0">
                           <p class="truncate text-xs font-medium text-gray-700 dark:text-zinc-300">{{ asset.asset_name }}</p>
-                          <p class="text-[11px] text-gray-400 dark:text-zinc-500">{{ asset.person_id }}</p>
+                          <p class="text-[11px] text-gray-500 dark:text-zinc-400">{{ asset.person_id }}</p>
                         </div>
                         <p
                           class="shrink-0 text-xs font-semibold tabular-nums"
@@ -661,7 +661,7 @@ const categoryBreakdownGroups = computed(() => {
                     </div>
                   </div>
                 </div>
-                <div v-else class="flex min-h-16 items-center justify-center border-t border-gray-200 text-sm text-gray-400 dark:border-zinc-800 dark:text-zinc-500">
+                <div v-else class="flex min-h-16 items-center justify-center border-t border-gray-200 text-sm text-gray-500 dark:border-zinc-800 dark:text-zinc-400">
                   No {{ group.label.toLowerCase() }} data
                 </div>
               </div>
@@ -680,12 +680,12 @@ const categoryBreakdownGroups = computed(() => {
                   >
                     <span class="flex items-baseline gap-1.5 text-sm font-medium">
                       <span class="text-gray-500 dark:text-zinc-400">{{ m.label }}</span>
-                      <span class="text-xs font-medium text-gray-300 dark:text-zinc-600">{{ m.year }}</span>
+                      <span class="text-xs font-medium text-gray-500 dark:text-zinc-400">{{ m.year }}</span>
                     </span>
                     <span
                       :class="[
                         'text-sm font-semibold tabular-nums',
-                        m.available ? 'text-gray-900 dark:text-zinc-100' : 'text-gray-400 dark:text-zinc-600',
+                        m.available ? 'text-gray-900 dark:text-zinc-100' : 'text-gray-500 dark:text-zinc-400',
                       ]"
                     >{{ m.value }}</span>
                   </div>
@@ -709,14 +709,14 @@ const categoryBreakdownGroups = computed(() => {
                       </div>
                     </div>
                   </div>
-                  <p class="mt-1.5 text-xs text-gray-400 dark:text-zinc-500">
+                  <p class="mt-1.5 text-xs text-gray-500 dark:text-zinc-400">
                     As of {{ data.projection.asOf }} · solid = past values · dashed = forecast · future entries set values on their dates
                   </p>
                 </div>
               </div>
             </div>
 
-            <p class="text-xs text-gray-400 dark:text-zinc-500">
+            <p class="text-xs text-gray-500 dark:text-zinc-400">
               Click a category to toggle chart visibility; open details to see the individual tracked items behind it.
             </p>
           </div>

@@ -125,7 +125,7 @@ const cards = computed(() => [
   {
     title: 'Assets Trend',
     subtitle: 'Total asset value over time',
-    valueClass: 'text-emerald-600 dark:text-emerald-400',
+    valueClass: 'text-emerald-700 dark:text-emerald-400',
     currentValue: valueAt(assetValues.value, wealthToday.value),
     hasCurrentValue: hasObservation(props.data, wealthToday.value, undefined, 'asset'),
     hasHistory: props.data.months.some((_, i) => hasObservation(props.data, i, undefined, 'asset')),
@@ -235,7 +235,7 @@ const cardOptionsByKind = computed<Record<CardKind, ChartOptions<'line'>>>(() =>
             :data="card.data"
             :options="cardOptionsByKind[card.kind]"
           />
-          <div v-else class="flex h-full items-center justify-center text-sm text-gray-400 dark:text-zinc-500">
+          <div v-else class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-zinc-400">
             No data yet
           </div>
         </div>

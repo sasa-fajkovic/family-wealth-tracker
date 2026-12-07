@@ -138,7 +138,7 @@ const showNoAssetsHint = computed(() =>
 )
 
 function deltaClass(v: number) {
-  return v >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'
+  return v >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
 }
 function formatSignedEur(v: number) {
   const sign = v >= 0 ? '+' : '\u2212'

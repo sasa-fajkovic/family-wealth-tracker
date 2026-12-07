@@ -189,7 +189,7 @@ async function handleForceConfirm() {
     </div>
 
     <div v-if="!loading && !error && displayRows.length === 0"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-400 dark:text-zinc-500">
+      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400">
       <i class="pi pi-inbox text-4xl mb-4 opacity-40" />
       <p class="text-base font-medium mb-1">No {{ tabLabel.toLowerCase() }} yet</p>
       <p class="text-sm">Click <strong>+ Add {{ tabLabel }}</strong> to get started.</p>
@@ -211,7 +211,7 @@ async function handleForceConfirm() {
           <div class="min-w-44">
             <p class="font-medium text-gray-900 dark:text-zinc-100">{{ row.name }}</p>
             <span v-if="row.closed_at" class="inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:bg-zinc-800 dark:text-zinc-300">{{ closedLabel(row.closed_at) }}</span>
-            <p class="mt-0.5 text-xs text-gray-400 dark:text-zinc-500">{{ row.id }}</p>
+            <p class="mt-0.5 text-xs text-gray-500 dark:text-zinc-400">{{ row.id }}</p>
           </div>
         </template>
       </Column>
@@ -237,7 +237,7 @@ async function handleForceConfirm() {
       </Column>
       <Column field="notes" header="Notes">
         <template #body="{ data: row }">
-          <details v-if="row.notes" class="max-w-56 text-gray-500 dark:text-zinc-500"><summary class="cursor-pointer truncate">{{ row.notes }}</summary><p class="whitespace-pre-wrap break-words">{{ row.notes }}</p></details><span v-else>—</span>
+          <details v-if="row.notes" class="max-w-56 text-gray-500 dark:text-zinc-400"><summary class="cursor-pointer truncate">{{ row.notes }}</summary><p class="whitespace-pre-wrap break-words">{{ row.notes }}</p></details><span v-else>—</span>
         </template>
       </Column>
       <Column field="personName" header="Person">

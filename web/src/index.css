@@ -184,6 +184,38 @@
 }
 .wt-period-arrow:hover, .wt-period-current:hover { background: var(--wt-hover); }
 .wt-period-current { padding-inline: .75rem; font-size: .875rem; font-weight: 550; }
+.wt-period-current:disabled, .wt-period-arrow:disabled { color: var(--wt-text-muted); opacity: .55; background: transparent; }
+.wt-month-picker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 100%; }
+.wt-month-picker .wt-period-group { max-width: 100%; }
+.wt-month-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-width: 9.5rem;
+  min-height: 42px;
+  padding-inline: .5rem;
+  border-inline: 1px solid var(--wt-surface-border);
+  font-size: .875rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wt-month-trigger:hover { background: var(--wt-hover); }
+.wt-month-trigger .pi { font-size: .7rem; color: var(--wt-text-muted); }
+.wt-month-panel { width: 16rem; }
+.wt-month-panel-year { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; font-variant-numeric: tabular-nums; }
+.wt-month-panel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
+.wt-month-panel-grid button {
+  min-height: 44px;
+  border-radius: var(--wt-radius);
+  font-size: .875rem;
+  font-weight: 550;
+}
+.wt-month-panel-grid button:hover:not(:disabled) { background: var(--wt-hover); }
+.wt-month-panel-grid button.is-today { box-shadow: inset 0 0 0 1px var(--wt-field-border); }
+.wt-month-panel-grid button[aria-current="true"] { background: var(--wt-action); color: var(--wt-on-action); font-weight: 700; }
+.wt-month-panel-grid button:disabled { opacity: .4; }
 .wt-period-year { display: inline-flex; height: 44px; align-items: center; gap: .25rem; padding-inline: .5rem; }
 .wt-period-year-label { color: var(--wt-text-muted); font-weight: 600; font-size: .75rem; }
 .wt-period-year input {

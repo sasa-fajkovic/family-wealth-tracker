@@ -938,7 +938,7 @@ const bubbleOptions = computed((): ChartOptions<'bubble'> => {
 
 // ── Metric summary ─────────────────────────────────────────────────────────────
 function deltaClass(v: number) {
-  return v >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'
+  return v >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'
 }
 function signedEur(v: number) {
   return (v >= 0 ? '+' : '\u2212') + eurFmt.format(Math.abs(v))
@@ -1041,7 +1041,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                 :data="(allocationData as ChartData<'doughnut'>)"
                 :options="(doughnutOptions as ChartOptions<'doughnut'>)"
               />
-              <div v-else class="flex items-center justify-center h-full text-gray-400 dark:text-zinc-500 text-sm">No asset data</div>
+              <div v-else class="flex items-center justify-center h-full text-gray-500 dark:text-zinc-400 text-sm">No asset data</div>
             </div>
             <ChartDataTable title="asset allocation" :columns="['Category', 'Value']" :rows="allocationTableRows" />
           </ChartCard>
@@ -1072,7 +1072,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                 :data="(topContributorsData as ChartData<'bar'>)"
                 :options="(horizontalBarOptions as ChartOptions<'bar'>)"
               />
-              <div v-else class="flex items-center justify-center h-full text-gray-400 dark:text-zinc-500 text-sm">No data</div>
+              <div v-else class="flex items-center justify-center h-full text-gray-500 dark:text-zinc-400 text-sm">No data</div>
             </div>
             <ChartDataTable title="largest balances" :columns="['Name', 'Current balance']" :rows="contributorTableRows" />
           </ChartCard>
@@ -1087,7 +1087,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                   <h2 class="text-xs font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide">
                     Category details
                   </h2>
-                  <p class="mt-1 text-xs text-gray-400 dark:text-zinc-500">
+                  <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">
                     Pick a category to see the individual {{ drilldownType === 'cash-inflow' ? 'income sources' : drilldownTypeLabel(drilldownType) }} behind it.
                   </p>
                   <p v-if="drilldownType === 'cash-inflow'" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Income totals for {{ incomePeriodLabel }}. Future entries are excluded.</p>
@@ -1125,7 +1125,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                       {{ row.category_name }}
                     </span>
                   </span>
-                  <span class="mt-1 flex items-center justify-between pl-4 text-xs text-gray-400 dark:text-zinc-500">
+                  <span class="mt-1 flex items-center justify-between pl-4 text-xs text-gray-500 dark:text-zinc-400">
                     <span>{{ row.assets.length }} {{ trackedItemLabel(row.category_type, row.assets.length) }}</span>
                     <span class="font-semibold tabular-nums">{{ eurFmt.format(row.value) }}</span>
                   </span>
@@ -1155,7 +1155,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                   >
                     <div class="min-w-0 space-y-1">
                       <p class="m-0 break-words text-sm font-medium leading-5 text-gray-800 dark:text-zinc-200">{{ asset.asset_name }}</p>
-                      <p class="m-0 break-words text-xs leading-4 text-gray-400 dark:text-zinc-500">{{ personName(asset.person_id) }}</p>
+                      <p class="m-0 break-words text-xs leading-4 text-gray-500 dark:text-zinc-400">{{ personName(asset.person_id) }}</p>
                       <p class="m-0 text-xs leading-4 text-gray-500 dark:text-zinc-400">{{ recordedValueLabel(asset) }}</p>
                     </div>
                     <div class="contents min-w-0 space-y-1 text-right sm:block sm:max-w-[15rem]">
@@ -1179,7 +1179,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                 </div>
               </div>
             </div>
-            <div v-else class="flex h-[280px] items-center justify-center text-sm text-gray-400 dark:text-zinc-500">
+            <div v-else class="flex h-[280px] items-center justify-center text-sm text-gray-500 dark:text-zinc-400">
                No {{ drilldownTypeLabel(drilldownType) }} details for this range.
             </div>
           </div>
@@ -1194,7 +1194,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                 :data="(polarData as ChartData<'polarArea'>)"
                 :options="(polarOptions as ChartOptions<'polarArea'>)"
               />
-              <div v-else class="flex h-full items-center justify-center text-sm text-gray-400 dark:text-zinc-500">
+              <div v-else class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-zinc-400">
                 Not enough category data
               </div>
             </div>
@@ -1220,7 +1220,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                 :data="(radarData as ChartData<'radar'>)"
                 :options="(radarOptions as ChartOptions<'radar'>)"
               />
-              <div v-else class="flex items-center justify-center h-full text-gray-400 dark:text-zinc-500 text-sm">
+              <div v-else class="flex items-center justify-center h-full text-gray-500 dark:text-zinc-400 text-sm">
                 Not enough data for radar
               </div>
             </div>
@@ -1234,7 +1234,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                 :data="(scatterChartData as ChartData<'scatter'>)"
                 :options="(scatterOptions as ChartOptions<'scatter'>)"
               />
-              <div v-else class="flex items-center justify-center h-full text-gray-400 dark:text-zinc-500 text-sm">
+              <div v-else class="flex items-center justify-center h-full text-gray-500 dark:text-zinc-400 text-sm">
                 Not enough data
               </div>
             </div>
@@ -1248,7 +1248,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
                 :data="(bubbleChartData as ChartData<'bubble'>)"
                 :options="(bubbleOptions as ChartOptions<'bubble'>)"
               />
-              <div v-else class="flex items-center justify-center h-full text-gray-400 dark:text-zinc-500 text-sm">
+              <div v-else class="flex items-center justify-center h-full text-gray-500 dark:text-zinc-400 text-sm">
                 A value change needs a known balance in both months.
               </div>
             </div>
@@ -1259,7 +1259,7 @@ const assetsLiabilityTableRows = computed(() => (assetsVsLiabilitiesData.value.l
         </details>
 
         <!-- Empty state -->
-        <div v-if="data.series.length === 0" class="text-center py-16 text-gray-400 dark:text-zinc-500">
+        <div v-if="data.series.length === 0" class="text-center py-16 text-gray-500 dark:text-zinc-400">
           <p class="text-lg font-medium mb-2">No data available</p>
           <p class="text-sm">Add assets and data points to see analytics.</p>
         </div>

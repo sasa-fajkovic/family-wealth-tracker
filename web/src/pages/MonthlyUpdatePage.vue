@@ -650,7 +650,7 @@ async function saveAll(): Promise<void> {
     <!-- ── Empty state (no assets) ────────────────────────────────────────── -->
     <div
       v-else-if="!error && rows.length === 0"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-400 dark:text-zinc-500"
+      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400"
     >
       <i class="pi pi-inbox text-4xl mb-4 opacity-40" />
       <p class="text-base font-medium mb-1">No items found</p>
@@ -662,7 +662,7 @@ async function saveAll(): Promise<void> {
       <!-- Filtered empty state -->
       <div
         v-if="filteredRows.length === 0"
-        class="flex flex-col items-center justify-center py-10 text-center text-gray-400 dark:text-zinc-500"
+        class="flex flex-col items-center justify-center py-10 text-center text-gray-500 dark:text-zinc-400"
       >
         <i class="pi pi-filter-slash text-3xl mb-3 opacity-40" />
         <p class="text-sm">No rows match the current filters.</p>
@@ -765,7 +765,7 @@ async function saveAll(): Promise<void> {
               </td>
               <td class="py-2 pr-3 text-gray-600 dark:text-zinc-400">{{ row.categoryName }}</td>
               <td class="py-2 pr-3 text-gray-600 dark:text-zinc-400">{{ row.personName }}</td>
-              <td class="py-2 pr-3 text-right text-gray-500 dark:text-zinc-500 tabular-nums">
+              <td class="py-2 pr-3 text-right text-gray-500 dark:text-zinc-400 tabular-nums">
                 {{ formatValue(row.prevValue) }}<span class="block text-xs">{{ row.prevMonth ?? 'No earlier entry' }}</span>
               </td>
               <td class="py-2 pr-3">
@@ -796,7 +796,7 @@ async function saveAll(): Promise<void> {
                 <span v-if="row.rowError" :id="`desktop-error-${row.assetId}`" role="alert" class="text-xs text-red-600 dark:text-red-400">{{ row.rowError }}</span>
                 <span
                   v-else-if="row.existingDpId && row.inputValue === row.existingValue"
-                  class="text-xs text-emerald-600 dark:text-emerald-400"
+                  class="text-xs text-emerald-700 dark:text-emerald-400"
                 >{{ isPlannedMonth ? '✓ planned · saved' : '✓ saved' }}</span>
                 <span
                   v-else-if="row.inputValue !== null"

@@ -370,7 +370,7 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
           <div class="wt-metrics grid-cols-2 self-start">
             <div class="wt-metric-card">
               <p class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Income in selected period</p>
-              <p class="text-base font-bold text-green-600 dark:text-green-400 tabular-nums sm:text-lg">{{ monthsWithData ? eurFmt.format(totalInflow) : '—' }}</p>
+              <p class="text-base font-bold text-green-700 dark:text-green-400 tabular-nums sm:text-lg">{{ monthsWithData ? eurFmt.format(totalInflow) : '—' }}</p>
             </div>
             <div class="wt-metric-card">
               <p class="text-[11px] font-medium text-gray-500 dark:text-zinc-400 uppercase tracking-wide mb-1">Average per recorded month</p>
@@ -397,7 +397,7 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
                 <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: row.color }" />
                 <span class="min-w-0 flex-1 text-sm text-gray-700 dark:text-zinc-300 truncate">{{ row.category_name }}</span>
                 <span class="text-sm font-semibold text-gray-900 dark:text-zinc-100 tabular-nums">{{ eurFmt.format(row.value) }}</span>
-                <span class="text-xs text-gray-400 dark:text-zinc-500 tabular-nums w-12 text-right">{{ row.pct_of_total.toFixed(1) }}%</span>
+                <span class="text-xs text-gray-500 dark:text-zinc-400 tabular-nums w-12 text-right">{{ row.pct_of_total.toFixed(1) }}%</span>
               </button>
             </div>
           </div>
@@ -430,9 +430,9 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
                 >{{ row.category_name }}</span>
                 <span
                   class="text-sm font-semibold tabular-nums"
-                  :class="row.disabled ? 'text-gray-400 dark:text-zinc-500 line-through' : 'text-gray-900 dark:text-zinc-100'"
+                  :class="row.disabled ? 'text-gray-500 dark:text-zinc-400 line-through' : 'text-gray-900 dark:text-zinc-100'"
                 >{{ row.hasRecordedIncome ? eurFmt.format(row.value) : '—' }}</span>
-                <span class="text-xs text-gray-400 dark:text-zinc-500 tabular-nums w-16 text-right">
+                <span class="text-xs text-gray-500 dark:text-zinc-400 tabular-nums w-16 text-right">
                   {{ !row.hasRecordedIncome ? 'Future only' : row.disabled ? '—' : `${row.pct_of_total.toFixed(1)}%` }}
                 </span>
               </button>
@@ -444,7 +444,7 @@ function onChartPointClick(payload: { monthIndex: number; datasetIndex: number; 
       <Skeleton v-if="loading" height="420px" border-radius="8px" />
 
       <div v-else-if="isEmpty" class="wt-card p-4">
-        <div class="text-center py-16 text-gray-400 dark:text-zinc-500">
+        <div class="text-center py-16 text-gray-500 dark:text-zinc-400">
           <p class="text-lg font-medium mb-2">No income data yet</p>
           <p class="text-sm">Create a category marked as <strong>Income</strong> in Admin, then add data points for it.</p>
         </div>
