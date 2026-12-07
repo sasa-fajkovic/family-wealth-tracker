@@ -771,7 +771,7 @@ const categoryBreakdownGroups = computed(() => {
   min-width: 44px;
   min-height: 44px;
   color: var(--wt-accent);
-  font-weight: 650;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: .2em;
 }

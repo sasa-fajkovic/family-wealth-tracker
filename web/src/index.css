@@ -14,7 +14,7 @@
   --wt-selected: #e2ece9;
   --wt-text: #172321;
   --wt-text-muted: #52615e;
-  --wt-nav-text: #3a4744;
+  --wt-control-text: #3a4744;
   --wt-accent: #186550;
   --wt-action: #194f42;
   --wt-action-hover: #103f34;
@@ -46,7 +46,7 @@
   --wt-selected: #293d37;
   --wt-text: #f0f3f2;
   --wt-text-muted: #a7b3b0;
-  --wt-nav-text: #c5cfcc;
+  --wt-control-text: #c5cfcc;
   --wt-accent: #9bd6bd;
   --wt-action: #b7ddcd;
   --wt-action-hover: #cceadd;
@@ -182,11 +182,11 @@
   min-height: 2.75rem;
   border: 0;
   border-radius: 0;
-  color: var(--wt-text-muted);
+  color: var(--wt-control-text);
   background: transparent;
   padding: 0;
   font-size: .8125rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 .wt-soft-select .p-togglebutton-content {
   padding: .3rem .65rem;
@@ -201,7 +201,7 @@
   color: var(--wt-accent);
   background: var(--wt-selected);
   border-bottom: 2px solid currentColor;
-  font-weight: 650;
+  font-weight: 600;
 }
 .wt-soft-select .p-togglebutton:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: -2px; }
 
@@ -222,7 +222,7 @@
   color: var(--wt-text);
 }
 .wt-period-arrow:hover, .wt-period-current:hover { background: var(--wt-hover); }
-.wt-period-current { padding-inline: .75rem; font-size: .875rem; font-weight: 550; }
+.wt-period-current { padding-inline: .75rem; font-size: .875rem; font-weight: 500; }
 .wt-period-current:disabled, .wt-period-arrow:disabled { color: var(--wt-text-muted); opacity: .55; background: transparent; }
 .wt-month-picker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 100%; }
 .wt-month-picker .wt-period-group { max-width: 100%; }
@@ -236,7 +236,7 @@
   padding-inline: .5rem;
   border-inline: 1px solid var(--wt-surface-border);
   font-size: .875rem;
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -249,7 +249,7 @@
   min-height: 44px;
   border-radius: var(--wt-radius);
   font-size: .875rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 .wt-month-panel-grid button:hover:not(:disabled) { background: var(--wt-hover); }
 .wt-month-panel-grid button.is-today { box-shadow: inset 0 0 0 1px var(--wt-field-border); }
@@ -270,10 +270,10 @@
   border: 0;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
-  color: var(--wt-text-muted);
+  color: var(--wt-control-text);
   background: transparent;
   font-size: .875rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 .wt-section-tabs a:hover, .wt-admin-tabs .p-tab:hover { color: var(--wt-text); }
 .wt-section-tabs [aria-current="page"], .wt-admin-tabs .p-tab[aria-selected="true"] {
@@ -433,7 +433,7 @@
   padding: .85rem 1rem;
   background: var(--wt-surface);
 }
-.wt-metric-label { color: var(--wt-text-muted); font-size: .8125rem; font-weight: 550; line-height: 1.25rem; }
+.wt-metric-label { color: var(--wt-text-muted); font-size: .8125rem; font-weight: 500; line-height: 1.25rem; }
 .wt-metric-value {
   max-width: 100%;
   color: var(--wt-text);
@@ -459,9 +459,9 @@
   gap: .45rem;
   border: 0;
   background: transparent;
-  color: var(--wt-text-muted);
+  color: var(--wt-control-text);
   font-size: .8125rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 .wt-visibility:hover:not(:disabled) { color: var(--wt-text); text-decoration: underline; text-underline-offset: .2em; }
 .wt-visibility:disabled { opacity: .5; }
