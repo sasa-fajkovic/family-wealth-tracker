@@ -43,6 +43,17 @@ export function formatEur(value: number) {
   return eurFmt.format(value)
 }
 
+export function parseAmount(text: string): number | null {
+  const raw = text.trim().replace(/[\s€]/g, '').replace(/^−/, '-')
+  if (!raw) return null
+  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw
+  return /^-?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : Number.NaN
+}
+
+export function amountText(value: number | null) {
+  return value === null ? '' : String(value).replace('.', ',')
+}
+
 export function formatSignedEur(value: number) {
   return `${value >= 0 ? '+' : '−'}${eurFmt.format(Math.abs(value))}`
 }

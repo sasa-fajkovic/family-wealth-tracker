@@ -80,11 +80,11 @@ test('latest selected month wins when earlier month loads slowly', async ({ page
   await started
   await page.getByRole('button', { name: 'Next month', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Month: May 2026', exact: true })).toBeVisible()
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
+  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
   const earlier = page.waitForResponse(response => response.url().includes('year_month=2026-04'))
   release?.()
   await earlier
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
+  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()).toHaveValue('222')
 })
 
 test('projection chart table includes both phases and follows category visibility', async ({ page, request }) => {

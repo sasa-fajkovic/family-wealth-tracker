@@ -64,9 +64,9 @@ test('monthly navigation works by keyboard and retains the year on stay', async 
   } finally {
     releaseInitial()
   }
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in Apr 2026`) }).last()).toBeVisible()
+  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in Apr 2026`) }).last()).toBeVisible()
   await page.getByRole('button', { name: 'Next month' }).click()
-  const value = page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()
+  const value = page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()
   await value.fill('25')
   const trigger = page.getByRole('button', { name: 'Month: May 2026', exact: true })
   await trigger.click()

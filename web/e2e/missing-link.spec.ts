@@ -29,8 +29,8 @@ test('home links to missing entries for the current month', async ({ page, reque
   await link.click()
   await expect(page.getByLabel('No entry only')).toBeChecked()
   await expect(page.getByRole('button', { name: `Month: ${new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(now)}`, exact: true })).toBeVisible()
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${missing.name} in ${formatMonth(current, 'short')}`) }).last()).toBeVisible()
-  await expect(page.getByRole('spinbutton', { name: new RegExp(`Value for ${saved.name}`) })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${missing.name} in ${formatMonth(current, 'short')}`) }).last()).toBeVisible()
+  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${saved.name}`) })).toHaveCount(0)
 })
 
 test('projection rate sensitivity labels explain assumptions and retain API scenarios', async ({ page }) => {

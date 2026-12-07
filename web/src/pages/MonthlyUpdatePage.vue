@@ -19,7 +19,7 @@ import MonthPicker from '../components/ui/MonthPicker.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import SectionTabs from '../components/ui/SectionTabs.vue'
-import { formatEur, formatMonth } from '../utils/format'
+import { amountText, formatEur, formatMonth, parseAmount } from '../utils/format'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -36,6 +36,7 @@ interface MonthlyRow {
   existingDpId: string | null
   existingValue: number | null
   inputValue: number | null
+  inputText: string
   rowError: string | null
   showFrom: string | null
   showUntil: string | null
@@ -222,6 +223,7 @@ function buildRows(currDps: DataPoint[], prevDps: DataPoint[]): void {
         existingDpId: currDp?.id ?? null,
         existingValue: currDp?.value ?? null,
         inputValue: currDp?.value ?? null,
+        inputText: amountText(currDp?.value ?? null),
         rowError: null,
         showFrom: asset.show_from ?? null,
         showUntil: asset.show_until ?? null,
@@ -320,14 +322,15 @@ function copyForward(): void {
   for (const row of visibleRows.value) {
     if (row.inputValue === null && row.existingValue === null && row.prevValue !== null) {
       row.inputValue = row.prevValue
+      row.inputText = amountText(row.prevValue)
       row.rowError = null
     }
   }
 }
 
 function handleValueInput(row: MonthlyRow, e: Event): void {
-  const v = (e.target as HTMLInputElement).valueAsNumber
-  row.inputValue = isNaN(v) ? null : v
+  row.inputText = (e.target as HTMLInputElement).value
+  row.inputValue = parseAmount(row.inputText)
   row.rowError = null
   saveError.value = null
 }
@@ -369,6 +372,11 @@ async function saveAll(): Promise<void> {
   let localFailed = 0
 
   for (const row of rows.value) {
+    if (Number.isNaN(row.inputValue)) {
+      row.rowError = 'Enter a number, e.g. 1234,56'
+      localFailed++
+      continue
+    }
     if (row.inputValue === null) {
       if (row.existingDpId) { row.rowError = 'Enter a value; use History to delete an entry'; localFailed++; continue }
       skipped++
@@ -571,10 +579,10 @@ async function saveAll(): Promise<void> {
           <div class="mt-2">
             <p class="mb-1 flex justify-between gap-2 text-xs"><span class="text-gray-500 dark:text-zinc-400">{{ displayedMonthLabel }}</span><span>{{ row.rowError ? 'Error' : row.inputValue !== row.existingValue ? 'Unsaved' : row.existingDpId ? (isPlannedMonth ? 'Planned · saved' : 'Saved') : 'No entry' }}</span></p>
             <input
-              type="number"
-              :value="row.inputValue ?? ''"
+              type="text"
+              autocomplete="off"
+              :value="row.inputText"
               :placeholder="row.categoryType === 'liability' ? 'e.g. -50000' : 'e.g. 10000'"
-              step="any"
               :inputmode="row.categoryType === 'liability' ? undefined : 'decimal'"
               :aria-label="`Value for ${row.assetName} in ${displayedMonthLabel}`"
               :aria-invalid="!!row.rowError"
@@ -637,10 +645,10 @@ async function saveAll(): Promise<void> {
               <td class="py-2 pr-3">
                 <div class="flex flex-col items-end gap-1">
                   <input
-                    type="number"
-                    :value="row.inputValue ?? ''"
+                    type="text"
+                    autocomplete="off"
+                    :value="row.inputText"
                     :placeholder="row.categoryType === 'liability' ? 'e.g. -50000' : 'e.g. 10000'"
-                    step="any"
                     :inputmode="row.categoryType === 'liability' ? undefined : 'decimal'"
                     :aria-label="`Value for ${row.assetName} in ${displayedMonthLabel}`"
               :aria-invalid="!!row.rowError"
