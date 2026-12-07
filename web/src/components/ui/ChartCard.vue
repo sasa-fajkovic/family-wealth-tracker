@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
           <slot name="title">
             <div class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-zinc-100">
               <span class="truncate">{{ title }}</span>
-              <i v-if="!props.disableExpand" aria-hidden="true" class="pi pi-window-maximize text-[10px] text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+              <i v-if="!props.disableExpand" aria-hidden="true" class="pi pi-window-maximize text-[10px] text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
             <div v-if="subtitle" class="text-xs text-gray-500 dark:text-zinc-400 truncate">{{ subtitle }}</div>
           </slot>

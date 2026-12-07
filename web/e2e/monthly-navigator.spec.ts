@@ -5,22 +5,29 @@ test('monthly period controls remain aligned and usable across viewport sizes an
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     for (let theme = 0; theme < 2; theme++) {
-      for (const name of ['Previous month', 'Next month', 'Previous year', 'Next year', 'This month']) {
-        const button = page.getByRole('button', { name, exact: true })
+      const fits = async (button: import('@playwright/test').Locator) => {
         await expect(button).toBeVisible()
+        await expect.poll(async () => (await button.boundingBox())!.height).toBe(44)
         const box = await button.boundingBox()
-        expect(box!.height).toBe(44)
         expect(box!.width).toBeGreaterThanOrEqual(44)
         expect(box!.x).toBeGreaterThanOrEqual(0)
         expect(box!.x + box!.width).toBeLessThanOrEqual(width)
       }
-      for (const name of ['Select month', 'Jump to year']) {
-        const field = page.getByLabel(name, { exact: true })
-        await expect(field).toBeVisible()
-        const box = await field.boundingBox()
-        expect(box!.x).toBeGreaterThanOrEqual(0)
-        expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      for (const name of ['Previous month', 'Next month', 'This month']) {
+        await fits(page.getByRole('button', { name, exact: true }))
       }
+      const trigger = page.getByRole('button', { name: 'Month: May 2026', exact: true })
+      await expect(trigger).toBeVisible()
+      const triggerBox = await trigger.boundingBox()
+      expect(triggerBox!.x).toBeGreaterThanOrEqual(0)
+      expect(triggerBox!.x + triggerBox!.width).toBeLessThanOrEqual(width)
+      await trigger.click()
+      const picker = page.getByRole('dialog', { name: 'Choose month' })
+      for (const name of ['Previous year', 'Next year', 'May 2026']) {
+        await fits(picker.getByRole('button', { name, exact: true }))
+      }
+      await page.keyboard.press('Escape')
+      await expect(picker).toBeHidden()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       await page.getByRole('button', { name: /Switch to (dark|light) mode/ }).click()
     }
@@ -61,11 +68,13 @@ test('monthly navigation works by keyboard and retains the year on stay', async 
   await page.getByRole('button', { name: 'Next month' }).click()
   const value = page.getByRole('spinbutton', { name: new RegExp(`Value for ${asset.name} in 2026-05`) }).last()
   await value.fill('25')
-  const year = page.getByRole('spinbutton', { name: 'Jump to year' })
-  await year.fill('2025')
-  await year.press('Enter')
+  const trigger = page.getByRole('button', { name: 'Month: May 2026', exact: true })
+  await trigger.click()
+  const picker = page.getByRole('dialog', { name: 'Choose month' })
+  await picker.getByRole('button', { name: 'Previous year', exact: true }).click()
+  await picker.getByRole('button', { name: 'May 2025', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible()
   await page.getByRole('button', { name: 'Stay', exact: true }).click()
-  await expect(year).toHaveValue('2026')
+  await expect(trigger).toBeVisible()
   await expect(value).toHaveValue('25')
 })

@@ -112,7 +112,7 @@ test('analytics drilldown and advanced charts use available space at desktop and
   await expect.poll(fullscreenMatchesBitmap).toBe(true)
 })
 
-test('dashboard and analytics show period baseline from the summary contract', async ({ page }) => {
+test('analytics shows period baseline from the summary contract', async ({ page }) => {
   await page.route('**/api/v1/summary?*', async route => {
     const response = await route.fetch()
     const json = await response.json()
@@ -122,19 +122,17 @@ test('dashboard and analytics show period baseline from the summary contract', a
     json.period_delta_abs = 1250
     await route.fulfill({ response, json })
   })
-  for (const path of ['/', '/analytics']) {
-    await page.goto(path)
-    const card = page.getByText('Period Change', { exact: true }).locator('..')
-    await expect(card).toContainText('1.250,00')
-    const baseline = path === '/analytics' ? 'Since April 2021' : 'Since 2021-04'
-    await expect(card).toContainText(baseline)
-    await page.getByRole('button', { name: '6M', exact: true }).click()
-    await expect(card).toContainText('—')
-    await expect(card.locator('p').nth(1)).toHaveClass(/text-gray-500/)
-    await expect(card).not.toContainText('Since')
-    await page.getByRole('button', { name: '3Y', exact: true }).click()
-    await expect(card).toContainText(baseline)
-  }
+  await page.goto('/analytics')
+  const card = page.getByText('Period Change', { exact: true }).locator('..')
+  await expect(card).toContainText('1.250,00')
+  const baseline = 'Since April 2021'
+  await expect(card).toContainText(baseline)
+  await page.getByRole('button', { name: '6M', exact: true }).click()
+  await expect(card).toContainText('—')
+  await expect(card.locator('p').nth(1)).toHaveClass(/text-gray-500/)
+  await expect(card).not.toContainText('Since')
+  await page.getByRole('button', { name: '3Y', exact: true }).click()
+  await expect(card).toContainText(baseline)
   await page.unrouteAll({ behavior: 'wait' })
 })
 

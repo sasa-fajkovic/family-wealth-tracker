@@ -2,9 +2,10 @@
 import { computed } from 'vue'
 import Button from 'primevue/button'
 import BudgetEditor from '../components/budget/BudgetEditor.vue'
-import BudgetMonthNav from '../components/budget/BudgetMonthNav.vue'
+import MonthPicker from '../components/ui/MonthPicker.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
+import SectionTabs from '../components/ui/SectionTabs.vue'
 import { useBudgetMonth } from '../composables/useBudgetMonth'
 import type { BudgetBucket, BudgetOccurrence } from '../types/budget'
 import { activeRevision, budgetGroups, budgetMoney, monthName } from '../utils/budget'
@@ -26,9 +27,10 @@ function dateLabel(row: BudgetOccurrence) {
 
 <template>
   <PageShell>
-      <PageHeader title="Monthly budget">
-        <template #actions><BudgetMonthNav :month="month" @select="selectMonth" /></template>
+      <PageHeader title="Budget">
+        <template #actions><MonthPicker :month="month" label="Budget month" @select="selectMonth" /></template>
       </PageHeader>
+      <SectionTabs />
       <p v-if="error" role="alert">{{ error }} <Button label="Retry" text @click="reload" /></p>
       <p v-else-if="!data" role="status">Loading budget…</p>
       <template v-else>
@@ -42,12 +44,9 @@ function dateLabel(row: BudgetOccurrence) {
             <strong class="metric" :class="data.totals.remaining_cents < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-800 dark:text-emerald-200'">{{ budgetMoney(data.totals.remaining_cents) }}</strong>
           </div>
         </section>
-        <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
-          <h2 class="m-0 text-xl">{{ monthName(month) }}</h2>
-          <div class="flex flex-wrap gap-2">
-            <Button icon="pi pi-plus" label="Recurring rule" data-budget-opener="new-rule" @click="openEditor({ kind: 'new-rule', month }, $event)" />
-            <Button icon="pi pi-plus" label="One-off item" severity="secondary" data-budget-opener="new-one-off" @click="openEditor({ kind: 'new-one-off', month }, $event)" />
-          </div>
+        <div class="flex flex-wrap justify-end gap-2 mb-3">
+          <Button icon="pi pi-plus" label="Recurring rule" data-budget-opener="new-rule" @click="openEditor({ kind: 'new-rule', month }, $event)" />
+          <Button icon="pi pi-plus" label="One-off item" severity="secondary" data-budget-opener="new-one-off" @click="openEditor({ kind: 'new-one-off', month }, $event)" />
         </div>
         <div v-if="!data.occurrences.length" class="wt-card p-5">
           <strong>No items planned for this month</strong>

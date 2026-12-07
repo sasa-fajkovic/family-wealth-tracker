@@ -62,7 +62,7 @@ function showAll() {
 
       <!-- Assets section -->
       <template v-if="assetBreakdown.length > 0 || !hasLiabilities">
-        <p v-if="hasLiabilities" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide mb-1">Assets</p>
+        <p v-if="hasLiabilities" class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide mb-1">Assets</p>
         <div class="flex flex-col gap-2">
           <div
             v-for="row in visibleAssetBreakdown"
@@ -117,7 +117,7 @@ function showAll() {
 
       <!-- Liabilities section -->
       <template v-if="hasLiabilities">
-        <p class="text-[11px] font-semibold text-red-500 dark:text-red-400 uppercase tracking-wide mt-3 mb-1">Liabilities</p>
+        <p class="text-[11px] font-semibold text-red-600 dark:text-red-400 uppercase tracking-wide mt-3 mb-1">Liabilities</p>
         <div class="flex flex-col gap-2">
           <div
             v-for="row in liabilityBreakdown"
@@ -170,7 +170,7 @@ function showAll() {
         </div>
       </template>
 
-      <p class="text-xs text-gray-400 dark:text-zinc-500 mt-3">Click a category to toggle chart visibility; open details to see tracked items.</p>
+      <p class="text-xs text-gray-500 dark:text-zinc-400 mt-3">Click a category to toggle chart visibility; open details to see tracked items.</p>
     </div>
 
   </div>

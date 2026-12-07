@@ -142,7 +142,7 @@ defineExpose({ openCreate })
     <Skeleton v-if="loading" height="8rem" border-radius="8px" />
 
     <div v-else-if="!error && rows.length === 0"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-400 dark:text-zinc-500">
+      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400">
       <i class="pi pi-users text-4xl mb-4 opacity-40" />
       <p class="text-base font-medium mb-1">No people yet</p>
       <p class="text-sm">Click <strong>+ Add Person</strong> to get started.</p>

@@ -47,7 +47,7 @@ test('admin distinguishes annual debt assumptions, unused income rates, and mont
   await page.getByRole('button', { name: `Edit liability ${loan.name}`, exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit Liability', exact: true })
   await expect(dialog.getByText(/a negative rate assumes it shrinks annually/)).toBeVisible()
-  await expect(dialog.getByText(/These dates only control which months show this item in Monthly Update/)).toBeVisible()
+  await expect(dialog.getByText(/These dates only control which months show this item in Balances › Update/)).toBeVisible()
   await dialog.getByText('Advanced', { exact: true }).click()
   await expect(dialog.getByText(/Current wealth inclusion also applies to historical wealth totals/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()

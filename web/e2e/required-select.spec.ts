@@ -33,13 +33,17 @@ test('required controls retain their selected option when clicked again', async 
     await range.click()
     await expect(range).toHaveAttribute('aria-pressed', 'true')
     const selected = page.getByRole('button', { name: person.name, exact: true })
-    await selected.click()
-    await selected.click()
-    await expect(selected).toHaveAttribute('aria-pressed', 'true')
-    const all = page.getByRole('button', { name: 'All', exact: true })
-    await all.click()
-    await all.click()
-    await expect(all).toHaveAttribute('aria-pressed', 'true')
+    if (path === '/') {
+      await expect(selected).toHaveCount(0)
+    } else {
+      await selected.click()
+      await selected.click()
+      await expect(selected).toHaveAttribute('aria-pressed', 'true')
+      const all = page.getByRole('button', { name: 'All', exact: true })
+      await all.click()
+      await all.click()
+      await expect(all).toHaveAttribute('aria-pressed', 'true')
+    }
     await expect(page.getByText(/Could not load data/)).toHaveCount(0)
   }
   await page.goto('/analytics')

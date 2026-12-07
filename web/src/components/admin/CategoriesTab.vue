@@ -177,7 +177,7 @@ defineExpose({ openCreate })
     <Skeleton v-if="loading" height="8rem" border-radius="8px" />
 
     <div v-else-if="!error && rows.length === 0"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-400 dark:text-zinc-500">
+      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400">
       <i class="pi pi-tags text-4xl mb-4 opacity-40" />
       <p class="text-base font-medium mb-1">No categories yet</p>
       <p class="text-sm">Click <strong>+ Add Category</strong> to get started.</p>
@@ -194,7 +194,7 @@ defineExpose({ openCreate })
       size="small"
     >
       <template #empty>
-        <div class="flex flex-col items-center justify-center py-10 text-center text-gray-400 dark:text-zinc-500">
+        <div class="flex flex-col items-center justify-center py-10 text-center text-gray-500 dark:text-zinc-400">
           <i class="pi pi-filter-slash text-3xl mb-3 opacity-40" />
           <p class="text-sm">No categories match the selected filter.</p>
         </div>
@@ -205,7 +205,7 @@ defineExpose({ openCreate })
         <template #body="{ data: row }">
           <span :class="{
             'text-blue-600 dark:text-blue-400': row.type === 'asset',
-            'text-green-600 dark:text-green-400': row.type === 'cash-inflow',
+            'text-green-700 dark:text-green-400': row.type === 'cash-inflow',
             'text-red-600 dark:text-red-400': row.type === 'liability',
           }">
             {{ row.type === 'asset' ? 'Asset' : row.type === 'cash-inflow' ? 'Income' : 'Liability' }}

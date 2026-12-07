@@ -94,7 +94,7 @@ onMounted(load)
 <template>
   <section class="scenario py-5">
     <header class="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div><h1 class="text-2xl font-semibold tracking-tight">Planning scenario</h1>
+      <div><h2 class="text-lg font-semibold">Planning scenario</h2>
         <p class="mt-1 text-sm text-gray-600 dark:text-zinc-400">Model future cash flows and ownership from a recorded opening balance.</p></div>
       <label v-if="config" class="plan-field">View owner
         <select aria-label="View owner" v-model="subject" :disabled="busy" @change="run()"><option value="all">Whole household</option><option value="pool">Household pool only</option><option v-for="person in config.persons" :key="person.id" :value="'p:' + person.id">{{ person.name }}</option></select>

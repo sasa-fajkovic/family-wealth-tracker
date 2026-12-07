@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { RouterLink, useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import {
   getAssets, getCategories, getPersons, ApiError,
   getDataPointsForMonth, getAllDataPoints, batchUpsertDataPoints,
@@ -14,8 +14,10 @@ import Dialog from 'primevue/dialog'
 import Skeleton from 'primevue/skeleton'
 import Checkbox from 'primevue/checkbox'
 import { useDataRefresh } from '../composables/useDataRefresh'
+import MonthPicker from '../components/ui/MonthPicker.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import PageShell from '../components/ui/PageShell.vue'
+import SectionTabs from '../components/ui/SectionTabs.vue'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -52,13 +54,6 @@ const eurFormatter = new Intl.NumberFormat('de-DE', { style: 'currency', currenc
 const assetNameSorter = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 const MIN_JUMP_YEAR = 1900
 const MAX_JUMP_YEAR = 2100
-const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => {
-  const month = index + 1
-  return {
-    label: new Intl.DateTimeFormat(undefined, { month: 'long' }).format(new Date(2024, index, 1)),
-    value: month,
-  }
-})
 
 function formatValue(v: number | null): string {
   return v === null ? '—' : eurFormatter.format(v)
@@ -69,25 +64,14 @@ function currentMonthStr(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
-function shiftMonth(ym: string, delta: -1 | 1): string {
-  const [y, m] = ym.split('-').map(Number)
-  const date = new Date(y, m - 1 + delta, 1)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-}
-
 function monthParts(ym: string): { year: number; month: number } {
   const [year, month] = ym.split('-').map(Number)
   return { year, month }
 }
 
-function formatYearMonth(year: number, month: number): string {
-  return `${year}-${String(month).padStart(2, '0')}`
-}
-
 // ── State ──────────────────────────────────────────────────────────────────────
 
 const selectedMonth = ref(currentMonthStr())
-const selectedYearInput = ref(String(monthParts(selectedMonth.value).year))
 const assets = ref<Asset[]>([])
 const categories = ref<Category[]>([])
 const persons = ref<Person[]>([])
@@ -127,15 +111,6 @@ function readQueryString(key: string): string | null {
 
 const categoryMap = computed(() => Object.fromEntries(categories.value.map(c => [c.id, c])))
 const personMap = computed(() => Object.fromEntries(persons.value.map(p => [p.id, p])))
-const selectedMonthNumber = computed({
-  get: () => monthParts(selectedMonth.value).month,
-  set: (month: number | null) => {
-    if (!month) return
-    const { year } = monthParts(selectedMonth.value)
-    void requestMonth(formatYearMonth(year, month))
-  },
-})
-
 const visibleRows = computed(() => rows.value.filter(row =>
   (!row.showFrom || displayedMonth.value >= row.showFrom) && (!row.showUntil || displayedMonth.value <= row.showUntil) && (!row.closedAt || displayedMonth.value <= row.closedAt)
 ))
@@ -262,10 +237,7 @@ async function initialize() {
   initLoading.value = true
   try {
     const queryMonth = queryApplied ? null : readQueryString('month')
-    if (queryMonth && isValidYearMonth(queryMonth)) {
-      selectedMonth.value = queryMonth
-      selectedYearInput.value = String(monthParts(queryMonth).year)
-    }
+    if (queryMonth && isValidYearMonth(queryMonth)) selectedMonth.value = queryMonth
     await loadReferenceData()
     referenceReady.value = true
     if (!queryApplied) {
@@ -301,7 +273,6 @@ async function initialize() {
   }
 }
 onMounted(() => {
-  document.title = 'Monthly Update — WealthTrack'
   void initialize()
 })
 
@@ -312,7 +283,6 @@ function retryLoad() {
 }
 
 watch(selectedMonth, async () => {
-  selectedYearInput.value = String(monthParts(selectedMonth.value).year)
   if (initLoading.value || !referenceReady.value) return
   saveSummary.value = null
   await loadMonthData()
@@ -336,50 +306,6 @@ watch(dataPointsVersion, async () => {
 })
 
 // ── Actions ────────────────────────────────────────────────────────────────────
-
-function navigate(delta: -1 | 1): void {
-  void requestMonth(shiftMonth(selectedMonth.value, delta))
-}
-
-function navigateYear(delta: -1 | 1): void {
-  const { year, month } = monthParts(selectedMonth.value)
-  const nextYear = year + delta
-  if (nextYear < MIN_JUMP_YEAR || nextYear > MAX_JUMP_YEAR) return
-  void requestMonth(formatYearMonth(nextYear, month))
-}
-
-function jumpToYear(year: number): void {
-  const { month } = monthParts(selectedMonth.value)
-  void requestMonth(formatYearMonth(year, month)).then(resetYearInput)
-}
-
-function handleYearInput(e: Event): void {
-  const value = (e.target as HTMLInputElement).value.trim()
-  selectedYearInput.value = value
-}
-
-function applyYearInput(): void {
-  const value = selectedYearInput.value.trim()
-  const year = Number(value)
-  if (/^\d{4}$/.test(value) && year >= MIN_JUMP_YEAR && year <= MAX_JUMP_YEAR) {
-    jumpToYear(year)
-  } else {
-    resetYearInput()
-  }
-}
-
-function resetYearInput(): void {
-  selectedYearInput.value = String(monthParts(selectedMonth.value).year)
-}
-
-function selectYearInput(e: FocusEvent): void {
-  const input = e.target as HTMLInputElement
-  input.select()
-}
-
-function jumpToCurrentMonth(): void {
-  void requestMonth(currentMonthStr())
-}
 
 function clearFilters(): void {
   filterPersonId.value = null
@@ -442,7 +368,7 @@ async function saveAll(): Promise<void> {
 
   for (const row of rows.value) {
     if (row.inputValue === null) {
-      if (row.existingDpId) { row.rowError = 'Enter a value; use History / Corrections to delete an entry'; localFailed++; continue }
+      if (row.existingDpId) { row.rowError = 'Enter a value; use History to delete an entry'; localFailed++; continue }
       skipped++
       continue
     }
@@ -504,58 +430,10 @@ async function saveAll(): Promise<void> {
       <template #footer><Button label="Save" @click="decide('save')" /><Button label="Discard" severity="danger" outlined @click="decide('discard')" /><Button label="Stay" autofocus severity="secondary" @click="decide('stay')" /></template>
     </Dialog>
     <!-- ── Header ──────────────────────────────────────────────────────────── -->
-    <PageHeader title="Monthly update">
-      <template #actions>
-      <RouterLink
-        to="/data-points"
-        class="wt-soft-link"
-      >
-        History / Corrections
-      </RouterLink>
-      <div class="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:justify-end" aria-label="Choose period">
-        <div class="wt-period-group" role="group" aria-label="Month navigation">
-          <button type="button" class="wt-period-arrow" aria-label="Previous month" @click="navigate(-1)">
-            <i class="pi pi-chevron-left" aria-hidden="true" />
-          </button>
-          <Select
-            v-model="selectedMonthNumber"
-            :options="MONTH_OPTIONS"
-            option-label="label"
-            option-value="value"
-            aria-label="Select month"
-            class="wt-month-select"
-          />
-          <button type="button" class="wt-period-arrow" aria-label="Next month" @click="navigate(1)">
-            <i class="pi pi-chevron-right" aria-hidden="true" />
-          </button>
-        </div>
-        <div class="wt-period-group" role="group" aria-label="Year navigation">
-          <button type="button" class="wt-period-arrow" aria-label="Previous year" @click="navigateYear(-1)">
-            <i class="pi pi-chevron-left" aria-hidden="true" />
-          </button>
-          <label class="wt-period-year">
-            <span class="wt-period-year-label">Year</span>
-            <input
-              :value="selectedYearInput"
-              type="number"
-              inputmode="numeric"
-              :min="MIN_JUMP_YEAR"
-              :max="MAX_JUMP_YEAR"
-              aria-label="Jump to year"
-              @input="handleYearInput"
-              @focus="selectYearInput"
-              @blur="applyYearInput"
-              @keydown.enter.prevent="applyYearInput"
-            />
-          </label>
-          <button type="button" class="wt-period-arrow" aria-label="Next year" @click="navigateYear(1)">
-            <i class="pi pi-chevron-right" aria-hidden="true" />
-          </button>
-        </div>
-        <button type="button" class="wt-period-current" @click="jumpToCurrentMonth">This month</button>
-      </div>
-      </template>
+    <PageHeader title="Balances">
+      <template #actions><MonthPicker :month="selectedMonth" label="Month" @select="requestMonth" /></template>
     </PageHeader>
+    <SectionTabs />
 
     <p class="mb-4 text-xs text-gray-500 dark:text-zinc-400">Earlier recorded value is the latest entry before the selected month; its date is shown. Copying fills empty inputs for this month’s items, including filtered-out rows; review and save to record them.</p>
 
@@ -650,7 +528,7 @@ async function saveAll(): Promise<void> {
     <!-- ── Empty state (no assets) ────────────────────────────────────────── -->
     <div
       v-else-if="!error && rows.length === 0"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-400 dark:text-zinc-500"
+      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400"
     >
       <i class="pi pi-inbox text-4xl mb-4 opacity-40" />
       <p class="text-base font-medium mb-1">No items found</p>
@@ -662,7 +540,7 @@ async function saveAll(): Promise<void> {
       <!-- Filtered empty state -->
       <div
         v-if="filteredRows.length === 0"
-        class="flex flex-col items-center justify-center py-10 text-center text-gray-400 dark:text-zinc-500"
+        class="flex flex-col items-center justify-center py-10 text-center text-gray-500 dark:text-zinc-400"
       >
         <i class="pi pi-filter-slash text-3xl mb-3 opacity-40" />
         <p class="text-sm">No rows match the current filters.</p>
@@ -765,7 +643,7 @@ async function saveAll(): Promise<void> {
               </td>
               <td class="py-2 pr-3 text-gray-600 dark:text-zinc-400">{{ row.categoryName }}</td>
               <td class="py-2 pr-3 text-gray-600 dark:text-zinc-400">{{ row.personName }}</td>
-              <td class="py-2 pr-3 text-right text-gray-500 dark:text-zinc-500 tabular-nums">
+              <td class="py-2 pr-3 text-right text-gray-500 dark:text-zinc-400 tabular-nums">
                 {{ formatValue(row.prevValue) }}<span class="block text-xs">{{ row.prevMonth ?? 'No earlier entry' }}</span>
               </td>
               <td class="py-2 pr-3">
@@ -796,7 +674,7 @@ async function saveAll(): Promise<void> {
                 <span v-if="row.rowError" :id="`desktop-error-${row.assetId}`" role="alert" class="text-xs text-red-600 dark:text-red-400">{{ row.rowError }}</span>
                 <span
                   v-else-if="row.existingDpId && row.inputValue === row.existingValue"
-                  class="text-xs text-emerald-600 dark:text-emerald-400"
+                  class="text-xs text-emerald-700 dark:text-emerald-400"
                 >{{ isPlannedMonth ? '✓ planned · saved' : '✓ saved' }}</span>
                 <span
                   v-else-if="row.inputValue !== null"
@@ -809,7 +687,7 @@ async function saveAll(): Promise<void> {
         </table>
       </div>
     </template>
-      <div class="wt-card sticky bottom-0 z-20 flex w-full flex-wrap items-center gap-2 p-2">
+      <div class="wt-card sticky bottom-[var(--wt-bottom-bar)] z-20 flex w-full flex-wrap items-center gap-2 p-2">
         <span class="mr-auto text-sm" role="status">{{ itemsToSaveCount }} pending · {{ visibleRows.filter(r => r.existingDpId).length }}/{{ visibleRows.length }} {{ isPlannedMonth ? 'planned entries saved' : 'saved' }}</span>
         <Button
           label="Copy earlier values"

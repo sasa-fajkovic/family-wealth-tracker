@@ -39,7 +39,7 @@ export function useBudgetMonth() {
     if (!opener || editor || (!rows && !problem)) return
     const key = opener.dataset.budgetOpener
     const control = opener.isConnected ? opener : key && document.querySelector<HTMLElement>(`[data-budget-opener="${CSS.escape(key)}"]`)
-    const fallback = document.querySelector<HTMLElement>('[data-budget-opener], input[aria-label="Budget month"]')
+    const fallback = document.querySelector<HTMLElement>('[data-budget-opener], [data-month-trigger]')
     const focusTarget = control && control.getClientRects().length ? control : fallback
     focusTarget?.focus()
     opener = undefined

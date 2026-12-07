@@ -195,7 +195,7 @@ function handleSubmit() {
         />
       </div>
     </div>
-    <p class="mb-3 text-xs text-gray-500 dark:text-zinc-400">These dates only control which months show this item in Monthly Update. They do not close it or change wealth totals, history, or projections.</p>
+    <p class="mb-3 text-xs text-gray-500 dark:text-zinc-400">These dates only control which months show this item in Balances › Update. They do not close it or change wealth totals, history, or projections.</p>
     <details v-if="mode === 'edit' || selectedCategory?.type !== 'cash-inflow'" class="mb-4 rounded-lg border border-gray-200 p-3 dark:border-zinc-700">
       <summary class="cursor-pointer text-sm font-semibold">Advanced</summary>
       <template v-if="selectedCategory?.type !== 'cash-inflow'">

@@ -256,11 +256,11 @@ function openConfirm(id: string) {
     <!-- Empty state: no data at all and no filters active -->
     <div
       v-else-if="!error && totalCount === 0 && !hasFilters"
-      class="flex flex-col items-center justify-center py-16 text-center text-gray-400 dark:text-zinc-500"
+      class="flex flex-col items-center justify-center py-16 text-center text-gray-500 dark:text-zinc-400"
     >
       <i class="pi pi-chart-line text-4xl mb-4 opacity-40" />
       <p class="text-base font-medium mb-1">No recorded entries yet</p>
-      <p class="text-sm">Use Monthly Update to record values, then review them here.</p>
+      <p class="text-sm">Use Balances › Update to record values, then review them here.</p>
     </div>
 
     <!-- Content -->
@@ -269,7 +269,7 @@ function openConfirm(id: string) {
       <div class="block sm:hidden">
         <div
           v-if="allRows.length === 0"
-          class="flex flex-col items-center justify-center py-10 text-center text-gray-400 dark:text-zinc-500"
+          class="flex flex-col items-center justify-center py-10 text-center text-gray-500 dark:text-zinc-400"
         >
           <i class="pi pi-filter-slash text-3xl mb-3 opacity-40" />
           <p class="text-sm">No recorded entries match the current filters.</p>
@@ -322,7 +322,7 @@ function openConfirm(id: string) {
           size="small"
         >
           <template #empty>
-            <div class="flex flex-col items-center justify-center py-10 text-center text-gray-400 dark:text-zinc-500">
+            <div class="flex flex-col items-center justify-center py-10 text-center text-gray-500 dark:text-zinc-400">
               <i class="pi pi-filter-slash text-3xl mb-3 opacity-40" />
               <p class="text-sm">No recorded entries match the current filters.</p>
             </div>
