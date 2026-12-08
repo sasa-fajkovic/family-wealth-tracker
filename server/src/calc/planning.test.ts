@@ -84,6 +84,27 @@ test('VSOP is contingent, negative cash stays visible, interest and principal re
   assert.equal(JSON.stringify([points, db]), snapshots)
 })
 
+test('recorded debt follows later balances, so a budgeted repayment lowers cash and debt together', () => {
+  const debts: Database = { ...db, budget: { rules: [{ id: 'repay', frequency: 'monthly', revisions: [
+    { label: 'Repayment', category: 'Housing', bucket: 'fixed', amount_cents: 20000, effective_from: '2024-02' },
+  ], end_from: '2024-04', exceptions: [] }], one_offs: [] },
+  categories: [...db.categories, { id: 'loan', name: 'Loans', type: 'liability', color: '#654321', projected_yearly_growth: 0 }],
+  assets: [...db.assets, ...['scheduled', 'flat', 'excluded'].map(id => ({ id: 'debt-' + id, person_id: 'a', category_id: 'loan', name: 'Debt ' + id,
+    projected_yearly_growth: 0, created_at: '2021-01-01T00:00:00Z', ...(id === 'excluded' ? { include_in_projections: false } : {}) }))] }
+  const debt = (id: string, value: number, month: string, updated_at = '2024-01-01T00:00:00Z'): DataPoint =>
+    ({ id: id + month + updated_at, asset_id: 'debt-' + id, year_month: month, value, created_at: updated_at, updated_at })
+  const recordedDebts = [...points, debt('scheduled', -400, anchor), debt('scheduled', -200, '2024-02'), debt('scheduled', -300, '2024-03'),
+    debt('scheduled', 0, '2024-03', '2024-02-01T00:00:00Z'), debt('flat', -100, anchor), debt('excluded', -50, anchor), debt('excluded', 0, '2024-02')]
+  const p = defaultPlanning(anchor)
+  p.cash_asset_ids = ['asset-a']
+  const result = simulate(debts, recordedDebts, p)
+  assert.equal(result.opening.recorded_debt_cents, -55000)
+  assert.deepEqual(result.months.slice(0, 4).map(m => [m.recorded_debt_cents, m.cash_cents, m.net_worth_cents]),
+    [[-35000, 80000, 95000], [-15000, 60000, 95000], [-15000, 60000, 95000], [-15000, 60000, 95000]])
+  assert.equal(result.ignored_future_points, 2)
+  assert.equal(simulate(debts, recordedDebts, p, 'b').months[1].recorded_debt_cents, 0)
+})
+
 test('paid-ahead occurrence is omitted and positive investment growth starts after new contributions', () => {
   const p = defaultPlanning(anchor)
   p.investment_pct = 100
