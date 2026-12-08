@@ -43,14 +43,20 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
     return { ...total, funding_gap_cents: fundingGap, net_worth_cents: cents(netWorth) }
   }
   const asOf = p.as_of
+  const newer = (point: DataPoint, old: DataPoint | undefined) => !old || point.year_month > old.year_month
+    || (point.year_month === old.year_month && Date.parse(point.updated_at) >= Date.parse(old.updated_at))
   const latest = new Map<string, DataPoint>()
+  const later = new Map<string, Map<string, DataPoint>>()
   for (const point of points) {
-    if (point.year_month > asOf) continue
-    const old = latest.get(point.asset_id)
-    if (!old || point.year_month > old.year_month || (point.year_month === old.year_month && Date.parse(point.updated_at) >= Date.parse(old.updated_at))) latest.set(point.asset_id, point)
+    if (point.year_month > asOf) {
+      const months = later.get(point.asset_id) ?? new Map<string, DataPoint>()
+      if (newer(point, months.get(point.year_month))) months.set(point.year_month, point)
+      later.set(point.asset_id, months)
+    } else if (newer(point, latest.get(point.asset_id))) latest.set(point.asset_id, point)
   }
   const recorded = []
   const stocks: { account: ReturnType<typeof balances>; key: 'recorded_assets_cents' | 'recorded_debt_cents'; value: number; rate: number }[] = []
+  const schedules: { account: ReturnType<typeof balances>; value: number; points: DataPoint[]; next: number }[] = []
   const cashIds = new Set(p.cash_asset_ids)
   for (const asset of db.assets) {
     const cat = db.categories.find(c => c.id === asset.category_id)
@@ -66,6 +72,10 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
     account[key] = cents(account[key] + value)
     if (key === 'recorded_assets_cents' && flags.effective_include_in_projections) {
       stocks.push({ account, key, value, rate: compoundMonthlyRate(resolveGrowthRate(asset, db.categories)) })
+    }
+    const scheduled = later.get(asset.id)
+    if (key === 'recorded_debt_cents' && flags.effective_include_in_projections && scheduled) {
+      schedules.push({ account, value, next: 0, points: [...scheduled.values()].sort((x, y) => x.year_month.localeCompare(y.year_month)) })
     }
   }
   const opening = snapshot()
@@ -89,6 +99,13 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
       const gain = cents(stock.value * stock.rate)
       stock.value = cents(stock.value + gain)
       stock.account[stock.key] = cents(stock.account[stock.key] + gain)
+    }
+    for (const debt of schedules) {
+      while (debt.next < debt.points.length && debt.points[debt.next].year_month <= month) {
+        const value = cents(debt.points[debt.next++].value * 100)
+        debt.account.recorded_debt_cents = cents(debt.account.recorded_debt_cents + value - debt.value)
+        debt.value = value
+      }
     }
     for (const state of states.values()) state.investments_cents = cents(state.investments_cents * (1 + investmentRate))
     const estate = states.get(property.owner_id)!
@@ -159,7 +176,8 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
     const closing = snapshot()
     months.push({ month, ...closing, expected_flow_cents: netFlow, events })
   }
-  const owned = new Set(db.assets.filter(a => included(a.person_id)).map(a => a.id))
+  const followed = new Set(schedules.flatMap(debt => debt.points.map(point => point.asset_id)))
+  const owned = new Set(db.assets.filter(a => included(a.person_id) && !followed.has(a.id)).map(a => a.id))
   return { as_of: asOf, opening, recorded, months, ignored_future_points: points.filter(dp => dp.year_month > asOf && owned.has(dp.asset_id)).length,
     missing_opening: recorded.filter(r => r.amount_cents === null).length }
 }
