@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
-import { hasFullAccess, type ApiKeyGroup } from '../auth/credentials.js'
+import type { ApiKeyGroup } from '../auth/credentials.js'
 import { budgetMonth } from '../calc/budget.js'
 import { budgetSchema, emptyBudget, exceptionSchema, oneOffSchema, revisionSchema, ruleSchema, type Budget } from '../models/budget.js'
 import { idSchema, monthSchema } from '../models/fields.js'
@@ -65,8 +65,8 @@ export function instructions(groups: readonly ApiKeyGroup[]): string {
   const writable = (Object.keys(AREAS) as WriteGroup[]).filter(group => groups.includes(group))
   if (!writable.length) return [...GUIDE, 'This API key is read-only: no tool here changes data. Ask the owner for a key with write access to make changes.'].join('\n')
   const lines: string[] = []
-  if (!hasFullAccess(groups)) {
-    const missing = (Object.keys(AREAS) as WriteGroup[]).filter(group => !groups.includes(group))
+  const missing = (Object.keys(AREAS) as WriteGroup[]).filter(group => !groups.includes(group))
+  if (missing.length) {
     lines.push(`This API key can change ${list(writable.map(group => AREAS[group]))} only. Ask the owner for a key with more access to change ${list(missing.map(group => AREAS[group]))}.`)
   }
   if (groups.includes('balances')) lines.push('To update balances, call get_balance_checklist for the month, then record_balances.')
@@ -177,8 +177,9 @@ function registrar(server: McpServer, context: ToolContext) {
 }
 
 type Tool = ReturnType<ReturnType<typeof registrar>>
+type Has = (name: ApiKeyGroup) => boolean
 
-function registerReadTools(tool: Tool) {
+function registerReadTools(tool: Tool, has: Has) {
   tool('get_overview', {
     title: 'Household overview',
     description: 'People, categories, asset counts, current net worth with its change since last month and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and planned budget totals. Call this first.',
@@ -234,7 +235,7 @@ function registerReadTools(tool: Tool) {
 
   tool('get_balance_checklist', {
     title: 'Balance checklist for a month',
-    description: 'Every asset that is open and shown in the month, with its recorded balance or the balance carried from an earlier month, and status recorded, carried or missing. Income sources are never carried. Use before record_balances.',
+    description: `Every asset that is open and shown in the month, with its recorded balance or the balance carried from an earlier month, and status recorded, carried or missing. Income sources are never carried.${has('balances') ? ' Use before record_balances.' : ''}`,
     inputSchema: z.object({
       month: month.optional().describe('Defaults to the current month'),
       person_id: id.optional(),
@@ -346,21 +347,21 @@ function registerReadTools(tool: Tool) {
 
   tool('get_budget_month', {
     title: 'Budget for a month',
-    description: 'Planned income, fixed and flexible payments for a month with dates and totals in cents. Occurrence ids (rule:<rule id>:<scheduled month> or one-off:<id>) are used by edit_review.',
+    description: `Planned income, fixed and flexible payments for a month with dates and totals in cents. Occurrence ids are rule:<rule id>:<scheduled month> or one-off:<id>.${has('review') ? ' edit_review uses them.' : ''}`,
     inputSchema: z.object({ month: month.optional().describe('Defaults to the current month') }),
     annotations: READ,
   }, async ({ month: selected }) => result(await callApi<Json>('GET', `/api/v1/budget/months/${selected ?? currentMonth()}`)))
 
   tool('get_budget_plan', {
     title: 'Budget plan',
-    description: 'The complete budget plan: recurring rules with dated revisions, ended rules and per-occurrence exceptions, and one-off items, with the revision needed by edit_budget.',
+    description: `The complete budget plan: recurring rules with dated revisions, ended rules and per-occurrence exceptions, and one-off items, with its revision.${has('budget') ? ' edit_budget needs the revision.' : ''}`,
     inputSchema: noInput,
     annotations: READ,
   }, async () => result(await callApi<Json>('GET', '/api/v1/budget')))
 
   tool('get_month_review', {
     title: 'Planned vs actual for a month',
-    description: 'Budget review of a month: totals, unresolved counts, planned occurrences with confirmed actuals and flexible category totals. detail "full" adds the month\'s actual payments and statement bookings. Includes the revision for edit_review.',
+    description: `Budget review of a month: totals, unresolved counts, planned occurrences with confirmed actuals and flexible category totals. detail "full" adds the month's actual payments and statement bookings. Includes the revision${has('review') ? ' for edit_review' : ''}.`,
     inputSchema: z.object({
       month: month.optional().describe('Defaults to the current month'),
       detail: z.enum(['summary', 'full']).default('summary'),
@@ -495,7 +496,7 @@ function applyBudgetChange(budget: Budget, change: BudgetChange): { budget: Budg
   return { budget: { ...budget, rules }, affected: { rule: checked.data } }
 }
 
-function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: (name: ApiKeyGroup) => boolean) {
+function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
   const balances = group('balances')
   const setup = group('setup')
   const budget = group('budget')
@@ -634,21 +635,34 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: (name: ApiK
 
   setup('update_asset', {
     title: 'Update an asset',
-    description: 'Change some fields of an asset; omitted fields keep their current values and null clears an optional field. To close an asset or liability, record a zero balance for the closing month, then set closed_at. The id stays the same.',
+    description: `Change some fields of an asset; omitted fields keep their current values and null clears an optional field. To close an asset or liability, ${has('balances') ? 'record a zero balance for the closing month' : 'its balance for the closing month must be zero (recording balances needs the Balances permission)'}, then set closed_at. The id stays the same.`,
     inputSchema: z.object({ id, name: z.string().trim().min(1).optional(), category_id: id.optional(), person_id: id.optional(), ...assetFields }),
     annotations: CHANGE,
   }, async ({ id: assetId, ...patch }) => result({ asset: withNotes(await callApi<Asset>('PATCH', `/api/v1/assets/${assetId}`, defined(patch))) }))
 
-  setup('delete_asset', {
-    title: 'Delete an asset',
-    description: 'Delete an asset. If it has recorded balances the call fails unless delete_balances is true, which deletes them with it. Prefer closing it with update_asset to keep its history.',
-    inputSchema: z.object({ id, delete_balances: z.boolean().default(false) }),
-    annotations: DELETE,
-  }, async ({ id: assetId, delete_balances }) => {
-    await onConflict(callApi('DELETE', `/api/v1/assets/${assetId}${query({ force: delete_balances ? 'true' : undefined })}`), body => body.needs_confirm
-      ? `The asset has ${body.data_point_count} recorded balance(s). Call again with delete_balances: true to delete them too, or close the asset with update_asset instead.` : undefined)
-    return result({ deleted: assetId })
-  })
+  if (has('balances')) {
+    setup('delete_asset', {
+      title: 'Delete an asset',
+      description: 'Delete an asset. If it has recorded balances the call fails unless delete_balances is true, which deletes them with it. Prefer closing it with update_asset to keep its history.',
+      inputSchema: z.object({ id, delete_balances: z.boolean().default(false) }),
+      annotations: DELETE,
+    }, async ({ id: assetId, delete_balances }) => {
+      await onConflict(callApi('DELETE', `/api/v1/assets/${assetId}${query({ force: delete_balances ? 'true' : undefined })}`), body => body.needs_confirm
+        ? `The asset has ${body.data_point_count} recorded balance(s). Call again with delete_balances: true to delete them too, or close the asset with update_asset instead.` : undefined)
+      return result({ deleted: assetId })
+    })
+  } else {
+    setup('delete_asset', {
+      title: 'Delete an asset',
+      description: 'Delete an asset that has no recorded balances. Deleting an asset with balances needs the Balances permission; close it with update_asset instead to keep its history.',
+      inputSchema: z.object({ id }),
+      annotations: DELETE,
+    }, async ({ id: assetId }) => {
+      await onConflict(callApi('DELETE', `/api/v1/assets/${assetId}`), body => body.needs_confirm
+        ? `The asset has ${body.data_point_count} recorded balance(s), and deleting them needs the Balances permission. Close the asset with update_asset instead.` : undefined)
+      return result({ deleted: assetId })
+    })
+  }
 
   budget('edit_budget', {
     title: 'Edit the budget plan',
@@ -698,6 +712,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: (name: ApiK
 
 export function registerTools(server: McpServer, context: ToolContext) {
   const group = registrar(server, context)
-  registerReadTools(group('read'))
-  registerWriteTools(group, name => context.groups.includes(name))
+  const has: Has = name => context.groups.includes(name)
+  registerReadTools(group('read'), has)
+  registerWriteTools(group, has)
 }

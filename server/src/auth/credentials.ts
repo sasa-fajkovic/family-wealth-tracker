@@ -74,6 +74,7 @@ export interface ApiKey {
 export interface ApiKeySummary {
   id: string
   name: string
+  scope: ApiKeyScope
   access: ApiKeyAccess
   groups: ApiKeyGroup[]
   prefix: string
@@ -90,12 +91,8 @@ export function normalizeGroups(groups: Iterable<ApiKeyGroup>): ApiKeyGroup[] {
   return API_KEY_GROUPS.filter(group => chosen.has(group))
 }
 
-export function hasFullAccess(groups: readonly ApiKeyGroup[]): boolean {
-  return API_KEY_GROUPS.every(group => groups.includes(group))
-}
-
-export function apiKeyAccess(groups: readonly ApiKeyGroup[]): ApiKeyAccess {
-  if (hasFullAccess(groups)) return 'full'
+export function apiKeyAccess({ scope, groups }: Pick<ApiKey, 'scope' | 'groups'>): ApiKeyAccess {
+  if (scope === 'write') return 'full'
   return groups.every(group => group === 'read') ? 'read' : 'custom'
 }
 
@@ -225,7 +222,8 @@ export function summarizeApiKey(apiKey: ApiKey): ApiKeySummary {
   return {
     id: apiKey.id,
     name: apiKey.name,
-    access: apiKeyAccess(apiKey.groups),
+    scope: apiKey.scope,
+    access: apiKeyAccess(apiKey),
     groups: apiKey.groups,
     prefix: apiKey.prefix,
     created_at: apiKey.created_at,
@@ -250,7 +248,7 @@ export async function createApiKey(name: string, access: ApiKeyScope | readonly 
   const apiKey: ApiKey = {
     id: randomUUID(),
     name,
-    scope: hasFullAccess(groups) ? 'write' : 'read',
+    scope: access === 'write' ? 'write' : 'read',
     groups,
     prefix: `${API_KEY_PREFIX}${secret.slice(0, 6)}`,
     hash: hashApiKey(key),

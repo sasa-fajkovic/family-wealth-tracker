@@ -87,14 +87,14 @@ curl -H "Authorization: Bearer wt_…" http://localhost:8080/api/v1/summary
 Each key gets one of three kinds of access:
 
 - **Read only** keys may make `GET` and `HEAD` requests, and `POST /api/v1/projection-plan/preview`, which saves nothing.
-- **Custom** keys can read and also change the areas, or groups, you tick.
+- **Custom** keys can read and also change the areas, or groups, you tick. A custom key with every group ticked still cannot import, call a route the table leaves out or use a group added later.
 - **Full access** keys may call every `/api/v1` route except the account routes. Only they can replace the database or the data points by import.
 
 | Group | REST routes | MCP tools |
 |---|---|---|
 | Read (every key) | `GET` and `HEAD`, `POST /api/v1/projection-plan/preview` | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources`, `get_planning_scenario`, `preview_planning_scenario` |
 | Balances | `POST /api/v1/data-points`, `POST /api/v1/data-points/batch`, `PUT` and `DELETE /api/v1/data-points/:id` | `record_balances`, `update_balance`, `delete_balance` |
-| Setup | `POST`, `PUT` and `DELETE` on `/api/v1/persons`; `POST`, `PUT`, `PATCH` and `DELETE` on `/api/v1/categories` and `/api/v1/assets` | `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset` |
+| Setup | `POST`, `PUT` and `DELETE` on `/api/v1/persons`; `POST`, `PUT`, `PATCH` and `DELETE` on `/api/v1/categories` and `/api/v1/assets`. Deleting an asset with `force`, which deletes its balances too, also needs Balances. | `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset` (with `delete_balances` only when the key also has Balances) |
 | Budget | `PUT /api/v1/budget` | `edit_budget`, `save_budget_plan` |
 | Review | `POST /api/v1/review/edit`, `POST /api/v1/review/statements/preview`, `POST /api/v1/review/statements/apply` | `edit_review` |
 | Planning | `PUT /api/v1/projection-plan` | `save_planning_scenario` |
@@ -102,7 +102,8 @@ Each key gets one of three kinds of access:
 
 - Any other request that is not a `GET` or `HEAD` needs full access.
 - Keys created before groups existed keep their access: read keys stay read only and read and write keys become full access.
-- No key can open pages, change the password or manage keys. An unknown or revoked key gets `401`. A request outside its access gets `403` with `{ "error": …, "required": "<group>" }`, where the group is `full` for full-access routes.
+- `auth.json` stores full access as `scope: "write"` and every other key as `scope: "read"` with a `groups` list. A version without groups reads custom keys as read only, and drops their groups when it saves the file, so after a rollback and upgrade they stay read only until you replace them.
+- No key can open pages, change the password or manage keys. An unknown or revoked key gets `401`. A request outside its access gets `403` with `{ "error": …, "required": [<group>, …] }`, listing the missing groups, or `full` for full-access routes.
 - **Admin › Account** shows when each key was last used, to the hour. Revoking a key takes effect immediately.
 
 ### Agents (MCP)

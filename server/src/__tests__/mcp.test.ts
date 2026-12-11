@@ -258,12 +258,20 @@ describe('MCP endpoint access', () => {
       assert.deepEqual((await client.listTools()).tools.map(tool => tool.name).sort(), [...READ_TOOLS, ...tools].sort(), group)
       const text = client.getInstructions() ?? ''
       assert.match(text, /^This API key can change .+ only\. Ask the owner for a key with more access to change /m, group)
-      for (const other of WRITE_TOOLS.filter(name => !tools.includes(name))) assert.doesNotMatch(text, new RegExp(`\\b${other}\\b`), `${group}: ${other}`)
+      const listed = (await client.listTools()).tools
+      for (const other of WRITE_TOOLS.filter(name => !tools.includes(name))) {
+        assert.doesNotMatch(text, new RegExp(`\\b${other}\\b`), `${group}: ${other}`)
+        for (const tool of listed) assert.doesNotMatch(`${tool.description} ${JSON.stringify(tool.inputSchema)}`, new RegExp(`\\b${other}\\b`), `${group}: ${tool.name} names ${other}`)
+      }
+    }
+    for (const tool of (await (await connect(readKey.key)).listTools()).tools) {
+      for (const other of WRITE_TOOLS) assert.doesNotMatch(`${tool.description} ${JSON.stringify(tool.inputSchema)}`, new RegExp(`\\b${other}\\b`), `read: ${tool.name} names ${other}`)
     }
     const setup = await connect((await credentials.createApiKey('agent-setup-only', ['setup']))!.key)
     const createAsset = (await setup.listTools()).tools.find(tool => tool.name === 'create_asset')
     assert.doesNotMatch(createAsset?.description ?? '', /record_balances/)
     const full = await connect((await credentials.createApiKey('agent-all-groups', ['balances', 'setup', 'budget', 'review', 'planning']))!.key)
+    assert.deepEqual(credentials.summarizeApiKey((await credentials.loadCredentials())!.api_keys.find(item => item.name === 'agent-all-groups')!).access, 'custom')
     assert.deepEqual((await full.listTools()).tools.map(tool => tool.name).sort(), [...READ_TOOLS, ...WRITE_TOOLS].sort())
     assert.equal(full.getInstructions(), (await connect(writeKey.key)).getInstructions())
     assert.match(full.getInstructions() ?? '', /edit_budget, save_budget_plan, edit_review and save_planning_scenario need the revision/)
@@ -282,14 +290,32 @@ describe('MCP endpoint access', () => {
     const headers = { Authorization: `Bearer ${balancesKey.key}`, 'Content-Type': 'application/json' }
     const budget = await app.request(`${BASE}/api/v1/budget`, { method: 'PUT', headers, body: JSON.stringify({ revision: plan.revision, budget: { rules: [], one_offs: [] } }) })
     assert.equal(budget.status, 403)
-    assert.deepEqual(await budget.json(), { error: 'This API key does not have the Budget permission', required: 'budget' })
+    assert.deepEqual(await budget.json(), { error: 'This API key does not have the Budget permission', required: ['budget'] })
     assert.equal(await readFile(DATA_FILE, 'utf8'), before)
     const balance = await app.request(`${BASE}/api/v1/data-points/p-1`, { method: 'PUT', headers, body: JSON.stringify({ year_month: '2026-10', value: 1000 }) })
     assert.equal(balance.status, 200)
     assert.equal((await balance.json() as { value: number }).value, 1000)
     const person = await app.request(`${BASE}/api/v1/persons`, { method: 'POST', headers, body: JSON.stringify({ name: 'Carol' }) })
     assert.equal(person.status, 403)
-    assert.equal((await person.json() as { required: string }).required, 'setup')
+    assert.deepEqual((await person.json() as { required: string[] }).required, ['setup'])
+  })
+
+  test('a setup key without Balances cannot delete an asset\'s balances', async () => {
+    const key = (await credentials.createApiKey('agent-setup-delete', ['setup']))!
+    const client = await connect(key.key)
+    const tool = (await client.listTools()).tools.find(item => item.name === 'delete_asset')!
+    assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), ['id'])
+    assert.match(tool.description ?? '', /needs the Balances permission/)
+    const before = [await readFile(DATA_FILE, 'utf8'), await readFile(DATA_POINTS_FILE, 'utf8')]
+    assert.ok(await refused(call(client, 'delete_asset', { id: 'index-fund', delete_balances: true })))
+    assert.match(errorText(await call(client, 'delete_asset', { id: 'index-fund' })), /needs the Balances permission/)
+    const forced = await app.request(`${BASE}/api/v1/assets/index-fund?force=true`, { method: 'DELETE', headers: { Authorization: `Bearer ${key.key}` } })
+    assert.equal(forced.status, 403)
+    assert.deepEqual(await forced.json(), { error: 'This API key does not have the Balances permission', required: ['balances'] })
+    assert.deepEqual([await readFile(DATA_FILE, 'utf8'), await readFile(DATA_POINTS_FILE, 'utf8')], before)
+    const both = await connect((await credentials.createApiKey('agent-setup-balances-delete', ['setup', 'balances']))!.key)
+    const full = (await both.listTools()).tools.find(item => item.name === 'delete_asset')!
+    assert.deepEqual(Object.keys(full.inputSchema.properties ?? {}).sort(), ['delete_balances', 'id'])
   })
 
   test('a read key cannot call write tools', async () => {

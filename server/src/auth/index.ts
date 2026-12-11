@@ -27,7 +27,7 @@ import {
   type Credentials,
 } from './credentials.js'
 import { loginPage } from './loginPage.js'
-import { allows, refusal, requiredAccess } from './permissions.js'
+import { missing, refusal, requiredAccess } from './permissions.js'
 import { withAuditActor } from '../audit/index.js'
 
 declare module 'hono' {
@@ -148,8 +148,8 @@ export const requireSession: MiddlewareHandler = async (c, next) => {
     if (!apiKey) return mcp ? mcpChallenge(c, 'Invalid API key', true) : c.json({ error: 'Invalid API key' }, 401)
     if (isAccountPath(c.req.path)) return c.json({ error: 'API keys cannot manage the account' }, 403)
     if (!mcp) {
-      const required = requiredAccess(c.req.method, c.req.path)
-      if (!allows(apiKey.groups, required)) return c.json(refusal(apiKey.groups, required), 403)
+      const lacking = missing(apiKey, requiredAccess(c.req.method, c.req.path, new URL(c.req.url).searchParams))
+      if (lacking.length) return c.json(refusal(apiKey, lacking), 403)
     }
     noteApiKeyUse(apiKey).catch(error => console.error(`Could not record API key use: ${(error as Error).message}`))
     c.set('apiKey', apiKey)

@@ -10,8 +10,8 @@ import Message from 'primevue/message'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
 import {
-  API_KEY_GROUPS, ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey,
-  type ApiKeyAccess, type ApiKeyGroup, type ApiKeySummary,
+  ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey,
+  type ApiKeyAccess, type ApiKeyGroup, type ApiKeyRequest, type ApiKeySummary,
 } from '../../api/client'
 import { formatDateTime } from '../../utils/format'
 import EmptyState from '../ui/EmptyState.vue'
@@ -76,10 +76,10 @@ function accessLabel(key: ApiKeySummary) {
   return key.groups.map(group => groupLabels[group]).join(', ')
 }
 
-function chosenGroups(): ApiKeyGroup[] {
-  if (keyAccess.value === 'full') return [...API_KEY_GROUPS]
-  if (keyAccess.value === 'read') return ['read']
-  return ['read', ...keyGroups.value]
+function chosenAccess(): ApiKeyRequest {
+  if (keyAccess.value === 'full') return { scope: 'write' }
+  if (keyAccess.value === 'read') return { scope: 'read' }
+  return { groups: ['read', ...keyGroups.value] }
 }
 
 function message(error: unknown) {
@@ -147,7 +147,7 @@ async function submitKey() {
   creating.value = true
   createError.value = null
   try {
-    const result = await createApiKey(keyName.value.trim(), chosenGroups())
+    const result = await createApiKey(keyName.value.trim(), chosenAccess())
     createdKey.value = result.key
     keys.value = [...keys.value, result.api_key]
   } catch (error) {
@@ -295,7 +295,7 @@ void load()
         </div>
         <fieldset v-if="keyAccess === 'custom'" class="flex flex-col gap-2">
           <legend class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Can also change</legend>
-          <p class="text-xs text-gray-500 dark:text-zinc-400">Every key can read everything.</p>
+          <p class="text-xs text-gray-500 dark:text-zinc-400">Every key can read everything. Database imports need full access.</p>
           <div v-for="group in groupOptions" :key="group.value" class="flex items-start gap-2">
             <Checkbox v-model="keyGroups" :value="group.value" :input-id="`key-group-${group.value}`" class="mt-0.5" />
             <div>

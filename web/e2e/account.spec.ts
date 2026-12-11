@@ -35,10 +35,12 @@ test('API keys give scripts read, custom or full access until revoked', async ({
   const readKey = await createKey(page, 'E2E reader', 'Read only')
   const writeKey = await createKey(page, 'E2E writer', 'Full access')
   const balancesKey = await createKey(page, 'E2E balances', ['Balances'])
+  const everyBoxKey = await createKey(page, 'E2E every box', ['Balances', 'Setup', 'Budget', 'Review', 'Planning'])
   const table = page.getByRole('table', { name: 'API keys table' })
   await expect(table.getByRole('row', { name: /E2E reader.*Read only.*Never/ })).toBeVisible()
   await expect(table.getByRole('row', { name: /E2E writer.*Full access/ })).toBeVisible()
   await expect(table.getByRole('row', { name: /E2E balances.*Read, Balances.*Never/ })).toBeVisible()
+  await expect(table.getByRole('row', { name: /E2E every box.*Read, Balances, Setup, Budget, Review, Planning.*Never/ })).toBeVisible()
 
   const client = await playwright.request.newContext({ baseURL })
   const as = (key: string) => ({ headers: { Authorization: `Bearer ${key}` } })
@@ -48,6 +50,9 @@ test('API keys give scripts read, custom or full access until revoked', async ({
   expect((await client.post('/api/v1/persons', { ...as(balancesKey), data: { name: 'Balances key person' } })).status()).toBe(403)
   expect((await client.put('/api/v1/data-points/e2e-missing', { ...as(balancesKey), data: { year_month: '2026-01', value: 1 } })).status()).toBe(404)
   expect((await client.get('/api/v1/account/api-keys', as(writeKey))).status()).toBe(403)
+  const everyBoxImport = await client.post('/api/v1/import/database', { ...as(everyBoxKey), data: {} })
+  expect(everyBoxImport.status()).toBe(403)
+  expect(await everyBoxImport.json()).toEqual({ error: 'This request needs an API key with full access', required: ['full'] })
   const listTools = async (key: string) => {
     const res = await client.post('/mcp', {
       headers: { ...as(key).headers, Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' },
@@ -73,7 +78,7 @@ test('API keys give scripts read, custom or full access until revoked', async ({
   await expect(table.getByRole('row', { name: /E2E reader/ })).toHaveCount(0)
   expect((await client.get('/api/v1/assets', as(readKey))).status()).toBe(401)
   expect((await client.post('/mcp', { ...as(readKey), data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} } })).status()).toBe(401)
-  for (const name of ['E2E writer', 'E2E balances']) {
+  for (const name of ['E2E writer', 'E2E balances', 'E2E every box']) {
     await page.getByRole('button', { name: `Revoke API key ${name}` }).click()
     await page.getByRole('dialog', { name: `Revoke "${name}"?` }).getByRole('button', { name: 'Revoke' }).click()
     await expect(table.getByRole('row', { name: new RegExp(name) })).toHaveCount(0)

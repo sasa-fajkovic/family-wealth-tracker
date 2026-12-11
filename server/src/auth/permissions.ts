@@ -1,4 +1,4 @@
-import { hasFullAccess, type ApiKeyGroup } from './credentials.js'
+import type { ApiKey, ApiKeyGroup } from './credentials.js'
 
 export type Requirement = ApiKeyGroup | 'full'
 
@@ -47,18 +47,33 @@ const COMPILED = Object.entries(WRITE_ROUTES).map(([route, requirement]) => {
   return { method, pattern: new RegExp(`^${pattern}$`), requirement }
 })
 
-export function requiredAccess(method: string, path: string): Requirement {
-  if (method === 'GET' || method === 'HEAD') return 'read'
+const ASSET = /^\/api\/v1\/assets\/[^/]+$/
+
+export function requiredAccess(method: string, path: string, search = new URLSearchParams()): Requirement[] {
+  if (method === 'GET' || method === 'HEAD') return ['read']
   const matches = new Set(COMPILED.filter(route => route.method === method && route.pattern.test(path)).map(route => route.requirement))
-  return matches.size === 1 ? [...matches][0] : 'full'
+  if (matches.size !== 1) return ['full']
+  const required = [...matches]
+  if (method === 'DELETE' && ASSET.test(path) && search.has('force')) required.push('balances')
+  return required
 }
 
-export function allows(groups: readonly ApiKeyGroup[], requirement: Requirement): boolean {
-  return requirement === 'full' ? hasFullAccess(groups) : groups.includes(requirement)
+type Holder = Pick<ApiKey, 'scope' | 'groups'>
+
+function allowed({ scope, groups }: Holder, requirement: Requirement): boolean {
+  return requirement === 'full' ? scope === 'write' : groups.includes(requirement)
 }
 
-export function refusal(groups: readonly ApiKeyGroup[], requirement: Requirement): { error: string; required: Requirement } {
-  if (groups.every(group => group === 'read')) return { error: 'This API key is read-only', required: requirement }
-  if (requirement === 'full') return { error: 'This request needs an API key with full access', required: requirement }
-  return { error: `This API key does not have the ${GROUP_LABELS[requirement]} permission`, required: requirement }
+export function missing(holder: Holder, required: readonly Requirement[]): Requirement[] {
+  return required.filter(requirement => !allowed(holder, requirement))
+}
+
+function name(requirement: Requirement): string {
+  return requirement === 'full' ? 'full access' : `the ${GROUP_LABELS[requirement]} permission`
+}
+
+export function refusal({ groups }: Holder, lacking: readonly Requirement[]): { error: string; required: Requirement[] } {
+  if (groups.every(group => group === 'read')) return { error: 'This API key is read-only', required: [...lacking] }
+  if (lacking.includes('full')) return { error: 'This request needs an API key with full access', required: [...lacking] }
+  return { error: `This API key does not have ${lacking.map(name).join(' and ')}`, required: [...lacking] }
 }
