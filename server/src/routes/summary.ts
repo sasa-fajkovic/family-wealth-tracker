@@ -10,6 +10,7 @@ import { getRangeBounds } from '../calc/ranges.js'
 import { locfFill, aggregateSummary, observationCoverage } from '../calc/summary.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
+import type { Database, DataPoint } from '../models/index.js'
 
 const router = new Hono()
 
@@ -22,10 +23,10 @@ const querySchema = z.object({
   planned: z.string().optional(),   // 'true' = extend timelines past today to the last planned data point
 })
 
-router.get('/', zValidator('query', querySchema, hook), async (c) => {
-  const { range, person, tracking, planned } = c.req.valid('query')
-  const trackingMode = tracking === 'true'
-  const { db, dataPoints } = await readDbAndDataPoints()
+export type SummaryOptions = { range: typeof rangeValues[number]; person?: string; tracking?: boolean; planned?: boolean }
+
+export function summarize(db: Database, dataPoints: DataPoint[], { range, person, tracking, planned }: SummaryOptions) {
+  const trackingMode = tracking === true
 
   // Filter categories by tracking mode: wealth view shows asset+liability; cash-inflow view shows only cash-inflow
   const relevantCategories = db.categories.filter(cat =>
@@ -53,14 +54,20 @@ router.get('/', zValidator('query', querySchema, hook), async (c) => {
   const monthly_coverage = observationCoverage(monthlyAssets, db.categories, dataPoints, currentMonth)
   const response = { monthly_coverage, ...aggregateSummary(filteredAssets, relevantCategories, locfData, months, fillMode, dataPoints), current_month: endYM }
 
-  if (planned === 'true' && latestMonth > endYM) {
+  if (planned === true && latestMonth > endYM) {
     // Headline numbers and breakdowns stay as of today; only the timelines extend into planned months.
     const plannedMonths = monthRange(startYM, latestMonth)
     const ext = aggregateSummary(filteredAssets, relevantCategories, locfFill(plannedMonths, dataPoints, filteredAssets, fillMode), plannedMonths, fillMode, dataPoints)
     Object.assign(response, { months: ext.months, series: ext.series, totals: ext.totals, asset_series: ext.asset_series })
   }
 
-  return c.json(response)
+  return response
+}
+
+router.get('/', zValidator('query', querySchema, hook), async (c) => {
+  const { range, person, tracking, planned } = c.req.valid('query')
+  const { db, dataPoints } = await readDbAndDataPoints()
+  return c.json(summarize(db, dataPoints, { range, person, tracking: tracking === 'true', planned: planned === 'true' }))
 })
 
 export default router

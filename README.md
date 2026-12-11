@@ -89,6 +89,29 @@ curl -H "Authorization: Bearer wt_…" http://localhost:8080/api/v1/summary
 - No key can open pages, change the password or manage keys. An unknown or revoked key gets `401`; a request outside its access gets `403`.
 - **Admin › Account** shows when each key was last used, to the hour. Revoking a key takes effect immediately.
 
+### Agents (MCP)
+
+AI agents connect to the [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp` with an API key as the bearer token. It speaks Streamable HTTP, stateless, for protocol versions 2024-10-07 through 2026-07-28. Keep it on your LAN or tailnet; WealthTrack does not offer OAuth sign-in.
+
+```bash
+export WEALTHTRACK_API_KEY=wt_…
+claude mcp add --transport http wealthtrack http://localhost:8080/mcp --header "Authorization: Bearer $WEALTHTRACK_API_KEY"
+codex mcp add wealthtrack --url http://localhost:8080/mcp --bearer-token-env-var WEALTHTRACK_API_KEY
+```
+
+`claude mcp add` stores the expanded key in its config; Codex reads the variable at start-up.
+
+| Key | Tools |
+|---|---|
+| Read only | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources`, `get_planning_scenario`, `preview_planning_scenario` |
+| Read and write | All of the above, plus `record_balances`, `update_balance`, `delete_balance`, `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset`, `edit_budget`, `save_budget_plan`, `edit_review`, `save_planning_scenario` |
+
+- A read-only key also runs `preview_planning_scenario`, which saves nothing. The same key keeps its REST access, including routes that MCP leaves out, such as statement import and database export.
+- Writes go through the same validation, snapshots and audit log as the app. Audit entries name the key and whether it came through MCP or the REST API.
+- Revisioned tools (`edit_budget`, `save_budget_plan`, `edit_review`, `save_planning_scenario`) refuse a stale revision. The agent rereads and retries.
+- Each key may make 120 tool calls a minute; set `MCP_TOOL_CALLS_PER_MINUTE` to change that.
+- The endpoint refuses requests from web pages: any request with an `Origin` header gets `403` unless that exact origin is listed in `MCP_ALLOWED_ORIGINS`. Listed origins also get CORS headers, so a browser client such as the MCP Inspector can connect. Command-line agents send no `Origin`.
+
 Data is persisted in `./data/` on the host (created automatically on first run).
 
 Docker examples and `make docker-run` cap RAM at 512 MiB. The combined RAM-plus-swap
@@ -236,6 +259,8 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 | `LOGS_DIR` | `/data/logs` | Directory for audit logs |
 | `WEB_DIST` | `/app/web/dist` | Path to built web assets |
 | `AUDIT_LOG_RETENTION_MONTHS` | `24` | Number of monthly audit log files to retain. `0` disables pruning. |
+| `MCP_TOOL_CALLS_PER_MINUTE` | `120` | MCP tool calls each API key may make per minute |
+| `MCP_ALLOWED_ORIGINS` | None | Comma-separated browser origins, such as `http://localhost:6274`, allowed to call `/mcp` |
 
 ## Schema
 

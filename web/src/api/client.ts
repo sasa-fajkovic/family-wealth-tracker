@@ -173,6 +173,7 @@ export interface BatchUpsertResult {
   skipped: number
   failed: number
   errors: { asset_id: string; year_month: string; error: string }[]
+  saved: { id: string; asset_id: string; year_month: string }[]
 }
 
 export function batchUpsertDataPoints(data: { items: BatchUpsertItem[] }): Promise<BatchUpsertResult> {

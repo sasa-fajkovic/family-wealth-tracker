@@ -1,0 +1,673 @@
+import { z } from 'zod'
+import type { McpServer } from '@modelcontextprotocol/server'
+import { budgetMonth } from '../calc/budget.js'
+import { budgetSchema, emptyBudget, exceptionSchema, oneOffSchema, revisionSchema, ruleSchema, type Budget } from '../models/budget.js'
+import { idSchema, monthSchema } from '../models/fields.js'
+import type { Asset, Category, Database, DataPoint, Person } from '../models/index.js'
+import { planningSchema } from '../models/planning.js'
+import { changeSchema, type Source } from '../models/review.js'
+import { summarize } from '../routes/summary.js'
+import { readDb, readDbAndDataPoints } from '../storage/index.js'
+import { deriveMonthBounds } from '../util/monthBounds.js'
+import { ApiCallError, callApi, query } from './call.js'
+import { balanceChecklist, describeCategory, listAssets, listBalances } from './data.js'
+
+type Json = Record<string, unknown>
+type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent?: Json; isError?: boolean }
+export type Scope = 'read' | 'write'
+export type RateLimiter = (key: string) => number
+
+export class ToolError extends Error {}
+
+const month = monthSchema.describe('Month as YYYY-MM')
+const id = idSchema
+const pointId = z.string().min(1).describe('Balance id from list_balances, get_balance_checklist or record_balances')
+const revision = z.string().regex(/^[0-9a-f]{64}$/)
+const categoryType = z.enum(['asset', 'cash-inflow', 'liability'])
+const growth = z.number().finite().min(-1).describe('Yearly growth as a decimal, e.g. 0.05 for 5%')
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('Hex color for charts, e.g. #6366f1')
+const noInput = z.object({})
+const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
+const UPSERT = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+const DELETE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
+const DEFAULT_COLORS: Record<Category['type'], string> = { asset: '#6366f1', liability: '#ef4444', 'cash-inflow': '#22c55e' }
+const PREVIEW_MONTHS = 24
+const MISSING_BALANCE = 'Balance not found. Find its id with list_balances.'
+const STALE_BUDGET = 'The budget plan changed since you read it. Call get_budget_plan again and reapply the change.'
+
+const GUIDE = [
+  'WealthTrack holds one household\'s balances, budget plan, reviewed actual spending and a planning scenario.',
+  'Months are YYYY-MM and "current month" is the server\'s month. Person, category and asset ids are lowercase slugs derived from names; they never change, even after a rename. Balance ids are opaque.',
+  'Balances are EUR decimals recorded per asset and month. Liabilities are zero or negative. An asset or liability balance carries forward until the next recorded month; an income (cash-inflow) month without a record counts as no income, not as a carried value.',
+  'Budget, review and planning amounts are integer euro cents.',
+  'Start with get_overview.',
+]
+
+export function instructions(scope: Scope): string {
+  const access = scope === 'write'
+    ? ['To update balances, call get_balance_checklist for the month, then record_balances.',
+      'edit_budget, save_budget_plan, edit_review and save_planning_scenario need the revision from the matching get tool. If one reports that the data changed, read it again and reapply the change.']
+    : ['This API key is read-only: no tool here changes data. Ask the owner for a read and write key to make changes.']
+  return [...GUIDE, ...access].join('\n')
+}
+
+function currentMonth(): string {
+  return deriveMonthBounds([]).currentMonth
+}
+
+function result(data: Json): ToolResult {
+  return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data }
+}
+
+function failure(message: string): ToolResult {
+  return { content: [{ type: 'text', text: message }], isError: true }
+}
+
+function strip(record: Json, keys: string[]): Json {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key)))
+}
+
+function stripColors(rows: unknown): unknown {
+  return Array.isArray(rows) ? rows.map(row => strip(row as Json, ['color'])) : rows
+}
+
+function defined<T extends Json>(record: T): Partial<T> {
+  return Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined)) as Partial<T>
+}
+
+async function onConflict<T>(call: Promise<T>, hint: (body: Json) => string | undefined): Promise<T> {
+  try {
+    return await call
+  } catch (error) {
+    if (error instanceof ApiCallError && error.status === 409 && error.body && typeof error.body === 'object') {
+      const message = hint(error.body as Json)
+      if (message) throw new ToolError(message)
+    }
+    throw error
+  }
+}
+
+async function onMissingBalance<T>(balanceId: string, request: (path: string) => Promise<T>): Promise<T> {
+  if (balanceId === '.' || balanceId === '..') throw new ToolError(MISSING_BALANCE)
+  try {
+    return await request(`/api/v1/data-points/${encodeURIComponent(balanceId)}`)
+  } catch (error) {
+    if (error instanceof ApiCallError && error.status === 404 && error.message === 'Data point not found') {
+      throw new ToolError(MISSING_BALANCE)
+    }
+    throw error
+  }
+}
+
+function closingConflicts(db: Database, items: { asset_id: string; month: string; value: number }[]) {
+  return items.flatMap(item => {
+    const asset = db.assets.find(row => row.id === item.asset_id)
+    if (!asset?.closed_at || item.value === 0 || item.month < asset.closed_at) return []
+    const income = db.categories.find(category => category.id === asset.category_id)?.type === 'cash-inflow'
+    if (item.month === asset.closed_at && income) return []
+    const error = item.month === asset.closed_at
+      ? `The closing month ${asset.closed_at} must stay zero while the item is closed`
+      : `Nonzero balance after closing month ${asset.closed_at}; reopen the item first`
+    return [{ asset_id: item.asset_id, month: item.month, error }]
+  })
+}
+
+function withNotes(asset: Asset) {
+  return { ...asset, notes: asset.notes ?? null }
+}
+
+function source(row: Source) {
+  return {
+    id: row.id, account_id: row.account_id, owner_id: row.owner_id, provider: row.provider, date: row.date,
+    amount_cents: row.amount_cents, currency: row.currency, label: row.label, counterparty: row.counterparty, reference: row.reference,
+    activity: row.activity, issue: row.issue, decision: row.decision, matches: row.matches,
+  }
+}
+
+type Handler<S extends z.ZodObject> = (args: z.infer<S>) => Promise<ToolResult>
+type Config<S extends z.ZodObject> = { title: string; description: string; inputSchema: S; annotations: Record<string, boolean> }
+
+export interface ToolContext {
+  scope: Scope
+  keyId: string
+  limit: RateLimiter
+}
+
+function registrar(server: McpServer, context: ToolContext) {
+  return <S extends z.ZodObject>(name: string, config: Config<S>, handler: Handler<S>) => {
+    const callback = async (args: z.infer<S>): Promise<ToolResult> => {
+      const wait = context.limit(context.keyId)
+      if (wait > 0) return failure(`Rate limit exceeded. Retry in ${Math.ceil(wait / 1000)} seconds.`)
+      try {
+        return await handler(args)
+      } catch (error) {
+        if (error instanceof ApiCallError || error instanceof ToolError || error instanceof RangeError) return failure(error.message)
+        console.error(`MCP tool ${name} failed: ${(error as Error).stack ?? error}`)
+        return failure('Internal server error')
+      }
+    }
+    server.registerTool(name, config, callback as never)
+  }
+}
+
+type Tool = ReturnType<typeof registrar>
+
+function registerReadTools(tool: Tool) {
+  tool('get_overview', {
+    title: 'Household overview',
+    description: 'People, categories, asset counts, current net worth with its change since last month and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and planned budget totals. Call this first.',
+    inputSchema: noInput,
+    annotations: READ,
+  }, async () => {
+    const { db, dataPoints } = await readDbAndDataPoints()
+    const now = currentMonth()
+    const summary = summarize(db, dataPoints, { range: '1y' })
+    const budget = budgetMonth(budgetSchema.parse(db.budget ?? emptyBudget()), now)
+    const closed = db.assets.filter(asset => asset.closed_at && asset.closed_at < now).length
+    return result({
+      current_month: now,
+      persons: db.persons.map(person => ({ id: person.id, name: person.name })),
+      categories: db.categories.map(describeCategory),
+      assets: { open: db.assets.length - closed, closed, total: db.assets.length },
+      balance_records: dataPoints.length,
+      net_worth: {
+        currency: 'EUR',
+        total: summary.current_total,
+        gross_assets: summary.gross_assets,
+        liabilities: summary.total_liabilities,
+        change_vs_previous_month: summary.monthly_delta_abs,
+        period_start_month: summary.period_start_month,
+        change_over_period: summary.period_delta_available ? summary.period_delta_abs : null,
+        change_over_period_pct: summary.period_delta_pct_available ? summary.period_delta_pct : null,
+      },
+      this_month_balances: {
+        recorded: summary.monthly_coverage.observed,
+        carried: summary.monthly_coverage.carried,
+        missing: summary.monthly_coverage.missing,
+        total: summary.monthly_coverage.total,
+      },
+      this_month_budget_cents: budget.totals,
+    })
+  })
+
+  tool('list_assets', {
+    title: 'List assets',
+    description: 'Assets, liabilities and income sources with owner, category, effective growth and inclusion settings, the latest balance recorded up to the current month and the next planned balance.',
+    inputSchema: z.object({
+      person_id: id.optional(),
+      category_id: id.optional(),
+      category_type: categoryType.optional(),
+      include_closed: z.boolean().default(false).describe('Include items closed before the current month'),
+    }),
+    annotations: READ,
+  }, async filter => {
+    const { db, dataPoints } = await readDbAndDataPoints()
+    const now = currentMonth()
+    return result({ current_month: now, assets: listAssets(db, dataPoints, now, filter) })
+  })
+
+  tool('get_balance_checklist', {
+    title: 'Balance checklist for a month',
+    description: 'Every asset that is open and shown in the month, with its recorded balance or the balance carried from an earlier month, and status recorded, carried or missing. Income sources are never carried. Use before record_balances.',
+    inputSchema: z.object({
+      month: month.optional().describe('Defaults to the current month'),
+      person_id: id.optional(),
+      category_type: categoryType.optional(),
+    }),
+    annotations: READ,
+  }, async ({ month: selected, ...filter }) => {
+    const { db, dataPoints } = await readDbAndDataPoints()
+    return result(balanceChecklist(db, dataPoints, selected ?? currentMonth(), filter))
+  })
+
+  tool('list_balances', {
+    title: 'List recorded balances',
+    description: 'Recorded balances with their ids, filtered by asset, owner, category and month range. Newest month first by default; page with offset.',
+    inputSchema: z.object({
+      asset_id: id.optional(),
+      person_id: id.optional(),
+      category_id: id.optional(),
+      from: month.optional().describe('First month, inclusive'),
+      to: month.optional().describe('Last month, inclusive'),
+      sort: z.enum(['year_month', 'value', 'updated_at']).default('year_month'),
+      order: z.enum(['asc', 'desc']).default('desc'),
+      limit: z.int().min(1).max(200).default(100),
+      offset: z.int().min(0).default(0),
+    }),
+    annotations: READ,
+  }, async filter => {
+    const { db, dataPoints } = await readDbAndDataPoints()
+    return result(listBalances(db, dataPoints, filter))
+  })
+
+  tool('get_financial_history', {
+    title: 'Net worth or income history',
+    description: 'Monthly totals over a period. view "wealth" covers assets and liabilities included in net worth, with the current total and its change since last month and since period_start_month. view "income" sums income sources per month, with period_total for the whole range. detail adds per-category or per-asset series.',
+    inputSchema: z.object({
+      range: z.enum(['ytd', '6m', '1y', '2y', '3y', '5y', '10y', 'max']).default('1y'),
+      person_id: id.optional(),
+      view: z.enum(['wealth', 'income']).default('wealth'),
+      include_planned: z.boolean().default(false).describe('Extend the series to the last planned future balance'),
+      detail: z.enum(['totals', 'categories', 'assets']).default('totals'),
+    }),
+    annotations: READ,
+  }, async ({ range, person_id, view, include_planned, detail }) => {
+    const { db, dataPoints } = await readDbAndDataPoints()
+    const summary = summarize(db, dataPoints, { range, person: person_id, tracking: view === 'income', planned: include_planned })
+    const out: Json = {
+      view,
+      current_month: summary.current_month,
+      period_start_month: summary.period_start_month,
+      months: summary.months,
+      totals: summary.totals,
+      ...(view === 'income' ? { period_total: summary.current_total } : {
+        current_total: summary.current_total,
+        gross_assets: summary.gross_assets,
+        total_liabilities: summary.total_liabilities,
+        change_vs_previous_month: summary.monthly_delta_abs,
+        change_over_period: summary.period_delta_available ? summary.period_delta_abs : null,
+        change_over_period_pct: summary.period_delta_pct_available ? summary.period_delta_pct : null,
+      }),
+      coverage: summary.coverage,
+    }
+    if (detail !== 'totals') {
+      out.categories = stripColors(summary.series)
+      out.category_breakdown = stripColors(summary.category_breakdown)
+    }
+    if (detail === 'assets') {
+      out.assets = summary.asset_series.map(row => ({
+        asset_id: row.asset_id, asset_name: row.asset_name, category_id: row.category_id, person_id: row.person_id,
+        closed_at: row.closed_at, values: row.values, observation_status: row.observation_status,
+      }))
+      out.asset_breakdown = stripColors(summary.asset_breakdown)
+    }
+    return result(out)
+  })
+
+  tool('get_projection', {
+    title: 'Net worth projection',
+    description: 'Compound-growth projection of net worth from the latest balances, using planned future balances where recorded. Scenarios scale every growth rate: conservative 0.5x, base 1x, aggressive 1.5x. baseline is this month\'s net worth with each balance carried forward from its last recorded month. A null value means no forecast is available for that month.',
+    inputSchema: z.object({
+      years: z.int().min(1).max(30).default(10),
+      scenario: z.enum(['conservative', 'base', 'aggressive']).default('base'),
+      granularity: z.enum(['year', 'month']).default('year').describe('year returns every twelfth month and the final month'),
+    }),
+    annotations: READ,
+  }, async ({ years, scenario, granularity }) => {
+    const data = await callApi<{ historical: Json; projection: Json }>('GET', `/api/v1/projections${query({ years, scenario })}`)
+    const projection = data.projection
+    const months = projection.months as string[]
+    const keep = months.map((_, index) => granularity === 'month' || (index + 1) % 12 === 0 || index === months.length - 1)
+    const pick = <T>(values: T[]) => values.filter((_, index) => keep[index])
+    const history = data.historical as { months: string[]; totals: number[]; asset_series: { observation_status: string[] }[] }
+    const last = history.months.length - 1
+    const lastRecorded = history.months.filter((_, index) => history.asset_series.some(series => series.observation_status[index] === 'observed')).at(-1)
+    const known = (values: number[], available: boolean[]) => pick(values.map((value, index) => available[index] ? value : null))
+    return result({
+      scenario,
+      as_of: projection.asOf,
+      method: projection.method,
+      baseline: last >= 0 && lastRecorded ? { month: history.months[last], total: history.totals[last], last_recorded_month: lastRecorded } : null,
+      months: pick(months),
+      totals: known(projection.totals as number[], projection.available as boolean[]),
+      categories: (projection.series as Json[]).map(series => ({
+        category_id: series.category_id,
+        category_name: series.category_name,
+        values: known(series.values as number[], series.available as boolean[]),
+      })),
+    })
+  })
+
+  tool('get_budget_month', {
+    title: 'Budget for a month',
+    description: 'Planned income, fixed and flexible payments for a month with dates and totals in cents. Occurrence ids (rule:<rule id>:<scheduled month> or one-off:<id>) are used by edit_review.',
+    inputSchema: z.object({ month: month.optional().describe('Defaults to the current month') }),
+    annotations: READ,
+  }, async ({ month: selected }) => result(await callApi<Json>('GET', `/api/v1/budget/months/${selected ?? currentMonth()}`)))
+
+  tool('get_budget_plan', {
+    title: 'Budget plan',
+    description: 'The complete budget plan: recurring rules with dated revisions, ended rules and per-occurrence exceptions, and one-off items, with the revision needed by edit_budget.',
+    inputSchema: noInput,
+    annotations: READ,
+  }, async () => result(await callApi<Json>('GET', '/api/v1/budget')))
+
+  tool('get_month_review', {
+    title: 'Planned vs actual for a month',
+    description: 'Budget review of a month: totals, unresolved counts, planned occurrences with confirmed actuals and flexible category totals. detail "full" adds the month\'s actual payments and statement bookings. Includes the revision for edit_review.',
+    inputSchema: z.object({
+      month: month.optional().describe('Defaults to the current month'),
+      detail: z.enum(['summary', 'full']).default('summary'),
+    }),
+    annotations: READ,
+  }, async ({ month: selected, detail }) => {
+    const review = await callApi<Json & { sources: Source[] }>('GET', `/api/v1/review/months/${selected ?? currentMonth()}`)
+    if (detail === 'full') return result({ ...review, sources: review.sources.map(source) })
+    return result(strip(review, ['actuals', 'sources']))
+  })
+
+  tool('find_review_sources', {
+    title: 'Find statement bookings',
+    description: 'Search imported statement bookings across months, for example the original purchase of a refund or the other leg of a transfer. Newest first.',
+    inputSchema: z.object({
+      from: month.optional(),
+      to: month.optional(),
+      text: z.string().trim().min(1).optional().describe('Case-insensitive match on label, counterparty or reference'),
+      amount_cents: z.int().optional().describe('Booked amount; matches either sign'),
+      account_id: id.optional(),
+      decision: z.enum(['unreviewed', 'excluded', 'occurrence', 'manual_item', 'income', 'expense', 'split', 'transfer', 'refund']).optional(),
+      limit: z.int().min(1).max(100).default(20),
+    }),
+    annotations: READ,
+  }, async ({ from, to, text, amount_cents, account_id, decision, limit }) => {
+    const { ledger } = await callApi<{ ledger: { sources: Source[] } }>('GET', '/api/v1/review')
+    const needle = text?.toLowerCase()
+    const matches = ledger.sources.filter(row => {
+      const rowMonth = row.date?.slice(0, 7)
+      if ((from || to) && !rowMonth) return false
+      if (from && rowMonth! < from) return false
+      if (to && rowMonth! > to) return false
+      if (account_id && row.account_id !== account_id) return false
+      if (decision && row.decision.kind !== decision) return false
+      if (amount_cents !== undefined && Math.abs(row.amount_cents ?? NaN) !== Math.abs(amount_cents)) return false
+      return !needle || [row.label, row.counterparty, row.reference].some(value => value.toLowerCase().includes(needle))
+    }).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+    return result({ total: matches.length, items: matches.slice(0, limit).map(source) })
+  })
+
+  tool('get_planning_scenario', {
+    title: 'Planning scenario',
+    description: 'The saved planning scenario (property purchase, loan, rent, VSOP payout, transfers, cash and investment shares) with its revision, the people, the cash accounts and budget sources it can use.',
+    inputSchema: noInput,
+    annotations: READ,
+  }, async () => result(await callApi<Json>('GET', '/api/v1/projection-plan')))
+
+  tool('preview_planning_scenario', {
+    title: 'Preview a planning scenario',
+    description: `Simulate a scenario without saving it. Omit plan to simulate the saved scenario; owner_id limits the view to one person. Amounts are cents. year granularity returns year-end balances with the expected flow summed per year; month returns up to ${PREVIEW_MONTHS} months with their events from \`from\` (default the first month), and next_from when more months follow.`,
+    inputSchema: z.object({
+      plan: planningSchema.optional(),
+      owner_id: id.optional(),
+      granularity: z.enum(['year', 'month']).default('year'),
+      from: month.optional().describe('First month for month granularity'),
+    }),
+    annotations: READ,
+  }, async ({ plan, owner_id, granularity, from }) => {
+    const scenario = plan ?? (await callApi<{ plan: unknown }>('GET', '/api/v1/projection-plan')).plan
+    const preview = await callApi<Json>('POST', '/api/v1/projection-plan/preview', defined({ plan: scenario, owner_id }))
+    const months = preview.months as (Json & { month: string; expected_flow_cents: number })[]
+    if (granularity === 'month') {
+      const start = from ? months.filter(row => row.month < from).length : 0
+      const page = months.slice(start, start + PREVIEW_MONTHS)
+      return result({ ...preview, months: page, next_from: months[start + PREVIEW_MONTHS]?.month ?? null })
+    }
+    const years = new Map<string, Json>()
+    for (const row of months) {
+      const year = row.month.slice(0, 4)
+      const flow = ((years.get(year)?.expected_flow_cents as number | undefined) ?? 0) + row.expected_flow_cents
+      years.set(year, { ...strip(row, ['events', 'expected_flow_cents']), expected_flow_cents: flow })
+    }
+    return result({ ...strip(preview, ['months']), years: [...years.values()] })
+  })
+}
+
+const assetFields = {
+  projected_yearly_growth: growth.nullable().optional().describe('Yearly growth as a decimal; null inherits the category rate'),
+  notes: z.string().nullable().optional().describe('null clears'),
+  include_in_current_wealth: z.boolean().nullable().optional().describe('null inherits the category setting'),
+  include_in_projections: z.boolean().nullable().optional().describe('null inherits the category setting'),
+  closed_at: month.nullable().optional().describe('Closing month. Assets and liabilities need a recorded zero balance in that month; income sources do not. null reopens'),
+  show_from: month.nullable().optional().describe('First month shown in monthly updates; null clears'),
+  show_until: month.nullable().optional().describe('Last month shown in monthly updates; null clears'),
+}
+
+const budgetChange = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('add_rule'), rule: ruleSchema }).describe('Add a recurring rule'),
+  z.object({ kind: z.literal('set_revision'), rule_id: id, revision: revisionSchema }).describe('Change a rule\'s terms from effective_from on, or correct the revision that starts in that month'),
+  z.object({ kind: z.literal('end_rule'), rule_id: id, end_from: month.nullable().describe('First scheduled month without the rule; null removes the end') }),
+  z.object({ kind: z.literal('set_exception'), rule_id: id, exception: exceptionSchema }).describe('Skip, change or move one occurrence, keyed by its original scheduled month'),
+  z.object({ kind: z.literal('remove_exception'), rule_id: id, month: month.describe('Original scheduled month') }),
+  z.object({ kind: z.literal('set_one_off'), one_off: oneOffSchema }).describe('Add or replace a one-off item'),
+  z.object({ kind: z.literal('delete_one_off'), id }),
+])
+
+type BudgetChange = z.infer<typeof budgetChange>
+
+function applyBudgetChange(budget: Budget, change: BudgetChange): { budget: Budget; affected: Json } {
+  if (change.kind === 'set_one_off') {
+    const others = budget.one_offs.filter(item => item.id !== change.one_off.id)
+    return { budget: { ...budget, one_offs: [...others, change.one_off] }, affected: { one_off: change.one_off } }
+  }
+  if (change.kind === 'delete_one_off') {
+    if (!budget.one_offs.some(item => item.id === change.id)) throw new ToolError('One-off not found')
+    return { budget: { ...budget, one_offs: budget.one_offs.filter(item => item.id !== change.id) }, affected: { deleted_one_off: change.id } }
+  }
+  if (change.kind === 'add_rule') {
+    if (budget.rules.some(rule => rule.id === change.rule.id)) throw new ToolError(`A rule with id '${change.rule.id}' already exists`)
+    return { budget: { ...budget, rules: [...budget.rules, change.rule] }, affected: { rule: change.rule } }
+  }
+  const index = budget.rules.findIndex(rule => rule.id === change.rule_id)
+  if (index === -1) throw new ToolError('Rule not found')
+  const rule = { ...budget.rules[index] }
+  if (change.kind === 'set_revision') {
+    rule.revisions = [...rule.revisions.filter(r => r.effective_from !== change.revision.effective_from), change.revision]
+      .sort((a, b) => a.effective_from.localeCompare(b.effective_from))
+  } else if (change.kind === 'end_rule') {
+    if (change.end_from === null) delete rule.end_from
+    else rule.end_from = change.end_from
+  } else if (change.kind === 'set_exception') {
+    rule.exceptions = [...rule.exceptions.filter(e => e.month !== change.exception.month), change.exception]
+      .sort((a, b) => a.month.localeCompare(b.month))
+  } else {
+    if (!rule.exceptions.some(e => e.month === change.month)) throw new ToolError('No exception for that month')
+    rule.exceptions = rule.exceptions.filter(e => e.month !== change.month)
+  }
+  const checked = ruleSchema.safeParse(rule)
+  if (!checked.success) throw new ToolError(checked.error.issues[0]?.message ?? 'Invalid rule')
+  const rules = [...budget.rules]
+  rules[index] = checked.data
+  return { budget: { ...budget, rules }, affected: { rule: checked.data } }
+}
+
+function registerWriteTools(tool: Tool) {
+  tool('record_balances', {
+    title: 'Record balances',
+    description: 'Create or overwrite balances for asset and month pairs in one batch of at most 500. An existing balance for the same asset and month is replaced, keeping its notes unless notes are given. Rows with an unknown asset or a positive liability value are listed in failures while the others are saved (status partial); retry only those rows. Duplicate asset and month pairs, or a row that would break an item\'s closing (a nonzero balance in or after its closing month), reject the whole batch: status rejected and nothing is saved. saved lists the id of every balance written.',
+    inputSchema: z.object({
+      items: z.array(z.object({
+        asset_id: id,
+        month,
+        value: z.number().finite().describe('EUR; liabilities must be zero or negative'),
+        notes: z.string().optional(),
+      })).min(1).max(500),
+    }),
+    annotations: UPSERT,
+  }, async ({ items }) => {
+    const rejected = (failures: { asset_id: string; month: string; error: string }[], error: string) => ({
+      ...result({ status: 'rejected', created: 0, updated: 0, failed: items.length, saved: [], failures, error }),
+      isError: true,
+    })
+    const closing = closingConflicts(await readDb(), items)
+    if (closing.length) return rejected(closing, 'Nothing was saved: some rows break an item\'s closing. Reopen the item with update_asset (closed_at: null) or drop those rows.')
+    let outcome: { created: number; updated: number; failed: number; errors: { asset_id: string; year_month: string; error: string }[]; saved: { id: string; asset_id: string; year_month: string }[] }
+    try {
+      outcome = await callApi('POST', '/api/v1/data-points/batch',
+        { items: items.map(item => defined({ asset_id: item.asset_id, year_month: item.month, value: item.value, notes: item.notes })) })
+    } catch (error) {
+      if (error instanceof ApiCallError && (error.status === 400 || error.status === 409)) return rejected([], `Nothing was saved: ${error.message}`)
+      throw error
+    }
+    const status = outcome.failed === 0 ? 'saved' : outcome.failed === items.length ? 'failed' : 'partial'
+    const saved = outcome.saved.map(row => ({ asset_id: row.asset_id, month: row.year_month, id: row.id }))
+    return {
+      ...result({
+        status, created: outcome.created, updated: outcome.updated, failed: outcome.failed, saved,
+        failures: outcome.errors.map(error => ({ asset_id: error.asset_id, month: error.year_month, error: error.error })),
+      }),
+      ...(status === 'failed' ? { isError: true } : {}),
+    }
+  })
+
+  tool('update_balance', {
+    title: 'Update a balance',
+    description: 'Set the month and value of one recorded balance by id, and optionally its notes. Omitted notes stay unchanged; an empty string clears them.',
+    inputSchema: z.object({ id: pointId, month, value: z.number().finite(), notes: z.string().optional() }),
+    annotations: CHANGE,
+  }, async ({ id: balanceId, month: newMonth, value, notes }) => {
+    const updated = await onMissingBalance(balanceId, path => callApi<DataPoint>('PUT', path, defined({ year_month: newMonth, value, notes })))
+    return result({ balance: updated })
+  })
+
+  tool('delete_balance', {
+    title: 'Delete a balance',
+    description: 'Delete one recorded balance by id.',
+    inputSchema: z.object({ id: pointId }),
+    annotations: DELETE,
+  }, async ({ id: balanceId }) => {
+    await onMissingBalance(balanceId, path => callApi('DELETE', path))
+    return result({ deleted: balanceId })
+  })
+
+  tool('create_person', {
+    title: 'Add a person',
+    description: 'Add a household member. The id is derived from the name.',
+    inputSchema: z.object({ name: z.string().trim().min(1) }),
+    annotations: CREATE,
+  }, async ({ name }) => result({ person: await callApi<Person>('POST', '/api/v1/persons', { name }) }))
+
+  tool('rename_person', {
+    title: 'Rename a person',
+    description: 'Change a person\'s display name. The id stays the same.',
+    inputSchema: z.object({ id, name: z.string().trim().min(1) }),
+    annotations: CHANGE,
+  }, async ({ id: personId, name }) => result({ person: await callApi<Person>('PUT', `/api/v1/persons/${personId}`, { name }) }))
+
+  tool('delete_person', {
+    title: 'Delete a person',
+    description: 'Delete a person. If they own assets, pass reassign_to with another person\'s id to move those assets to them first.',
+    inputSchema: z.object({ id, reassign_to: id.optional() }),
+    annotations: DELETE,
+  }, async ({ id: personId, reassign_to }) => {
+    await onConflict(callApi('DELETE', `/api/v1/persons/${personId}${query({ reassign_to })}`), body => body.needs_reassign
+      ? `This person owns ${(body.assets as unknown[]).length} asset(s). Call again with reassign_to set to another person id.` : undefined)
+    return result({ deleted: personId, reassigned_to: reassign_to ?? null })
+  })
+
+  tool('create_category', {
+    title: 'Add a category',
+    description: 'Add an asset, liability or income (cash-inflow) category. The id is derived from the name. Liability growth must be zero or negative.',
+    inputSchema: z.object({
+      name: z.string().trim().min(1),
+      type: categoryType,
+      projected_yearly_growth: growth,
+      color: color.optional(),
+      include_in_current_wealth: z.boolean().optional(),
+      include_in_projections: z.boolean().optional(),
+    }),
+    annotations: CREATE,
+  }, async input => result({ category: await callApi<Category>('POST', '/api/v1/categories', defined({ ...input, color: input.color ?? DEFAULT_COLORS[input.type] })) }))
+
+  tool('update_category', {
+    title: 'Update a category',
+    description: 'Change some fields of a category; omitted fields keep their current values. The id stays the same.',
+    inputSchema: z.object({
+      id,
+      name: z.string().trim().min(1).optional(),
+      type: categoryType.optional(),
+      projected_yearly_growth: growth.optional(),
+      color: color.optional(),
+      include_in_current_wealth: z.boolean().optional(),
+      include_in_projections: z.boolean().optional(),
+    }),
+    annotations: CHANGE,
+  }, async ({ id: categoryId, ...patch }) => result({ category: await callApi<Category>('PATCH', `/api/v1/categories/${categoryId}`, defined(patch)) }))
+
+  tool('delete_category', {
+    title: 'Delete a category',
+    description: 'Delete a category. If assets use it, pass reassign_to with another category id to move them first.',
+    inputSchema: z.object({ id, reassign_to: id.optional() }),
+    annotations: DELETE,
+  }, async ({ id: categoryId, reassign_to }) => {
+    await onConflict(callApi('DELETE', `/api/v1/categories/${categoryId}${query({ reassign_to })}`), body => body.needs_reassign
+      ? `${(body.assets as unknown[]).length} asset(s) use this category. Call again with reassign_to set to another category id.` : undefined)
+    return result({ deleted: categoryId, reassigned_to: reassign_to ?? null })
+  })
+
+  tool('create_asset', {
+    title: 'Add an asset',
+    description: 'Add an asset, liability or income source owned by a person. The id is derived from the name. Record its balances with record_balances.',
+    inputSchema: z.object({ name: z.string().trim().min(1), category_id: id, person_id: id, ...assetFields }),
+    annotations: CREATE,
+  }, async ({ notes, ...input }) => result({ asset: withNotes(await callApi<Asset>('POST', '/api/v1/assets', defined({ ...input, notes: notes ?? undefined, projected_yearly_growth: input.projected_yearly_growth ?? null }))) }))
+
+  tool('update_asset', {
+    title: 'Update an asset',
+    description: 'Change some fields of an asset; omitted fields keep their current values and null clears an optional field. To close an asset or liability, record a zero balance for the closing month, then set closed_at. The id stays the same.',
+    inputSchema: z.object({ id, name: z.string().trim().min(1).optional(), category_id: id.optional(), person_id: id.optional(), ...assetFields }),
+    annotations: CHANGE,
+  }, async ({ id: assetId, ...patch }) => result({ asset: withNotes(await callApi<Asset>('PATCH', `/api/v1/assets/${assetId}`, defined(patch))) }))
+
+  tool('delete_asset', {
+    title: 'Delete an asset',
+    description: 'Delete an asset. If it has recorded balances the call fails unless delete_balances is true, which deletes them with it. Prefer closing it with update_asset to keep its history.',
+    inputSchema: z.object({ id, delete_balances: z.boolean().default(false) }),
+    annotations: DELETE,
+  }, async ({ id: assetId, delete_balances }) => {
+    await onConflict(callApi('DELETE', `/api/v1/assets/${assetId}${query({ force: delete_balances ? 'true' : undefined })}`), body => body.needs_confirm
+      ? `The asset has ${body.data_point_count} recorded balance(s). Call again with delete_balances: true to delete them too, or close the asset with update_asset instead.` : undefined)
+    return result({ deleted: assetId })
+  })
+
+  tool('edit_budget', {
+    title: 'Edit the budget plan',
+    description: 'Apply one change to the budget plan with the revision from get_budget_plan. Rules cannot be deleted: end them with end_rule. To change terms from a month on, use set_revision; to change one occurrence, set_exception keyed by its original scheduled month. Amounts are nonnegative cents; bucket gives the direction.',
+    inputSchema: z.object({ revision, change: budgetChange }),
+    annotations: CHANGE,
+  }, async ({ revision: expected, change }) => {
+    const current = await callApi<{ revision: string; budget: Budget }>('GET', '/api/v1/budget')
+    if (current.revision !== expected) throw new ToolError(STALE_BUDGET)
+    const { budget, affected } = applyBudgetChange(current.budget, change)
+    const saved = await onConflict(callApi<{ revision: string }>('PUT', '/api/v1/budget', { revision: expected, budget }), () => STALE_BUDGET)
+    return result({ revision: saved.revision, ...affected })
+  })
+
+  tool('save_budget_plan', {
+    title: 'Replace the budget plan',
+    description: 'Replace the whole budget plan; prefer edit_budget for single changes. Send the revision from get_budget_plan with the complete edited plan. Keep every rule with its id, frequency and first effective month and all existing revisions.',
+    inputSchema: z.object({ revision, budget: budgetSchema }),
+    annotations: CHANGE,
+  }, async body => {
+    const saved = await onConflict(callApi<{ revision: string }>('PUT', '/api/v1/budget', body), () => STALE_BUDGET)
+    return result({ revision: saved.revision })
+  })
+
+  tool('edit_review', {
+    title: 'Edit the month review',
+    description: 'Apply one change to the actuals ledger with the revision from get_month_review: confirm a planned occurrence (occurrence), undo it (undo_occurrence), record or undo an unplanned payment (item, undo_item), set a flexible category total (category) or classify a statement booking (classify). To confirm, pass the occurrence id and its plan_month from get_month_review: plan_month is the month the occurrence falls in, which differs from the month in a rule occurrence id when an exception moved it. The revision covers the budget plan too, so a plan edit also makes it stale. Dates are YYYY-MM-DD; amounts are nonnegative cents.',
+    inputSchema: z.object({ revision, change: changeSchema }),
+    annotations: CHANGE,
+  }, async body => {
+    const saved = await onConflict(callApi<{ revision: string }>('POST', '/api/v1/review/edit', body),
+      () => 'The budget plan or the review changed since you read it. Call get_month_review again and reapply the change.')
+    return result({ revision: saved.revision, applied: body.change })
+  })
+
+  tool('save_planning_scenario', {
+    title: 'Save the planning scenario',
+    description: 'Replace the saved planning scenario. Send the revision from get_planning_scenario with the complete plan. Check it first with preview_planning_scenario.',
+    inputSchema: z.object({ revision, plan: planningSchema }),
+    annotations: CHANGE,
+  }, async body => {
+    const saved = await onConflict(callApi<{ revision: string }>('PUT', '/api/v1/projection-plan', body),
+      () => 'The scenario changed since you read it. Call get_planning_scenario again and reapply the change.')
+    return result({ revision: saved.revision })
+  })
+}
+
+export function registerTools(server: McpServer, context: ToolContext) {
+  const tool = registrar(server, context)
+  registerReadTools(tool)
+  if (context.scope === 'write') registerWriteTools(tool)
+}

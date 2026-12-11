@@ -1,5 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { cors } from 'hono/cors'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import {
   createApiKey,
@@ -18,13 +19,23 @@ import {
   validUsername,
   verifyPassword,
   verifySession,
+  type ApiKey,
   type Credentials,
 } from './credentials.js'
 import { loginPage } from './loginPage.js'
+import { withAuditActor } from '../audit/index.js'
+
+declare module 'hono' {
+  interface ContextVariableMap {
+    apiKey: ApiKey
+  }
+}
 
 export const SESSION_COOKIE = 'wealthtrack_session'
 const PUBLIC_PATHS = new Set(['/api/v1/health', '/login', '/setup', '/logout'])
 const ACCOUNT_API = '/api/v1/account'
+export const MCP_PATH = '/mcp'
+const DISCOVERY_PATHS = ['/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration']
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const FREE_ATTEMPTS = 5
 const LOCK_MS = 60_000
@@ -61,7 +72,38 @@ async function hasSession(c: Context): Promise<boolean> {
   return credentials !== null && verifySession(credentials, token)
 }
 
+export function isDiscoveryPath(path: string): boolean {
+  return DISCOVERY_PATHS.some(prefix => path === prefix || path.startsWith(`${prefix}/`))
+}
+
+function normalOrigin(value: string): string | undefined {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function mcpOriginAllowed(origin: string): boolean {
+  const allowed = (process.env.MCP_ALLOWED_ORIGINS ?? '').split(',').map(entry => normalOrigin(entry.trim())).filter(Boolean)
+  const normal = normalOrigin(origin)
+  return normal !== undefined && origin === normal && allowed.includes(normal)
+}
+
+const mcpCors = cors({
+  origin: origin => mcpOriginAllowed(origin) ? origin : null,
+  allowMethods: ['POST'],
+  exposeHeaders: ['Mcp-Session-Id', 'MCP-Protocol-Version', 'WWW-Authenticate'],
+  maxAge: 600,
+})
+
 export const sameOrigin: MiddlewareHandler = async (c, next) => {
+  if (c.req.path === MCP_PATH) {
+    const origin = c.req.header('origin')
+    if (origin === undefined) return next()
+    return mcpOriginAllowed(origin) ? mcpCors(c, next) : c.json({ error: 'Origin not allowed' }, 403)
+  }
   if (SAFE_METHODS.has(c.req.method)) return next()
   const origin = c.req.header('origin')
   if (origin === undefined) return next()
@@ -85,17 +127,25 @@ function isAccountPath(path: string): boolean {
   return path === ACCOUNT_API || path.startsWith(`${ACCOUNT_API}/`)
 }
 
+function mcpChallenge(c: Context, error: string, invalidToken: boolean): Response {
+  c.header('WWW-Authenticate', invalidToken ? 'Bearer realm="WealthTrack", error="invalid_token"' : 'Bearer realm="WealthTrack"')
+  return c.json({ error }, 401)
+}
+
 export const requireSession: MiddlewareHandler = async (c, next) => {
-  if (PUBLIC_PATHS.has(c.req.path)) return next()
-  const token = c.req.path.startsWith('/api/') ? bearerToken(c) : undefined
+  if (PUBLIC_PATHS.has(c.req.path) || isDiscoveryPath(c.req.path)) return next()
+  const mcp = c.req.path === MCP_PATH
+  const token = mcp || c.req.path.startsWith('/api/') ? bearerToken(c) : undefined
+  if (mcp && !token) return mcpChallenge(c, 'Send an API key as a Bearer token', token !== undefined)
   if (token !== undefined) {
     const credentials = await loadCredentials()
     const apiKey = credentials && token ? findApiKey(credentials, token) : undefined
-    if (!apiKey) return c.json({ error: 'Invalid API key' }, 401)
+    if (!apiKey) return mcp ? mcpChallenge(c, 'Invalid API key', true) : c.json({ error: 'Invalid API key' }, 401)
     if (isAccountPath(c.req.path)) return c.json({ error: 'API keys cannot manage the account' }, 403)
-    if (apiKey.scope === 'read' && c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.json({ error: 'This API key is read-only' }, 403)
+    if (!mcp && apiKey.scope === 'read' && c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.json({ error: 'This API key is read-only' }, 403)
     noteApiKeyUse(apiKey).catch(error => console.error(`Could not record API key use: ${(error as Error).message}`))
-    return next()
+    c.set('apiKey', apiKey)
+    return withAuditActor({ via: mcp ? 'mcp' : 'api', api_key_id: apiKey.id, api_key_name: apiKey.name }, next)
   }
   if (await hasSession(c)) return next()
   if (!c.req.path.startsWith('/api/') && (c.req.method === 'GET' || c.req.method === 'HEAD')) {

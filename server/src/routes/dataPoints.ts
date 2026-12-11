@@ -150,6 +150,7 @@ router.post('/batch', zValidator('json', batchUpsertSchema, hook), async (c) => 
   const keys = items.map(item => `${item.asset_id}|${item.year_month}`)
   if (new Set(keys).size !== keys.length) throw new HTTPException(409, { message: 'Duplicate asset/month keys in batch' })
   const errors: { asset_id: string; year_month: string; error: string }[] = []
+  const saved: { id: string; asset_id: string; year_month: string }[] = []
   let created = 0
   let updated = 0
   await mutateDataPoints((points, db) => {
@@ -166,15 +167,18 @@ router.post('/batch', zValidator('json', batchUpsertSchema, hook), async (c) => 
       if (existing) {
         result[result.findIndex(p => p.id === existing.id)] = { ...existing, value: item.value,
           ...(item.notes !== undefined ? { notes: item.notes } : {}), updated_at: now }
+        saved.push({ id: existing.id, asset_id: item.asset_id, year_month: item.year_month })
         updated++
       } else {
-        result.push({ id: randomUUID(), ...item, created_at: now, updated_at: now })
+        const id = randomUUID()
+        result.push({ id, ...item, created_at: now, updated_at: now })
+        saved.push({ id, asset_id: item.asset_id, year_month: item.year_month })
         created++
       }
     }
     return result
   }, { action: 'datapoint.batch', meta: () => ({ created, updated, failed: errors.length }) })
-  return c.json({ created, updated, skipped: 0, failed: errors.length, errors })
+  return c.json({ created, updated, skipped: 0, failed: errors.length, errors, saved })
 })
 
 // DP-03: PUT — update year_month/value/notes; refresh updated_at; block id and asset_id changes

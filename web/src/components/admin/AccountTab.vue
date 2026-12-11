@@ -44,6 +44,10 @@ const revokeError = ref<string | null>(null)
 
 const origin = window.location.origin
 const exampleCommand = computed(() => `curl -H "Authorization: Bearer ${createdKey.value ?? '<key>'}" ${origin}/api/v1/summary`)
+const mcpCommands = [
+  `claude mcp add --transport http wealthtrack ${origin}/mcp --header "Authorization: Bearer $WEALTHTRACK_API_KEY"`,
+  `codex mcp add wealthtrack --url ${origin}/mcp --bearer-token-env-var WEALTHTRACK_API_KEY`,
+].join('\n')
 
 function message(error: unknown) {
   return error instanceof ApiError ? error.message : 'Unexpected error'
@@ -238,6 +242,8 @@ void load()
         </div>
         <p class="text-xs text-gray-500 dark:text-zinc-400 mb-1">Example</p>
         <pre class="wt-field text-xs whitespace-pre-wrap break-all">{{ exampleCommand }}</pre>
+        <p class="text-xs text-gray-500 dark:text-zinc-400 mt-3 mb-1">AI agents (MCP), with the key in <code>WEALTHTRACK_API_KEY</code></p>
+        <pre class="wt-field text-xs whitespace-pre-wrap break-all" data-testid="mcp-commands">{{ mcpCommands }}</pre>
       </template>
       <form v-else id="create-key-form" class="flex flex-col gap-3" @submit.prevent="submitKey">
         <div>

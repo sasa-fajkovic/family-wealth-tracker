@@ -1,7 +1,20 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { appendFile, mkdir, readdir, unlink } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 export const LOGS_DIR = process.env.LOGS_DIR ?? '/data/logs'
+
+export interface AuditActor {
+  via: 'api' | 'mcp'
+  api_key_id: string
+  api_key_name: string
+}
+
+const actorStore = new AsyncLocalStorage<AuditActor>()
+
+export function withAuditActor<T>(actor: AuditActor, fn: () => T): T {
+  return actorStore.run(actor, fn)
+}
 
 // Retain N most recent monthly log files. Older ones are pruned at boot
 // to keep self-hosted installs from accumulating logs forever.
@@ -23,7 +36,8 @@ function currentLogFile(): string {
 // Appends a single JSON-line audit entry to the current month's log file.
 // Errors are non-fatal — a failed log write must never crash the server or fail a request.
 export async function auditLog(action: string, meta?: Record<string, unknown>): Promise<void> {
-  const entry = JSON.stringify({ ts: new Date().toISOString(), action, ...meta }) + '\n'
+  const actor = actorStore.getStore()
+  const entry = JSON.stringify({ ts: new Date().toISOString(), action, ...meta, ...(actor ? { actor } : {}) }) + '\n'
   try {
     await mkdir(LOGS_DIR, { recursive: true })
     await appendFile(currentLogFile(), entry, 'utf8')

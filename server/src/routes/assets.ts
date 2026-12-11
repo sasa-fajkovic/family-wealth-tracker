@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb, mutateDbAndDataPoints } from '../storage/index.js'
-import type { Asset } from '../models/index.js'
+import type { Asset, Database } from '../models/index.js'
 import { toSlug } from '../util/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
@@ -74,6 +74,33 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
   return c.json(asset, 201)
 })
 
+type AssetUpdate = z.infer<typeof updateSchema>
+
+function replaceAsset(db: Database, idx: number, body: AssetUpdate): Asset {
+  // Destructure _id out so updateData never re-applies id (noUnusedLocals: _ prefix is exempt)
+  const { id: _id, ...rest } = body
+  const updateData = normalizeWindow(rest)
+  // Spread existing first (preserves created_at), then drop window fields if cleared, then apply update
+  const merged: Asset = { ...db.assets[idx], ...updateData, id: db.assets[idx].id }
+  if (!updateData.show_from) delete (merged as { show_from?: string }).show_from
+  if (!updateData.show_until) delete (merged as { show_until?: string }).show_until
+  if (!db.categories.some(cat => cat.id === body.category_id)) throw new HTTPException(404, { message: 'Category not found' })
+  if (!db.persons.some(p => p.id === body.person_id)) throw new HTTPException(404, { message: 'Person not found' })
+  return merged
+}
+
+function assetIndex(db: Database, id: string): number {
+  const idx = db.assets.findIndex((a) => a.id === id)
+  if (idx === -1) throw new HTTPException(404, { message: 'Asset not found' })
+  return idx
+}
+
+function withAsset(db: Database, idx: number, asset: Asset): Database {
+  const assets = [...db.assets]
+  assets[idx] = asset
+  return { ...db, assets }
+}
+
 // ASSET-03: PUT — full update; reject id changes; preserve created_at
 router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
   const paramId = c.req.param('id')
@@ -86,24 +113,32 @@ router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
   let updated!: Asset
   await mutateDb(
     (db) => {
-      const idx = db.assets.findIndex((a) => a.id === paramId)
-      if (idx === -1) throw new HTTPException(404, { message: 'Asset not found' })
-
-      // Destructure _id out so updateData never re-applies id (noUnusedLocals: _ prefix is exempt)
-      const { id: _id, ...rest } = body
-      const updateData = normalizeWindow(rest)
-      // Spread existing first (preserves created_at), then drop window fields if cleared, then apply update
-      const merged: Asset = { ...db.assets[idx], ...updateData, id: paramId }
-      if (!updateData.show_from) delete (merged as { show_from?: string }).show_from
-      if (!updateData.show_until) delete (merged as { show_until?: string }).show_until
-      updated = merged
-      if (!db.categories.some(cat => cat.id === body.category_id)) throw new HTTPException(404, { message: 'Category not found' })
-      if (!db.persons.some(p => p.id === body.person_id)) throw new HTTPException(404, { message: 'Person not found' })
-      const assets = [...db.assets]
-      assets[idx] = updated
-      return { ...db, assets }
+      const idx = assetIndex(db, paramId)
+      updated = replaceAsset(db, idx, body)
+      return withAsset(db, idx, updated)
     },
     { action: 'asset.update', meta: () => ({ id: paramId, name: updated.name, category_id: updated.category_id }) },
+  )
+  return c.json(updated)
+})
+
+const patchSchema = baseSchema.partial().extend({ notes: z.string().nullable().optional() }).strict()
+
+router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
+  const paramId = c.req.param('id')
+  const patch = c.req.valid('json')
+  let updated!: Asset
+  await mutateDb(
+    (db) => {
+      const idx = assetIndex(db, paramId)
+      const current = Object.fromEntries(Object.keys(baseSchema.shape).map(key => [key, db.assets[idx][key as keyof Asset]]))
+      const body = updateSchema.safeParse({ ...current, ...patch, notes: patch.notes === null ? undefined : patch.notes ?? current.notes })
+      if (!body.success) throw new HTTPException(400, { message: body.error.issues[0]?.message ?? 'Invalid request' })
+      updated = replaceAsset(db, idx, body.data)
+      if (patch.notes === null) delete updated.notes
+      return withAsset(db, idx, updated)
+    },
+    { action: 'asset.update', meta: () => ({ id: paramId, name: updated.name, category_id: updated.category_id, fields: Object.keys(patch) }) },
   )
   return c.json(updated)
 })

@@ -1,0 +1,549 @@
+import { test, after, describe } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { stringify } from 'yaml'
+import { Client, StreamableHTTPClientTransport, type VersionNegotiationMode } from '@modelcontextprotocol/client'
+
+const tempRoot = await mkdtemp(join(tmpdir(), 'wt-mcp-'))
+const DATA_FILE = join(tempRoot, 'database.yaml')
+const DATA_POINTS_FILE = join(tempRoot, 'datapoints.csv')
+const LOGS_DIR = join(tempRoot, 'logs')
+process.env.DATA_FILE = DATA_FILE
+process.env.DATA_POINTS_FILE = DATA_POINTS_FILE
+process.env.LOGS_DIR = LOGS_DIR
+process.env.AUTH_FILE = join(tempRoot, 'auth.json')
+process.env.SNAPSHOTS_ENABLED = 'false'
+
+await writeFile(DATA_FILE, stringify({
+  categories: [
+    { id: 'stocks', name: 'Stocks', projected_yearly_growth: 0.08, color: '#6366f1', type: 'asset' },
+    { id: 'cash', name: 'Cash', projected_yearly_growth: 0.02, color: '#22c55e', type: 'asset' },
+    { id: 'mortgage', name: 'Mortgage', projected_yearly_growth: 0, color: '#ef4444', type: 'liability' },
+    { id: 'salary', name: 'Salary', projected_yearly_growth: 0.03, color: '#eab308', type: 'cash-inflow' },
+  ],
+  persons: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }],
+  assets: [
+    { id: 'index-fund', name: 'Index Fund', category_id: 'stocks', person_id: 'alice', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z', notes: 'broker', show_from: '2026-01' },
+    { id: 'savings', name: 'Savings', category_id: 'cash', person_id: 'bob', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z' },
+    { id: 'home-loan', name: 'Home Loan', category_id: 'mortgage', person_id: 'bob', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z' },
+    { id: 'alice-salary', name: 'Alice Salary', category_id: 'salary', person_id: 'alice', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z' },
+  ],
+  budget: {
+    rules: [{ id: 'rent', frequency: 'monthly', exceptions: [], revisions: [
+      { effective_from: '2026-01', label: 'Rent', category: 'Housing', bucket: 'fixed', amount_cents: 120000, due: { day: 1, confidence: 'known' } },
+    ] }],
+    one_offs: [],
+  },
+}, { lineWidth: 0 }), 'utf8')
+await writeFile(DATA_POINTS_FILE, [
+  'id,asset_id,year_month,value,notes,created_at,updated_at',
+  'p-1,index-fund,2026-10,1000,,2026-10-01T00:00:00Z,2026-10-01T00:00:00Z',
+  'p-2,index-fund,2026-11,1100,,2026-11-01T00:00:00Z,2026-11-01T00:00:00Z',
+  'p-3,savings,2026-10,300,,2026-10-01T00:00:00Z,2026-10-01T00:00:00Z',
+  'p-4,home-loan,2026-11,-5000,,2026-11-01T00:00:00Z,2026-11-01T00:00:00Z',
+  'p-5,alice-salary,2026-11,4000,,2026-11-01T00:00:00Z,2026-11-01T00:00:00Z',
+  '',
+].join('\n'), 'utf8')
+
+const { Hono } = await import('hono')
+const credentials = await import('../auth/credentials.js')
+const auth = await import('../auth/index.js')
+const { api, handleError } = await import('../api.js')
+const { mcpRoutes, createRateLimiter } = await import('../mcp/index.js')
+const storage = await import('../storage/index.js')
+const { deriveMonthBounds } = await import('../util/monthBounds.js')
+const NOW = deriveMonthBounds([]).currentMonth
+const shiftMonth = (month: string, by: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + by, 1)).toISOString().slice(0, 7)
+
+function buildApp(limit = createRateLimiter(10_000)) {
+  const app = new Hono()
+  app.onError(handleError)
+  app.use('*', auth.sameOrigin)
+  app.use('*', auth.requireSession)
+  app.route('/', auth.authRoutes)
+  app.route('/', api)
+  app.route('/', mcpRoutes(limit))
+  app.get('*', c => c.html('<title>WealthTrack</title>'))
+  return app
+}
+
+const app = buildApp()
+const BASE = 'http://wealth.test'
+const PASSWORD = 'correct horse battery'
+await credentials.saveCredentials('owner', PASSWORD)
+const writeKey = (await credentials.createApiKey('agent-write', 'write'))!
+const readKey = (await credentials.createApiKey('agent-read', 'read'))!
+
+type ToolResult = { isError?: boolean; structuredContent?: Record<string, unknown>; content: { type: string; text?: string }[] }
+type AnyApp = ReturnType<typeof buildApp>
+
+const clients: Client[] = []
+
+async function connect(key: string, mode: VersionNegotiationMode = 'auto', target: AnyApp = app): Promise<Client> {
+  const client = new Client({ name: 'wealthtrack-test', version: '1.0.0' }, { versionNegotiation: { mode } })
+  const transport = new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), {
+    fetch: async (url, init) => target.request(String(url), init),
+    requestInit: { headers: { Authorization: `Bearer ${key}` } },
+  })
+  await client.connect(transport)
+  clients.push(client)
+  return client
+}
+
+async function call(client: Client, name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
+  return await client.callTool({ name, arguments: args }) as ToolResult
+}
+
+function data<T = Record<string, unknown>>(result: ToolResult): T {
+  assert.ok(!result.isError, result.content.map(item => item.text).join('\n'))
+  return result.structuredContent as T
+}
+
+function errorText(result: ToolResult): string {
+  assert.equal(result.isError, true, JSON.stringify(result.structuredContent))
+  return result.content.map(item => item.text).join('\n')
+}
+
+async function refused(pending: Promise<ToolResult>): Promise<boolean> {
+  try {
+    return (await pending).isError === true
+  } catch {
+    return true
+  }
+}
+
+function rpc(headers: Record<string, string> = {}, method = 'POST', body: unknown = { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) {
+  return app.request(`${BASE}/mcp`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18', ...headers },
+    body: method === 'GET' || method === 'HEAD' ? undefined : JSON.stringify(body),
+  })
+}
+
+async function signIn(): Promise<string> {
+  const res = await app.request(`${BASE}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ username: 'owner', password: PASSWORD, next: '/' }).toString(),
+  })
+  assert.equal(res.status, 303)
+  return (res.headers.get('set-cookie') ?? '').split(';')[0]
+}
+
+async function auditEntries(): Promise<Record<string, unknown>[]> {
+  const files = await readdir(LOGS_DIR).catch(() => [] as string[])
+  const lines = (await Promise.all(files.map(file => readFile(join(LOGS_DIR, file), 'utf8')))).join('').split('\n').filter(Boolean)
+  return lines.map(line => JSON.parse(line) as Record<string, unknown>)
+}
+
+const READ_TOOLS = ['find_review_sources', 'get_balance_checklist', 'get_budget_month', 'get_budget_plan', 'get_financial_history', 'get_month_review',
+  'get_overview', 'get_planning_scenario', 'get_projection', 'list_assets', 'list_balances', 'preview_planning_scenario']
+const WRITE_TOOLS = ['create_asset', 'create_category', 'create_person', 'delete_asset', 'delete_balance', 'delete_category', 'delete_person', 'edit_budget',
+  'edit_review', 'record_balances', 'rename_person', 'save_budget_plan', 'save_planning_scenario', 'update_asset', 'update_balance', 'update_category']
+
+after(async () => {
+  await Promise.all(clients.map(client => client.close().catch(() => undefined)))
+  await new Promise(resolve => setTimeout(resolve, 50))
+  await (await import('../storage/mutex.js')).dbMutex.waitForUnlock()
+  await rm(tempRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+})
+
+describe('MCP endpoint access', () => {
+  test('requires a bearer API key and challenges without one', async () => {
+    const missing = await rpc()
+    assert.equal(missing.status, 401)
+    assert.equal(missing.headers.get('www-authenticate'), 'Bearer realm="WealthTrack"')
+    const invalid = await rpc({ Authorization: 'Bearer wt_not-a-key' })
+    assert.equal(invalid.status, 401)
+    assert.match(invalid.headers.get('www-authenticate') ?? '', /error="invalid_token"/)
+    const cookie = await signIn()
+    assert.equal((await rpc({ Cookie: cookie })).status, 401)
+    assert.equal((await rpc({ Cookie: cookie, Authorization: 'Bearer wt_not-a-key' })).status, 401)
+  })
+
+  test('refuses browser origins unless configured, before method handling', async () => {
+    const key = { Authorization: `Bearer ${writeKey.key}` }
+    assert.equal((await rpc({ ...key, Origin: 'http://wealth.test' })).status, 403)
+    assert.equal((await rpc({ ...key, Origin: 'https://evil.example' }, 'GET')).status, 403)
+    assert.equal((await rpc({ Origin: 'https://evil.example' })).status, 403)
+    process.env.MCP_ALLOWED_ORIGINS = 'https://inspector.example, http://localhost:6274'
+    try {
+      const allowed = await rpc({ ...key, Origin: 'https://inspector.example' })
+      assert.equal(allowed.status, 200)
+      assert.match(await allowed.text(), /"record_balances"/)
+      assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://inspector.example')
+      assert.match(allowed.headers.get('access-control-expose-headers') ?? '', /Mcp-Session-Id/)
+      assert.equal((await rpc({ ...key, Origin: 'http://localhost:6274' })).status, 200)
+      assert.equal((await rpc({ ...key, Origin: 'https://inspector.example.evil' })).status, 403)
+      const preflight = await app.request(`${BASE}/mcp`, { method: 'OPTIONS', headers: {
+        Origin: 'http://localhost:6274', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization, content-type, mcp-protocol-version',
+      } })
+      assert.equal(preflight.status, 204)
+      assert.equal(preflight.headers.get('access-control-allow-origin'), 'http://localhost:6274')
+      assert.match(preflight.headers.get('access-control-allow-methods') ?? '', /POST/)
+      assert.match(preflight.headers.get('access-control-allow-headers') ?? '', /authorization/)
+      assert.equal((await app.request(`${BASE}/mcp`, { method: 'OPTIONS', headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' } })).status, 403)
+      const unauthenticated = await rpc({ Origin: 'http://localhost:6274' })
+      assert.equal(unauthenticated.status, 401)
+      assert.equal(unauthenticated.headers.get('access-control-allow-origin'), 'http://localhost:6274')
+    } finally {
+      delete process.env.MCP_ALLOWED_ORIGINS
+    }
+  })
+
+  test('answers GET and DELETE with 405 and serves discovery misses as JSON', async () => {
+    const key = { Authorization: `Bearer ${writeKey.key}` }
+    assert.equal((await rpc(key, 'GET')).status, 405)
+    assert.equal((await rpc(key, 'DELETE')).status, 405)
+    for (const path of ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration']) {
+      const res = await app.request(`${BASE}${path}`)
+      assert.equal(res.status, 404, path)
+      assert.deepEqual(await res.json(), { error: 'Not found' })
+    }
+    assert.equal((await app.request(`${BASE}/.well-known/security.txt`)).status, 302)
+  })
+
+  test('rejects malformed JSON and oversized streamed bodies', async () => {
+    const key = { Authorization: `Bearer ${writeKey.key}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }
+    const malformed = await app.request(`${BASE}/mcp`, { method: 'POST', headers: key, body: '{"jsonrpc":' })
+    assert.ok(malformed.status >= 400 && malformed.status < 500, String(malformed.status))
+    const chunk = new Uint8Array(1024 * 1024).fill(32)
+    let sent = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent++ < 5) controller.enqueue(chunk)
+        else controller.close()
+      },
+    })
+    const oversized = await app.request(`${BASE}/mcp`, { method: 'POST', headers: key, body, duplex: 'half' } as RequestInit)
+    assert.equal(oversized.status, 413)
+  })
+
+  test('lists tools by key scope across protocol versions', async () => {
+    for (const mode of ['legacy', 'auto', { pin: '2026-07-28' }] as VersionNegotiationMode[]) {
+      const write = await connect(writeKey.key, mode)
+      assert.deepEqual((await write.listTools()).tools.map(tool => tool.name).sort(), [...READ_TOOLS, ...WRITE_TOOLS].sort(), JSON.stringify(mode))
+      const read = await connect(readKey.key, mode)
+      assert.deepEqual((await read.listTools()).tools.map(tool => tool.name).sort(), READ_TOOLS, JSON.stringify(mode))
+    }
+    const write = await connect(writeKey.key)
+    const tools = (await write.listTools()).tools
+    for (const tool of tools) {
+      assert.equal(tool.annotations?.openWorldHint, false, tool.name)
+      assert.equal(tool.annotations?.readOnlyHint, READ_TOOLS.includes(tool.name), tool.name)
+    }
+    assert.match(write.getInstructions() ?? '', /integer euro cents/)
+    assert.match(write.getInstructions() ?? '', /record_balances/)
+    const read = await connect(readKey.key)
+    assert.match(read.getInstructions() ?? '', /read-only/)
+    assert.doesNotMatch(read.getInstructions() ?? '', /record_balances/)
+  })
+
+  test('a read key cannot call write tools', async () => {
+    const read = await connect(readKey.key)
+    const before = await readFile(DATA_POINTS_FILE, 'utf8')
+    assert.ok(await refused(call(read, 'record_balances', { items: [{ asset_id: 'savings', month: '2026-11', value: 1 }] })))
+    assert.equal(await readFile(DATA_POINTS_FILE, 'utf8'), before)
+    const forbidden = await app.request(`${BASE}/api/v1/data-points/batch`, {
+      method: 'POST', headers: { Authorization: `Bearer ${readKey.key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: [{ asset_id: 'savings', year_month: '2026-11', value: 1 }] }),
+    })
+    assert.equal(forbidden.status, 403)
+  })
+
+  test('a revoked key stops working immediately', async () => {
+    const temporary = (await credentials.createApiKey('temporary', 'read'))!
+    const client = await connect(temporary.key, 'legacy')
+    data(await call(client, 'get_overview'))
+    assert.equal(await credentials.revokeApiKey(temporary.apiKey.id), true)
+    assert.ok(await refused(call(client, 'get_overview')))
+  })
+})
+
+describe('MCP read tools', () => {
+  test('overview, assets, checklist and balances describe the household', async () => {
+    const client = await connect(readKey.key)
+    const overview = data<{ persons: unknown[]; categories: { id: string; type: string }[]; assets: { total: number }; balance_records: number; net_worth: { currency: string; total: number; liabilities: number; period_start_month: string }; this_month_balances: Record<string, number>; this_month_budget_cents: { fixed_cents: number } }>(await call(client, 'get_overview'))
+    assert.equal(overview.persons.length, 2)
+    assert.equal(overview.assets.total, 4)
+    assert.equal(overview.balance_records, 5)
+    assert.equal(overview.net_worth.total, 1100 + 300 - 5000)
+    assert.equal(overview.net_worth.liabilities, -5000)
+    assert.equal(overview.net_worth.currency, 'EUR')
+    assert.equal(overview.net_worth.period_start_month, [shiftMonth(NOW, -11), '2026-10'].sort().at(-1))
+    const { recorded, carried, missing, total } = overview.this_month_balances
+    assert.deepEqual(Object.keys(overview.this_month_balances), ['recorded', 'carried', 'missing', 'total'])
+    assert.equal(recorded + carried + missing, total)
+    assert.equal(overview.this_month_budget_cents.fixed_cents, 120000)
+
+    const assets = data<{ assets: { id: string; latest_balance: { value: number } | null }[] }>(await call(client, 'list_assets', { person_id: 'alice' }))
+    assert.deepEqual(assets.assets.map(asset => asset.id).sort(), ['alice-salary', 'index-fund'])
+    assert.equal(assets.assets.find(asset => asset.id === 'index-fund')?.latest_balance?.value, 1100)
+
+    const checklist = data<{ rows: { asset_id: string; status: string }[] }>(await call(client, 'get_balance_checklist', { month: '2026-11' }))
+    const status = Object.fromEntries(checklist.rows.map(item => [item.asset_id, item.status]))
+    assert.deepEqual(status, { 'index-fund': 'recorded', savings: 'carried', 'home-loan': 'recorded', 'alice-salary': 'recorded' })
+
+    const december = data<{ rows: { asset_id: string; status: string }[] }>(await call(client, 'get_balance_checklist', { month: '2026-12' }))
+    assert.equal(december.rows.find(item => item.asset_id === 'alice-salary')?.status, 'missing')
+
+    const balances = data<{ total: number; items: { id: string; month: string }[] }>(await call(client, 'list_balances', { asset_id: 'index-fund', limit: 1 }))
+    assert.equal(balances.total, 2)
+    assert.deepEqual(balances.items.map(item => [item.id, item.month]), [['p-2', '2026-11']])
+  })
+
+  test('history, projection, budget and planning reads match REST', async () => {
+    const client = await connect(readKey.key, { pin: '2026-07-28' })
+    const headers = { Authorization: `Bearer ${readKey.key}` }
+    const rest = await (await app.request(`${BASE}/api/v1/summary?range=1y`, { headers })).json() as { totals: number[]; months: string[] }
+    const history = data<{ totals: number[]; months: string[]; categories?: unknown }>(await call(client, 'get_financial_history'))
+    assert.deepEqual(history.totals, rest.totals)
+    assert.deepEqual(history.months, rest.months)
+    assert.equal(history.categories, undefined)
+    const detailed = data<{ categories: { color?: string }[]; assets: unknown[] }>(await call(client, 'get_financial_history', { detail: 'assets' }))
+    assert.ok(detailed.categories.length > 0 && detailed.categories.every(row => row.color === undefined))
+    assert.equal(detailed.assets.length, 3)
+    const income = data<Record<string, unknown> & { totals: number[] }>(await call(client, 'get_financial_history', { view: 'income', range: 'max' }))
+    assert.ok(income.totals.includes(4000))
+    assert.equal(income.period_total, income.totals.reduce((sum, value) => sum + value, 0))
+    for (const field of ['current_total', 'gross_assets', 'total_liabilities', 'change_vs_previous_month', 'change_over_period']) assert.equal(income[field], undefined)
+
+    const projection = data<{ months: string[]; totals: number[]; baseline: { month: string; total: number; last_recorded_month: string } }>(await call(client, 'get_projection', { years: 3 }))
+    assert.equal(projection.months.length, 3)
+    assert.equal(projection.totals.length, 3)
+    assert.deepEqual(projection.baseline, { month: NOW, total: 1100 + 300 - 5000, last_recorded_month: '2026-11' })
+
+    const budget = data<{ occurrences: { id: string }[]; totals: { fixed_cents: number } }>(await call(client, 'get_budget_month', { month: '2026-11' }))
+    assert.deepEqual(budget.occurrences.map(row => row.id), ['rule:rent:2026-11'])
+    const restBudget = await (await app.request(`${BASE}/api/v1/budget/months/2026-11`, { headers })).json()
+    assert.deepEqual(budget, restBudget)
+
+    const review = data<{ revision: string; unresolved_occurrences: number; sources?: unknown }>(await call(client, 'get_month_review', { month: '2026-11' }))
+    assert.equal(review.unresolved_occurrences, 1)
+    assert.equal(review.sources, undefined)
+    assert.deepEqual(data(await call(client, 'find_review_sources', { text: 'anything' })), { total: 0, items: [] })
+
+    const scenario = data<{ plan: Record<string, unknown>; revision: string }>(await call(client, 'get_planning_scenario'))
+    assert.ok(scenario.plan && scenario.revision)
+    const preview = data<{ years: { month: string; expected_flow_cents: number }[] }>(await call(client, 'preview_planning_scenario'))
+    assert.ok(preview.years.length > 0)
+    assert.ok(preview.years.every(row => row.month.endsWith('-12') || row === preview.years[preview.years.length - 1]))
+    const first = data<{ months: { month: string }[]; next_from: string | null }>(await call(client, 'preview_planning_scenario', { plan: { ...scenario.plan, years: 3 }, granularity: 'month' }))
+    assert.equal(first.months.length, 24)
+    assert.ok(first.next_from)
+    const second = data<{ months: { month: string }[]; next_from: string | null }>(await call(client, 'preview_planning_scenario', { plan: { ...scenario.plan, years: 3 }, granularity: 'month', from: first.next_from }))
+    assert.equal(second.months[0].month, first.next_from)
+    assert.ok(second.months.every(row => row.month > first.months.at(-1)!.month))
+    assert.equal(second.next_from, null)
+  })
+
+  test('validation errors come back as tool errors', async () => {
+    const client = await connect(readKey.key)
+    assert.match(errorText(await call(client, 'get_budget_month', { month: '2026-13' })), /validation/i)
+    assert.match(errorText(await call(client, 'list_balances', { limit: 201 })), /validation/i)
+  })
+})
+
+describe('MCP write tools', () => {
+  test('records balances with partial failures and attributes the audit entry', async () => {
+    const client = await connect(writeKey.key, 'legacy')
+    const outcome = data<{ status: string; created: number; updated: number; saved: { asset_id: string; month: string; id: string }[]; failures: { asset_id: string; month: string }[] }>(await call(client, 'record_balances', { items: [
+      { asset_id: 'savings', month: '2026-11', value: 350 },
+      { asset_id: 'index-fund', month: '2026-11', value: 1150, notes: 'statement' },
+      { asset_id: 'home-loan', month: '2026-12', value: 10 },
+    ] }))
+    assert.deepEqual([outcome.status, outcome.created, outcome.updated], ['partial', 1, 1])
+    assert.deepEqual(outcome.failures.map(row => [row.asset_id, row.month]), [['home-loan', '2026-12']])
+    const points = await storage.readDataPoints()
+    assert.deepEqual(outcome.saved, ['savings', 'index-fund'].map(assetId => ({
+      asset_id: assetId, month: '2026-11', id: points.find(point => point.asset_id === assetId && point.year_month === '2026-11')!.id,
+    })))
+    const csv = await readFile(DATA_POINTS_FILE, 'utf8')
+    assert.match(csv, /savings,2026-11,350/)
+    assert.match(csv, /index-fund,2026-11,1150,statement/)
+    assert.doesNotMatch(csv, /home-loan,2026-12/)
+    const entry = (await auditEntries()).filter(row => row.action === 'datapoint.batch').at(-1)
+    assert.deepEqual(entry?.actor, { via: 'mcp', api_key_id: writeKey.apiKey.id, api_key_name: 'agent-write' })
+    const failed = await call(client, 'record_balances', { items: [{ asset_id: 'missing-asset', month: '2026-11', value: 1 }] })
+    assert.equal(failed.isError, true)
+    assert.match(errorText(await call(client, 'record_balances', { items: [
+      { asset_id: 'savings', month: '2026-11', value: 1 }, { asset_id: 'savings', month: '2026-11', value: 2 },
+    ] })), /Duplicate/)
+    const stored = (await credentials.loadCredentials())!.api_keys.find(key => key.id === writeKey.apiKey.id)
+    assert.ok(stored?.last_used_at)
+  })
+
+  test('updates and deletes single balances', async () => {
+    const client = await connect(writeKey.key)
+    const updated = data<{ balance: { value: number; year_month: string; notes?: string } }>(await call(client, 'update_balance', { id: 'p-3', month: '2026-10', value: 320 }))
+    assert.deepEqual([updated.balance.value, updated.balance.year_month], [320, '2026-10'])
+    assert.match(errorText(await call(client, 'update_balance', { id: 'p-3', month: '2026-11', value: 1 })), /already exists/)
+    assert.match(errorText(await call(client, 'update_balance', { id: 'p-4', month: '2026-11', value: 5 })), /zero or negative/)
+    assert.equal(errorText(await call(client, 'delete_balance', { id: 'nope' })), 'Balance not found. Find its id with list_balances.')
+    const legacyId = 'legacy,"1'
+    await storage.mutateDataPoints(points => [...points, { id: legacyId, asset_id: 'savings', year_month: '2026-08', value: 7, created_at: '2026-08-01T00:00:00Z', updated_at: '2026-08-01T00:00:00Z' }])
+    const legacy = data<{ items: { id: string }[] }>(await call(client, 'list_balances', { asset_id: 'savings', from: '2026-08', to: '2026-08' }))
+    assert.deepEqual(legacy.items.map(item => item.id), [legacyId])
+    assert.equal(data<{ balance: { value: number } }>(await call(client, 'update_balance', { id: legacyId, month: '2026-08', value: 8 })).balance.value, 8)
+    assert.deepEqual(data(await call(client, 'delete_balance', { id: legacyId })), { deleted: legacyId })
+    assert.equal(errorText(await call(client, 'update_balance', { id: 'nope', month: '2026-11', value: 1 })), 'Balance not found. Find its id with list_balances.')
+    for (const dots of ['.', '..']) assert.equal(errorText(await call(client, 'delete_balance', { id: dots })), 'Balance not found. Find its id with list_balances.')
+  })
+
+  test('partial asset and category updates keep other fields and survive interleaved REST edits', async () => {
+    const client = await connect(writeKey.key)
+    const headers = { Authorization: `Bearer ${writeKey.key}`, 'Content-Type': 'application/json' }
+    const [mcp, rest] = await Promise.all([
+      call(client, 'update_asset', { id: 'index-fund', name: 'World Index Fund', show_from: null }),
+      app.request(`${BASE}/api/v1/assets/index-fund`, { method: 'PATCH', headers, body: JSON.stringify({ projected_yearly_growth: 0.06 }) }),
+    ])
+    data(mcp)
+    assert.equal(rest.status, 200)
+    const asset = (await storage.readDb()).assets.find(row => row.id === 'index-fund')!
+    assert.equal(asset.name, 'World Index Fund')
+    assert.equal(asset.projected_yearly_growth, 0.06)
+    assert.equal(asset.notes, 'broker')
+    assert.equal(asset.show_from, undefined)
+    assert.equal(asset.created_at, '2026-01-01T00:00:00Z')
+    assert.equal(data<{ asset: { notes: string | null } }>(await call(client, 'update_asset', { id: 'index-fund', notes: null })).asset.notes, null)
+    const cleared = (await storage.readDb()).assets.find(row => row.id === 'index-fund')!
+    assert.equal(cleared.notes, undefined)
+    assert.equal(cleared.name, 'World Index Fund')
+    assert.match(errorText(await call(client, 'update_asset', { id: 'index-fund', person_id: 'nobody' })), /Person not found/)
+    assert.match(errorText(await call(client, 'update_asset', { id: 'index-fund', show_from: '2026-11', show_until: '2026-10' })), /show_from/)
+
+    const category = data<{ category: { name: string; color: string; projected_yearly_growth: number } }>(await call(client, 'update_category', { id: 'cash', projected_yearly_growth: 0.03 }))
+    assert.deepEqual([category.category.name, category.category.color, category.category.projected_yearly_growth], ['Cash', '#22c55e', 0.03])
+    assert.match(errorText(await call(client, 'update_category', { id: 'mortgage', projected_yearly_growth: 0.1 })), /Liability growth/)
+  })
+
+  test('creates and deletes people, categories and assets with guarded deletes', async () => {
+    const client = await connect(writeKey.key)
+    data(await call(client, 'create_person', { name: 'Carol' }))
+    data(await call(client, 'rename_person', { id: 'carol', name: 'Caroline' }))
+    data(await call(client, 'create_category', { name: 'Crypto', type: 'asset', projected_yearly_growth: 0.1 }))
+    const created = data<{ asset: { id: string; projected_yearly_growth: null } }>(await call(client, 'create_asset', { name: 'Cold Wallet', category_id: 'crypto', person_id: 'carol' }))
+    assert.deepEqual(created.asset.id, 'cold-wallet')
+    data(await call(client, 'record_balances', { items: [{ asset_id: 'cold-wallet', month: '2026-11', value: 50 }] }))
+
+    assert.match(errorText(await call(client, 'delete_person', { id: 'carol' })), /owns 1 asset.*reassign_to/)
+    assert.match(errorText(await call(client, 'delete_category', { id: 'crypto' })), /1 asset.*reassign_to/)
+    assert.match(errorText(await call(client, 'delete_asset', { id: 'cold-wallet' })), /1 recorded balance.*delete_balances/)
+    data(await call(client, 'delete_asset', { id: 'cold-wallet', delete_balances: true }))
+    data(await call(client, 'delete_category', { id: 'crypto' }))
+    data(await call(client, 'delete_person', { id: 'carol' }))
+    const db = await storage.readDb()
+    assert.ok(!db.persons.some(row => row.id === 'carol'))
+    assert.ok(!(await readFile(DATA_POINTS_FILE, 'utf8')).includes('cold-wallet'))
+  })
+
+  test('edits the budget one change at a time with revision checks', async () => {
+    const client = await connect(writeKey.key)
+    const plan = data<{ revision: string }>(await call(client, 'get_budget_plan'))
+    const moved = data<{ revision: string; rule: { exceptions: unknown[] } }>(await call(client, 'edit_budget', { revision: plan.revision, change: {
+      kind: 'set_exception', rule_id: 'rent', exception: { month: '2026-11', amount_cents: 125000, timing: { month: '2026-12', due: { day: 2, confidence: 'known' } } },
+    } }))
+    assert.equal(moved.rule.exceptions.length, 1)
+    const november = data<{ occurrences: unknown[] }>(await call(client, 'get_budget_month', { month: '2026-11' }))
+    const december = data<{ occurrences: { id: string; amount_cents: number; date: string }[] }>(await call(client, 'get_budget_month', { month: '2026-12' }))
+    assert.equal(november.occurrences.length, 0)
+    assert.deepEqual(december.occurrences.map(row => [row.id, row.amount_cents, row.date]).sort(),
+      [['rule:rent:2026-11', 125000, '2026-12-02'], ['rule:rent:2026-12', 120000, '2026-12-01']])
+
+    assert.match(errorText(await call(client, 'edit_budget', { revision: plan.revision, change: { kind: 'end_rule', rule_id: 'rent', end_from: '2027-01' } })), /changed since you read it/)
+    const raised = data<{ revision: string }>(await call(client, 'edit_budget', { revision: moved.revision, change: {
+      kind: 'set_revision', rule_id: 'rent', revision: { effective_from: '2027-01', label: 'Rent', category: 'Housing', bucket: 'fixed', amount_cents: 130000 },
+    } }))
+    const oneOff = data<{ revision: string }>(await call(client, 'edit_budget', { revision: raised.revision, change: {
+      kind: 'set_one_off', one_off: { id: 'boiler', label: 'Boiler service', category: 'Housing', bucket: 'fixed', amount_cents: 9000, timing: { month: '2027-02' } },
+    } }))
+    assert.match(errorText(await call(client, 'edit_budget', { revision: oneOff.revision, change: {
+      kind: 'set_exception', rule_id: 'rent', exception: { month: '2026-11', skip: true, amount_cents: 1 },
+    } })), /validation/i)
+    assert.match(errorText(await call(client, 'edit_budget', { revision: oneOff.revision, change: { kind: 'remove_exception', rule_id: 'missing', month: '2026-11' } })), /Rule not found/)
+    const budget = (await storage.readDb()).budget!
+    assert.deepEqual(budget.rules[0].revisions.map(r => r.amount_cents), [120000, 130000])
+    assert.deepEqual(budget.one_offs.map(item => item.id), ['boiler'])
+    assert.equal((await auditEntries()).filter(row => row.action === 'budget.update').at(-1)?.actor !== undefined, true)
+  })
+
+  test('confirms a planned payment through edit_review', async () => {
+    const client = await connect(writeKey.key)
+    const review = data<{ revision: string; unresolved_occurrences: number }>(await call(client, 'get_month_review', { month: '2026-12' }))
+    const confirmed = data<{ revision: string; applied: { kind: string } }>(await call(client, 'edit_review', { revision: review.revision, change: {
+      kind: 'occurrence', occurrence_id: 'rule:rent:2026-12', plan_month: '2026-12', date: '2026-12-01', amount_cents: 120000,
+    } }))
+    assert.equal(confirmed.applied.kind, 'occurrence')
+    const after = data<{ unresolved_occurrences: number }>(await call(client, 'get_month_review', { month: '2026-12' }))
+    assert.equal(after.unresolved_occurrences, review.unresolved_occurrences - 1)
+    assert.match(errorText(await call(client, 'edit_review', { revision: review.revision, change: {
+      kind: 'item', id: 'late-fee', date: '2026-12-05', label: 'Late fee', category: 'Housing', bucket: 'fixed', amount_cents: 500,
+    } })), /changed since you read it/)
+  })
+
+  test('saves the planning scenario with a revision', async () => {
+    const client = await connect(writeKey.key)
+    const scenario = data<{ revision: string; plan: Record<string, unknown> }>(await call(client, 'get_planning_scenario'))
+    const saved = data<{ revision: string }>(await call(client, 'save_planning_scenario', { revision: scenario.revision, plan: scenario.plan }))
+    assert.match(saved.revision, /^[0-9a-f]{64}$/)
+    assert.match(errorText(await call(client, 'save_planning_scenario', { revision: scenario.revision, plan: { ...scenario.plan, years: 6 } })), /changed since you read it/)
+  })
+
+  test('rejects a batch that breaks a closing and shows unavailable projections as null', async () => {
+    const client = await connect(writeKey.key)
+    data(await call(client, 'create_asset', { name: 'Old Account', category_id: 'cash', person_id: 'bob' }))
+    const unclosed = errorText(await call(client, 'update_asset', { id: 'old-account', closed_at: '2026-09' }))
+    assert.equal(unclosed.split('Record an explicit zero balance').length, 2, unclosed)
+    data(await call(client, 'record_balances', { items: [{ asset_id: 'old-account', month: '2026-09', value: 0 }] }))
+    data(await call(client, 'update_asset', { id: 'old-account', closed_at: '2026-09' }))
+    const before = await readFile(DATA_POINTS_FILE, 'utf8')
+    const rejected = await call(client, 'record_balances', { items: [
+      { asset_id: 'savings', month: '2026-07', value: 5 },
+      { asset_id: 'old-account', month: '2026-09', value: 3 },
+      { asset_id: 'old-account', month: '2026-10', value: 4 },
+    ] })
+    assert.equal(rejected.isError, true)
+    const outcome = rejected.structuredContent as { status: string; saved: unknown[]; failures: { asset_id: string; month: string }[] }
+    assert.equal(outcome.status, 'rejected')
+    assert.deepEqual(outcome.saved, [])
+    assert.deepEqual(outcome.failures.map(row => [row.asset_id, row.month]), [['old-account', '2026-09'], ['old-account', '2026-10']])
+    assert.equal(await readFile(DATA_POINTS_FILE, 'utf8'), before)
+    data(await call(client, 'delete_asset', { id: 'old-account', delete_balances: true }))
+
+    data(await call(client, 'create_category', { name: 'Pension', type: 'asset', projected_yearly_growth: 0.05 }))
+    data(await call(client, 'create_asset', { name: 'Future Pension', category_id: 'pension', person_id: 'alice' }))
+    data(await call(client, 'record_balances', { items: [{ asset_id: 'future-pension', month: shiftMonth(NOW, 36), value: 9000 }] }))
+    const projection = data<{ totals: (number | null)[]; categories: { category_id: string; values: (number | null)[] }[] }>(await call(client, 'get_projection', { years: 1 }))
+    assert.ok(projection.totals.every(value => typeof value === 'number'))
+    assert.deepEqual(projection.categories.find(row => row.category_id === 'pension')?.values, [null])
+    data(await call(client, 'delete_asset', { id: 'future-pension', delete_balances: true }))
+    data(await call(client, 'delete_category', { id: 'pension' }))
+  })
+})
+
+describe('MCP rate limit', () => {
+  test('limits tool calls per key without running the tool', async () => {
+    const limited = buildApp(createRateLimiter(2))
+    const client = await connect(writeKey.key, 'auto', limited)
+    const other = await connect(readKey.key, 'auto', limited)
+    data(await call(client, 'get_overview'))
+    data(await call(client, 'get_overview'))
+    const before = await readFile(DATA_POINTS_FILE, 'utf8')
+    assert.match(errorText(await call(client, 'record_balances', { items: [{ asset_id: 'savings', month: '2026-09', value: 1 }] })), /Rate limit exceeded/)
+    assert.equal(await readFile(DATA_POINTS_FILE, 'utf8'), before)
+    data(await call(other, 'get_overview'))
+  })
+
+  test('fixed window resets after a minute', () => {
+    let now = 0
+    const limit = createRateLimiter(1, 60_000, () => now)
+    assert.equal(limit('a'), 0)
+    assert.equal(limit('a'), 60_000)
+    now = 59_000
+    assert.equal(limit('a'), 1_000)
+    now = 60_000
+    assert.equal(limit('a'), 0)
+  })
+})

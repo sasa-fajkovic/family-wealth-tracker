@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb } from '../storage/index.js'
-import type { Category } from '../models/index.js'
+import type { Category, Database } from '../models/index.js'
 import { toSlug } from '../util/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
@@ -53,6 +53,18 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
   return c.json(category, 201)
 })
 
+function categoryIndex(db: Database, id: string): number {
+  const idx = db.categories.findIndex((cat) => cat.id === id)
+  if (idx === -1) throw new HTTPException(404, { message: 'Category not found' })
+  return idx
+}
+
+function withCategory(db: Database, idx: number, category: Category): Database {
+  const categories = [...db.categories]
+  categories[idx] = category
+  return { ...db, categories }
+}
+
 // CAT-03: PUT — full update; reject id change attempts
 router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
   const paramId = c.req.param('id')
@@ -65,17 +77,33 @@ router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
   let updated!: Category
   await mutateDb(
     (db) => {
-      const idx = db.categories.findIndex((cat) => cat.id === paramId)
-      if (idx === -1) throw new HTTPException(404, { message: 'Category not found' })
-
+      const idx = categoryIndex(db, paramId)
       // Destructure _id out so updateData never contains id (noUnusedLocals: _ prefix is exempt)
       const { id: _id, ...updateData } = body
       updated = { ...db.categories[idx], ...updateData, id: paramId }
-      const cats = [...db.categories]
-      cats[idx] = updated
-      return { ...db, categories: cats }
+      return withCategory(db, idx, updated)
     },
     { action: 'category.update', meta: () => ({ id: paramId, name: updated.name }) },
+  )
+  return c.json(updated)
+})
+
+const patchSchema = baseSchema.partial().strict()
+
+router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
+  const paramId = c.req.param('id')
+  const patch = c.req.valid('json')
+  let updated!: Category
+  await mutateDb(
+    (db) => {
+      const idx = categoryIndex(db, paramId)
+      const current = Object.fromEntries(Object.keys(baseSchema.shape).map(key => [key, db.categories[idx][key as keyof Category]]))
+      const body = createSchema.safeParse({ ...current, ...patch })
+      if (!body.success) throw new HTTPException(400, { message: body.error.issues[0]?.message ?? 'Invalid request' })
+      updated = { ...db.categories[idx], ...body.data, id: paramId }
+      return withCategory(db, idx, updated)
+    },
+    { action: 'category.update', meta: () => ({ id: paramId, name: updated.name, fields: Object.keys(patch) }) },
   )
   return c.json(updated)
 })
