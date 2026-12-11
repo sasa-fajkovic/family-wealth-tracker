@@ -312,6 +312,10 @@ describe('MCP endpoint access', () => {
     const forced = await app.request(`${BASE}/api/v1/assets/index-fund?force=true`, { method: 'DELETE', headers: { Authorization: `Bearer ${key.key}` } })
     assert.equal(forced.status, 403)
     assert.deepEqual(await forced.json(), { error: 'This API key does not have the Balances permission', required: ['balances'] })
+    for (const search of ['?x=1&force=true', '?%66orce=true', '?force=%74rue', '?force=false&force=true', '?force=true&force=false', '?a#&force=true']) {
+      const res = await app.request(`${BASE}/api/v1/assets/index-fund${search}`, { method: 'DELETE', headers: { Authorization: `Bearer ${key.key}` } })
+      assert.ok(res.status === 403 || res.status === 409, `${search}: ${res.status}`)
+    }
     assert.deepEqual([await readFile(DATA_FILE, 'utf8'), await readFile(DATA_POINTS_FILE, 'utf8')], before)
     const both = await connect((await credentials.createApiKey('agent-setup-balances-delete', ['setup', 'balances']))!.key)
     const full = (await both.listTools()).tools.find(item => item.name === 'delete_asset')!
