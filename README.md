@@ -40,8 +40,7 @@ docker run -d \
   -v "$(pwd)/data:/data" \
   ghcr.io/sasa-fajkovic/family-wealth-tracker:latest
 
-# Set the sign-in, then open it in a browser
-docker exec -it wealthtrack wealthtrack-set-password
+# Open in browser and create your account
 open http://localhost:8080
 ```
 
@@ -63,7 +62,6 @@ services:
 
 ```bash
 docker compose up -d
-docker compose exec wealthtrack wealthtrack-set-password
 ```
 
 These examples bind to localhost. For access from another device, put WealthTrack behind a household-controlled HTTPS reverse proxy so the password and session cookie never cross the network in plain text.
@@ -72,7 +70,24 @@ These examples bind to localhost. For access from another device, put WealthTrac
 
 WealthTrack has one account. Every page and API route except `GET /api/v1/health` requires it: pages redirect to `/login`, and API calls get `401`. Writes from another origin get `403`.
 
-Run `wealthtrack-set-password` inside the container to create the account or change its username or password. It asks for the username and the password twice and stores a scrypt hash in `auth.json` next to `database.yaml`. Each run signs out every session. Until the account exists, the app serves only the sign-in page. Sessions last 30 days. After five failed attempts, sign-in is locked for one minute, doubling with each further failure up to 16 minutes. Restarting the container clears the lock.
+The first visit asks you to create the account: a username and a password of at least 12 characters. Until then, the app serves only that page, and whoever reaches it first claims the instance, so create the account before exposing WealthTrack to other devices. The account is stored as a scrypt password hash in `auth.json` next to `database.yaml`.
+
+Sessions last 30 days. After five failed attempts, sign-in is locked for one minute, doubling with each further failure up to 16 minutes. Restarting the container clears the lock.
+
+Change the password in **Admin › Account**. It needs the current password and signs out your other devices. If you forget it, run `wealthtrack-set-password` inside the container (`docker exec -it wealthtrack wealthtrack-set-password`). It sets a new username and password and signs out every session. API keys are kept in both cases.
+
+### API keys
+
+Scripts and automations use API keys instead of the password. Create one per client in **Admin › Account**. The key is shown once; WealthTrack stores only its SHA-256 hash. Send it in the `Authorization` header:
+
+```bash
+curl -H "Authorization: Bearer wt_…" http://localhost:8080/api/v1/summary
+```
+
+- **Read only** keys may make `GET` and `HEAD` requests. Previews sent with `POST`, such as `/api/v1/projection-plan/preview`, need a read and write key.
+- **Read and write** keys may call every `/api/v1` route except the account routes.
+- No key can open pages, change the password or manage keys. An unknown or revoked key gets `401`; a request outside its access gets `403`.
+- **Admin › Account** shows when each key was last used, to the hour. Revoking a key takes effect immediately.
 
 Data is persisted in `./data/` on the host (created automatically on first run).
 
@@ -94,10 +109,9 @@ docker run -d --name wealthtrack-demo \
   -p 127.0.0.1:8081:8080 \
   --mount "type=bind,src=$(cd ../wealthtrack-demo/data && pwd),dst=/data" \
   wealthtrack-demo:local
-docker exec -it wealthtrack-demo wealthtrack-set-password
 ```
 
-Open [the demo on localhost](http://127.0.0.1:8081) and sign in. Use the month printed by the initializer. All names, balances, transactions and documents in this household are invented.
+Open [the demo on localhost](http://127.0.0.1:8081) and create an account for the demo. Use the month printed by the initializer. All names, balances, transactions and documents in this household are invented.
 
 1. In **Budget › Plan**, edit **Cloudstep gym** (€32). Keep **This occurrence only**, change **Day** from 12 to 13 and save. **Budget › Calendar** shows the new date and the undated grocery estimate. Move to the next month for the scheduled gym increase to €35 and the salary increase to €3,320.
 2. Return to the demo month. In **Budget › Review**, choose **Import statement** and `samples/aster-n26.csv` from the generated directory. Select the **N26** format, owner **Aster · adult** and account identifier `aster-current`, then **Preview statement**. Use **Review choices** to match the €32 gym and €3,200 salary to their planned items. Classify the €24 **Lantern Orchard Market** card payment as an **Expense** in **Groceries** with expense group **Flexible plan**. Choose **Apply selected rows**, then preview the same file with the same account again. The three saved bookings keep their decisions.
@@ -142,7 +156,7 @@ make dev
 ```
 
 This starts the Hono API server on **:3000** and the Vite dev server on **:5173**.  
-Run `make set-password` once to create the sign-in for the dev data directory, then open [http://localhost:5173](http://localhost:5173).
+Open [http://localhost:5173](http://localhost:5173) and create the account for the dev data directory, or set it with `make set-password`.
 
 ### Verify changes locally
 
@@ -160,8 +174,9 @@ make build
 The browser suite creates disposable local data and starts its own production
 server. It performs writes: never point it at your real data. To test an
 already-running local server with disposable data, set `BASE_URL` to its loopback
-origin and `E2E_ALLOW_SYNTHETIC_DATA=1`, and its sign-in in `E2E_USERNAME` and
-`E2E_PASSWORD`. Remote targets are rejected.
+origin and `E2E_ALLOW_SYNTHETIC_DATA=1`. The suite creates the account on a fresh
+instance; for an existing one, set its sign-in in `E2E_USERNAME` and `E2E_PASSWORD`.
+Remote targets are rejected.
 
 ### Build for production
 
@@ -204,7 +219,7 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 |---|---|
 | `database.yaml` | People, assets, categories, budget rules, review ledger and planning scenarios |
 | `datapoints.csv` | Granular data point entries |
-| `auth.json` | Sign-in username, password hash and session key (mode 600) |
+| `auth.json` | Sign-in username, password hash, session key and API key hashes (mode 600) |
 | `logs/` | Audit log of mutations |
 | `snapshots/` | Prior file versions retained before writes |
 | `database.yaml.transaction.json` | Temporary durable journal for paired YAML/CSV updates; recovered before serving requests |

@@ -1,13 +1,30 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { issueSession, loadCredentials, sameText, SESSION_MS, verifyPassword, verifySession } from './credentials.js'
+import {
+  createApiKey,
+  createCredentials,
+  findApiKey,
+  isApiKeyScope,
+  issueSession,
+  loadCredentials,
+  noteApiKeyUse,
+  passwordProblem,
+  revokeApiKey,
+  sameText,
+  saveCredentials,
+  SESSION_MS,
+  summarizeApiKey,
+  validUsername,
+  verifyPassword,
+  verifySession,
+  type Credentials,
+} from './credentials.js'
 import { loginPage } from './loginPage.js'
 
 export const SESSION_COOKIE = 'wealthtrack_session'
-export const SETUP_MESSAGE = 'No sign-in is set up yet. Run wealthtrack-set-password inside the container.'
-
-const PUBLIC_PATHS = new Set(['/api/v1/health', '/login', '/logout'])
+const PUBLIC_PATHS = new Set(['/api/v1/health', '/login', '/setup', '/logout'])
+const ACCOUNT_API = '/api/v1/account'
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const FREE_ATTEMPTS = 5
 const LOCK_MS = 60_000
@@ -58,8 +75,29 @@ export const sameOrigin: MiddlewareHandler = async (c, next) => {
   return next()
 }
 
+function bearerToken(c: Context): string | undefined {
+  const header = c.req.header('authorization')
+  if (header === undefined) return undefined
+  return /^Bearer +(\S+) *$/i.exec(header)?.[1] ?? ''
+}
+
+function isAccountPath(path: string): boolean {
+  return path === ACCOUNT_API || path.startsWith(`${ACCOUNT_API}/`)
+}
+
 export const requireSession: MiddlewareHandler = async (c, next) => {
-  if (PUBLIC_PATHS.has(c.req.path) || await hasSession(c)) return next()
+  if (PUBLIC_PATHS.has(c.req.path)) return next()
+  const token = c.req.path.startsWith('/api/') ? bearerToken(c) : undefined
+  if (token !== undefined) {
+    const credentials = await loadCredentials()
+    const apiKey = credentials && token ? findApiKey(credentials, token) : undefined
+    if (!apiKey) return c.json({ error: 'Invalid API key' }, 401)
+    if (isAccountPath(c.req.path)) return c.json({ error: 'API keys cannot manage the account' }, 403)
+    if (apiKey.scope === 'read' && c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.json({ error: 'This API key is read-only' }, 403)
+    noteApiKeyUse(apiKey).catch(error => console.error(`Could not record API key use: ${(error as Error).message}`))
+    return next()
+  }
+  if (await hasSession(c)) return next()
   if (!c.req.path.startsWith('/api/') && (c.req.method === 'GET' || c.req.method === 'HEAD')) {
     const url = new URL(c.req.url)
     return c.redirect(`/login?next=${encodeURIComponent(url.pathname + url.search)}`, 302)
@@ -71,35 +109,7 @@ function noStore(c: Context): void {
   c.header('Cache-Control', 'no-store')
 }
 
-export const authRoutes = new Hono()
-
-authRoutes.get('/login', async c => {
-  noStore(c)
-  const next = safeNext(c.req.query('next'))
-  if (await hasSession(c)) return c.redirect(next, 303)
-  const credentials = await loadCredentials()
-  return c.html(loginPage({ next, message: credentials ? undefined : SETUP_MESSAGE }))
-})
-
-authRoutes.post('/login', bodyLimit({ maxSize: 16 * 1024, onError: c => c.text('Request too large', 413) }), async c => {
-  noStore(c)
-  const body = await c.req.parseBody()
-  const username = typeof body.username === 'string' ? body.username : ''
-  const password = typeof body.password === 'string' ? body.password : ''
-  const next = safeNext(body.next)
-  const now = Date.now()
-  if (throttle.lockedUntil > now) {
-    const minutes = Math.ceil((throttle.lockedUntil - now) / 60_000)
-    return c.html(loginPage({ next, username, message: `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` }), 429)
-  }
-  const credentials = await loadCredentials()
-  if (!credentials) return c.html(loginPage({ next, username, message: SETUP_MESSAGE }), 503)
-  const passwordOk = await verifyPassword(password, credentials.password_hash)
-  if (!(sameText(username, credentials.username) && passwordOk)) {
-    recordFailure(now)
-    return c.html(loginPage({ next, username, message: 'Incorrect username or password.' }), 401)
-  }
-  resetLoginThrottle()
+function startSession(c: Context, credentials: Credentials, now = Date.now()): void {
   setCookie(c, SESSION_COOKIE, issueSession(credentials, now), {
     httpOnly: true,
     sameSite: 'Lax',
@@ -107,6 +117,64 @@ authRoutes.post('/login', bodyLimit({ maxSize: 16 * 1024, onError: c => c.text('
     maxAge: SESSION_MS / 1000,
     secure: isHttps(c),
   })
+}
+
+function lockMessage(now: number): string | undefined {
+  if (throttle.lockedUntil <= now) return undefined
+  const minutes = Math.ceil((throttle.lockedUntil - now) / 60_000)
+  return `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`
+}
+
+const formLimit = bodyLimit({ maxSize: 16 * 1024, onError: c => c.text('Request too large', 413) })
+
+function field(body: Record<string, unknown>, name: string): string {
+  return typeof body[name] === 'string' ? body[name] as string : ''
+}
+
+export const authRoutes = new Hono()
+
+authRoutes.get('/login', async c => {
+  noStore(c)
+  const next = safeNext(c.req.query('next'))
+  if (await hasSession(c)) return c.redirect(next, 303)
+  const credentials = await loadCredentials()
+  return c.html(loginPage({ mode: credentials ? 'sign-in' : 'setup', next }))
+})
+
+authRoutes.post('/login', formLimit, async c => {
+  noStore(c)
+  const body = await c.req.parseBody()
+  const username = field(body, 'username')
+  const next = safeNext(body.next)
+  const now = Date.now()
+  const locked = lockMessage(now)
+  if (locked) return c.html(loginPage({ mode: 'sign-in', next, username, message: locked }), 429)
+  const credentials = await loadCredentials()
+  if (!credentials) return c.redirect(`/login?next=${encodeURIComponent(next)}`, 303)
+  const passwordOk = await verifyPassword(field(body, 'password'), credentials.password_hash)
+  if (!(sameText(username, credentials.username) && passwordOk)) {
+    recordFailure(now)
+    return c.html(loginPage({ mode: 'sign-in', next, username, message: 'Incorrect username or password.' }), 401)
+  }
+  resetLoginThrottle()
+  startSession(c, credentials, now)
+  return c.redirect(next, 303)
+})
+
+authRoutes.post('/setup', formLimit, async c => {
+  noStore(c)
+  const body = await c.req.parseBody()
+  const username = field(body, 'username').trim()
+  const password = field(body, 'password')
+  const next = safeNext(body.next)
+  if (await loadCredentials()) return c.redirect(`/login?next=${encodeURIComponent(next)}`, 303)
+  const problem = !validUsername(username)
+    ? 'Use 1-64 letters, digits or . _ @ - for the username.'
+    : passwordProblem(password) ?? (password === field(body, 'confirm') ? undefined : 'The passwords do not match.')
+  if (problem) return c.html(loginPage({ mode: 'setup', next, username, message: problem }), 400)
+  const credentials = await createCredentials(username, password)
+  if (!credentials) return c.redirect(`/login?next=${encodeURIComponent(next)}`, 303)
+  startSession(c, credentials)
   return c.redirect(next, 303)
 })
 
@@ -114,4 +182,58 @@ authRoutes.post('/logout', c => {
   noStore(c)
   deleteCookie(c, SESSION_COOKIE, { path: '/', secure: isHttps(c) })
   return c.redirect('/login', 303)
+})
+
+async function accountCredentials(c: Context): Promise<Credentials | null> {
+  noStore(c)
+  return await hasSession(c) ? loadCredentials() : null
+}
+
+const SIGN_IN_REQUIRED = { error: 'Sign in with the account password to manage the account' }
+
+authRoutes.get(ACCOUNT_API, async c => {
+  const credentials = await accountCredentials(c)
+  if (!credentials) return c.json(SIGN_IN_REQUIRED, 403)
+  return c.json({ username: credentials.username })
+})
+
+authRoutes.put(`${ACCOUNT_API}/password`, bodyLimit({ maxSize: 16 * 1024 }), async c => {
+  const credentials = await accountCredentials(c)
+  if (!credentials) return c.json(SIGN_IN_REQUIRED, 403)
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>
+  const now = Date.now()
+  const locked = lockMessage(now)
+  if (locked) return c.json({ error: locked }, 429)
+  if (!await verifyPassword(field(body, 'current_password'), credentials.password_hash)) {
+    recordFailure(now)
+    return c.json({ error: 'The current password is incorrect.' }, 400)
+  }
+  resetLoginThrottle()
+  const newPassword = field(body, 'new_password')
+  const problem = passwordProblem(newPassword)
+  if (problem) return c.json({ error: problem }, 400)
+  startSession(c, await saveCredentials(credentials.username, newPassword), now)
+  return c.body(null, 204)
+})
+
+authRoutes.get(`${ACCOUNT_API}/api-keys`, async c => {
+  const credentials = await accountCredentials(c)
+  if (!credentials) return c.json(SIGN_IN_REQUIRED, 403)
+  return c.json(credentials.api_keys.map(summarizeApiKey))
+})
+
+authRoutes.post(`${ACCOUNT_API}/api-keys`, bodyLimit({ maxSize: 16 * 1024 }), async c => {
+  if (!await accountCredentials(c)) return c.json(SIGN_IN_REQUIRED, 403)
+  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>
+  const name = field(body, 'name').trim()
+  if (!name || [...name].length > 64) return c.json({ error: 'Give the key a name of 1-64 characters.' }, 400)
+  if (!isApiKeyScope(body.scope)) return c.json({ error: 'Choose read or write access.' }, 400)
+  const created = await createApiKey(name, body.scope)
+  if (!created) return c.json({ error: 'Revoke an unused key first: the limit is 50 keys.' }, 409)
+  return c.json({ key: created.key, api_key: summarizeApiKey(created.apiKey) }, 201)
+})
+
+authRoutes.delete(`${ACCOUNT_API}/api-keys/:id`, async c => {
+  if (!await accountCredentials(c)) return c.json(SIGN_IN_REQUIRED, 403)
+  return await revokeApiKey(c.req.param('id')) ? c.body(null, 204) : c.json({ error: 'API key not found' }, 404)
 })

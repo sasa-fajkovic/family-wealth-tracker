@@ -40,10 +40,24 @@ async function signIn(): Promise<string> {
 }
 
 after(async () => {
-  await rm(tempRoot, { recursive: true, force: true })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  await (await import('../storage/mutex.js')).dbMutex.waitForUnlock()
+  await rm(tempRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
 })
 
-describe('without a configured sign-in', () => {
+function post(path: string, fields: Record<string, string>) {
+  return app.request(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields).toString(),
+  })
+}
+
+function json(path: string, method: string, body: unknown, headers: Record<string, string>) {
+  return app.request(`${BASE}${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
+}
+
+describe('first run', () => {
   test('protects the app and API but keeps health public', async () => {
     assert.equal((await app.request(`${BASE}/api/v1/assets`)).status, 401)
     const page = await app.request(`${BASE}/budget?month=2026-12`)
@@ -52,11 +66,40 @@ describe('without a configured sign-in', () => {
     assert.equal((await app.request(`${BASE}/api/v1/health`)).status, 200)
   })
 
-  test('explains how to set up the sign-in', async () => {
-    const page = await app.request(`${BASE}/login`)
+  test('asks to create the account', async () => {
+    const page = await app.request(`${BASE}/login?next=/admin`)
     assert.equal(page.status, 200)
-    assert.match(await page.text(), /wealthtrack-set-password/)
-    assert.equal((await form({ username: USER, password: PASSWORD })).status, 503)
+    const html = await page.text()
+    assert.match(html, /<title>Create your account · WealthTrack<\/title>/)
+    assert.match(html, /action="\/setup"/)
+    assert.match(html, /name="confirm"/)
+    const signIn = await form({ username: USER, password: PASSWORD, next: '/admin' })
+    assert.equal(signIn.status, 303)
+    assert.equal(signIn.headers.get('location'), '/login?next=%2Fadmin')
+  })
+
+  test('rejects an unusable account', async () => {
+    const mismatch = await post('/setup', { username: USER, password: PASSWORD, confirm: `${PASSWORD}!` })
+    assert.equal(mismatch.status, 400)
+    assert.match(await mismatch.text(), /The passwords do not match/)
+    assert.equal((await post('/setup', { username: USER, password: 'short', confirm: 'short' })).status, 400)
+    assert.equal((await post('/setup', { username: 'has space', password: PASSWORD, confirm: PASSWORD })).status, 400)
+    assert.equal(await credentials.loadCredentials(), null)
+  })
+
+  test('creates the account, signs in and refuses a second setup', async () => {
+    const res = await post('/setup', { username: USER, password: PASSWORD, confirm: PASSWORD, next: '/admin' })
+    assert.equal(res.status, 303)
+    assert.equal(res.headers.get('location'), '/admin')
+    const session = (res.headers.get('set-cookie') ?? '').split(';')[0]
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: { Cookie: session } })).status, 200)
+
+    const again = await post('/setup', { username: 'intruder', password: 'another password', confirm: 'another password' })
+    assert.equal(again.status, 303)
+    assert.equal(again.headers.get('set-cookie'), null)
+    assert.equal((await credentials.loadCredentials())?.username, USER)
+    assert.equal((await credentials.createCredentials('intruder', 'another password')), null)
+    assert.match(await (await app.request(`${BASE}/login`)).text(), /<title>Sign in · WealthTrack<\/title>/)
   })
 })
 
@@ -149,3 +192,124 @@ describe('with a configured sign-in', () => {
     }
   })
 })
+
+describe('password change', () => {
+  beforeEach(async () => {
+    auth.resetLoginThrottle()
+    await credentials.saveCredentials(USER, PASSWORD)
+  })
+
+  test('needs the current password and a valid new one', async () => {
+    const session = await signIn()
+    const wrong = await json('/api/v1/account/password', 'PUT', { current_password: 'nope', new_password: 'a brand new password' }, { Cookie: session })
+    assert.equal(wrong.status, 400)
+    assert.equal((await wrong.json() as { error: string }).error, 'The current password is incorrect.')
+    const short = await json('/api/v1/account/password', 'PUT', { current_password: PASSWORD, new_password: 'short' }, { Cookie: session })
+    assert.equal(short.status, 400)
+    assert.equal((await form({ username: USER, password: PASSWORD })).status, 303)
+  })
+
+  test('changes the password, keeps this session and signs out the others', async () => {
+    const session = await signIn()
+    const other = await signIn()
+    const res = await json('/api/v1/account/password', 'PUT', { current_password: PASSWORD, new_password: 'a brand new password' }, { Cookie: session })
+    assert.equal(res.status, 204)
+    const renewed = (res.headers.get('set-cookie') ?? '').split(';')[0]
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: { Cookie: renewed } })).status, 200)
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: { Cookie: other } })).status, 401)
+    assert.equal((await form({ username: USER, password: PASSWORD })).status, 401)
+    assert.equal((await form({ username: USER, password: 'a brand new password' })).status, 303)
+  })
+
+  test('requires a signed-in session', async () => {
+    assert.equal((await json('/api/v1/account/password', 'PUT', { current_password: PASSWORD, new_password: 'a brand new password' }, {})).status, 401)
+  })
+})
+
+describe('API keys', () => {
+  let session: string
+
+  before(async () => {
+    auth.resetLoginThrottle()
+    await credentials.saveCredentials(USER, PASSWORD)
+    session = await signIn()
+  })
+
+  async function createKey(name: string, scope: string) {
+    const res = await json('/api/v1/account/api-keys', 'POST', { name, scope }, { Cookie: session })
+    assert.equal(res.status, 201)
+    return await res.json() as { key: string; api_key: { id: string; prefix: string; hash?: string } }
+  }
+
+  const bearer = (key: string) => ({ Authorization: `Bearer ${key}` })
+
+  test('creates a key shown once and lists it without its secret', async () => {
+    const { key, api_key } = await createKey('Home Assistant', 'read')
+    assert.match(key, /^wt_[A-Za-z0-9_-]{43}$/)
+    assert.ok(key.startsWith(api_key.prefix))
+    assert.equal(api_key.hash, undefined)
+    const list = await (await app.request(`${BASE}/api/v1/account/api-keys`, { headers: { Cookie: session } })).json() as { name: string; hash?: string }[]
+    assert.ok(list.some(item => item.name === 'Home Assistant' && item.hash === undefined))
+    assert.ok(!(await readFile(credentials.AUTH_PATH, 'utf8')).includes(key))
+  })
+
+  test('validates new keys', async () => {
+    assert.equal((await json('/api/v1/account/api-keys', 'POST', { name: '', scope: 'read' }, { Cookie: session })).status, 400)
+    assert.equal((await json('/api/v1/account/api-keys', 'POST', { name: 'x', scope: 'admin' }, { Cookie: session })).status, 400)
+  })
+
+  test('a read key reads but cannot write', async () => {
+    const { key } = await createKey('Dashboard', 'read')
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: bearer(key) })).status, 200)
+    const write = await app.request(`${BASE}/api/v1/assets`, { method: 'POST', headers: bearer(key) })
+    assert.equal(write.status, 403)
+    assert.equal((await write.json() as { error: string }).error, 'This API key is read-only')
+  })
+
+  test('a write key reads and writes', async () => {
+    const { key } = await createKey('Importer', 'write')
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: bearer(key) })).status, 200)
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { method: 'POST', headers: bearer(key) })).status, 201)
+  })
+
+  test('keys cannot open pages or manage the account', async () => {
+    const { key } = await createKey('Automation', 'write')
+    assert.equal((await app.request(`${BASE}/admin`, { headers: bearer(key) })).status, 302)
+    assert.equal((await app.request(`${BASE}/api/v1/account`, { headers: bearer(key) })).status, 403)
+    assert.equal((await app.request(`${BASE}/api/v1/account/api-keys`, { headers: bearer(key) })).status, 403)
+    assert.equal((await json('/api/v1/account/api-keys', 'POST', { name: 'escalate', scope: 'write' }, bearer(key))).status, 403)
+    assert.equal((await json('/api/v1/account/password', 'PUT', { current_password: PASSWORD, new_password: 'a brand new password' }, bearer(key))).status, 403)
+  })
+
+  test('refuses unknown or malformed keys, even with a session', async () => {
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: bearer('wt_unknown') })).status, 401)
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: { Authorization: 'Basic abc' } })).status, 401)
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: { ...bearer('wt_unknown'), Cookie: session } })).status, 401)
+  })
+
+  test('records when a key was last used', async () => {
+    const { key, api_key } = await createKey('Usage', 'read')
+    await app.request(`${BASE}/api/v1/assets`, { headers: bearer(key) })
+    let used: string | null | undefined
+    for (let i = 0; i < 20 && !used; i += 1) {
+      await new Promise(resolve => setTimeout(resolve, 10))
+      used = (await credentials.loadCredentials())?.api_keys.find(item => item.id === api_key.id)?.last_used_at
+    }
+    assert.ok(used)
+  })
+
+  test('revokes a key', async () => {
+    const { key, api_key } = await createKey('Old script', 'write')
+    const res = await app.request(`${BASE}/api/v1/account/api-keys/${api_key.id}`, { method: 'DELETE', headers: { Cookie: session } })
+    assert.equal(res.status, 204)
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: bearer(key) })).status, 401)
+    assert.equal((await app.request(`${BASE}/api/v1/account/api-keys/${api_key.id}`, { method: 'DELETE', headers: { Cookie: session } })).status, 404)
+  })
+
+  test('keys survive a password change', async () => {
+    const { key } = await createKey('Survivor', 'read')
+    await credentials.saveCredentials(USER, 'a brand new password')
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: bearer(key) })).status, 200)
+  })
+})
+

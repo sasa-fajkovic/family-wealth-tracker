@@ -1,0 +1,281 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import Button from 'primevue/button'
+import Column from 'primevue/column'
+import DataTable from 'primevue/datatable'
+import Dialog from 'primevue/dialog'
+import InputText from 'primevue/inputtext'
+import Message from 'primevue/message'
+import Select from 'primevue/select'
+import Skeleton from 'primevue/skeleton'
+import { ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey, type ApiKeyScope, type ApiKeySummary } from '../../api/client'
+import { formatDateTime } from '../../utils/format'
+import EmptyState from '../ui/EmptyState.vue'
+
+const MIN_PASSWORD_LENGTH = 12
+const scopeOptions: { label: string; value: ApiKeyScope }[] = [
+  { label: 'Read only', value: 'read' },
+  { label: 'Read and write', value: 'write' },
+]
+
+const username = ref('')
+const keys = ref<ApiKeySummary[]>([])
+const loading = ref(true)
+const loadError = ref<string | null>(null)
+
+const currentPassword = ref('')
+const newPassword = ref('')
+const repeatPassword = ref('')
+const passwordSaving = ref(false)
+const passwordError = ref<string | null>(null)
+const passwordChanged = ref(false)
+
+const createVisible = ref(false)
+const keyName = ref('')
+const keyScope = ref<ApiKeyScope>('read')
+const creating = ref(false)
+const createError = ref<string | null>(null)
+const createdKey = ref<string | null>(null)
+const copied = ref(false)
+
+const revoking = ref<ApiKeySummary | null>(null)
+const revokeBusy = ref(false)
+const revokeError = ref<string | null>(null)
+
+const origin = window.location.origin
+const exampleCommand = computed(() => `curl -H "Authorization: Bearer ${createdKey.value ?? '<key>'}" ${origin}/api/v1/summary`)
+
+function message(error: unknown) {
+  return error instanceof ApiError ? error.message : 'Unexpected error'
+}
+
+async function load() {
+  loading.value = true
+  loadError.value = null
+  try {
+    const [account, list] = await Promise.all([getAccount(), getApiKeys()])
+    username.value = account.username
+    keys.value = list
+  } catch (error) {
+    loadError.value = message(error)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function submitPassword() {
+  passwordChanged.value = false
+  passwordError.value = null
+  if ([...newPassword.value].length < MIN_PASSWORD_LENGTH) {
+    passwordError.value = `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`
+    return
+  }
+  if (newPassword.value !== repeatPassword.value) {
+    passwordError.value = 'The new passwords do not match.'
+    return
+  }
+  passwordSaving.value = true
+  try {
+    await changePassword(currentPassword.value, newPassword.value)
+    currentPassword.value = ''
+    newPassword.value = ''
+    repeatPassword.value = ''
+    passwordChanged.value = true
+  } catch (error) {
+    passwordError.value = message(error)
+  } finally {
+    passwordSaving.value = false
+  }
+}
+
+function openCreate() {
+  keyName.value = ''
+  keyScope.value = 'read'
+  createError.value = null
+  createdKey.value = null
+  copied.value = false
+  createVisible.value = true
+}
+
+async function submitKey() {
+  if (!keyName.value.trim()) {
+    createError.value = 'Name is required'
+    return
+  }
+  creating.value = true
+  createError.value = null
+  try {
+    const result = await createApiKey(keyName.value.trim(), keyScope.value)
+    createdKey.value = result.key
+    keys.value = [...keys.value, result.api_key]
+  } catch (error) {
+    createError.value = message(error)
+  } finally {
+    creating.value = false
+  }
+}
+
+async function copyKey() {
+  if (!createdKey.value) return
+  await navigator.clipboard.writeText(createdKey.value)
+  copied.value = true
+}
+
+async function confirmRevoke() {
+  if (!revoking.value) return
+  revokeBusy.value = true
+  revokeError.value = null
+  try {
+    await revokeApiKey(revoking.value.id)
+    keys.value = keys.value.filter(key => key.id !== revoking.value?.id)
+    revoking.value = null
+  } catch (error) {
+    revokeError.value = message(error)
+  } finally {
+    revokeBusy.value = false
+  }
+}
+
+void load()
+</script>
+
+<template>
+  <div class="flex flex-col gap-8">
+    <div v-if="loadError">
+      <Message severity="error" class="w-full">Could not load the account: {{ loadError }}</Message>
+      <Button label="Retry" text size="small" class="mt-2" @click="load" />
+    </div>
+
+    <section aria-labelledby="password-heading" class="max-w-md">
+      <h2 id="password-heading" class="text-base font-semibold mb-1">Password</h2>
+      <p class="text-sm text-gray-500 dark:text-zinc-400 mb-4">
+        <template v-if="username">Signed in as <strong>{{ username }}</strong>. </template>Changing the password signs out your other devices.
+      </p>
+      <form class="flex flex-col gap-3" @submit.prevent="submitPassword">
+        <input type="text" name="username" autocomplete="username" :value="username" hidden readonly />
+        <div>
+          <label for="current-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Current password</label>
+          <InputText id="current-password" v-model="currentPassword" type="password" autocomplete="current-password" class="w-full" required />
+        </div>
+        <div>
+          <label for="new-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">New password</label>
+          <InputText id="new-password" v-model="newPassword" type="password" autocomplete="new-password" class="w-full" required />
+          <p class="text-xs text-gray-500 dark:text-zinc-400 mt-1">At least {{ MIN_PASSWORD_LENGTH }} characters.</p>
+        </div>
+        <div>
+          <label for="repeat-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Repeat new password</label>
+          <InputText id="repeat-password" v-model="repeatPassword" type="password" autocomplete="new-password" class="w-full" required />
+        </div>
+        <p v-if="passwordError" role="alert" class="text-xs text-red-600">{{ passwordError }}</p>
+        <Message v-if="passwordChanged" severity="success" class="w-full">Password changed. Your other devices are signed out.</Message>
+        <div>
+          <Button type="submit" label="Change password" size="small" :loading="passwordSaving" />
+        </div>
+      </form>
+    </section>
+
+    <section aria-labelledby="api-keys-heading">
+      <div class="flex flex-wrap items-center gap-3 mb-1">
+        <h2 id="api-keys-heading" class="text-base font-semibold">API keys</h2>
+        <Button label="Create API key" icon="pi pi-plus" size="small" class="ml-auto" @click="openCreate" />
+      </div>
+      <p class="text-sm text-gray-500 dark:text-zinc-400 mb-4 max-w-2xl">
+        Scripts and automations send a key in the <code>Authorization: Bearer &lt;key&gt;</code> header to call <code>/api/v1</code>.
+        Read-only keys can make GET requests only. Keys cannot open pages, change the password or manage keys.
+      </p>
+
+      <Skeleton v-if="loading" height="6rem" border-radius="8px" />
+      <EmptyState v-else-if="!loadError && keys.length === 0" icon="pi pi-key" title="No API keys yet">
+        Create a key for each script or automation so you can revoke it on its own.
+      </EmptyState>
+      <DataTable
+        v-else-if="!loadError"
+        class="wt-admin-table wt-stack-table"
+        :value="keys"
+        data-key="id"
+        size="small"
+        :pt="{ table: { 'aria-label': 'API keys table' } }"
+      >
+        <Column header="Name" body-class="wt-cell-main">
+          <template #body="{ data: row }">
+            <p class="wt-admin-name">{{ row.name }}</p>
+            <p class="wt-admin-meta">{{ row.prefix }}…</p>
+          </template>
+        </Column>
+        <Column header="Access">
+          <template #body="{ data: row }">{{ row.scope === 'write' ? 'Read and write' : 'Read only' }}</template>
+        </Column>
+        <Column header="Created">
+          <template #body="{ data: row }">{{ formatDateTime(row.created_at) }}</template>
+        </Column>
+        <Column header="Last used">
+          <template #body="{ data: row }">{{ row.last_used_at ? formatDateTime(row.last_used_at) : 'Never' }}</template>
+        </Column>
+        <Column header="Actions" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
+          <template #body="{ data: row }">
+            <div class="wt-admin-actions">
+              <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="`Revoke API key ${row.name}`" @click="revoking = row; revokeError = null" />
+            </div>
+          </template>
+        </Column>
+      </DataTable>
+    </section>
+
+    <Dialog
+      v-model:visible="createVisible"
+      :header="createdKey ? 'Copy your API key' : 'Create API key'"
+      :style="{ width: '100%', maxWidth: '36rem' }"
+      :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
+      modal
+      :draggable="false"
+    >
+      <template v-if="createdKey">
+        <Message severity="warn" class="w-full mb-3">Copy this key now. It will not be shown again.</Message>
+        <label for="created-key" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">API key</label>
+        <div class="flex gap-2 mb-3">
+          <input id="created-key" :value="createdKey" readonly class="wt-field w-full font-mono text-xs" @focus="($event.target as HTMLInputElement).select()" />
+          <Button :label="copied ? 'Copied' : 'Copy'" :icon="copied ? 'pi pi-check' : 'pi pi-copy'" severity="secondary" size="small" @click="copyKey" />
+        </div>
+        <p class="text-xs text-gray-500 dark:text-zinc-400 mb-1">Example</p>
+        <pre class="wt-field text-xs whitespace-pre-wrap break-all">{{ exampleCommand }}</pre>
+      </template>
+      <form v-else id="create-key-form" class="flex flex-col gap-3" @submit.prevent="submitKey">
+        <div>
+          <label for="key-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
+          <InputText id="key-name" v-model="keyName" class="w-full" maxlength="64" placeholder="e.g. Home Assistant" autofocus />
+        </div>
+        <div>
+          <label id="key-scope-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Access</label>
+          <Select v-model="keyScope" :options="scopeOptions" option-label="label" option-value="value" class="w-full" aria-labelledby="key-scope-label" />
+        </div>
+        <p v-if="createError" role="alert" class="text-xs text-red-600">{{ createError }}</p>
+      </form>
+      <template #footer>
+        <div class="flex flex-wrap justify-end gap-2">
+          <Button v-if="createdKey" label="Done" @click="createVisible = false" />
+          <template v-else>
+            <Button label="Cancel" severity="secondary" outlined @click="createVisible = false" />
+            <Button type="submit" form="create-key-form" label="Create key" :loading="creating" />
+          </template>
+        </div>
+      </template>
+    </Dialog>
+
+    <Dialog
+      :visible="!!revoking"
+      :header="revoking ? `Revoke &quot;${revoking.name}&quot;?` : ''"
+      :style="{ width: 'calc(100vw - 2rem)', maxWidth: '32rem' }"
+      modal
+      @update:visible="(v) => !v && (revoking = null)"
+    >
+      <p class="text-sm text-gray-700 dark:text-zinc-300">Anything still using <strong>{{ revoking?.name }}</strong> will get 401 responses. This cannot be undone.</p>
+      <p v-if="revokeError" role="alert" class="text-xs text-red-600 mt-2">{{ revokeError }}</p>
+      <template #footer>
+        <div class="flex flex-wrap justify-end gap-2">
+          <Button label="Cancel" severity="secondary" outlined size="small" @click="revoking = null" />
+          <Button label="Revoke" severity="danger" size="small" :loading="revokeBusy" @click="confirmRevoke" />
+        </div>
+      </template>
+    </Dialog>
+  </div>
+</template>

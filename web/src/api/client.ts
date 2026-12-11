@@ -312,3 +312,34 @@ export function applyStatement(input: StatementUpload, preview: StatementPreview
     method: 'POST', body: JSON.stringify({ ...input, revision: preview.revision, fingerprint: preview.fingerprint, choices }),
   })
 }
+
+export type ApiKeyScope = 'read' | 'write'
+
+export interface ApiKeySummary {
+  id: string
+  name: string
+  scope: ApiKeyScope
+  prefix: string
+  created_at: string
+  last_used_at: string | null
+}
+
+export function getAccount(): Promise<{ username: string }> {
+  return apiFetch('/account')
+}
+
+export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  return apiFetch('/account/password', { method: 'PUT', body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) })
+}
+
+export function getApiKeys(): Promise<ApiKeySummary[]> {
+  return apiFetch('/account/api-keys')
+}
+
+export function createApiKey(name: string, scope: ApiKeyScope): Promise<{ key: string; api_key: ApiKeySummary }> {
+  return apiFetch('/account/api-keys', { method: 'POST', body: JSON.stringify({ name, scope }) })
+}
+
+export function revokeApiKey(id: string): Promise<void> {
+  return apiFetch(`/account/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}

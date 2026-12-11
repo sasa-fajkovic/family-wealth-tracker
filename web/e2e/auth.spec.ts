@@ -26,6 +26,8 @@ test('signed-out visitors get no data from the app or API', async ({ request }) 
   for (const path of API_ROUTES) expect((await request.get(path)).status(), path).toBe(401)
   expect((await request.post('/api/v1/persons', { data: { name: 'Intruder' } })).status()).toBe(401)
   expect((await request.get('/api/v1/health')).status()).toBe(200)
+  expect((await request.get('/api/v1/assets', { headers: { Authorization: 'Bearer wt_not-a-real-key' } })).status()).toBe(401)
+  expect((await request.get('/api/v1/account')).status()).toBe(401)
 })
 
 test('signs in to the requested page and signs out', async ({ page }) => {
