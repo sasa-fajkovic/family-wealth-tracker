@@ -272,7 +272,7 @@ describe('MCP read tools', () => {
     assert.equal(overview.net_worth.total, 1100 + 300 - 5000)
     assert.equal(overview.net_worth.liabilities, -5000)
     assert.equal(overview.net_worth.currency, 'EUR')
-    assert.equal(overview.net_worth.period_start_month, '2026-10')
+    assert.equal(overview.net_worth.period_start_month, [shiftMonth(NOW, -11), '2026-10'].sort().at(-1))
     const { recorded, carried, missing, total } = overview.this_month_balances
     assert.deepEqual(Object.keys(overview.this_month_balances), ['recorded', 'carried', 'missing', 'total'])
     assert.equal(recorded + carried + missing, total)
@@ -305,9 +305,10 @@ describe('MCP read tools', () => {
     const detailed = data<{ categories: { color?: string }[]; assets: unknown[] }>(await call(client, 'get_financial_history', { detail: 'assets' }))
     assert.ok(detailed.categories.length > 0 && detailed.categories.every(row => row.color === undefined))
     assert.equal(detailed.assets.length, 3)
-    const income = data<{ totals: number[]; change_vs_previous_month: number | null }>(await call(client, 'get_financial_history', { view: 'income', range: 'max' }))
+    const income = data<Record<string, unknown> & { totals: number[] }>(await call(client, 'get_financial_history', { view: 'income', range: 'max' }))
     assert.ok(income.totals.includes(4000))
-    assert.equal(income.change_vs_previous_month, null)
+    assert.equal(income.period_total, income.totals.reduce((sum, value) => sum + value, 0))
+    for (const field of ['current_total', 'gross_assets', 'total_liabilities', 'change_vs_previous_month', 'change_over_period']) assert.equal(income[field], undefined)
 
     const projection = data<{ months: string[]; totals: number[]; baseline: { month: string; total: number; last_recorded_month: string } }>(await call(client, 'get_projection', { years: 3 }))
     assert.equal(projection.months.length, 3)
@@ -388,6 +389,7 @@ describe('MCP write tools', () => {
     assert.equal(data<{ balance: { value: number } }>(await call(client, 'update_balance', { id: legacyId, month: '2026-08', value: 8 })).balance.value, 8)
     assert.deepEqual(data(await call(client, 'delete_balance', { id: legacyId })), { deleted: legacyId })
     assert.equal(errorText(await call(client, 'update_balance', { id: 'nope', month: '2026-11', value: 1 })), 'Balance not found. Find its id with list_balances.')
+    for (const dots of ['.', '..']) assert.equal(errorText(await call(client, 'delete_balance', { id: dots })), 'Balance not found. Find its id with list_balances.')
   })
 
   test('partial asset and category updates keep other fields and survive interleaved REST edits', async () => {
@@ -492,6 +494,8 @@ describe('MCP write tools', () => {
   test('rejects a batch that breaks a closing and shows unavailable projections as null', async () => {
     const client = await connect(writeKey.key)
     data(await call(client, 'create_asset', { name: 'Old Account', category_id: 'cash', person_id: 'bob' }))
+    const unclosed = errorText(await call(client, 'update_asset', { id: 'old-account', closed_at: '2026-09' }))
+    assert.equal(unclosed.split('Record an explicit zero balance').length, 2, unclosed)
     data(await call(client, 'record_balances', { items: [{ asset_id: 'old-account', month: '2026-09', value: 0 }] }))
     data(await call(client, 'update_asset', { id: 'old-account', closed_at: '2026-09' }))
     const before = await readFile(DATA_POINTS_FILE, 'utf8')

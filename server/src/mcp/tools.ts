@@ -34,6 +34,7 @@ const UPSERT = { readOnlyHint: false, destructiveHint: true, idempotentHint: fal
 const DELETE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
 const DEFAULT_COLORS: Record<Category['type'], string> = { asset: '#6366f1', liability: '#ef4444', 'cash-inflow': '#22c55e' }
 const PREVIEW_MONTHS = 24
+const MISSING_BALANCE = 'Balance not found. Find its id with list_balances.'
 const STALE_BUDGET = 'The budget plan changed since you read it. Call get_budget_plan again and reapply the change.'
 
 const GUIDE = [
@@ -88,12 +89,13 @@ async function onConflict<T>(call: Promise<T>, hint: (body: Json) => string | un
   }
 }
 
-async function onMissingBalance<T>(call: Promise<T>): Promise<T> {
+async function onMissingBalance<T>(balanceId: string, request: (path: string) => Promise<T>): Promise<T> {
+  if (balanceId === '.' || balanceId === '..') throw new ToolError(MISSING_BALANCE)
   try {
-    return await call
+    return await request(`/api/v1/data-points/${encodeURIComponent(balanceId)}`)
   } catch (error) {
     if (error instanceof ApiCallError && error.status === 404 && error.message === 'Data point not found') {
-      throw new ToolError('Balance not found. Find its id with list_balances.')
+      throw new ToolError(MISSING_BALANCE)
     }
     throw error
   }
@@ -242,7 +244,7 @@ function registerReadTools(tool: Tool) {
 
   tool('get_financial_history', {
     title: 'Net worth or income history',
-    description: 'Monthly totals over a period with headline figures and the change over the period. view "wealth" covers assets and liabilities included in net worth; view "income" sums income sources. detail adds per-category or per-asset series.',
+    description: 'Monthly totals over a period. view "wealth" covers assets and liabilities included in net worth, with the current total and its change since last month and since period_start_month. view "income" sums income sources per month, with period_total for the whole range. detail adds per-category or per-asset series.',
     inputSchema: z.object({
       range: z.enum(['ytd', '6m', '1y', '2y', '3y', '5y', '10y', 'max']).default('1y'),
       person_id: id.optional(),
@@ -260,12 +262,14 @@ function registerReadTools(tool: Tool) {
       period_start_month: summary.period_start_month,
       months: summary.months,
       totals: summary.totals,
-      current_total: summary.current_total,
-      gross_assets: summary.gross_assets,
-      total_liabilities: summary.total_liabilities,
-      change_vs_previous_month: view === 'income' ? null : summary.monthly_delta_abs,
-      change_over_period: summary.period_delta_available ? summary.period_delta_abs : null,
-      change_over_period_pct: summary.period_delta_pct_available ? summary.period_delta_pct : null,
+      ...(view === 'income' ? { period_total: summary.current_total } : {
+        current_total: summary.current_total,
+        gross_assets: summary.gross_assets,
+        total_liabilities: summary.total_liabilities,
+        change_vs_previous_month: summary.monthly_delta_abs,
+        change_over_period: summary.period_delta_available ? summary.period_delta_abs : null,
+        change_over_period_pct: summary.period_delta_pct_available ? summary.period_delta_pct : null,
+      }),
       coverage: summary.coverage,
     }
     if (detail !== 'totals') {
@@ -512,7 +516,7 @@ function registerWriteTools(tool: Tool) {
     inputSchema: z.object({ id: pointId, month, value: z.number().finite(), notes: z.string().optional() }),
     annotations: CHANGE,
   }, async ({ id: balanceId, month: newMonth, value, notes }) => {
-    const updated = await onMissingBalance(callApi<DataPoint>('PUT', `/api/v1/data-points/${encodeURIComponent(balanceId)}`, defined({ year_month: newMonth, value, notes })))
+    const updated = await onMissingBalance(balanceId, path => callApi<DataPoint>('PUT', path, defined({ year_month: newMonth, value, notes })))
     return result({ balance: updated })
   })
 
@@ -522,7 +526,7 @@ function registerWriteTools(tool: Tool) {
     inputSchema: z.object({ id: pointId }),
     annotations: DELETE,
   }, async ({ id: balanceId }) => {
-    await onMissingBalance(callApi('DELETE', `/api/v1/data-points/${encodeURIComponent(balanceId)}`))
+    await onMissingBalance(balanceId, path => callApi('DELETE', path))
     return result({ deleted: balanceId })
   })
 

@@ -12,7 +12,7 @@ function describe(status: number, body: unknown): string {
   const record = body && typeof body === 'object' ? body as Record<string, unknown> : {}
   const error = typeof record.error === 'string' ? record.error : `Request failed with status ${status}`
   const issues = Array.isArray(record.issues) ? (record.issues as Issue[]).map(issue => `${issue.field ?? ''}: ${issue.message ?? ''}`.trim()) : []
-  return issues.length ? `${error} (${issues.join('; ')})` : error
+  return issues.length && !issues.every(issue => error.includes(issue)) ? `${error} (${issues.join('; ')})` : error
 }
 
 export async function callApi<T>(method: string, path: string, body?: unknown): Promise<T> {
