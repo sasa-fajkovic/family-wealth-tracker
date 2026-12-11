@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
+import { hasFullAccess, type ApiKeyGroup } from '../auth/credentials.js'
 import { budgetMonth } from '../calc/budget.js'
 import { budgetSchema, emptyBudget, exceptionSchema, oneOffSchema, revisionSchema, ruleSchema, type Budget } from '../models/budget.js'
 import { idSchema, monthSchema } from '../models/fields.js'
@@ -14,7 +15,6 @@ import { balanceChecklist, describeCategory, listAssets, listBalances } from './
 
 type Json = Record<string, unknown>
 type ToolResult = { content: { type: 'text'; text: string }[]; structuredContent?: Json; isError?: boolean }
-export type Scope = 'read' | 'write'
 export type RateLimiter = (key: string) => number
 
 export class ToolError extends Error {}
@@ -45,12 +45,35 @@ const GUIDE = [
   'Start with get_overview.',
 ]
 
-export function instructions(scope: Scope): string {
-  const access = scope === 'write'
-    ? ['To update balances, call get_balance_checklist for the month, then record_balances.',
-      'edit_budget, save_budget_plan, edit_review and save_planning_scenario need the revision from the matching get tool. If one reports that the data changed, read it again and reapply the change.']
-    : ['This API key is read-only: no tool here changes data. Ask the owner for a read and write key to make changes.']
-  return [...GUIDE, ...access].join('\n')
+type WriteGroup = Exclude<ApiKeyGroup, 'read'>
+
+const AREAS: Record<WriteGroup, string> = {
+  balances: 'balances',
+  setup: 'people, categories and assets',
+  budget: 'the budget plan',
+  review: 'the month review',
+  planning: 'the planning scenario',
+}
+
+const REVISIONED: [string, WriteGroup][] = [['edit_budget', 'budget'], ['save_budget_plan', 'budget'], ['edit_review', 'review'], ['save_planning_scenario', 'planning']]
+
+function list(items: string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+}
+
+export function instructions(groups: readonly ApiKeyGroup[]): string {
+  const writable = (Object.keys(AREAS) as WriteGroup[]).filter(group => groups.includes(group))
+  if (!writable.length) return [...GUIDE, 'This API key is read-only: no tool here changes data. Ask the owner for a key with write access to make changes.'].join('\n')
+  const lines: string[] = []
+  if (!hasFullAccess(groups)) {
+    const missing = (Object.keys(AREAS) as WriteGroup[]).filter(group => !groups.includes(group))
+    lines.push(`This API key can change ${list(writable.map(group => AREAS[group]))} only. Ask the owner for a key with more access to change ${list(missing.map(group => AREAS[group]))}.`)
+  }
+  if (groups.includes('balances')) lines.push('To update balances, call get_balance_checklist for the month, then record_balances.')
+  const revisioned = REVISIONED.filter(([, group]) => groups.includes(group)).map(([name]) => name)
+  if (revisioned.length === 1) lines.push(`${revisioned[0]} needs the revision from the matching get tool. If it reports that the data changed, read it again and reapply the change.`)
+  if (revisioned.length > 1) lines.push(`${list(revisioned)} need the revision from the matching get tool. If one reports that the data changed, read it again and reapply the change.`)
+  return [...GUIDE, ...lines].join('\n')
 }
 
 function currentMonth(): string {
@@ -130,13 +153,14 @@ type Handler<S extends z.ZodObject> = (args: z.infer<S>) => Promise<ToolResult>
 type Config<S extends z.ZodObject> = { title: string; description: string; inputSchema: S; annotations: Record<string, boolean> }
 
 export interface ToolContext {
-  scope: Scope
+  groups: readonly ApiKeyGroup[]
   keyId: string
   limit: RateLimiter
 }
 
 function registrar(server: McpServer, context: ToolContext) {
-  return <S extends z.ZodObject>(name: string, config: Config<S>, handler: Handler<S>) => {
+  return (group: ApiKeyGroup) => <S extends z.ZodObject>(name: string, config: Config<S>, handler: Handler<S>) => {
+    if (!context.groups.includes(group)) return
     const callback = async (args: z.infer<S>): Promise<ToolResult> => {
       const wait = context.limit(context.keyId)
       if (wait > 0) return failure(`Rate limit exceeded. Retry in ${Math.ceil(wait / 1000)} seconds.`)
@@ -152,7 +176,7 @@ function registrar(server: McpServer, context: ToolContext) {
   }
 }
 
-type Tool = ReturnType<typeof registrar>
+type Tool = ReturnType<ReturnType<typeof registrar>>
 
 function registerReadTools(tool: Tool) {
   tool('get_overview', {
@@ -471,8 +495,14 @@ function applyBudgetChange(budget: Budget, change: BudgetChange): { budget: Budg
   return { budget: { ...budget, rules }, affected: { rule: checked.data } }
 }
 
-function registerWriteTools(tool: Tool) {
-  tool('record_balances', {
+function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: (name: ApiKeyGroup) => boolean) {
+  const balances = group('balances')
+  const setup = group('setup')
+  const budget = group('budget')
+  const review = group('review')
+  const planning = group('planning')
+
+  balances('record_balances', {
     title: 'Record balances',
     description: 'Create or overwrite balances for asset and month pairs in one batch of at most 500. An existing balance for the same asset and month is replaced, keeping its notes unless notes are given. Rows with an unknown asset or a positive liability value are listed in failures while the others are saved (status partial); retry only those rows. Duplicate asset and month pairs, or a row that would break an item\'s closing (a nonzero balance in or after its closing month), reject the whole batch: status rejected and nothing is saved. saved lists the id of every balance written.',
     inputSchema: z.object({
@@ -490,7 +520,7 @@ function registerWriteTools(tool: Tool) {
       isError: true,
     })
     const closing = closingConflicts(await readDb(), items)
-    if (closing.length) return rejected(closing, 'Nothing was saved: some rows break an item\'s closing. Reopen the item with update_asset (closed_at: null) or drop those rows.')
+    if (closing.length) return rejected(closing, `Nothing was saved: some rows break an item's closing. ${has('setup') ? 'Reopen the item with update_asset (closed_at: null)' : 'Ask the owner to reopen the item'} or drop those rows.`)
     let outcome: { created: number; updated: number; failed: number; errors: { asset_id: string; year_month: string; error: string }[]; saved: { id: string; asset_id: string; year_month: string }[] }
     try {
       outcome = await callApi('POST', '/api/v1/data-points/batch',
@@ -510,7 +540,7 @@ function registerWriteTools(tool: Tool) {
     }
   })
 
-  tool('update_balance', {
+  balances('update_balance', {
     title: 'Update a balance',
     description: 'Set the month and value of one recorded balance by id, and optionally its notes. Omitted notes stay unchanged; an empty string clears them.',
     inputSchema: z.object({ id: pointId, month, value: z.number().finite(), notes: z.string().optional() }),
@@ -520,7 +550,7 @@ function registerWriteTools(tool: Tool) {
     return result({ balance: updated })
   })
 
-  tool('delete_balance', {
+  balances('delete_balance', {
     title: 'Delete a balance',
     description: 'Delete one recorded balance by id.',
     inputSchema: z.object({ id: pointId }),
@@ -530,21 +560,21 @@ function registerWriteTools(tool: Tool) {
     return result({ deleted: balanceId })
   })
 
-  tool('create_person', {
+  setup('create_person', {
     title: 'Add a person',
     description: 'Add a household member. The id is derived from the name.',
     inputSchema: z.object({ name: z.string().trim().min(1) }),
     annotations: CREATE,
   }, async ({ name }) => result({ person: await callApi<Person>('POST', '/api/v1/persons', { name }) }))
 
-  tool('rename_person', {
+  setup('rename_person', {
     title: 'Rename a person',
     description: 'Change a person\'s display name. The id stays the same.',
     inputSchema: z.object({ id, name: z.string().trim().min(1) }),
     annotations: CHANGE,
   }, async ({ id: personId, name }) => result({ person: await callApi<Person>('PUT', `/api/v1/persons/${personId}`, { name }) }))
 
-  tool('delete_person', {
+  setup('delete_person', {
     title: 'Delete a person',
     description: 'Delete a person. If they own assets, pass reassign_to with another person\'s id to move those assets to them first.',
     inputSchema: z.object({ id, reassign_to: id.optional() }),
@@ -555,7 +585,7 @@ function registerWriteTools(tool: Tool) {
     return result({ deleted: personId, reassigned_to: reassign_to ?? null })
   })
 
-  tool('create_category', {
+  setup('create_category', {
     title: 'Add a category',
     description: 'Add an asset, liability or income (cash-inflow) category. The id is derived from the name. Liability growth must be zero or negative.',
     inputSchema: z.object({
@@ -569,7 +599,7 @@ function registerWriteTools(tool: Tool) {
     annotations: CREATE,
   }, async input => result({ category: await callApi<Category>('POST', '/api/v1/categories', defined({ ...input, color: input.color ?? DEFAULT_COLORS[input.type] })) }))
 
-  tool('update_category', {
+  setup('update_category', {
     title: 'Update a category',
     description: 'Change some fields of a category; omitted fields keep their current values. The id stays the same.',
     inputSchema: z.object({
@@ -584,7 +614,7 @@ function registerWriteTools(tool: Tool) {
     annotations: CHANGE,
   }, async ({ id: categoryId, ...patch }) => result({ category: await callApi<Category>('PATCH', `/api/v1/categories/${categoryId}`, defined(patch)) }))
 
-  tool('delete_category', {
+  setup('delete_category', {
     title: 'Delete a category',
     description: 'Delete a category. If assets use it, pass reassign_to with another category id to move them first.',
     inputSchema: z.object({ id, reassign_to: id.optional() }),
@@ -595,21 +625,21 @@ function registerWriteTools(tool: Tool) {
     return result({ deleted: categoryId, reassigned_to: reassign_to ?? null })
   })
 
-  tool('create_asset', {
+  setup('create_asset', {
     title: 'Add an asset',
-    description: 'Add an asset, liability or income source owned by a person. The id is derived from the name. Record its balances with record_balances.',
+    description: `Add an asset, liability or income source owned by a person. The id is derived from the name.${has('balances') ? ' Record its balances with record_balances.' : ''}`,
     inputSchema: z.object({ name: z.string().trim().min(1), category_id: id, person_id: id, ...assetFields }),
     annotations: CREATE,
   }, async ({ notes, ...input }) => result({ asset: withNotes(await callApi<Asset>('POST', '/api/v1/assets', defined({ ...input, notes: notes ?? undefined, projected_yearly_growth: input.projected_yearly_growth ?? null }))) }))
 
-  tool('update_asset', {
+  setup('update_asset', {
     title: 'Update an asset',
     description: 'Change some fields of an asset; omitted fields keep their current values and null clears an optional field. To close an asset or liability, record a zero balance for the closing month, then set closed_at. The id stays the same.',
     inputSchema: z.object({ id, name: z.string().trim().min(1).optional(), category_id: id.optional(), person_id: id.optional(), ...assetFields }),
     annotations: CHANGE,
   }, async ({ id: assetId, ...patch }) => result({ asset: withNotes(await callApi<Asset>('PATCH', `/api/v1/assets/${assetId}`, defined(patch))) }))
 
-  tool('delete_asset', {
+  setup('delete_asset', {
     title: 'Delete an asset',
     description: 'Delete an asset. If it has recorded balances the call fails unless delete_balances is true, which deletes them with it. Prefer closing it with update_asset to keep its history.',
     inputSchema: z.object({ id, delete_balances: z.boolean().default(false) }),
@@ -620,7 +650,7 @@ function registerWriteTools(tool: Tool) {
     return result({ deleted: assetId })
   })
 
-  tool('edit_budget', {
+  budget('edit_budget', {
     title: 'Edit the budget plan',
     description: 'Apply one change to the budget plan with the revision from get_budget_plan. Rules cannot be deleted: end them with end_rule. To change terms from a month on, use set_revision; to change one occurrence, set_exception keyed by its original scheduled month. Amounts are nonnegative cents; bucket gives the direction.',
     inputSchema: z.object({ revision, change: budgetChange }),
@@ -633,7 +663,7 @@ function registerWriteTools(tool: Tool) {
     return result({ revision: saved.revision, ...affected })
   })
 
-  tool('save_budget_plan', {
+  budget('save_budget_plan', {
     title: 'Replace the budget plan',
     description: 'Replace the whole budget plan; prefer edit_budget for single changes. Send the revision from get_budget_plan with the complete edited plan. Keep every rule with its id, frequency and first effective month and all existing revisions.',
     inputSchema: z.object({ revision, budget: budgetSchema }),
@@ -643,7 +673,7 @@ function registerWriteTools(tool: Tool) {
     return result({ revision: saved.revision })
   })
 
-  tool('edit_review', {
+  review('edit_review', {
     title: 'Edit the month review',
     description: 'Apply one change to the actuals ledger with the revision from get_month_review: confirm a planned occurrence (occurrence), undo it (undo_occurrence), record or undo an unplanned payment (item, undo_item), set a flexible category total (category) or classify a statement booking (classify). To confirm, pass the occurrence id and its plan_month from get_month_review: plan_month is the month the occurrence falls in, which differs from the month in a rule occurrence id when an exception moved it. The revision covers the budget plan too, so a plan edit also makes it stale. Dates are YYYY-MM-DD; amounts are nonnegative cents.',
     inputSchema: z.object({ revision, change: changeSchema }),
@@ -654,7 +684,7 @@ function registerWriteTools(tool: Tool) {
     return result({ revision: saved.revision, applied: body.change })
   })
 
-  tool('save_planning_scenario', {
+  planning('save_planning_scenario', {
     title: 'Save the planning scenario',
     description: 'Replace the saved planning scenario. Send the revision from get_planning_scenario with the complete plan. Check it first with preview_planning_scenario.',
     inputSchema: z.object({ revision, plan: planningSchema }),
@@ -667,7 +697,7 @@ function registerWriteTools(tool: Tool) {
 }
 
 export function registerTools(server: McpServer, context: ToolContext) {
-  const tool = registrar(server, context)
-  registerReadTools(tool)
-  if (context.scope === 'write') registerWriteTools(tool)
+  const group = registrar(server, context)
+  registerReadTools(group('read'))
+  registerWriteTools(group, name => context.groups.includes(name))
 }

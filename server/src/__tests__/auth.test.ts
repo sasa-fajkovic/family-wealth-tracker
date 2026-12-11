@@ -1,6 +1,7 @@
 import { test, before, after, beforeEach, describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Hono } from 'hono'
@@ -18,6 +19,10 @@ app.get('/api/v1/health', c => c.json({ status: 'ok' }))
 app.route('/', auth.authRoutes)
 app.get('/api/v1/assets', c => c.json([]))
 app.post('/api/v1/assets', c => c.json({ created: true }, 201))
+app.put('/api/v1/budget', c => c.json({ saved: true }))
+app.post('/api/v1/data-points/batch', c => c.json({ saved: [] }))
+app.post('/api/v1/projection-plan/preview', c => c.json({ preview: true }))
+app.post('/api/v1/import/database', c => c.json({ ok: true }))
 app.get('*', c => c.html('<title>WealthTrack</title>'))
 
 const BASE = 'http://wealth.test'
@@ -235,10 +240,12 @@ describe('API keys', () => {
     session = await signIn()
   })
 
-  async function createKey(name: string, scope: string) {
-    const res = await json('/api/v1/account/api-keys', 'POST', { name, scope }, { Cookie: session })
+  type Created = { key: string; api_key: { id: string; prefix: string; access: string; groups: string[]; hash?: string; scope?: string } }
+
+  async function createKey(name: string, access: string | string[]) {
+    const res = await json('/api/v1/account/api-keys', 'POST', Array.isArray(access) ? { name, groups: access } : { name, scope: access }, { Cookie: session })
     assert.equal(res.status, 201)
-    return await res.json() as { key: string; api_key: { id: string; prefix: string; hash?: string } }
+    return await res.json() as Created
   }
 
   const bearer = (key: string) => ({ Authorization: `Bearer ${key}` })
@@ -254,8 +261,56 @@ describe('API keys', () => {
   })
 
   test('validates new keys', async () => {
-    assert.equal((await json('/api/v1/account/api-keys', 'POST', { name: '', scope: 'read' }, { Cookie: session })).status, 400)
-    assert.equal((await json('/api/v1/account/api-keys', 'POST', { name: 'x', scope: 'admin' }, { Cookie: session })).status, 400)
+    const create = (body: unknown) => json('/api/v1/account/api-keys', 'POST', body, { Cookie: session })
+    assert.equal((await create({ name: '', scope: 'read' })).status, 400)
+    assert.equal((await create({ name: 'x', scope: 'admin' })).status, 400)
+    assert.equal((await create({ name: 'x' })).status, 400)
+    assert.equal((await create({ name: 'x', groups: ['balances', 'admin'] })).status, 400)
+    assert.equal((await create({ name: 'x', groups: 'balances' })).status, 400)
+    const both = await create({ name: 'x', scope: 'read', groups: ['balances'] })
+    assert.equal(both.status, 400)
+    assert.equal((await both.json() as { error: string }).error, 'Send either scope or groups, not both.')
+  })
+
+  test('creates read-only, full and custom keys from permission groups', async () => {
+    const pick = ({ api_key }: Created) => ({ access: api_key.access, groups: api_key.groups, scope: api_key.scope })
+    assert.deepEqual(pick(await createKey('Legacy read', 'read')), { access: 'read', groups: ['read'], scope: undefined })
+    assert.deepEqual(pick(await createKey('Legacy write', 'write')), { access: 'full', groups: ['read', 'balances', 'setup', 'budget', 'review', 'planning'], scope: undefined })
+    assert.deepEqual(pick(await createKey('No groups', [])), { access: 'read', groups: ['read'], scope: undefined })
+    assert.deepEqual(pick(await createKey('Custom', ['planning', 'balances', 'balances'])), { access: 'custom', groups: ['read', 'balances', 'planning'], scope: undefined })
+    const everything = await createKey('Everything', ['planning', 'review', 'budget', 'setup', 'balances'])
+    assert.equal(everything.api_key.access, 'full')
+    const stored = JSON.parse(await readFile(credentials.AUTH_PATH, 'utf8')) as { api_keys: { name: string; scope: string; groups: string[] }[] }
+    assert.equal(stored.api_keys.find(item => item.name === 'Custom')?.scope, 'read')
+    assert.equal(stored.api_keys.find(item => item.name === 'Everything')?.scope, 'write')
+    const list = await (await app.request(`${BASE}/api/v1/account/api-keys`, { headers: { Cookie: session } })).json() as { name: string; access: string; groups: string[] }[]
+    assert.deepEqual(list.find(item => item.name === 'Custom')?.groups, ['read', 'balances', 'planning'])
+  })
+
+  test('a custom key writes only within its groups', async () => {
+    const { key } = await createKey('Balances only', ['balances'])
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: bearer(key) })).status, 200)
+    assert.equal((await json('/api/v1/data-points/batch', 'POST', { items: [] }, bearer(key))).status, 200)
+    const budget = await json('/api/v1/budget', 'PUT', {}, bearer(key))
+    assert.equal(budget.status, 403)
+    assert.deepEqual(await budget.json(), { error: 'This API key does not have the Budget permission', required: 'budget' })
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { method: 'POST', headers: bearer(key) })).status, 403)
+    const replace = await app.request(`${BASE}/api/v1/import/database`, { method: 'POST', headers: bearer(key) })
+    assert.equal(replace.status, 403)
+    assert.deepEqual(await replace.json(), { error: 'This request needs an API key with full access', required: 'full' })
+    assert.equal((await app.request(`${BASE}/api/v1/unmapped`, { method: 'POST', headers: bearer(key) })).status, 403)
+
+    const setup = (await createKey('Setup only', ['setup'])).key
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { method: 'POST', headers: bearer(setup) })).status, 201)
+    assert.equal((await json('/api/v1/data-points/batch', 'POST', { items: [] }, bearer(setup))).status, 403)
+  })
+
+  test('only a full-access key replaces the database; any key previews a scenario', async () => {
+    const full = (await createKey('Full', 'write')).key
+    const read = (await createKey('Reader', 'read')).key
+    assert.equal((await app.request(`${BASE}/api/v1/import/database`, { method: 'POST', headers: bearer(full) })).status, 200)
+    assert.equal((await app.request(`${BASE}/api/v1/import/database`, { method: 'POST', headers: bearer(read) })).status, 403)
+    assert.equal((await json('/api/v1/projection-plan/preview', 'POST', {}, bearer(read))).status, 200)
   })
 
   test('a read key reads but cannot write', async () => {
@@ -313,3 +368,61 @@ describe('API keys', () => {
   })
 })
 
+describe('API key storage', () => {
+  const secret = (name: string) => `wt_${name.padEnd(43, 'x')}`
+  const legacy = (id: string, scope: string, extra: Record<string, unknown> = {}) => ({
+    id, name: id, scope, prefix: secret(id).slice(0, 9), hash: createHash('sha256').update(secret(id)).digest('hex'),
+    created_at: '2026-01-01T00:00:00.000Z', last_used_at: null, ...extra,
+  })
+
+  async function store(apiKeys: unknown[]) {
+    const { dbMutex } = await import('../storage/mutex.js')
+    await dbMutex.runExclusive(async () => {
+      const current = JSON.parse(await readFile(credentials.AUTH_PATH, 'utf8')) as Record<string, unknown>
+      await writeFile(credentials.AUTH_PATH, JSON.stringify({ ...current, api_keys: apiKeys }), { mode: 0o600 })
+    })
+  }
+
+  test('keeps keys created before permission groups working', async () => {
+    await store([
+      legacy('legacy-read', 'read'),
+      legacy('legacy-write', 'write'),
+      legacy('custom', 'read', { groups: ['setup', 'future-group'] }),
+      legacy('write-wins', 'write', { groups: ['read'] }),
+    ])
+    const groups = Object.fromEntries((await credentials.loadCredentials())!.api_keys.map(item => [item.id, item.groups]))
+    const all = ['read', 'balances', 'setup', 'budget', 'review', 'planning']
+    assert.deepEqual(groups, { 'legacy-read': ['read'], 'legacy-write': all, custom: ['read', 'setup'], 'write-wins': all })
+
+    const bearer = (id: string) => ({ Authorization: `Bearer ${secret(id)}` })
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { method: 'POST', headers: bearer('legacy-write') })).status, 201)
+    assert.equal((await app.request(`${BASE}/api/v1/import/database`, { method: 'POST', headers: bearer('legacy-write') })).status, 200)
+    const read = await app.request(`${BASE}/api/v1/assets`, { method: 'POST', headers: bearer('legacy-read') })
+    assert.equal(read.status, 403)
+    assert.equal((await read.json() as { error: string }).error, 'This API key is read-only')
+    assert.equal((await app.request(`${BASE}/api/v1/assets`, { method: 'POST', headers: bearer('custom') })).status, 201)
+
+    await credentials.createApiKey('new', ['budget'])
+    const saved = JSON.parse(await readFile(credentials.AUTH_PATH, 'utf8')) as { api_keys: { id: string; name: string; scope: string; groups: string[] }[] }
+    assert.deepEqual(saved.api_keys.map(item => [item.name, item.scope, item.groups]), [
+      ['legacy-read', 'read', ['read']],
+      ['legacy-write', 'write', all],
+      ['custom', 'read', ['read', 'setup']],
+      ['write-wins', 'write', all],
+      ['new', 'read', ['read', 'budget']],
+    ])
+  })
+
+  test('refuses a malformed group list', async () => {
+    await store([legacy('broken', 'read', { groups: 'setup' })])
+    const errors: unknown[] = []
+    const original = console.error
+    console.error = (...args: unknown[]) => { errors.push(args) }
+    try {
+      assert.equal(await credentials.loadCredentials(), null)
+    } finally {
+      console.error = original
+    }
+    assert.match(String(errors[0]), /api_keys\.0\.groups is missing or invalid/)
+  })
+})

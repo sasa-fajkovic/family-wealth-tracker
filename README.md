@@ -84,9 +84,25 @@ Scripts and automations use API keys instead of the password. Create one per cli
 curl -H "Authorization: Bearer wt_…" http://localhost:8080/api/v1/summary
 ```
 
-- **Read only** keys may make `GET` and `HEAD` requests. Previews sent with `POST`, such as `/api/v1/projection-plan/preview`, need a read and write key.
-- **Read and write** keys may call every `/api/v1` route except the account routes.
-- No key can open pages, change the password or manage keys. An unknown or revoked key gets `401`; a request outside its access gets `403`.
+Each key gets one of three kinds of access:
+
+- **Read only** keys may make `GET` and `HEAD` requests, and `POST /api/v1/projection-plan/preview`, which saves nothing.
+- **Custom** keys can read and also change the areas, or groups, you tick.
+- **Full access** keys may call every `/api/v1` route except the account routes. Only they can replace the database or the data points by import.
+
+| Group | REST routes | MCP tools |
+|---|---|---|
+| Read (every key) | `GET` and `HEAD`, `POST /api/v1/projection-plan/preview` | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources`, `get_planning_scenario`, `preview_planning_scenario` |
+| Balances | `POST /api/v1/data-points`, `POST /api/v1/data-points/batch`, `PUT` and `DELETE /api/v1/data-points/:id` | `record_balances`, `update_balance`, `delete_balance` |
+| Setup | `POST`, `PUT` and `DELETE` on `/api/v1/persons`; `POST`, `PUT`, `PATCH` and `DELETE` on `/api/v1/categories` and `/api/v1/assets` | `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset` |
+| Budget | `PUT /api/v1/budget` | `edit_budget`, `save_budget_plan` |
+| Review | `POST /api/v1/review/edit`, `POST /api/v1/review/statements/preview`, `POST /api/v1/review/statements/apply` | `edit_review` |
+| Planning | `PUT /api/v1/projection-plan` | `save_planning_scenario` |
+| Full access only | `POST /api/v1/import/database`, `POST /api/v1/import/datapoints` | None |
+
+- Any other request that is not a `GET` or `HEAD` needs full access.
+- Keys created before groups existed keep their access: read keys stay read only and read and write keys become full access.
+- No key can open pages, change the password or manage keys. An unknown or revoked key gets `401`. A request outside its access gets `403` with `{ "error": …, "required": "<group>" }`, where the group is `full` for full-access routes.
 - **Admin › Account** shows when each key was last used, to the hour. Revoking a key takes effect immediately.
 
 ### Agents (MCP)
@@ -101,12 +117,8 @@ codex mcp add wealthtrack --url http://localhost:8080/mcp --bearer-token-env-var
 
 `claude mcp add` stores the expanded key in its config; Codex reads the variable at start-up.
 
-| Key | Tools |
-|---|---|
-| Read only | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources`, `get_planning_scenario`, `preview_planning_scenario` |
-| Read and write | All of the above, plus `record_balances`, `update_balance`, `delete_balance`, `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset`, `edit_budget`, `save_budget_plan`, `edit_review`, `save_planning_scenario` |
-
-- A read-only key also runs `preview_planning_scenario`, which saves nothing. The same key keeps its REST access, including routes that MCP leaves out, such as statement import and database export.
+- An agent sees only the tools its key's groups allow, listed in the table under [API keys](#api-keys): 12 for a read-only key and 28 for a full-access key. The server instructions name what the key can and cannot change, so the agent can ask for more access instead of calling a tool it lacks.
+- Some REST routes have no MCP tool: statement import (Review group), database export (any key) and database or data point import (full access).
 - Writes go through the same validation, snapshots and audit log as the app. Audit entries name the key and whether it came through MCP or the REST API.
 - Revisioned tools (`edit_budget`, `save_budget_plan`, `edit_review`, `save_planning_scenario`) refuse a stale revision. The agent rereads and retries.
 - Each key may make 120 tool calls a minute; set `MCP_TOOL_CALLS_PER_MINUTE` to change that.
