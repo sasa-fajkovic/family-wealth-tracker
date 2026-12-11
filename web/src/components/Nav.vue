@@ -28,14 +28,21 @@ const themeLabel = computed(() => theme.value === 'dark' ? 'Switch to light mode
         <a :href="href" :aria-current="link.active ? 'page' : undefined" class="nav-link" @click="navigate">{{ link.label }}</a>
       </RouterLink>
     </nav>
-    <button
-      type="button"
-      class="theme-toggle wt-touch-target ml-auto rounded"
-      :aria-label="themeLabel"
-      @click="toggle"
-    >
-      <span :class="theme === 'dark' ? 'pi pi-sun' : 'pi pi-moon'" aria-hidden="true" />
-    </button>
+    <div class="ml-auto flex items-center gap-1">
+      <button
+        type="button"
+        class="theme-toggle wt-touch-target rounded"
+        :aria-label="themeLabel"
+        @click="toggle"
+      >
+        <span :class="theme === 'dark' ? 'pi pi-sun' : 'pi pi-moon'" aria-hidden="true" />
+      </button>
+      <form method="post" action="/logout" class="flex">
+        <button type="submit" class="theme-toggle wt-touch-target rounded" aria-label="Sign out" title="Sign out">
+          <span class="pi pi-sign-out" aria-hidden="true" />
+        </button>
+      </form>
+    </div>
   </header>
   <nav aria-label="Primary" class="wt-bottom-nav">
     <RouterLink v-for="link in links" :key="link.label" :to="link.to" custom v-slot="{ href, navigate }">

@@ -1,3 +1,10 @@
+export const E2E_CREDENTIALS = {
+  username: process.env.E2E_USERNAME ?? 'e2e',
+  password: process.env.E2E_PASSWORD ?? 'synthetic-e2e-password',
+}
+
+export const E2E_STORAGE_STATE = '.playwright-data/storage-state.json'
+
 export function resolveE2ETarget(env) {
   if (env.BASE_URL === undefined) {
     return { baseURL: 'http://localhost:4173', startServer: true }
