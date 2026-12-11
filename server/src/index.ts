@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { bootstrapDatabase } from './bootstrap.js'
 import { pruneAuditLogs } from './audit/index.js'
+import { authRoutes, requireSession, sameOrigin } from './auth/index.js'
 import categoriesRouter from './routes/categories.js'
 import planningRouter from './routes/planning.js'
 import reviewRouter from './routes/review.js'
@@ -39,8 +40,12 @@ app.onError((err, c) => {
   return c.json({ error: 'Internal server error' }, 500)
 })
 
+app.use('*', sameOrigin)
+app.use('*', requireSession)
+
 // STEP 2: API routes — must be registered before serveStatic so /api/v1/* never hits the filesystem
 app.get('/api/v1/health', (c) => c.json({ status: 'ok' }))
+app.route('/', authRoutes)
 app.route('/api/v1/projection-plan', planningRouter)
 app.route('/api/v1/review', reviewRouter)
 app.route('/api/v1/budget', budgetRouter)

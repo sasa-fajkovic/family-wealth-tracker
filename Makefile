@@ -5,7 +5,7 @@ MEMORY  ?= 512m
 MEMORY_SWAP ?= 1024m
 DATA    ?= $(dir $(PWD))family-wealth-tracker-data
 
-.PHONY: install dev build docker-build docker-run docker-stop clean
+.PHONY: install dev set-password build docker-build docker-run docker-stop clean
 
 ## install: install npm dependencies for server and web
 install:
@@ -19,6 +19,11 @@ dev:
 	LOGS_DIR=$(DATA)/logs \
 	PORT=3000 npm --prefix server run dev & \
 	npm --prefix web run dev
+
+## set-password: set the sign-in for the dev data directory
+set-password:
+	mkdir -p $(DATA)
+	DATA_FILE=$(DATA)/database.yaml npm --prefix server run --silent set-password
 
 ## build: compile server TypeScript + Vite-build web
 build:

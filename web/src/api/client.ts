@@ -31,8 +31,18 @@ export class ApiError extends Error {
 
 const BASE = '/api/v1'
 
+function redirectToLogin(): Promise<never> {
+  window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+  return new Promise<never>(() => {})
+}
+
+async function send(url: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(url, init)
+  return res.status === 401 ? redirectToLogin() : res
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await send(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   })
@@ -49,7 +59,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
 // apiFetchRaw returns the parsed body even for non-ok responses (used by safe deletes)
 async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T }> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await send(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   })
@@ -248,7 +258,7 @@ export interface ImportPreview {
 export async function previewImport(target: ImportTarget, file: File): Promise<ImportPreview> {
   const fd = new FormData()
   fd.append('file', file)
-  const res = await fetch(`${BASE}/import/${target}?preview=true`, { method: 'POST', body: fd })
+  const res = await send(`${BASE}/import/${target}?preview=true`, { method: 'POST', body: fd })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? res.statusText)
   return data as ImportPreview
@@ -257,7 +267,7 @@ export async function previewImport(target: ImportTarget, file: File): Promise<I
 export async function importFile(target: ImportTarget, file: File, force = false): Promise<ImportSuccess | ImportConflict> {
   const fd = new FormData()
   fd.append('file', file)
-  const res = await fetch(`${BASE}/import/${target}${force ? '?force=true' : ''}`, {
+  const res = await send(`${BASE}/import/${target}${force ? '?force=true' : ''}`, {
     method: 'POST',
     body: fd,
   })

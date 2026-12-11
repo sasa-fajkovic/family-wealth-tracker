@@ -1,5 +1,6 @@
 **
 !docker-entrypoint.sh
+!docker-set-password.sh
 !server/
 server/*
 !server/package.json

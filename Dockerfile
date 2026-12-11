@@ -34,7 +34,8 @@ COPY --from=web /web/dist ./web/dist
 
 # Entrypoint runs as root, chowns /data, then su-exec's to `node`.
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+COPY docker-set-password.sh /usr/local/bin/wealthtrack-set-password
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh /usr/local/bin/wealthtrack-set-password
 
 # Persistent data lives in /data — mount as a Docker volume.
 # Pre-create with the non-root `node` user owning it so writes succeed
