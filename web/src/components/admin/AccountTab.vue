@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import Button from 'primevue/button'
+import Checkbox from 'primevue/checkbox'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Dialog from 'primevue/dialog'
@@ -8,14 +9,33 @@ import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
-import { ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey, type ApiKeyScope, type ApiKeySummary } from '../../api/client'
+import {
+  ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey,
+  type ApiKeyAccess, type ApiKeyGroup, type ApiKeyRequest, type ApiKeySummary,
+} from '../../api/client'
 import { formatDateTime } from '../../utils/format'
 import EmptyState from '../ui/EmptyState.vue'
 
 const MIN_PASSWORD_LENGTH = 12
-const scopeOptions: { label: string; value: ApiKeyScope }[] = [
+const accessOptions: { label: string; value: ApiKeyAccess }[] = [
   { label: 'Read only', value: 'read' },
-  { label: 'Read and write', value: 'write' },
+  { label: 'Full access', value: 'full' },
+  { label: 'Custom', value: 'custom' },
+]
+const groupLabels: Record<ApiKeyGroup, string> = {
+  read: 'Read',
+  balances: 'Balances',
+  setup: 'Setup',
+  budget: 'Budget',
+  review: 'Review',
+  planning: 'Planning',
+}
+const groupOptions: { value: ApiKeyGroup; description: string }[] = [
+  { value: 'balances', description: 'Record, correct and delete monthly balances.' },
+  { value: 'setup', description: 'Add, change and delete people, categories and assets.' },
+  { value: 'budget', description: 'Edit the budget plan.' },
+  { value: 'review', description: 'Edit the month review and import bank statements.' },
+  { value: 'planning', description: 'Save the planning scenario.' },
 ]
 
 const username = ref('')
@@ -32,7 +52,8 @@ const passwordChanged = ref(false)
 
 const createVisible = ref(false)
 const keyName = ref('')
-const keyScope = ref<ApiKeyScope>('read')
+const keyAccess = ref<ApiKeyAccess>('read')
+const keyGroups = ref<ApiKeyGroup[]>([])
 const creating = ref(false)
 const createError = ref<string | null>(null)
 const createdKey = ref<string | null>(null)
@@ -48,6 +69,18 @@ const mcpCommands = [
   `claude mcp add --transport http wealthtrack ${origin}/mcp --header "Authorization: Bearer $WEALTHTRACK_API_KEY"`,
   `codex mcp add wealthtrack --url ${origin}/mcp --bearer-token-env-var WEALTHTRACK_API_KEY`,
 ].join('\n')
+
+function accessLabel(key: ApiKeySummary) {
+  if (key.access === 'full') return 'Full access'
+  if (key.access === 'read') return 'Read only'
+  return key.groups.map(group => groupLabels[group]).join(', ')
+}
+
+function chosenAccess(): ApiKeyRequest {
+  if (keyAccess.value === 'full') return { scope: 'write' }
+  if (keyAccess.value === 'read') return { scope: 'read' }
+  return { groups: ['read', ...keyGroups.value] }
+}
 
 function message(error: unknown) {
   return error instanceof ApiError ? error.message : 'Unexpected error'
@@ -94,7 +127,8 @@ async function submitPassword() {
 
 function openCreate() {
   keyName.value = ''
-  keyScope.value = 'read'
+  keyAccess.value = 'read'
+  keyGroups.value = []
   createError.value = null
   createdKey.value = null
   copied.value = false
@@ -106,10 +140,14 @@ async function submitKey() {
     createError.value = 'Name is required'
     return
   }
+  if (keyAccess.value === 'custom' && keyGroups.value.length === 0) {
+    createError.value = 'Choose at least one permission, or pick Read only.'
+    return
+  }
   creating.value = true
   createError.value = null
   try {
-    const result = await createApiKey(keyName.value.trim(), keyScope.value)
+    const result = await createApiKey(keyName.value.trim(), chosenAccess())
     createdKey.value = result.key
     keys.value = [...keys.value, result.api_key]
   } catch (error) {
@@ -185,7 +223,8 @@ void load()
       </div>
       <p class="text-sm text-gray-500 dark:text-zinc-400 mb-4 max-w-2xl">
         Scripts and automations send a key in the <code>Authorization: Bearer &lt;key&gt;</code> header to call <code>/api/v1</code>.
-        Read-only keys can make GET requests only. Keys cannot open pages, change the password or manage keys.
+        Read-only keys can only read. Custom keys can also change the areas you choose, and full-access keys can change everything, including database imports.
+        Keys cannot open pages, change the password or manage keys.
       </p>
 
       <Skeleton v-if="loading" height="6rem" border-radius="8px" />
@@ -207,7 +246,7 @@ void load()
           </template>
         </Column>
         <Column header="Access">
-          <template #body="{ data: row }">{{ row.scope === 'write' ? 'Read and write' : 'Read only' }}</template>
+          <template #body="{ data: row }">{{ accessLabel(row) }}</template>
         </Column>
         <Column header="Created">
           <template #body="{ data: row }">{{ formatDateTime(row.created_at) }}</template>
@@ -251,9 +290,20 @@ void load()
           <InputText id="key-name" v-model="keyName" class="w-full" maxlength="64" placeholder="e.g. Home Assistant" autofocus />
         </div>
         <div>
-          <label id="key-scope-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Access</label>
-          <Select v-model="keyScope" :options="scopeOptions" option-label="label" option-value="value" class="w-full" aria-labelledby="key-scope-label" />
+          <label id="key-access-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Access</label>
+          <Select v-model="keyAccess" :options="accessOptions" option-label="label" option-value="value" class="w-full" aria-labelledby="key-access-label" />
         </div>
+        <fieldset v-if="keyAccess === 'custom'" class="flex flex-col gap-2">
+          <legend class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Can also change</legend>
+          <p class="text-xs text-gray-500 dark:text-zinc-400">Every key can read everything. Database imports need full access.</p>
+          <div v-for="group in groupOptions" :key="group.value" class="flex items-start gap-2">
+            <Checkbox v-model="keyGroups" :value="group.value" :input-id="`key-group-${group.value}`" class="mt-0.5" />
+            <div>
+              <label :for="`key-group-${group.value}`" class="text-sm text-gray-700 dark:text-zinc-300">{{ groupLabels[group.value] }}</label>
+              <p class="text-xs text-gray-500 dark:text-zinc-400">{{ group.description }}</p>
+            </div>
+          </div>
+        </fieldset>
         <p v-if="createError" role="alert" class="text-xs text-red-600">{{ createError }}</p>
       </form>
       <template #footer>

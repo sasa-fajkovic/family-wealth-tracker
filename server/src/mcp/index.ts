@@ -1,8 +1,9 @@
 import { createRequire } from 'node:module'
 import { Hono } from 'hono'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import { isApiKeyGroup, normalizeGroups } from '../auth/credentials.js'
 import { isDiscoveryPath, MCP_PATH } from '../auth/index.js'
-import { instructions, registerTools, type RateLimiter, type Scope } from './tools.js'
+import { instructions, registerTools, type RateLimiter } from './tools.js'
 
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string }
 const DEFAULT_CALLS_PER_MINUTE = 120
@@ -29,16 +30,16 @@ function callsPerMinute(): number {
 
 export function mcpRoutes(limit: RateLimiter = createRateLimiter(callsPerMinute())) {
   const handler = createMcpHandler(({ authInfo }) => {
-    const scope: Scope = authInfo?.scopes.includes('write') ? 'write' : 'read'
-    const server = new McpServer({ name: 'wealthtrack', title: 'WealthTrack', version }, { instructions: instructions(scope) })
-    registerTools(server, { scope, keyId: authInfo?.clientId ?? '', limit })
+    const groups = normalizeGroups((authInfo?.scopes ?? []).filter(isApiKeyGroup))
+    const server = new McpServer({ name: 'wealthtrack', title: 'WealthTrack', version }, { instructions: instructions(groups) })
+    registerTools(server, { groups, keyId: authInfo?.clientId ?? '', limit })
     return server
   }, { onerror: error => console.error(`MCP request failed: ${error.message}`) })
 
   const routes = new Hono()
   routes.all(MCP_PATH, c => {
     const apiKey = c.get('apiKey')
-    return handler.fetch(c.req.raw, { authInfo: { token: apiKey.id, clientId: apiKey.id, scopes: [apiKey.scope] } })
+    return handler.fetch(c.req.raw, { authInfo: { token: apiKey.id, clientId: apiKey.id, scopes: apiKey.groups } })
   })
   routes.all('/.well-known/*', (c, next) => isDiscoveryPath(c.req.path) ? c.json({ error: 'Not found' }, 404) : next())
   return routes

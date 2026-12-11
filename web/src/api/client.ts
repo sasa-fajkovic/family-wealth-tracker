@@ -314,12 +314,17 @@ export function applyStatement(input: StatementUpload, preview: StatementPreview
   })
 }
 
-export type ApiKeyScope = 'read' | 'write'
+export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const
+export type ApiKeyGroup = typeof API_KEY_GROUPS[number]
+export type ApiKeyAccess = 'read' | 'full' | 'custom'
+export type ApiKeyRequest = { scope: 'read' | 'write' } | { groups: ApiKeyGroup[] }
 
 export interface ApiKeySummary {
   id: string
   name: string
-  scope: ApiKeyScope
+  scope: 'read' | 'write'
+  access: ApiKeyAccess
+  groups: ApiKeyGroup[]
   prefix: string
   created_at: string
   last_used_at: string | null
@@ -337,8 +342,8 @@ export function getApiKeys(): Promise<ApiKeySummary[]> {
   return apiFetch('/account/api-keys')
 }
 
-export function createApiKey(name: string, scope: ApiKeyScope): Promise<{ key: string; api_key: ApiKeySummary }> {
-  return apiFetch('/account/api-keys', { method: 'POST', body: JSON.stringify({ name, scope }) })
+export function createApiKey(name: string, access: ApiKeyRequest): Promise<{ key: string; api_key: ApiKeySummary }> {
+  return apiFetch('/account/api-keys', { method: 'POST', body: JSON.stringify({ name, ...access }) })
 }
 
 export function revokeApiKey(id: string): Promise<void> {

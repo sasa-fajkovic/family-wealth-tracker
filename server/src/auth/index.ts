@@ -3,9 +3,11 @@ import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import {
+  API_KEY_GROUPS,
   createApiKey,
   createCredentials,
   findApiKey,
+  isApiKeyGroup,
   isApiKeyScope,
   issueSession,
   loadCredentials,
@@ -20,9 +22,12 @@ import {
   verifyPassword,
   verifySession,
   type ApiKey,
+  type ApiKeyGroup,
+  type ApiKeyScope,
   type Credentials,
 } from './credentials.js'
 import { loginPage } from './loginPage.js'
+import { missing, refusal, requiredAccess } from './permissions.js'
 import { withAuditActor } from '../audit/index.js'
 
 declare module 'hono' {
@@ -142,7 +147,10 @@ export const requireSession: MiddlewareHandler = async (c, next) => {
     const apiKey = credentials && token ? findApiKey(credentials, token) : undefined
     if (!apiKey) return mcp ? mcpChallenge(c, 'Invalid API key', true) : c.json({ error: 'Invalid API key' }, 401)
     if (isAccountPath(c.req.path)) return c.json({ error: 'API keys cannot manage the account' }, 403)
-    if (!mcp && apiKey.scope === 'read' && c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.json({ error: 'This API key is read-only' }, 403)
+    if (!mcp) {
+      const lacking = missing(apiKey, requiredAccess(c.req.method, c.req.path, new URL(c.req.url).searchParams))
+      if (lacking.length) return c.json(refusal(apiKey, lacking), 403)
+    }
     noteApiKeyUse(apiKey).catch(error => console.error(`Could not record API key use: ${(error as Error).message}`))
     c.set('apiKey', apiKey)
     return withAuditActor({ via: mcp ? 'mcp' : 'api', api_key_id: apiKey.id, api_key_name: apiKey.name }, next)
@@ -239,6 +247,15 @@ async function accountCredentials(c: Context): Promise<Credentials | null> {
   return await hasSession(c) ? loadCredentials() : null
 }
 
+function requestedAccess(body: Record<string, unknown>): { access: ApiKeyScope | ApiKeyGroup[] } | { error: string } {
+  if (body.groups === undefined) {
+    return isApiKeyScope(body.scope) ? { access: body.scope } : { error: 'Choose read or write access, or a list of permission groups.' }
+  }
+  if (body.scope !== undefined) return { error: 'Send either scope or groups, not both.' }
+  if (!Array.isArray(body.groups) || !body.groups.every(isApiKeyGroup)) return { error: `Choose permission groups from: ${API_KEY_GROUPS.join(', ')}.` }
+  return { access: body.groups }
+}
+
 const SIGN_IN_REQUIRED = { error: 'Sign in with the account password to manage the account' }
 
 authRoutes.get(ACCOUNT_API, async c => {
@@ -277,8 +294,9 @@ authRoutes.post(`${ACCOUNT_API}/api-keys`, bodyLimit({ maxSize: 16 * 1024 }), as
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>
   const name = field(body, 'name').trim()
   if (!name || [...name].length > 64) return c.json({ error: 'Give the key a name of 1-64 characters.' }, 400)
-  if (!isApiKeyScope(body.scope)) return c.json({ error: 'Choose read or write access.' }, 400)
-  const created = await createApiKey(name, body.scope)
+  const requested = requestedAccess(body)
+  if ('error' in requested) return c.json({ error: requested.error }, 400)
+  const created = await createApiKey(name, requested.access)
   if (!created) return c.json({ error: 'Revoke an unused key first: the limit is 50 keys.' }, 409)
   return c.json({ key: created.key, api_key: summarizeApiKey(created.apiKey) }, 201)
 })

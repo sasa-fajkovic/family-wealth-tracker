@@ -54,26 +54,62 @@ const API_KEY_PREFIX = 'wt_'
 const MAX_API_KEYS = 50
 const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000
 const API_KEY_SCOPES = ['read', 'write'] as const
+export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const
 
 export type ApiKeyScope = typeof API_KEY_SCOPES[number]
+export type ApiKeyGroup = typeof API_KEY_GROUPS[number]
+export type ApiKeyAccess = 'read' | 'full' | 'custom'
 
 export interface ApiKey {
   id: string
   name: string
   scope: ApiKeyScope
+  groups: ApiKeyGroup[]
   prefix: string
   hash: string
   created_at: string
   last_used_at: string | null
 }
 
-export type ApiKeySummary = Omit<ApiKey, 'hash'>
+export interface ApiKeySummary {
+  id: string
+  name: string
+  scope: ApiKeyScope
+  access: ApiKeyAccess
+  groups: ApiKeyGroup[]
+  prefix: string
+  created_at: string
+  last_used_at: string | null
+}
+
+export function isApiKeyGroup(value: unknown): value is ApiKeyGroup {
+  return API_KEY_GROUPS.includes(value as ApiKeyGroup)
+}
+
+export function normalizeGroups(groups: Iterable<ApiKeyGroup>): ApiKeyGroup[] {
+  const chosen = new Set<ApiKeyGroup>(['read', ...groups])
+  return API_KEY_GROUPS.filter(group => chosen.has(group))
+}
+
+export function apiKeyAccess({ scope, groups }: Pick<ApiKey, 'scope' | 'groups'>): ApiKeyAccess {
+  if (scope === 'write') return 'full'
+  return groups.every(group => group === 'read') ? 'read' : 'custom'
+}
+
+function storedGroups(scope: ApiKeyScope, groups: unknown): ApiKeyGroup[] | undefined {
+  if (scope === 'write') return [...API_KEY_GROUPS]
+  if (groups === undefined) return ['read']
+  if (!Array.isArray(groups)) return undefined
+  return normalizeGroups(groups.filter(isApiKeyGroup))
+}
 
 function parseApiKey(value: Partial<ApiKey>, index: number): ApiKey {
   const fail = (field: string) => new Error(`api_keys.${index}.${field} is missing or invalid`)
   if (typeof value.id !== 'string' || !value.id) throw fail('id')
   if (typeof value.name !== 'string' || !value.name) throw fail('name')
   if (!API_KEY_SCOPES.includes(value.scope as ApiKeyScope)) throw fail('scope')
+  const groups = storedGroups(value.scope as ApiKeyScope, value.groups)
+  if (!groups) throw fail('groups')
   if (typeof value.prefix !== 'string') throw fail('prefix')
   if (typeof value.hash !== 'string' || !/^[0-9a-f]{64}$/.test(value.hash)) throw fail('hash')
   if (typeof value.created_at !== 'string') throw fail('created_at')
@@ -82,6 +118,7 @@ function parseApiKey(value: Partial<ApiKey>, index: number): ApiKey {
     id: value.id,
     name: value.name,
     scope: value.scope as ApiKeyScope,
+    groups,
     prefix: value.prefix,
     hash: value.hash,
     created_at: value.created_at,
@@ -181,21 +218,38 @@ function hashApiKey(key: string): string {
   return createHash('sha256').update(key).digest('hex')
 }
 
-export function summarizeApiKey({ hash: _hash, ...summary }: ApiKey): ApiKeySummary {
-  return summary
+export function summarizeApiKey(apiKey: ApiKey): ApiKeySummary {
+  return {
+    id: apiKey.id,
+    name: apiKey.name,
+    scope: apiKey.scope,
+    access: apiKeyAccess(apiKey),
+    groups: apiKey.groups,
+    prefix: apiKey.prefix,
+    created_at: apiKey.created_at,
+    last_used_at: apiKey.last_used_at,
+  }
 }
 
 export function isApiKeyScope(value: unknown): value is ApiKeyScope {
   return API_KEY_SCOPES.includes(value as ApiKeyScope)
 }
 
-export async function createApiKey(name: string, scope: ApiKeyScope, now = new Date()): Promise<{ key: string; apiKey: ApiKey } | null> {
+function groupsFor(access: ApiKeyScope | readonly ApiKeyGroup[]): ApiKeyGroup[] {
+  if (access === 'write') return [...API_KEY_GROUPS]
+  if (access === 'read') return ['read']
+  return normalizeGroups(access)
+}
+
+export async function createApiKey(name: string, access: ApiKeyScope | readonly ApiKeyGroup[], now = new Date()): Promise<{ key: string; apiKey: ApiKey } | null> {
   const secret = randomBytes(32).toString('base64url')
   const key = `${API_KEY_PREFIX}${secret}`
+  const groups = groupsFor(access)
   const apiKey: ApiKey = {
     id: randomUUID(),
     name,
-    scope,
+    scope: access === 'write' ? 'write' : 'read',
+    groups,
     prefix: `${API_KEY_PREFIX}${secret.slice(0, 6)}`,
     hash: hashApiKey(key),
     created_at: now.toISOString(),
