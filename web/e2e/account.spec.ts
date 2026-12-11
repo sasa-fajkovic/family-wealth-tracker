@@ -19,6 +19,8 @@ async function createKey(page: Page, name: string, access: 'Read only' | 'Read a
   const created = page.getByRole('dialog', { name: 'Copy your API key' })
   const key = await created.getByLabel('API key').inputValue()
   expect(key).toMatch(/^wt_[A-Za-z0-9_-]{43}$/)
+  await expect(created.getByTestId('mcp-commands')).toContainText(`${new URL(page.url()).origin}/mcp`)
+  await expect(created.getByTestId('mcp-commands')).not.toContainText(key)
   await created.getByRole('button', { name: 'Done' }).click()
   return key
 }
@@ -37,6 +39,17 @@ test('API keys give scripts read or write access until revoked', async ({ page, 
   expect((await client.post('/api/v1/persons', { ...as(readKey), data: { name: 'Read key person' } })).status()).toBe(403)
   expect((await client.post('/api/v1/persons', { ...as(writeKey), data: { name: 'Write key person' } })).status()).toBe(201)
   expect((await client.get('/api/v1/account/api-keys', as(writeKey))).status()).toBe(403)
+  const listTools = async (key: string) => {
+    const res = await client.post('/mcp', {
+      headers: { ...as(key).headers, Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' },
+      data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+    })
+    expect(res.status()).toBe(200)
+    return res.text()
+  }
+  expect(await listTools(readKey)).toContain('"get_overview"')
+  expect(await listTools(readKey)).not.toContain('"record_balances"')
+  expect(await listTools(writeKey)).toContain('"record_balances"')
 
   await page.reload()
   await page.getByRole('tab', { name: 'Account' }).click()
@@ -46,6 +59,7 @@ test('API keys give scripts read or write access until revoked', async ({ page, 
   await page.getByRole('dialog', { name: 'Revoke "E2E reader"?' }).getByRole('button', { name: 'Revoke' }).click()
   await expect(table.getByRole('row', { name: /E2E reader/ })).toHaveCount(0)
   expect((await client.get('/api/v1/assets', as(readKey))).status()).toBe(401)
+  expect((await client.post('/mcp', { ...as(readKey), data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} } })).status()).toBe(401)
   await page.getByRole('button', { name: 'Revoke API key E2E writer' }).click()
   await page.getByRole('dialog', { name: 'Revoke "E2E writer"?' }).getByRole('button', { name: 'Revoke' }).click()
   await client.dispose()

@@ -97,3 +97,4 @@ export type Budget = z.infer<typeof budgetSchema>
 export type BudgetTerms = z.infer<typeof terms>
 export type BudgetTiming = z.infer<typeof timing>
 export const emptyBudget = (): Budget => ({ rules: [], one_offs: [] })
+export { rule as ruleSchema, oneOff as oneOffSchema, exception as exceptionSchema, revision as revisionSchema }
