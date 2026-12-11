@@ -110,7 +110,7 @@ codex mcp add wealthtrack --url http://localhost:8080/mcp --bearer-token-env-var
 - Writes go through the same validation, snapshots and audit log as the app. Audit entries name the key and whether it came through MCP or the REST API.
 - Revisioned tools (`edit_budget`, `save_budget_plan`, `edit_review`, `save_planning_scenario`) refuse a stale revision. The agent rereads and retries.
 - Each key may make 120 tool calls a minute; set `MCP_TOOL_CALLS_PER_MINUTE` to change that.
-- The endpoint refuses requests from web pages: any request with an `Origin` header gets `403` unless that exact origin is listed in `MCP_ALLOWED_ORIGINS`. Command-line agents send no `Origin`.
+- The endpoint refuses requests from web pages: any request with an `Origin` header gets `403` unless that exact origin is listed in `MCP_ALLOWED_ORIGINS`. Listed origins also get CORS headers, so a browser client such as the MCP Inspector can connect. Command-line agents send no `Origin`.
 
 Data is persisted in `./data/` on the host (created automatically on first run).
 

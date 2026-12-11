@@ -3,11 +3,11 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { budgetMonth } from '../calc/budget.js'
 import { budgetSchema, emptyBudget, exceptionSchema, oneOffSchema, revisionSchema, ruleSchema, type Budget } from '../models/budget.js'
 import { idSchema, monthSchema } from '../models/fields.js'
-import type { Asset, Category, DataPoint, Person } from '../models/index.js'
+import type { Asset, Category, Database, DataPoint, Person } from '../models/index.js'
 import { planningSchema } from '../models/planning.js'
 import { changeSchema, type Source } from '../models/review.js'
 import { summarize } from '../routes/summary.js'
-import { readDataPoints, readDbAndDataPoints } from '../storage/index.js'
+import { readDb, readDbAndDataPoints } from '../storage/index.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { ApiCallError, callApi, query } from './call.js'
 import { balanceChecklist, describeCategory, listAssets, listBalances } from './data.js'
@@ -21,7 +21,7 @@ export class ToolError extends Error {}
 
 const month = monthSchema.describe('Month as YYYY-MM')
 const id = idSchema
-const pointId = z.string().regex(/^[A-Za-z0-9-]+$/).describe('Balance id from list_balances or get_balance_checklist')
+const pointId = z.string().min(1).describe('Balance id from list_balances, get_balance_checklist or record_balances')
 const revision = z.string().regex(/^[0-9a-f]{64}$/)
 const categoryType = z.enum(['asset', 'cash-inflow', 'liability'])
 const growth = z.number().finite().min(-1).describe('Yearly growth as a decimal, e.g. 0.05 for 5%')
@@ -99,6 +99,19 @@ async function onMissingBalance<T>(call: Promise<T>): Promise<T> {
   }
 }
 
+function closingConflicts(db: Database, items: { asset_id: string; month: string; value: number }[]) {
+  return items.flatMap(item => {
+    const asset = db.assets.find(row => row.id === item.asset_id)
+    if (!asset?.closed_at || item.value === 0 || item.month < asset.closed_at) return []
+    const income = db.categories.find(category => category.id === asset.category_id)?.type === 'cash-inflow'
+    if (item.month === asset.closed_at && income) return []
+    const error = item.month === asset.closed_at
+      ? `The closing month ${asset.closed_at} must stay zero while the item is closed`
+      : `Nonzero balance after closing month ${asset.closed_at}; reopen the item first`
+    return [{ asset_id: item.asset_id, month: item.month, error }]
+  })
+}
+
 function withNotes(asset: Asset) {
   return { ...asset, notes: asset.notes ?? null }
 }
@@ -142,7 +155,7 @@ type Tool = ReturnType<typeof registrar>
 function registerReadTools(tool: Tool) {
   tool('get_overview', {
     title: 'Household overview',
-    description: 'People, categories, asset counts, current net worth with recent change, this month\'s balance coverage and planned budget totals. Call this first.',
+    description: 'People, categories, asset counts, current net worth with its change since last month and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and planned budget totals. Call this first.',
     inputSchema: noInput,
     annotations: READ,
   }, async () => {
@@ -163,8 +176,9 @@ function registerReadTools(tool: Tool) {
         gross_assets: summary.gross_assets,
         liabilities: summary.total_liabilities,
         change_vs_previous_month: summary.monthly_delta_abs,
-        change_over_last_year: summary.period_delta_available ? summary.period_delta_abs : null,
-        change_over_last_year_pct: summary.period_delta_pct_available ? summary.period_delta_pct : null,
+        period_start_month: summary.period_start_month,
+        change_over_period: summary.period_delta_available ? summary.period_delta_abs : null,
+        change_over_period_pct: summary.period_delta_pct_available ? summary.period_delta_pct : null,
       },
       this_month_balances: {
         recorded: summary.monthly_coverage.observed,
@@ -249,7 +263,7 @@ function registerReadTools(tool: Tool) {
       current_total: summary.current_total,
       gross_assets: summary.gross_assets,
       total_liabilities: summary.total_liabilities,
-      change_vs_previous_month: summary.monthly_delta_abs,
+      change_vs_previous_month: view === 'income' ? null : summary.monthly_delta_abs,
       change_over_period: summary.period_delta_available ? summary.period_delta_abs : null,
       change_over_period_pct: summary.period_delta_pct_available ? summary.period_delta_pct : null,
       coverage: summary.coverage,
@@ -270,7 +284,7 @@ function registerReadTools(tool: Tool) {
 
   tool('get_projection', {
     title: 'Net worth projection',
-    description: 'Compound-growth projection of net worth from the latest balances, using planned future balances where recorded. Scenarios scale every growth rate: conservative 0.5x, base 1x, aggressive 1.5x.',
+    description: 'Compound-growth projection of net worth from the latest balances, using planned future balances where recorded. Scenarios scale every growth rate: conservative 0.5x, base 1x, aggressive 1.5x. baseline is this month\'s net worth with each balance carried forward from its last recorded month. A null value means no forecast is available for that month.',
     inputSchema: z.object({
       years: z.int().min(1).max(30).default(10),
       scenario: z.enum(['conservative', 'base', 'aggressive']).default('base'),
@@ -283,19 +297,21 @@ function registerReadTools(tool: Tool) {
     const months = projection.months as string[]
     const keep = months.map((_, index) => granularity === 'month' || (index + 1) % 12 === 0 || index === months.length - 1)
     const pick = <T>(values: T[]) => values.filter((_, index) => keep[index])
-    const historicalMonths = data.historical.months as string[]
-    const historicalTotals = data.historical.totals as number[]
+    const history = data.historical as { months: string[]; totals: number[]; asset_series: { observation_status: string[] }[] }
+    const last = history.months.length - 1
+    const lastRecorded = history.months.filter((_, index) => history.asset_series.some(series => series.observation_status[index] === 'observed')).at(-1)
+    const known = (values: number[], available: boolean[]) => pick(values.map((value, index) => available[index] ? value : null))
     return result({
       scenario,
       as_of: projection.asOf,
       method: projection.method,
-      latest_recorded: historicalMonths.length ? { month: historicalMonths[historicalMonths.length - 1], total: historicalTotals[historicalTotals.length - 1] } : null,
+      baseline: last >= 0 && lastRecorded ? { month: history.months[last], total: history.totals[last], last_recorded_month: lastRecorded } : null,
       months: pick(months),
-      totals: pick(projection.totals as number[]),
+      totals: known(projection.totals as number[], projection.available as boolean[]),
       categories: (projection.series as Json[]).map(series => ({
         category_id: series.category_id,
         category_name: series.category_name,
-        values: pick(series.values as number[]),
+        values: known(series.values as number[], series.available as boolean[]),
       })),
     })
   })
@@ -454,7 +470,7 @@ function applyBudgetChange(budget: Budget, change: BudgetChange): { budget: Budg
 function registerWriteTools(tool: Tool) {
   tool('record_balances', {
     title: 'Record balances',
-    description: 'Create or overwrite balances for asset and month pairs in one batch of at most 500. An existing balance for the same asset and month is replaced, keeping its notes unless notes are given. Rows that fail are listed while the others are saved; retry only the failed rows. Duplicate asset and month pairs reject the whole batch.',
+    description: 'Create or overwrite balances for asset and month pairs in one batch of at most 500. An existing balance for the same asset and month is replaced, keeping its notes unless notes are given. Rows with an unknown asset or a positive liability value are listed in failures while the others are saved (status partial); retry only those rows. Duplicate asset and month pairs, or a row that would break an item\'s closing (a nonzero balance in or after its closing month), reject the whole batch: status rejected and nothing is saved. saved lists the id of every balance written.',
     inputSchema: z.object({
       items: z.array(z.object({
         asset_id: id,
@@ -465,15 +481,22 @@ function registerWriteTools(tool: Tool) {
     }),
     annotations: UPSERT,
   }, async ({ items }) => {
-    const outcome = await callApi<{ created: number; updated: number; failed: number; errors: { asset_id: string; year_month: string; error: string }[] }>(
-      'POST', '/api/v1/data-points/batch',
-      { items: items.map(item => defined({ asset_id: item.asset_id, year_month: item.month, value: item.value, notes: item.notes })) },
-    )
+    const rejected = (failures: { asset_id: string; month: string; error: string }[], error: string) => ({
+      ...result({ status: 'rejected', created: 0, updated: 0, failed: items.length, saved: [], failures, error }),
+      isError: true,
+    })
+    const closing = closingConflicts(await readDb(), items)
+    if (closing.length) return rejected(closing, 'Nothing was saved: some rows break an item\'s closing. Reopen the item with update_asset (closed_at: null) or drop those rows.')
+    let outcome: { created: number; updated: number; failed: number; errors: { asset_id: string; year_month: string; error: string }[]; saved: { id: string; asset_id: string; year_month: string }[] }
+    try {
+      outcome = await callApi('POST', '/api/v1/data-points/batch',
+        { items: items.map(item => defined({ asset_id: item.asset_id, year_month: item.month, value: item.value, notes: item.notes })) })
+    } catch (error) {
+      if (error instanceof ApiCallError && (error.status === 400 || error.status === 409)) return rejected([], `Nothing was saved: ${error.message}`)
+      throw error
+    }
     const status = outcome.failed === 0 ? 'saved' : outcome.failed === items.length ? 'failed' : 'partial'
-    const failedKeys = new Set(outcome.errors.map(error => `${error.asset_id}|${error.year_month}`))
-    const ids = new Map((status === 'failed' ? [] : await readDataPoints()).map(point => [`${point.asset_id}|${point.year_month}`, point.id]))
-    const saved = items.filter(item => !failedKeys.has(`${item.asset_id}|${item.month}`))
-      .map(item => ({ asset_id: item.asset_id, month: item.month, id: ids.get(`${item.asset_id}|${item.month}`) ?? null }))
+    const saved = outcome.saved.map(row => ({ asset_id: row.asset_id, month: row.year_month, id: row.id }))
     return {
       ...result({
         status, created: outcome.created, updated: outcome.updated, failed: outcome.failed, saved,

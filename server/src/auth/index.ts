@@ -1,5 +1,6 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { cors } from 'hono/cors'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import {
   createApiKey,
@@ -90,10 +91,18 @@ function mcpOriginAllowed(origin: string): boolean {
   return normal !== undefined && origin === normal && allowed.includes(normal)
 }
 
+const mcpCors = cors({
+  origin: origin => mcpOriginAllowed(origin) ? origin : null,
+  allowMethods: ['POST'],
+  exposeHeaders: ['Mcp-Session-Id', 'MCP-Protocol-Version', 'WWW-Authenticate'],
+  maxAge: 600,
+})
+
 export const sameOrigin: MiddlewareHandler = async (c, next) => {
   if (c.req.path === MCP_PATH) {
     const origin = c.req.header('origin')
-    return origin === undefined || mcpOriginAllowed(origin) ? next() : c.json({ error: 'Origin not allowed' }, 403)
+    if (origin === undefined) return next()
+    return mcpOriginAllowed(origin) ? mcpCors(c, next) : c.json({ error: 'Origin not allowed' }, 403)
   }
   if (SAFE_METHODS.has(c.req.method)) return next()
   const origin = c.req.header('origin')

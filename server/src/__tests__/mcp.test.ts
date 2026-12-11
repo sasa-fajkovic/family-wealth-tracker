@@ -53,6 +53,9 @@ const auth = await import('../auth/index.js')
 const { api, handleError } = await import('../api.js')
 const { mcpRoutes, createRateLimiter } = await import('../mcp/index.js')
 const storage = await import('../storage/index.js')
+const { deriveMonthBounds } = await import('../util/monthBounds.js')
+const NOW = deriveMonthBounds([]).currentMonth
+const shiftMonth = (month: string, by: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + by, 1)).toISOString().slice(0, 7)
 
 function buildApp(limit = createRateLimiter(10_000)) {
   const app = new Hono()
@@ -170,8 +173,21 @@ describe('MCP endpoint access', () => {
       const allowed = await rpc({ ...key, Origin: 'https://inspector.example' })
       assert.equal(allowed.status, 200)
       assert.match(await allowed.text(), /"record_balances"/)
+      assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://inspector.example')
+      assert.match(allowed.headers.get('access-control-expose-headers') ?? '', /Mcp-Session-Id/)
       assert.equal((await rpc({ ...key, Origin: 'http://localhost:6274' })).status, 200)
       assert.equal((await rpc({ ...key, Origin: 'https://inspector.example.evil' })).status, 403)
+      const preflight = await app.request(`${BASE}/mcp`, { method: 'OPTIONS', headers: {
+        Origin: 'http://localhost:6274', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization, content-type, mcp-protocol-version',
+      } })
+      assert.equal(preflight.status, 204)
+      assert.equal(preflight.headers.get('access-control-allow-origin'), 'http://localhost:6274')
+      assert.match(preflight.headers.get('access-control-allow-methods') ?? '', /POST/)
+      assert.match(preflight.headers.get('access-control-allow-headers') ?? '', /authorization/)
+      assert.equal((await app.request(`${BASE}/mcp`, { method: 'OPTIONS', headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' } })).status, 403)
+      const unauthenticated = await rpc({ Origin: 'http://localhost:6274' })
+      assert.equal(unauthenticated.status, 401)
+      assert.equal(unauthenticated.headers.get('access-control-allow-origin'), 'http://localhost:6274')
     } finally {
       delete process.env.MCP_ALLOWED_ORIGINS
     }
@@ -249,13 +265,14 @@ describe('MCP endpoint access', () => {
 describe('MCP read tools', () => {
   test('overview, assets, checklist and balances describe the household', async () => {
     const client = await connect(readKey.key)
-    const overview = data<{ persons: unknown[]; categories: { id: string; type: string }[]; assets: { total: number }; balance_records: number; net_worth: { currency: string; total: number; liabilities: number }; this_month_balances: Record<string, number>; this_month_budget_cents: { fixed_cents: number } }>(await call(client, 'get_overview'))
+    const overview = data<{ persons: unknown[]; categories: { id: string; type: string }[]; assets: { total: number }; balance_records: number; net_worth: { currency: string; total: number; liabilities: number; period_start_month: string }; this_month_balances: Record<string, number>; this_month_budget_cents: { fixed_cents: number } }>(await call(client, 'get_overview'))
     assert.equal(overview.persons.length, 2)
     assert.equal(overview.assets.total, 4)
     assert.equal(overview.balance_records, 5)
     assert.equal(overview.net_worth.total, 1100 + 300 - 5000)
     assert.equal(overview.net_worth.liabilities, -5000)
     assert.equal(overview.net_worth.currency, 'EUR')
+    assert.equal(overview.net_worth.period_start_month, '2026-10')
     const { recorded, carried, missing, total } = overview.this_month_balances
     assert.deepEqual(Object.keys(overview.this_month_balances), ['recorded', 'carried', 'missing', 'total'])
     assert.equal(recorded + carried + missing, total)
@@ -288,12 +305,14 @@ describe('MCP read tools', () => {
     const detailed = data<{ categories: { color?: string }[]; assets: unknown[] }>(await call(client, 'get_financial_history', { detail: 'assets' }))
     assert.ok(detailed.categories.length > 0 && detailed.categories.every(row => row.color === undefined))
     assert.equal(detailed.assets.length, 3)
-    const income = data<{ totals: number[] }>(await call(client, 'get_financial_history', { view: 'income', range: 'max' }))
+    const income = data<{ totals: number[]; change_vs_previous_month: number | null }>(await call(client, 'get_financial_history', { view: 'income', range: 'max' }))
     assert.ok(income.totals.includes(4000))
+    assert.equal(income.change_vs_previous_month, null)
 
-    const projection = data<{ months: string[]; totals: number[] }>(await call(client, 'get_projection', { years: 3 }))
+    const projection = data<{ months: string[]; totals: number[]; baseline: { month: string; total: number; last_recorded_month: string } }>(await call(client, 'get_projection', { years: 3 }))
     assert.equal(projection.months.length, 3)
     assert.equal(projection.totals.length, 3)
+    assert.deepEqual(projection.baseline, { month: NOW, total: 1100 + 300 - 5000, last_recorded_month: '2026-11' })
 
     const budget = data<{ occurrences: { id: string }[]; totals: { fixed_cents: number } }>(await call(client, 'get_budget_month', { month: '2026-11' }))
     assert.deepEqual(budget.occurrences.map(row => row.id), ['rule:rent:2026-11'])
@@ -362,6 +381,12 @@ describe('MCP write tools', () => {
     assert.match(errorText(await call(client, 'update_balance', { id: 'p-3', month: '2026-11', value: 1 })), /already exists/)
     assert.match(errorText(await call(client, 'update_balance', { id: 'p-4', month: '2026-11', value: 5 })), /zero or negative/)
     assert.equal(errorText(await call(client, 'delete_balance', { id: 'nope' })), 'Balance not found. Find its id with list_balances.')
+    const legacyId = 'legacy,"1'
+    await storage.mutateDataPoints(points => [...points, { id: legacyId, asset_id: 'savings', year_month: '2026-08', value: 7, created_at: '2026-08-01T00:00:00Z', updated_at: '2026-08-01T00:00:00Z' }])
+    const legacy = data<{ items: { id: string }[] }>(await call(client, 'list_balances', { asset_id: 'savings', from: '2026-08', to: '2026-08' }))
+    assert.deepEqual(legacy.items.map(item => item.id), [legacyId])
+    assert.equal(data<{ balance: { value: number } }>(await call(client, 'update_balance', { id: legacyId, month: '2026-08', value: 8 })).balance.value, 8)
+    assert.deepEqual(data(await call(client, 'delete_balance', { id: legacyId })), { deleted: legacyId })
     assert.equal(errorText(await call(client, 'update_balance', { id: 'nope', month: '2026-11', value: 1 })), 'Balance not found. Find its id with list_balances.')
   })
 
@@ -462,6 +487,35 @@ describe('MCP write tools', () => {
     const saved = data<{ revision: string }>(await call(client, 'save_planning_scenario', { revision: scenario.revision, plan: scenario.plan }))
     assert.match(saved.revision, /^[0-9a-f]{64}$/)
     assert.match(errorText(await call(client, 'save_planning_scenario', { revision: scenario.revision, plan: { ...scenario.plan, years: 6 } })), /changed since you read it/)
+  })
+
+  test('rejects a batch that breaks a closing and shows unavailable projections as null', async () => {
+    const client = await connect(writeKey.key)
+    data(await call(client, 'create_asset', { name: 'Old Account', category_id: 'cash', person_id: 'bob' }))
+    data(await call(client, 'record_balances', { items: [{ asset_id: 'old-account', month: '2026-09', value: 0 }] }))
+    data(await call(client, 'update_asset', { id: 'old-account', closed_at: '2026-09' }))
+    const before = await readFile(DATA_POINTS_FILE, 'utf8')
+    const rejected = await call(client, 'record_balances', { items: [
+      { asset_id: 'savings', month: '2026-07', value: 5 },
+      { asset_id: 'old-account', month: '2026-09', value: 3 },
+      { asset_id: 'old-account', month: '2026-10', value: 4 },
+    ] })
+    assert.equal(rejected.isError, true)
+    const outcome = rejected.structuredContent as { status: string; saved: unknown[]; failures: { asset_id: string; month: string }[] }
+    assert.equal(outcome.status, 'rejected')
+    assert.deepEqual(outcome.saved, [])
+    assert.deepEqual(outcome.failures.map(row => [row.asset_id, row.month]), [['old-account', '2026-09'], ['old-account', '2026-10']])
+    assert.equal(await readFile(DATA_POINTS_FILE, 'utf8'), before)
+    data(await call(client, 'delete_asset', { id: 'old-account', delete_balances: true }))
+
+    data(await call(client, 'create_category', { name: 'Pension', type: 'asset', projected_yearly_growth: 0.05 }))
+    data(await call(client, 'create_asset', { name: 'Future Pension', category_id: 'pension', person_id: 'alice' }))
+    data(await call(client, 'record_balances', { items: [{ asset_id: 'future-pension', month: shiftMonth(NOW, 36), value: 9000 }] }))
+    const projection = data<{ totals: (number | null)[]; categories: { category_id: string; values: (number | null)[] }[] }>(await call(client, 'get_projection', { years: 1 }))
+    assert.ok(projection.totals.every(value => typeof value === 'number'))
+    assert.deepEqual(projection.categories.find(row => row.category_id === 'pension')?.values, [null])
+    data(await call(client, 'delete_asset', { id: 'future-pension', delete_balances: true }))
+    data(await call(client, 'delete_category', { id: 'pension' }))
   })
 })
 

@@ -72,9 +72,11 @@ test('batch preserves omitted notes, clears explicit empty notes, and audits fin
     { asset_id: 'missing', year_month: '2024-02', value: 1 },
   ] })
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { created: 1, updated: 1, skipped: 0, failed: 1,
+  const { saved, ...counts } = await response.json() as { saved: { id: string; asset_id: string; year_month: string }[] }
+  assert.deepEqual(counts, { created: 1, updated: 1, skipped: 0, failed: 1,
     errors: [{ asset_id: 'missing', year_month: '2024-02', error: 'Asset not found' }] })
   let points = (await readDbAndDataPoints()).dataPoints
+  assert.deepEqual(saved, ['2024-01', '2024-02'].map(ym => ({ id: points.find(p => p.asset_id === 'account' && p.year_month === ym)!.id, asset_id: 'account', year_month: ym })))
   assert.equal(points.find(p => p.id === 'p1')?.notes, 'keep this note')
   const log = await readFile(join(root, 'logs', `${month}.log`), 'utf8')
   const entry = JSON.parse(log.trim())
