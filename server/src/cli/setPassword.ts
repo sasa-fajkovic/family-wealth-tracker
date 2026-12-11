@@ -1,4 +1,4 @@
-import { AUTH_PATH, MIN_PASSWORD_LENGTH, saveCredentials, validUsername } from '../auth/credentials.js'
+import { AUTH_PATH, passwordProblem, saveCredentials, validUsername } from '../auth/credentials.js'
 
 function promptTty(question: string, echo: boolean): Promise<string> {
   const { stdin, stdout } = process
@@ -53,7 +53,8 @@ async function main(): Promise<void> {
     password = second
   }
   if (!validUsername(username)) throw new Error('Use 1-64 letters, digits or . _ @ - for the username.')
-  if ([...password].length < MIN_PASSWORD_LENGTH) throw new Error(`Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`)
+  const problem = passwordProblem(password)
+  if (problem) throw new Error(problem)
   await saveCredentials(username, password)
   console.log(`Saved the sign-in for ${username}. Existing sessions are signed out.`)
 }

@@ -1,7 +1,8 @@
-import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
+import { link, readFile, stat, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import writeFileAtomic from 'write-file-atomic'
+import { dbMutex } from '../storage/mutex.js'
 
 export const AUTH_PATH = process.env.AUTH_FILE ?? join(dirname(process.env.DATA_FILE ?? '/data/database.yaml'), 'auth.json')
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000
@@ -14,6 +15,7 @@ export interface Credentials {
   username: string
   password_hash: string
   session_secret: string
+  api_keys: ApiKey[]
 }
 
 function deriveKey(password: string, salt: Buffer, N: number, r: number, p: number): Promise<Buffer> {
@@ -48,12 +50,57 @@ export function validUsername(username: string): boolean {
   return /^[\p{L}\p{N}._@-]{1,64}$/u.test(username)
 }
 
+const API_KEY_PREFIX = 'wt_'
+const MAX_API_KEYS = 50
+const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000
+const API_KEY_SCOPES = ['read', 'write'] as const
+
+export type ApiKeyScope = typeof API_KEY_SCOPES[number]
+
+export interface ApiKey {
+  id: string
+  name: string
+  scope: ApiKeyScope
+  prefix: string
+  hash: string
+  created_at: string
+  last_used_at: string | null
+}
+
+export type ApiKeySummary = Omit<ApiKey, 'hash'>
+
+function parseApiKey(value: Partial<ApiKey>, index: number): ApiKey {
+  const fail = (field: string) => new Error(`api_keys.${index}.${field} is missing or invalid`)
+  if (typeof value.id !== 'string' || !value.id) throw fail('id')
+  if (typeof value.name !== 'string' || !value.name) throw fail('name')
+  if (!API_KEY_SCOPES.includes(value.scope as ApiKeyScope)) throw fail('scope')
+  if (typeof value.prefix !== 'string') throw fail('prefix')
+  if (typeof value.hash !== 'string' || !/^[0-9a-f]{64}$/.test(value.hash)) throw fail('hash')
+  if (typeof value.created_at !== 'string') throw fail('created_at')
+  if (value.last_used_at !== null && value.last_used_at !== undefined && typeof value.last_used_at !== 'string') throw fail('last_used_at')
+  return {
+    id: value.id,
+    name: value.name,
+    scope: value.scope as ApiKeyScope,
+    prefix: value.prefix,
+    hash: value.hash,
+    created_at: value.created_at,
+    last_used_at: value.last_used_at ?? null,
+  }
+}
+
 function parseCredentials(raw: string): Credentials {
   const value = JSON.parse(raw) as Partial<Credentials>
   if (typeof value.username !== 'string' || !validUsername(value.username)) throw new Error('username is missing or invalid')
   if (typeof value.password_hash !== 'string' || !value.password_hash.startsWith('scrypt$')) throw new Error('password_hash is missing or invalid')
   if (typeof value.session_secret !== 'string' || Buffer.from(value.session_secret, 'base64url').length < 32) throw new Error('session_secret is missing or too short')
-  return { username: value.username, password_hash: value.password_hash, session_secret: value.session_secret }
+  if (value.api_keys !== undefined && !Array.isArray(value.api_keys)) throw new Error('api_keys must be a list')
+  return {
+    username: value.username,
+    password_hash: value.password_hash,
+    session_secret: value.session_secret,
+    api_keys: (value.api_keys ?? []).map(parseApiKey),
+  }
 }
 
 let cache: { key: string; value: Credentials | null } | undefined
@@ -79,13 +126,107 @@ export async function loadCredentials(): Promise<Credentials | null> {
   return value
 }
 
-export async function saveCredentials(username: string, password: string): Promise<void> {
-  const credentials: Credentials = {
-    username,
-    password_hash: await hashPassword(password),
-    session_secret: randomBytes(32).toString('base64url'),
+export function passwordProblem(password: string): string | undefined {
+  return [...password].length < MIN_PASSWORD_LENGTH ? `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` : undefined
+}
+
+function serialize(credentials: Credentials): string {
+  return JSON.stringify(credentials, null, 2) + '\n'
+}
+
+function newSessionSecret(): string {
+  return randomBytes(32).toString('base64url')
+}
+
+export async function saveCredentials(username: string, password: string): Promise<Credentials> {
+  const password_hash = await hashPassword(password)
+  return dbMutex.runExclusive(async () => {
+    const credentials: Credentials = {
+      username,
+      password_hash,
+      session_secret: newSessionSecret(),
+      api_keys: (await loadCredentials())?.api_keys ?? [],
+    }
+    await writeFileAtomic(AUTH_PATH, serialize(credentials), { mode: 0o600 })
+    return credentials
+  })
+}
+
+export async function createCredentials(username: string, password: string): Promise<Credentials | null> {
+  const credentials: Credentials = { username, password_hash: await hashPassword(password), session_secret: newSessionSecret(), api_keys: [] }
+  const pending = `${AUTH_PATH}.${randomBytes(6).toString('hex')}.pending`
+  await writeFileAtomic(pending, serialize(credentials), { mode: 0o600 })
+  try {
+    await link(pending, AUTH_PATH)
+    return credentials
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return null
+    throw error
+  } finally {
+    await unlink(pending)
   }
-  await writeFileAtomic(AUTH_PATH, JSON.stringify(credentials, null, 2) + '\n', { mode: 0o600 })
+}
+
+async function updateCredentials<T>(change: (current: Credentials) => { next: Credentials; result: T }): Promise<T> {
+  return dbMutex.runExclusive(async () => {
+    const current = await loadCredentials()
+    if (!current) throw new Error('No account is configured')
+    const { next, result } = change(current)
+    if (next !== current) await writeFileAtomic(AUTH_PATH, serialize(next), { mode: 0o600 })
+    return result
+  })
+}
+
+function hashApiKey(key: string): string {
+  return createHash('sha256').update(key).digest('hex')
+}
+
+export function summarizeApiKey({ hash: _hash, ...summary }: ApiKey): ApiKeySummary {
+  return summary
+}
+
+export function isApiKeyScope(value: unknown): value is ApiKeyScope {
+  return API_KEY_SCOPES.includes(value as ApiKeyScope)
+}
+
+export async function createApiKey(name: string, scope: ApiKeyScope, now = new Date()): Promise<{ key: string; apiKey: ApiKey } | null> {
+  const secret = randomBytes(32).toString('base64url')
+  const key = `${API_KEY_PREFIX}${secret}`
+  const apiKey: ApiKey = {
+    id: randomUUID(),
+    name,
+    scope,
+    prefix: `${API_KEY_PREFIX}${secret.slice(0, 6)}`,
+    hash: hashApiKey(key),
+    created_at: now.toISOString(),
+    last_used_at: null,
+  }
+  return updateCredentials(current => current.api_keys.length >= MAX_API_KEYS
+    ? { next: current, result: null }
+    : { next: { ...current, api_keys: [...current.api_keys, apiKey] }, result: { key, apiKey } })
+}
+
+export async function revokeApiKey(id: string): Promise<boolean> {
+  return updateCredentials(current => {
+    const api_keys = current.api_keys.filter(apiKey => apiKey.id !== id)
+    return api_keys.length === current.api_keys.length
+      ? { next: current, result: false }
+      : { next: { ...current, api_keys }, result: true }
+  })
+}
+
+export function findApiKey(credentials: Credentials, key: string): ApiKey | undefined {
+  if (!key.startsWith(API_KEY_PREFIX)) return undefined
+  const presented = Buffer.from(hashApiKey(key))
+  return credentials.api_keys.find(apiKey => timingSafeEqual(Buffer.from(apiKey.hash), presented))
+}
+
+export async function noteApiKeyUse(apiKey: ApiKey, now = new Date()): Promise<void> {
+  if (apiKey.last_used_at && now.getTime() - Date.parse(apiKey.last_used_at) < LAST_USED_RESOLUTION_MS) return
+  await updateCredentials(current => ({
+    next: { ...current, api_keys: current.api_keys.map(item => item.id === apiKey.id ? { ...item, last_used_at: now.toISOString() } : item) },
+    result: undefined,
+  }))
 }
 
 function sign(secret: string, payload: string): string {

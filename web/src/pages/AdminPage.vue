@@ -10,6 +10,7 @@ import TabPanel from 'primevue/tabpanel'
 import AssetsTab from '../components/admin/AssetsTab.vue'
 import CategoriesTab from '../components/admin/CategoriesTab.vue'
 import PeopleTab from '../components/admin/PeopleTab.vue'
+import AccountTab from '../components/admin/AccountTab.vue'
 import ImportDialog from '../components/admin/ImportDialog.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
@@ -104,9 +105,10 @@ function onImported() {
               <Tab value="2" class="min-h-12">{{ tabLabels.income }}</Tab>
               <Tab value="3" class="min-h-12">{{ tabLabels.categories }}</Tab>
               <Tab value="4" class="min-h-12">{{ tabLabels.people }}</Tab>
+              <Tab value="5" class="min-h-12">Account</Tab>
             </TabList>
           </div>
-          <div class="grid grid-cols-2 gap-2 min-[380px]:flex min-[380px]:flex-wrap xl:ml-auto xl:flex-nowrap">
+          <div v-if="activeTab !== '5'" class="grid grid-cols-2 gap-2 min-[380px]:flex min-[380px]:flex-wrap xl:ml-auto xl:flex-nowrap">
             <Button label="Import" icon="pi pi-upload" severity="secondary" size="small" class="order-2 min-[380px]:flex-auto sm:flex-none lg:order-1" @click="importDialogVisible = true" />
             <Button label="Export" icon="pi pi-download" severity="secondary" size="small" class="order-3 min-[380px]:flex-auto sm:flex-none lg:order-2" @click="exportData" />
             <Button :label="createButtonLabel" icon="pi pi-plus" size="small" class="order-1 col-span-2 min-[380px]:flex-auto sm:flex-none lg:order-3" @click="openCreateDialog" />
@@ -118,6 +120,7 @@ function onImported() {
           <TabPanel value="2" class="!px-0 !py-4"><AssetsTab ref="incomeTabRef" category-type="cash-inflow" @update:count="incomeCount = $event" /></TabPanel>
           <TabPanel value="3" class="!px-0 !py-4"><CategoriesTab ref="categoriesTabRef" @update:count="categoryCount = $event" /></TabPanel>
           <TabPanel value="4" class="!px-0 !py-4"><PeopleTab ref="peopleTabRef" @update:count="peopleCount = $event" /></TabPanel>
+          <TabPanel value="5" class="!px-0 !py-4"><AccountTab /></TabPanel>
         </TabPanels>
       </Tabs>
     </div>
