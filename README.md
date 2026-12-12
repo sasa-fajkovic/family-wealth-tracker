@@ -172,7 +172,7 @@ For work on the `v2` branch, start with the [developer handoff](docs/v2-handoff.
 
 ### Prerequisites
 
-- Node.js 24.15+ recommended (supported: Node 22.22.2+, Node 24.15+, or Node 26+)
+- Node.js 26 LTS recommended (supported: Node 22.22.2+, Node 24.15+, or Node 26+)
 - npm
 
 ### Install dependencies

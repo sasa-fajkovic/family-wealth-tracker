@@ -38,7 +38,7 @@ Use the [fictional household walkthrough](../README.md#try-the-fictional-househo
 
 ## Validate from a fresh checkout
 
-Use Node 24.15+ within the 24.x line, npm and an available loopback port 4173. The commands install each lockfile, check both packages, build, and run Chromium against the test harness's own production server. The browser cases share one writable dataset, so the Playwright configuration runs them with one worker.
+Use Node 26 LTS, npm and an available loopback port 4173. The commands install each lockfile, check both packages, build, and run Chromium against the test harness's own production server. The browser cases share one writable dataset, so the Playwright configuration runs them with one worker.
 
 ```sh
 npm ci --prefix server

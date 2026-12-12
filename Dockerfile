@@ -1,5 +1,5 @@
 # ── Stage 1: build web ───────────────────────────────────────────────────────
-FROM node:24-alpine AS web
+FROM node:26-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --prefer-offline
@@ -7,7 +7,7 @@ COPY web/ ./
 RUN npm run build
 
 # ── Stage 2: build server ────────────────────────────────────────────────────
-FROM node:24-alpine AS server-build
+FROM node:26-alpine AS server-build
 WORKDIR /server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --prefer-offline
@@ -15,7 +15,7 @@ COPY server/ ./
 RUN npm run build
 
 # ── Stage 3: production image ─────────────────────────────────────────────────
-FROM node:24-alpine
+FROM node:26-alpine
 WORKDIR /app
 
 # su-exec: drop privileges from root to `node` after entrypoint chowns /data.
