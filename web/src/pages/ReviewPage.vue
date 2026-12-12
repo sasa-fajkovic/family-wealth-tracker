@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import ChoiceField from '../components/ui/ChoiceField.vue'
+import { computed, provide, nextTick, ref, shallowRef, watch } from 'vue'
 import Button from 'primevue/button'
 import { ApiError, editReview, getMonthReview } from '../api/client'
 import ObservedAmount from '../components/review/ObservedAmount.vue'
@@ -47,6 +48,7 @@ const manualBySource = computed(() => {
   return links
 })
 const progress = computed(() => confirmedProgress(report.value?.occurrences ?? []))
+provide('reviewCategories', categories)
 const totalCategories = computed(() => new Set(report.value?.categories.filter(c => c.mode === 'total').map(c => c.category)))
 watch([month, retry], async ([selected], _, invalidate) => {
   let current = true
@@ -116,11 +118,8 @@ async function confirm(row: ReviewOccurrence) {
         </div>
         <div v-if="notice" class="wt-card p-3 mb-3 flex flex-wrap items-center gap-2">
           <span role="status">Applied {{ notice.count }} statement {{ notice.count === 1 ? 'row' : 'rows' }}.</span>
-          <label v-if="notice.months.some(m => m !== month)" class="wt-fields review-field">Review a booking month
-            <select :value="notice.months.includes(month) ? month : ''" @change="selectMonth(($event.target as HTMLSelectElement).value)">
-              <option value="" disabled>Choose month</option><option v-for="m in notice.months" :key="m" :value="m">{{ monthName(m) }}</option>
-            </select>
-          </label>
+          <ChoiceField v-if="notice.months.some(m => m !== month)" class="wt-fields review-field" label="Review a booking month" :model-value="notice.months.includes(month) ? month : ''"
+            :options="notice.months.map(value => ({ value, label: monthName(value) }))" placeholder="Choose month" @update:model-value="selectMonth" />
         </div>
         <section class="wt-metrics grid-cols-2 lg:grid-cols-4 mb-2" aria-label="Monthly planned and recorded amounts">
           <MetricCard v-for="(label, key) in metrics" :key="key" :label="label" value="—" :note="`Planned ${budgetMoney(report.totals.planned[key])}`"
@@ -129,7 +128,6 @@ async function confirm(row: ReviewOccurrence) {
           </MetricCard>
         </section>
         <p class="review-note mt-2 mb-5">Still open: {{ report.unresolved_occurrences }} planned {{ report.unresolved_occurrences === 1 ? 'item' : 'items' }} · {{ report.unresolved_sources }} statement {{ report.unresolved_sources === 1 ? 'booking' : 'bookings' }} · {{ report.unresolved_categories }} flexible {{ report.unresolved_categories === 1 ? 'category' : 'categories' }}</p>
-        <datalist id="review-category-names"><option v-for="name in categories" :key="name" :value="name" /></datalist>
         <p v-if="actionError" class="review-error" role="alert">{{ actionError }} <Button text label="Reload review" @click="reload" /></p>
         <section class="wt-card mb-4 p-4" aria-label="Planned items">
           <h2 class="text-lg m-0">Planned items</h2>
@@ -184,7 +182,8 @@ async function confirm(row: ReviewOccurrence) {
         <section class="wt-card p-4 mb-4" aria-label="Statement bookings">
           <div class="flex flex-wrap justify-between items-center gap-2">
             <h2 class="text-lg m-0">Statement bookings</h2>
-            <label v-if="report.sources.length" class="wt-fields review-field">Show bookings <select v-model="filter" @change="slice = 0"><option value="all">All bookings</option><option value="unreviewed">Unresolved only</option></select></label>
+            <ChoiceField v-if="report.sources.length" class="wt-fields review-field" label="Show bookings" v-model="filter"
+              :options="[{ value: 'all', label: 'All bookings' }, { value: 'unreviewed', label: 'Unresolved only' }]" @update:model-value="slice = 0" />
           </div>
           <p v-if="!sources.length" class="review-note">No {{ filter === 'all' ? 'statement' : 'unresolved' }} bookings for this month.</p>
           <article v-for="s in sources.slice(slice*25, (slice+1)*25)" :key="s.id" class="review-line" :data-source-id="s.id">

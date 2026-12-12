@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import ChoiceField from '../ui/ChoiceField.vue'
+import SuggestionField from '../ui/SuggestionField.vue'
+import { computed, provide, onMounted, ref } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import { ApiError, editReview, getReviewState } from '../../api/client'
@@ -67,6 +69,8 @@ async function save(undo = false) {
     error.value = stale.value ? 'The plan or review changed. Reload this month and reapply your edit.' : e instanceof Error ? e.message : 'Could not save your edit.'
   } finally { busy.value = false }
 }
+
+provide('choicesLocked', computed(() => busy.value || stale.value))
 </script>
 
 <template>
@@ -83,10 +87,9 @@ async function save(undo = false) {
           <span v-else role="status">Loading matching records…</span>
         </template>
         <template v-else-if="target.kind === 'category'">
-          <label>Category <input v-model="categoryName" required :readonly="!!category" list="review-category-names"></label>
-          <label>Count toward spending
-            <select v-model="mode"><option value="total">Entered monthly total</option><option value="items">Itemized bookings and manual items</option></select>
-          </label>
+          <SuggestionField label="Category" v-model="categoryName" required :readonly="!!category" />
+          <ChoiceField label="Count toward spending" v-model="mode"
+            :options="[{ value: 'total', label: 'Entered monthly total' }, { value: 'items', label: 'Itemized bookings and manual items' }]" />
           <template v-if="mode === 'total'">
             <label>Monthly total (€) <input v-model="amount" required inputmode="decimal"></label>
             <label class="!flex items-center gap-2"><input v-model="approximate" type="checkbox"> Approximate amount</label>
@@ -108,8 +111,9 @@ async function save(undo = false) {
           <p v-if="row" class="review-note m-0">Planned {{ budgetMoney(row.amount_cents) }} · {{ row.date ? formatDay(row.date) : 'Unscheduled' }}<span v-if="row.confidence"> · {{ row.confidence }} date</span></p>
           <template v-else>
             <label>Name <input v-model="name" required></label>
-            <label>Category <input v-model="categoryName" required list="review-category-names"></label>
-            <label>Budget group <select v-model="bucket"><option v-for="(label, key) in budgetGroups" :key="key" :value="key">{{ label }}</option></select></label>
+            <SuggestionField label="Category" v-model="categoryName" required />
+            <ChoiceField label="Budget group" v-model="bucket"
+              :options="Object.entries(budgetGroups).map(([value, label]) => ({ value, label }))" />
           </template>
           <label>Actual amount (€) <input v-model="amount" inputmode="decimal" required></label>
           <label>Booking date <input v-model="date" type="date" required></label>

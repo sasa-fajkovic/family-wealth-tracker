@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ChoiceField from '../ui/ChoiceField.vue'
+import SuggestionField from '../ui/SuggestionField.vue'
 import type { BudgetOccurrence } from '../../types/budget'
 import type { Allocation, ManualItem } from '../../types/review'
 import { budgetMoney } from '../../utils/budget'
@@ -9,23 +11,14 @@ const model = defineModel<Allocation>({ required: true })
 
 <template>
   <template v-if="model.kind === 'expense' || model.kind === 'income'">
-    <label>Category <input :value="model.category" required list="review-category-names" @input="model = { ...model, category: ($event.target as HTMLInputElement).value }"></label>
-    <label v-if="model.kind === 'expense'">Expense group
-      <select :value="model.bucket || 'flexible'" @change="model = { ...model, bucket: ($event.target as HTMLSelectElement).value as 'fixed' | 'flexible' }">
-        <option value="flexible">Flexible plan</option><option value="fixed">Fixed costs</option>
-      </select>
-    </label>
+    <SuggestionField label="Category" :model-value="model.category" required @update:model-value="model = { ...model, category: $event }" />
+    <ChoiceField v-if="model.kind === 'expense'" label="Expense group" :model-value="model.bucket || 'flexible'"
+      :options="[{ value: 'flexible', label: 'Flexible plan' }, { value: 'fixed', label: 'Fixed costs' }]" @update:model-value="model = { ...model, bucket: $event as 'fixed' | 'flexible' }" />
   </template>
-  <label v-else-if="model.kind === 'occurrence'">Planned occurrence
-    <select :value="model.occurrence_id" required @change="model = { kind: 'occurrence', plan_month: month, occurrence_id: ($event.target as HTMLSelectElement).value }">
-      <option disabled value="">Choose a planned item</option>
-      <option v-for="row in plans" :key="row.id" :value="row.id">{{ row.label }} · {{ row.date ? formatDay(row.date) : 'Unscheduled' }} · {{ budgetMoney(row.amount_cents) }} · {{ row.category }}</option>
-    </select>
-  </label>
-  <label v-else>Manual item
-    <select :value="model.item_id" required @change="model = { kind: 'manual_item', item_id: ($event.target as HTMLSelectElement).value }">
-      <option disabled value="">Choose a recorded item</option>
-      <option v-for="item in manual" :key="item.id" :value="item.id">{{ item.label }} · {{ formatDay(item.date) }} · {{ budgetMoney(item.amount_cents) }} · {{ item.category }}</option>
-    </select>
-  </label>
+  <ChoiceField v-else-if="model.kind === 'occurrence'" label="Planned occurrence" :model-value="model.occurrence_id"
+    :options="plans.map(row => ({ value: row.id, label: [row.label, row.date ? formatDay(row.date) : 'Unscheduled', budgetMoney(row.amount_cents), row.category].join(' · ') }))" required placeholder="Choose a planned item"
+      @update:model-value="model = { kind: 'occurrence', plan_month: month, occurrence_id: $event }" />
+  <ChoiceField v-else label="Manual item" :model-value="model.item_id"
+    :options="manual.map(item => ({ value: item.id, label: [item.label, formatDay(item.date), budgetMoney(item.amount_cents), item.category].join(' · ') }))" required placeholder="Choose a recorded item"
+      @update:model-value="model = { kind: 'manual_item', item_id: $event }" />
 </template>

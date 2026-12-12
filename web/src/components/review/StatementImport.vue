@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import ChoiceField from '../ui/ChoiceField.vue'
+import SuggestionField from '../ui/SuggestionField.vue'
+import { computed, provide, onMounted, ref, shallowRef } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import { ApiError, applyStatement, getPersons, getReviewState, previewStatement } from '../../api/client'
@@ -130,6 +132,28 @@ function back() {
   file.value = undefined
   error.value = ''
 }
+
+const filterOptions = computed(() => {
+  const rows = preview.value?.rows ?? []
+  return [
+    { value: 'all', label: 'All (' + rows.length + ')' },
+    ...Object.entries(statusNames).map(([value, name]) => ({ value, label: name + ' (' + rows.filter(r => r.status === value).length + ')' })),
+  ]
+})
+
+function rowActions(row: PreviewRow) {
+  const options: { value: Choice['action']; label: string }[] = []
+  if (row.status !== 'conflict') {
+    const reuse = row.status === 'ambiguous' || row.status === 'duplicate'
+    options.push({ value: 'accept', label: reuse ? 'Reuse saved booking' : 'Import booking' })
+  }
+  options.push({ value: 'skip', label: 'Skip this row' })
+  if (row.status === 'ambiguous') options.push({ value: 'additional', label: 'Record an additional identical booking' })
+  if (row.status === 'conflict') options.push({ value: 'replace', label: 'Replace saved booking facts' })
+  return options
+}
+
+provide('choicesLocked', computed(() => busy.value || stale.value))
 </script>
 
 <template>
@@ -139,15 +163,12 @@ function back() {
     <form v-if="!preview" id="statement-inspect" @submit.prevent="inspect">
       <fieldset :disabled="busy || loading" class="wt-fields review-form m-0 p-0 border-0 min-w-0">
         <p class="review-note m-0">Your CSV goes to this WealthTrack server for preview. You choose which bookings to keep.</p>
-        <label>Statement format <select v-model="provider" required>
-          <option value="" disabled>Choose a provider</option><option value="n26">N26 personal activity CSV</option><option value="tr">Trade Republic partial activity CSV</option>
-        </select></label>
-        <label>Account owner <select v-model="owner" required>
-          <option value="" disabled>Choose an owner</option><option v-for="person in people" :key="person.id" :value="person.id">{{ person.name }}</option>
-        </select></label>
+        <ChoiceField label="Statement format" v-model="provider"
+          :options="[{ value: 'n26', label: 'N26 personal activity CSV' }, { value: 'tr', label: 'Trade Republic partial activity CSV' }]" required placeholder="Choose a provider" :disabled="loading" />
+        <ChoiceField label="Account owner" v-model="owner"
+          :options="people.map(p => ({ label: p.name, value: p.id }))" required placeholder="Choose an owner" :disabled="loading" />
         <p v-if="!loading && state && !people.length" class="review-note m-0">Create a person in Admin before importing an account.</p>
-        <label>Account identifier <input v-model="account" required pattern="[a-z0-9][a-z0-9\-]*" list="statement-accounts" placeholder="e.g. household-current"></label>
-        <datalist id="statement-accounts"><option v-for="a in accounts" :key="a" :value="a" /></datalist>
+        <SuggestionField label="Account identifier" v-model="account" required pattern="[a-z0-9][a-z0-9\-]*" :options="accounts" placeholder="e.g. household-current" />
         <p class="review-note m-0">Reuse this identifier for later exports from the same account. Use lowercase letters, digits and hyphens.</p>
         <label>Statement CSV <input required type="file" accept=".csv,text/csv" @change="file = ($event.target as HTMLInputElement).files?.[0]"></label>
         <p v-if="provider === 'tr'" class="review-note m-0">The partial activity format includes UTC datetime and transaction ID. Holdings and cash balances require separate records.</p>
@@ -163,17 +184,16 @@ function back() {
           <summary class="cursor-pointer">Categorize similar new bookings</summary>
           <div class="wt-fields review-form mt-3">
             <p class="review-note m-0">Groups new card purchases or clearly labeled income. Bookings with suggested links, transfer types or existing decisions stay outside the group.</p>
-            <label>Booking direction <select v-model="bulkKind"><option value="expense">Card purchases · Flexible expenses</option><option value="income">Payroll, interest and dividends</option></select></label>
-            <label>Bulk category <input v-model="bulkCategory" list="review-category-names"></label>
+            <ChoiceField label="Booking direction" v-model="bulkKind"
+              :options="[{ value: 'expense', label: 'Card purchases · Flexible expenses' }, { value: 'income', label: 'Payroll, interest and dividends' }]" />
+            <SuggestionField label="Bulk category" v-model="bulkCategory" />
             <Button label="Set category on eligible bookings" severity="secondary" :disabled="!bulkCategory.trim() || busy || stale" @click="bulk" />
             <p v-if="bulkMessage" role="status" class="m-0">{{ bulkMessage }}</p>
           </div>
         </details>
       </template>
-      <label class="wt-fields review-field">Show bookings <select v-model="filter" @change="page = 0; editing = undefined">
-        <option value="all">All ({{ preview.rows.length }})</option>
-        <option v-for="(label, key) in statusNames" :key="key" :value="key">{{ label }} ({{ preview.rows.filter(r => r.status === key).length }})</option>
-      </select></label>
+      <ChoiceField class="wt-fields review-field" label="Show bookings" v-model="filter"
+        :options="filterOptions" @update:model-value="page = 0; editing = undefined" />
       <p v-if="!visible.length" class="review-note">No bookings match this filter.</p>
       <article v-for="r in visible" :key="r.row" class="wt-card p-3 my-2 review-break" :aria-label="`Statement row ${r.row}`">
         <div class="flex flex-wrap gap-2 justify-between"><strong>{{ r.label }}</strong><strong>{{ sourceAmount(r) }}</strong></div>
@@ -183,12 +203,8 @@ function back() {
         <p v-if="r.issue" class="review-error text-sm">{{ r.issue }}</p>
         <p v-if="r.existing" class="review-note">Existing booking · {{ r.existing.label }} · {{ r.existing.date ? formatDay(r.existing.date) : 'Undated' }} · <ObservedAmount :cents="r.existing.amount_cents" /> · {{ decisionLabel(r.existing.decision) }}</p>
         <template v-if="!preview.already_applied">
-          <label class="wt-fields review-field mt-2">Row action <select :value="choices[r.row].action" :disabled="busy || stale" @change="setAction(r, ($event.target as HTMLSelectElement).value as Choice['action'])">
-            <option v-if="r.status !== 'conflict'" value="accept">{{ r.status === 'ambiguous' || r.status === 'duplicate' ? 'Reuse saved booking' : 'Import booking' }}</option>
-            <option value="skip">Skip this row</option>
-            <option v-if="r.status === 'ambiguous'" value="additional">Record an additional identical booking</option>
-            <option v-if="r.status === 'conflict'" value="replace">Replace saved booking facts</option>
-          </select></label>
+          <ChoiceField class="wt-fields review-field mt-2" label="Row action" :model-value="choices[r.row].action"
+            :options="rowActions(r)" @update:model-value="setAction(r, $event)" />
           <div v-if="choices[r.row].action === 'replace' && r.existing && r.existing.decision.kind !== 'unreviewed' && !choices[r.row].decision" class="my-2">
             <p class="review-note">Choose what happens to the saved classification when replacing these booking facts.</p>
             <Button text label="Keep previous classification" @click="classify(r.row, r.existing.decision)" />

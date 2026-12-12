@@ -1,3 +1,4 @@
+import { choose } from './choose'
 import { test, expect } from '@playwright/test'
 
 test('scenario preview and save remain separate from recorded wealth at phone and desktop sizes', async ({ page, request }) => {
@@ -7,6 +8,7 @@ test('scenario preview and save remain separate from recorded wealth at phone an
   await page.getByText('Planning scenario', { exact: true }).first().click()
   await expect(page.getByRole('heading', { name: 'Monthly balance sheet' })).toBeVisible()
   await page.getByText('Contingent VSOP', { exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Recipient' })).toHaveText('Household pool')
   await page.getByLabel('Include hypothetical payout').check()
   const date = new Date(opening.plan.as_of + '-01T12:00:00Z')
   date.setUTCMonth(date.getUTCMonth() + 1)
@@ -25,7 +27,7 @@ test('scenario preview and save remain separate from recorded wealth at phone an
     await page.getByRole('button', { name: 'Switch to light mode' }).filter({ visible: true }).click()
     await expect(page.locator('html')).not.toHaveClass(/p-dark/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.getByLabel('View owner').selectOption('pool')
+    await choose(page.getByLabel('View owner'), 'Household pool only')
     await expect(page.getByText('No recorded balance', { exact: true })).toBeVisible()
     expect(await (await request.get('/api/v1/summary')).json()).toEqual(summary)
   } finally {

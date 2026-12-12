@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceField from '../ui/ChoiceField.vue'
 import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import AllocationFields from './AllocationFields.vue'
@@ -133,32 +134,22 @@ const isAllocation = (d: Decision): d is Allocation => ['occurrence', 'manual_it
       <Button v-for="(proposal, i) in proposals" :key="i" severity="secondary" :label="`${decisionNames[proposal.kind]} · ${proposalLabel(proposal)}`"
         @click="model = proposal; if (proposal.kind === 'occurrence') planMonth = proposal.plan_month" />
     </div>
-    <label>Classification
-      <select :value="model.kind" @change="choose(($event.target as HTMLSelectElement).value as Decision['kind'])">
-        <option v-for="kind in kinds" :key="kind" :value="kind">{{ decisionNames[kind] }}</option>
-      </select>
-    </label>
+    <ChoiceField label="Classification" :model-value="model.kind"
+      :options="kinds.map(value => ({ value, label: decisionNames[value] }))" @update:model-value="choose" />
     <label v-if="model.kind === 'occurrence' || model.kind === 'split'">Plan month to match
       <input v-model="planMonth" type="month" required @change="model.kind === 'occurrence' && choose('occurrence')">
     </label>
     <p v-if="loadError" role="alert" class="review-error m-0">{{ loadError }} <Button text label="Retry" aria-label="Retry plans" @click="retry++" /></p>
     <AllocationFields v-if="isAllocation(model)" :model-value="model" :plans="available" :manual="manual" :month="planMonth" @update:model-value="value => model = value" />
     <template v-else-if="model.kind === 'transfer'">
-      <label>Opposite booking
-        <select :value="model.counterpart_id" required @change="model = { kind: 'transfer', counterpart_id: ($event.target as HTMLSelectElement).value }">
-          <option value="" disabled>Choose the other account’s booking</option>
-          <option v-for="s in transfers" :key="s.id" :value="s.id">{{ sourceCaption(s) }}</option>
-        </select>
-      </label>
+      <ChoiceField label="Opposite booking" :model-value="model.counterpart_id"
+        :options="transfers.map(s => ({ value: s.id, label: sourceCaption(s) }))" required placeholder="Choose the other account’s booking"
+        @update:model-value="model = { kind: 'transfer', counterpart_id: $event }" />
       <p class="review-note m-0">{{ transfers.length ? 'Both legs are linked and contribute zero to household income and spending.' : 'Import an equal and opposite EUR booking on a different household account to link a transfer.' }}</p>
     </template>
     <template v-else-if="model.kind === 'refund'">
-      <label>Original expense allocation
-        <select required :value="model.original_id && model.original_id + ':' + (model.part ?? 0)" @change="selectRefund(($event.target as HTMLSelectElement).value)">
-          <option value="" disabled>Choose the expense being refunded</option>
-          <option v-for="r in refunds" :key="r.key" :value="r.key">{{ r.label }}</option>
-        </select>
-      </label>
+      <ChoiceField label="Original expense allocation" :model-value="model.original_id && model.original_id + ':' + (model.part ?? 0)"
+        :options="refunds.map(r => ({ value: r.key, label: r.label }))" required placeholder="Choose the expense being refunded" @update:model-value="selectRefund" />
       <p class="review-note m-0">The refund reduces the linked expense category in its booking month.</p>
     </template>
     <template v-else-if="model.kind === 'split'">
@@ -166,9 +157,8 @@ const isAllocation = (d: Decision): d is Allocation => ['occurrence', 'manual_it
       <section v-for="(part, i) in model.parts" :key="i" class="wt-fields review-form wt-card p-3">
         <strong>Allocation {{ i + 1 }}</strong>
         <label>Allocation amount (€) <input :value="splitAmounts[i]" inputmode="decimal" required @input="updateAmount(i, ($event.target as HTMLInputElement).value)"></label>
-        <label>Allocation target <select :value="part.target.kind" @change="editPart(i, {target: allocation(($event.target as HTMLSelectElement).value as Allocation['kind'])})">
-          <option v-for="kind in allocKinds" :key="kind" :value="kind">{{ decisionNames[kind] }}</option>
-        </select></label>
+        <ChoiceField label="Allocation target" :model-value="part.target.kind"
+          :options="allocKinds.map(value => ({ value, label: decisionNames[value] }))" @update:model-value="editPart(i, { target: allocation($event) })" />
         <AllocationFields :model-value="part.target" :plans="available" :manual="manual" :month="planMonth" @update:model-value="value => editPart(i, {target:value})" />
         <Button v-if="model.parts.length > 2" text severity="danger" label="Remove allocation" @click="model = { kind: 'split', parts: model.parts.filter((_, n) => n !== i) }; splitAmounts.splice(i, 1)" />
       </section>

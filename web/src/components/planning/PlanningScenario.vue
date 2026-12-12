@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import ChoiceField from '../ui/ChoiceField.vue'
+import { computed, provide, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import Button from 'primevue/button'
 import { getPlanning, previewPlanning, savePlanning } from '../../api/planning'
@@ -93,15 +94,33 @@ function dateValue(e: Event) { return (e.target as HTMLInputElement).value || nu
 onBeforeRouteLeave(() => confirmDiscard())
 defineExpose({ confirmDiscard })
 onMounted(load)
+
+const people = computed(() => config.value?.persons.map(p => ({ value: p.id, label: p.name })) ?? [])
+const owners = computed(() => [{ value: null, label: 'Household pool' }, ...people.value])
+const sourceOwners = computed(() => [
+  { value: '', label: 'Household pool' },
+  { value: ':omit', label: 'Omit from scenario' },
+  ...people.value,
+])
+const viewOptions = computed(() => [
+  { value: 'all', label: 'Whole household' },
+  { value: 'pool', label: 'Household pool only' },
+  ...people.value.map(p => ({ ...p, value: 'p:' + p.value })),
+])
+const rentSources = computed(() => [
+  { value: null, label: 'Scenario monthly amount' },
+  ...rentOptions.value.map(s => ({ value: s.key.slice(5), label: s.label })),
+])
+
+provide('choicesLocked', computed(() => busy.value))
 </script>
 <template>
   <section class="scenario wt-fields py-5">
     <header class="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div><h2 class="text-lg font-semibold">Planning scenario</h2>
         <p class="mt-1 text-sm text-gray-600 dark:text-zinc-400">Model future cash flows and ownership from a recorded opening balance.</p></div>
-      <label v-if="config" class="plan-field">View owner
-        <select aria-label="View owner" v-model="subject" :disabled="busy" @change="run()"><option value="all">Whole household</option><option value="pool">Household pool only</option><option v-for="person in config.persons" :key="person.id" :value="'p:' + person.id">{{ person.name }}</option></select>
-      </label>
+      <ChoiceField v-if="config" class="plan-field" label="View owner" v-model="subject"
+        :options="viewOptions" @update:model-value="run()" />
     </header>
     <p v-if="error" role="alert" class="mb-3 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">{{ error }}
       <Button v-if="conflict || !config" type="button" label="Reload saved scenario" text class="ml-2" @click="confirmDiscard() && load()" />
@@ -132,15 +151,15 @@ onMounted(load)
             <details><summary>Budget and ownership</summary>
               <label class="check"><input v-model="draft.include_budget" type="checkbox">Include planned budget occurrences</label>
               <p class="hint">Unassigned items belong to the household pool. Each owner keeps their own surplus. Omit a budget payment already modeled as a loan payment or transfer.</p>
-              <label v-for="source in config.sources" :key="source.key" class="plan-field mt-2">{{ source.label }}
-                <select :aria-label="source.label + ' ownership'" :value="draft.excluded_budget_sources.includes(source.key) ? ':omit' : draft.budget_owners.find(o => o.source === source.key)?.owner_id ?? ''" @change="setBudgetOwner(source.key, ($event.target as HTMLSelectElement).value)">
-                  <option value="">Household pool</option><option value=":omit">Omit from scenario</option><option v-for="person in config.persons" :key="person.id" :value="person.id">{{ person.name }}</option>
-                </select>
-              </label>
+              <ChoiceField v-for="source in config.sources" :key="source.key" class="plan-field mt-2"
+                :label="source.label + ' ownership'" :options="sourceOwners"
+                :model-value="draft.excluded_budget_sources.includes(source.key) ? ':omit' : draft.budget_owners.find(o => o.source === source.key)?.owner_id ?? ''"
+                @update:model-value="setBudgetOwner(source.key, $event)" />
             </details>
             <details><summary>Property, loan and rent</summary>
               <label class="check"><input v-model="draft.property.enabled" type="checkbox">Include property scenario</label>
-              <label class="plan-field">Property owner<select aria-label="Property owner" v-model="draft.property.owner_id"><option :value="null">Household pool</option><option v-for="person in config.persons" :key="person.id" :value="person.id">{{ person.name }}</option></select></label>
+              <ChoiceField class="plan-field" label="Property owner" v-model="draft.property.owner_id"
+                :options="owners" />
               <div class="plan-grid mt-3">
                 <label class="plan-field">Deposit month<input type="month" :value="draft.property.deposit_month" @input="draft.property.deposit_month = dateValue($event)"></label>
                 <EuroField id="buy-deposit" v-model="draft.property.deposit_cents" label="Purchase deposit" />
@@ -155,7 +174,8 @@ onMounted(load)
                 <label class="plan-field">First rent month<input type="month" :value="draft.property.rent_month" @input="draft.property.rent_month = dateValue($event)"></label>
                 <EuroField v-if="!draft.property.rent_rule_id" id="rental-income" v-model="draft.property.monthly_rent_cents" label="Monthly rent" />
               </div>
-              <label class="plan-field mt-3">Rent source<select aria-label="Rent source" v-model="draft.property.rent_rule_id"><option :value="null">Scenario monthly amount</option><option v-if="missingRent" :value="draft.property.rent_rule_id" disabled>Unavailable linked income rule</option><option v-for="s in rentOptions" :key="s.key" :value="s.key.slice(5)">{{ s.label }}</option></select></label>
+              <ChoiceField class="plan-field mt-3" label="Rent source" v-model="draft.property.rent_rule_id"
+                :options="rentSources" :placeholder="missingRent ? 'Unavailable linked income rule' : undefined" />
               <p class="hint">A linked income rule runs only while this property scenario is enabled and from its first rent month. Keep dates blank to omit individual events.</p>
             </details>
             <details><summary>Contingent VSOP</summary>
@@ -163,17 +183,21 @@ onMounted(load)
               <div class="plan-grid">
                 <label class="plan-field">Payout month<input type="month" :value="draft.vsop.month" @input="draft.vsop.month = dateValue($event)"></label>
                 <EuroField id="vsop-cash" v-model="draft.vsop.payout_cents" label="Assumed net payout" />
-                <label class="plan-field">Recipient<select aria-label="Recipient" v-model="draft.vsop.owner_id"><option :value="null">Household pool</option><option v-for="person in config.persons" :key="person.id" :value="person.id">{{ person.name }}</option></select></label>
+                <ChoiceField class="plan-field" label="Recipient" v-model="draft.vsop.owner_id"
+                  :options="owners" />
               </div><p class="hint">Enter a hypothetical cash amount after tax. Payout is disabled by default.</p>
             </details>
             <details><summary>Owner transfers</summary>
               <div v-for="(t,i) in draft.transfers" :key="t.id" class="mt-3 space-y-2 border-b pb-3 dark:border-zinc-700">
                 <div class="plan-grid">
-                  <label class="plan-field">From owner<select aria-label="From owner" v-model="t.from_owner"><option :value="null">Household pool</option><option v-for="person in config.persons" :key="person.id" :value="person.id">{{ person.name }}</option></select></label>
-                  <label class="plan-field">To owner<select aria-label="To owner" v-model="t.to_owner"><option :value="null">Household pool</option><option v-for="person in config.persons" :key="person.id" :value="person.id">{{ person.name }}</option></select></label>
+                  <ChoiceField class="plan-field" label="From owner" v-model="t.from_owner"
+                    :options="owners" />
+                  <ChoiceField class="plan-field" label="To owner" v-model="t.to_owner"
+                    :options="owners" />
                   <label class="plan-field">Transfer month<input v-model="t.month" type="month" required></label>
                   <EuroField :id="'transfer-' + t.id" v-model="t.amount_cents" label="Transfer amount" />
-                  <label class="plan-field">Destination<select aria-label="Destination" v-model="t.destination"><option value="cash">Cash</option><option value="investments">Brokerage investments</option></select></label>
+                  <ChoiceField class="plan-field" label="Destination" v-model="t.destination"
+                    :options="[{ value: 'cash', label: 'Cash' }, { value: 'investments', label: 'Brokerage investments' }]" />
                 </div>
                 <Button type="button" label="Remove transfer" severity="danger" size="small" text @click="draft.transfers.splice(i,1)" />
               </div>
@@ -194,7 +218,8 @@ onMounted(load)
           <div class="wt-card plan-card"><h2 class="mb-3 text-base font-semibold">Projected balances</h2><ScenarioChart :result="result" /></div>
           <div class="wt-card plan-card">
             <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-base font-semibold">Monthly balance sheet</h2>
-              <label class="plan-field">Scenario month<select aria-label="Scenario month" v-model.number="index"><option v-for="(m,i) in result.months" :key="m.month" :value="i">{{ short(m.month) }}</option></select></label>
+              <ChoiceField class="plan-field" label="Scenario month" v-model="index"
+                :options="result.months.map((m, value) => ({ value, label: short(m.month) }))" />
             </div>
             <dl class="mt-3 grid gap-x-6 sm:grid-cols-2"><div v-for="[key,label] in moneyRows" :key="key" class="flex justify-between gap-2 border-b py-2 text-sm dark:border-zinc-800"><dt>{{ label }}</dt><dd class="tabular-nums">{{ fmt(selected[key]) }}</dd></div></dl>
             <div class="mt-3 flex justify-between font-semibold"><span>Net worth</span><span>{{ fmt(selected.net_worth_cents) }}</span></div>
