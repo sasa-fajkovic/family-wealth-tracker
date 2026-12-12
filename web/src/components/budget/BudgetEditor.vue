@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import AutoComplete, { type AutoCompleteCompleteEvent } from 'primevue/autocomplete'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import { ApiError, saveBudgetState } from '../../api/client'
@@ -86,8 +87,15 @@ const maxDay = computed(() => {
 const futureRevision = computed(() => rule?.revisions.find(r => r.effective_from > effective.value))
 const categories = [...new Set([
   ...props.state.budget.rules.flatMap(r => r.revisions.map(v => v.category)),
+  ...props.state.budget.rules.flatMap(r => r.exceptions.flatMap(e => 'category' in e && e.category ? [e.category] : [])),
   ...props.state.budget.one_offs.map(o => o.category),
 ])].sort()
+const suggestions = ref<string[]>([])
+
+function suggestCategories({ originalEvent, query }: AutoCompleteCompleteEvent) {
+  const search = originalEvent.type === 'input' ? query.trim().toLowerCase() : ''
+  suggestions.value = categories.filter(name => name.toLowerCase().includes(search))
+}
 
 function termsFromForm(): BudgetTerms {
   if (!form.label.trim() || !form.category.trim()) throw new Error('Enter a name and a category.')
@@ -209,8 +217,13 @@ async function save() {
           </label>
           <p v-if="action === 'revision' && futureRevision" class="m-0 text-sm">A later rule change takes effect in {{ monthName(futureRevision.effective_from) }}.</p>
           <label>Name <input v-model="form.label" type="text" required></label>
-          <label>Category <input v-model="form.category" type="text" list="budget-categories" required></label>
-          <datalist id="budget-categories"><option v-for="name in categories" :key="name" :value="name" /></datalist>
+          <div class="grid gap-1.5 min-w-0">
+            <label for="budget-category">Category</label>
+            <AutoComplete v-model="form.category" input-id="budget-category" fluid complete-on-focus
+              :dropdown="categories.length > 0" :suggestions="suggestions" :delay="0" :show-empty-message="false"
+              :pt="{ pcInputText: { root: { required: true } }, dropdown: { 'aria-label': 'Show all categories' } }"
+              placeholder="Select or type a category" @complete="suggestCategories" />
+          </div>
           <div class="grid grid-cols-2 gap-3">
             <label>Budget group
               <select v-model="form.bucket"><option v-for="(label, key) in budgetGroups" :key="key" :value="key">{{ label }}</option></select>
