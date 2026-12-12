@@ -62,12 +62,12 @@
   body { margin: 0; background: var(--wt-bg); color: var(--wt-text); font: 1rem/1.5 Inter, system-ui, -apple-system, sans-serif; }
   h1, h2, h3, p, dl, dd, fieldset { margin: 0; }
   fieldset { min-width: 0; padding: 0; }
-  button, input, select, textarea { font: inherit; color: inherit; }
+  button, input, textarea { font: inherit; color: inherit; }
   button { appearance: none; background: transparent; padding: 0; cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   a { color: inherit; text-decoration: none; }
-  input, select, textarea { accent-color: var(--wt-accent); }
-  .wt-field, .wt-fields :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  input, textarea { accent-color: var(--wt-accent); }
+  .wt-field, .wt-fields :is(input:not([type="checkbox"], [type="radio"]), textarea) {
     min-width: 0;
     max-width: 100%;
     min-height: 44px;
@@ -81,26 +81,18 @@
     line-height: 1.5rem;
     box-shadow: none;
   }
-  .wt-fields :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { width: 100%; }
-  :is(select.wt-field, .wt-fields select:not([multiple])) {
-    appearance: none;
-    padding-right: 2.25rem;
-    background-image: linear-gradient(45deg, transparent 50%, var(--wt-text-muted) 50%), linear-gradient(135deg, var(--wt-text-muted) 50%, transparent 50%);
-    background-position: calc(100% - 1.05rem) 50%, calc(100% - .75rem) 50%;
-    background-size: .3rem .3rem;
-    background-repeat: no-repeat;
-  }
-  :is(.wt-field, .wt-fields :is(input, select, textarea))::placeholder { color: var(--wt-text-muted); opacity: 1; }
-  :is(.wt-field, .wt-fields :is(input, select, textarea)):focus { border-color: var(--wt-accent); }
-  :is(.wt-field, .wt-fields :is(input:not([type="checkbox"], [type="radio"]), select, textarea)):is(:disabled, [readonly]) {
+  .wt-fields :is(input:not([type="checkbox"], [type="radio"]), textarea) { width: 100%; }
+  :is(.wt-field, .wt-fields :is(input, textarea))::placeholder { color: var(--wt-text-muted); opacity: 1; }
+  :is(.wt-field, .wt-fields :is(input, textarea)):focus { border-color: var(--wt-accent); }
+  :is(.wt-field, .wt-fields :is(input:not([type="checkbox"], [type="radio"]), textarea)):is(:disabled, [readonly]) {
     background-color: var(--wt-hover);
     color: var(--wt-text-muted);
   }
-  :is(.wt-field, .wt-fields :is(input, select, textarea)):disabled { cursor: not-allowed; opacity: .7; }
-  :is(.wt-field, .wt-fields :is(input, select, textarea))[aria-invalid="true"] { border-color: var(--wt-danger); }
+  :is(.wt-field, .wt-fields :is(input, textarea)):disabled { cursor: not-allowed; opacity: .7; }
+  :is(.wt-field, .wt-fields :is(input, textarea))[aria-invalid="true"] { border-color: var(--wt-danger); }
 }
 
-:where(button, a, summary, input, select, textarea, [tabindex]):focus-visible {
+:where(button, a, summary, input, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--wt-accent);
   outline-offset: 2px;
 }
@@ -715,4 +707,71 @@
   .wt-admin-table.wt-stack-table .p-datatable-tbody > tr > td.wt-cell-meta { margin-right: .5rem; }
   .wt-admin-table.wt-stack-table .wt-col-num { text-align: left; }
   .wt-admin-table.wt-stack-table .wt-admin-note { max-width: 100%; }
+}
+
+.wt-choice {
+  display: grid;
+  position: relative;
+  gap: .35rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: .875rem;
+  font-weight: 600;
+}
+.wt-fields .wt-choice input.wt-validation {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.p-select, .p-autocomplete {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5rem;
+}
+.p-select { align-items: center; min-height: 44px; }
+.p-select-label { min-width: 0; padding: .5rem 0 .5rem .75rem; }
+.p-select-label.p-placeholder { color: var(--wt-text-muted); }
+.p-select-dropdown, .p-autocomplete-dropdown {
+  width: 2.5rem;
+  flex: none;
+  color: var(--wt-text-muted);
+  background: transparent;
+  border: none;
+}
+.p-autocomplete:has(.p-autocomplete-dropdown) .p-autocomplete-input { padding-right: 2.5rem; }
+.p-autocomplete-dropdown { position: absolute; inset: 1px 1px 1px auto; }
+.p-autocomplete-dropdown:hover, .p-select:hover .p-select-dropdown { color: var(--wt-accent); }
+.p-select-overlay, .p-autocomplete-overlay {
+  max-width: calc(100vw - 1.5rem);
+  background: var(--wt-surface);
+  color: var(--wt-text);
+  border: 1px solid var(--wt-field-border);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / .18);
+}
+.p-select-option, .p-autocomplete-option {
+  min-height: 2.5rem;
+  padding: .5rem .75rem;
+  border-radius: var(--wt-radius);
+  color: var(--wt-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+:is(.p-select-option, .p-autocomplete-option)[aria-selected="true"] {
+  color: var(--wt-accent);
+  background: var(--wt-selected);
+  font-weight: 600;
+}
+:is(.p-select-option, .p-autocomplete-option):is(.p-focus, :hover):not(.p-disabled) {
+  background: var(--wt-hover);
+  box-shadow: inset 3px 0 var(--wt-accent);
 }
