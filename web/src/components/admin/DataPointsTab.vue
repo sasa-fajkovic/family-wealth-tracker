@@ -1,22 +1,26 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
+import EarlierEntries from '../../design/family/EarlierEntries.vue'
+import { householdMonth } from '../../design/month'
+import MonthPicker from '../ui/MonthPicker.vue'
+import { CalendarDays, X } from '@lucide/vue'
+import HistoryList from '../../design/HistoryList.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import {
   getDataPointsPage, getAssets, getCategories, getPersons,
   deleteDataPoint, ApiError,
 } from '../../api/client'
 import type { DataPoint, Asset, Category, Person } from '../../types/index'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
-import { useConfirm } from 'primevue/useconfirm'
+import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { formatDateTime, formatEur, formatMonth } from '../../utils/format'
 import EmptyState from '../ui/EmptyState.vue'
 
-const confirm = useConfirm()
+const confirmDanger = useDangerConfirm()
 
 const PAGE_SIZE = 25
 const TEN_MINUTES_MS = 10 * 60 * 1000
@@ -35,11 +39,16 @@ let referenceSequence = 0
 // Bump to reload data points after CRUD without resetting page
 const dataRetryCount = ref(0)
 const page = ref(0)
+const extending = ref(false)
+const historyError = ref<{ message: string; mode: HistoryRequest } | null>(null)
+const historyFilters = ref<HTMLElement>()
 const totalCount = ref(0)
 const { referenceDataVersion, dataPointsVersion, notifyDataPointsChanged } = useDataRefresh()
 
 const filterPersonId = ref<string | null>(null)
-const filterAssetId = ref<string | null>(null)
+const filterMonth = ref('')
+const route = useRoute()
+const filterAssetId = ref<string | null>(typeof route.query.asset === 'string' ? route.query.asset : null)
 const filterCategoryId = ref<string | null>(null)
 
 // ── Derived ───────────────────────────────────────────────────────────────────
@@ -48,7 +57,8 @@ const assetMap = computed(() => Object.fromEntries(assets.value.map(a => [a.id, 
 const categoryMap = computed(() => Object.fromEntries(categories.value.map(c => [c.id, c])))
 const personMap = computed(() => Object.fromEntries(persons.value.map(p => [p.id, p])))
 
-const hasFilters = computed(() => !!(filterPersonId.value || filterCategoryId.value || filterAssetId.value))
+const hasItemFilters = computed(() => !!(filterPersonId.value || filterCategoryId.value || filterAssetId.value))
+const hasFilters = computed(() => !!filterMonth.value || hasItemFilters.value)
 
 const filteredAssetOptions = computed(() => assets.value.filter(a => {
   if (filterPersonId.value && a.person_id !== filterPersonId.value) return false
@@ -56,17 +66,16 @@ const filteredAssetOptions = computed(() => assets.value.filter(a => {
   return true
 }))
 
-const totalPages = computed(() => Math.ceil(totalCount.value / PAGE_SIZE))
-const startRow = computed(() => totalCount.value === 0 ? 0 : page.value * PAGE_SIZE + 1)
-const endRow = computed(() => Math.min((page.value + 1) * PAGE_SIZE, totalCount.value))
-
 const allRows = computed(() => rows.value.map(row => {
   const asset = assetMap.value[row.asset_id]
   return {
     ...row,
     assetName: asset?.name ?? row.asset_id,
+    icon: asset?.icon ?? categoryMap.value[asset?.category_id ?? '']?.icon,
     categoryId: asset?.category_id ?? null,
+    kind: categoryMap.value[asset?.category_id ?? '']?.type ?? 'asset',
     categoryName: categoryMap.value[asset?.category_id ?? '']?.name ?? '—',
+    categoryColor: categoryMap.value[asset?.category_id ?? '']?.color,
     personId: asset?.person_id ?? null,
     personName: personMap.value[asset?.person_id ?? '']?.name ?? '—',
     valueFormatted: formatEur(row.value),
@@ -113,19 +122,29 @@ async function loadReferenceData() {
 onMounted(loadReferenceData)
 
 let dataSequence = 0
-async function loadDataPoints() {
+type HistoryRequest = 'reset' | 'append' | 'refresh'
+async function loadDataPoints(mode: HistoryRequest = 'reset'): Promise<void> {
+  if (mode === 'append' && (extending.value || loading.value || rows.value.length >= totalCount.value)) return
   const sequence = ++dataSequence
-  loading.value = true
+  const continuous = mode !== 'reset' && !loading.value && rows.value.length > 0
+  const append = continuous && mode === 'append'
+  loading.value = !continuous
+  extending.value = !!continuous
+  historyError.value = null
   try {
     const fetchParams = {
-      limit: PAGE_SIZE,
-      offset: page.value * PAGE_SIZE,
+      limit: continuous && !append ? Math.max(PAGE_SIZE, rows.value.length) : PAGE_SIZE,
+      year_month: filterMonth.value || undefined,
+      offset: append ? rows.value.length : page.value * PAGE_SIZE,
       person_id: filterPersonId.value ?? undefined,
       asset_id: filterAssetId.value ?? undefined,
       category_id: filterCategoryId.value ?? undefined,
     }
     let result = await getDataPointsPage(fetchParams)
     if (sequence !== dataSequence) return
+    if (append && (result.total !== totalCount.value || result.items.length === 0 || result.items.some(item => rows.value.some(row => row.id === item.id)))) {
+      return loadDataPoints('refresh')
+    }
     // If current page is now empty but data still exists (e.g. deleted last item on page),
     // jump to the last available page.
     if (result.items.length === 0 && result.total > 0 && page.value > 0) {
@@ -134,30 +153,36 @@ async function loadDataPoints() {
     }
     if (sequence !== dataSequence) return
     error.value = null
-    rows.value = result.items
+    rows.value = append ? rows.value.concat(result.items) : result.items
     totalCount.value = result.total
   } catch (e) {
-    if (sequence === dataSequence) error.value = e instanceof ApiError ? e.message : 'Unexpected error'
+    if (sequence !== dataSequence) return
+    const message = e instanceof ApiError ? e.message : 'Unexpected error'
+    if (continuous) historyError.value = { message, mode }
+    else error.value = message
   } finally {
-    if (sequence === dataSequence) loading.value = false
+    if (sequence === dataSequence) {
+      loading.value = false
+      extending.value = false
+    }
   }
 }
 
+function returnToFilters() {
+  historyFilters.value?.focus({ preventScroll: true })
+  window.scrollTo({ top: 0 })
+}
+
 // Reload current page when dataRetryCount changes (after CRUD)
-watch(dataRetryCount, loadDataPoints, { immediate: true })
+watch(dataRetryCount, () => loadDataPoints(), { immediate: true })
 watch(referenceDataVersion, async () => {
   await loadReferenceData()
   page.value = 0
   await loadDataPoints()
 })
-watch(dataPointsVersion, loadDataPoints)
+watch(dataPointsVersion, () => loadDataPoints('refresh'))
 
 // ── Pagination ────────────────────────────────────────────────────────────────
-
-function goToPage(newPage: number) {
-  page.value = newPage
-  loadDataPoints()
-}
 
 // ── Filters ───────────────────────────────────────────────────────────────────
 
@@ -166,7 +191,13 @@ function applyFilter() {
   loadDataPoints()
 }
 
+function selectMonth(value: string) {
+  filterMonth.value = value
+  applyFilter()
+}
+
 function clearFilters() {
+  filterMonth.value = ''
   filterPersonId.value = null
   filterCategoryId.value = null
   filterAssetId.value = null
@@ -177,27 +208,30 @@ function clearFilters() {
 // ── Delete handler ─────────────────────────────────────────────────────────────
 
 async function handleDelete(id: string) {
-  await deleteDataPoint(id)
-  notifyDataPointsChanged()
-  loadDataPoints()
+  try {
+    await deleteDataPoint(id)
+    notifyDataPointsChanged()
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : 'Could not delete the entry.'
+  }
 }
 
-function openConfirm(id: string) {
-  confirm.require({
-    message: 'Delete this recorded entry? This cannot be undone.',
-    header: 'Delete entry',
-    icon: 'pi pi-exclamation-triangle',
-    acceptProps: { severity: 'danger', label: 'Delete' },
-    rejectProps: { outlined: true, severity: 'secondary', label: 'Cancel' },
-    accept: () => handleDelete(id),
-  })
+async function openConfirm(id: string) {
+  const row = allRows.value.find(entry => entry.id === id)
+  if (!row) return
+  if (await confirmDanger({
+    title: `Delete entry for “${row.assetName}”?`,
+    review: `Remove ${row.valueFormatted} from ${row.monthLabel}? Other months will stay unchanged.`,
+    message: `You can’t recover this entry of ${row.valueFormatted} for ${row.monthLabel} after deletion.`,
+    action: 'Delete permanently',
+  })) await handleDelete(id)
 }
 </script>
 
 <template>
   <div>
     <!-- Filters -->
-    <div class="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+    <div ref="historyFilters" tabindex="-1" class="mb-4 grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3 history-filters">
       <Select
         v-model="filterPersonId"
         :options="persons"
@@ -231,8 +265,19 @@ function openConfirm(id: string) {
         class="w-full min-w-0 sm:w-44"
         @update:model-value="applyFilter"
       />
+      <div class="history-period">
+        <MonthPicker :month="filterMonth || householdMonth(undefined)" :unselected="!filterMonth" @select="selectMonth">
+          <template #trigger="{toggle,open}">
+            <button type="button" class="history-period-trigger" :aria-expanded="open" aria-haspopup="dialog"
+              :aria-label="filterMonth ? 'Filter by month, ' + formatMonth(filterMonth) : 'Filter by month'" @click="toggle">
+              <CalendarDays />{{ filterMonth ? formatMonth(filterMonth,'short') : 'All months' }}
+            </button>
+          </template>
+        </MonthPicker>
+        <button v-if="filterMonth" type="button" aria-label="Clear month filter" @click="selectMonth('')"><X /></button>
+      </div>
       <Button
-        v-if="hasFilters"
+        v-if="hasItemFilters"
         label="Clear"
         icon="pi pi-times"
         text
@@ -264,121 +309,13 @@ function openConfirm(id: string) {
     <!-- Content -->
     <template v-else-if="!loading && !error">
       <!-- ── Mobile card list (hidden on sm+) ──────────────────────────────── -->
-      <div class="block sm:hidden">
-        <EmptyState v-if="allRows.length === 0" icon="pi pi-filter-slash" title="No recorded entries match the current filters." />
-        <template v-else>
-          <section v-for="group in monthGroups" :key="group.key" class="mb-4" :aria-label="`Entries for ${group.label}`">
-            <h2 class="mb-1.5 text-[.8125rem] font-medium text-[color:var(--wt-text-muted)]">{{ group.label }}</h2>
-            <ul class="wt-card m-0 list-none divide-y divide-[color:var(--wt-surface-border)] p-0">
-              <li
-                v-for="row in group.rows"
-                :key="row.id"
-                data-testid="history-row"
-                class="flex items-center gap-1 py-1.5 pl-3 pr-1"
-                :class="row.isRecent ? 'border-l-4 border-l-amber-400 bg-amber-500/5' : ''"
-              >
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-baseline justify-between gap-2">
-                    <p class="truncate text-sm font-medium text-gray-900 dark:text-zinc-100">{{ row.assetName }}</p>
-                    <p class="shrink-0 text-sm font-semibold tabular-nums text-gray-900 dark:text-zinc-100">{{ row.valueFormatted }}</p>
-                  </div>
-                  <p class="truncate text-xs text-gray-500 dark:text-zinc-400">
-                    <span v-if="row.isRecent" class="mr-1 rounded bg-amber-100 px-1 font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">New</span>{{ [row.categoryName, row.personName, row.notes].filter(Boolean).join(' · ') }}
-                  </p>
-                </div>
-                <div class="wt-admin-actions shrink-0">
-                  <Button
-                    icon="pi pi-trash"
-                    text
-                    severity="danger"
-                    class="min-h-11 min-w-11"
-                    :aria-label="`Delete recorded entry for ${row.assetName} in ${row.monthLabel}`"
-                    @click="openConfirm(row.id)"
-                  />
-                </div>
-              </li>
-            </ul>
-          </section>
-        </template>
-      </div>
+      <HistoryList :groups="monthGroups" @remove="openConfirm" />
 
       <!-- ── Desktop table (hidden below sm) ──────────────────────────────── -->
-      <div class="hidden sm:block">
-        <DataTable
-          class="wt-admin-table"
-          :value="allRows"
-          :row-class="(row: typeof allRows[number]) => row.isRecent ? 'row-recent' : ''"
-          :pt="{ table: { 'aria-label': 'Data points table' } }"
-          size="small"
-        >
-          <template #empty>
-            <EmptyState icon="pi pi-filter-slash" title="No recorded entries match the current filters." />
-          </template>
-          <Column field="year_month" header="Entry month" body-class="whitespace-nowrap">
-            <template #body="{ data: row }">{{ row.monthLabel }}</template>
-          </Column>
-          <Column field="assetName" header="Item">
-            <template #body="{ data: row }"><span class="font-medium">{{ row.assetName }}</span></template>
-          </Column>
-          <Column field="categoryName" header="Category">
-            <template #body="{ data: row }">
-              <span class="inline-flex items-center gap-2">
-                <span class="wt-admin-dot" aria-hidden="true" :style="{ backgroundColor: categoryMap[row.categoryId ?? '']?.color ?? '#64748b' }" />
-                {{ row.categoryName }}
-              </span>
-            </template>
-          </Column>
-          <Column field="personName" header="Person" />
-          <Column field="value" header="Value" header-class="wt-col-num" body-class="wt-col-num font-semibold">
-            <template #body="{ data: row }">{{ row.valueFormatted }}</template>
-          </Column>
-          <Column field="notes" header="Notes" body-class="wt-admin-muted">
-            <template #body="{ data: row }">{{ row.notes ?? '—' }}</template>
-          </Column>
-          <Column field="addedAt" header="Created at (local time)" body-class="wt-admin-muted whitespace-nowrap" />
-          <Column header="Actions" header-class="wt-col-actions" style="width: 3.5rem">
-            <template #body="{ data: row }">
-              <div class="wt-admin-actions">
-                <Button
-                  icon="pi pi-trash"
-                  text
-                  size="small"
-                  severity="danger"
-                  :aria-label="`Delete recorded entry for ${row.assetName} in ${row.monthLabel}`"
-                  @click="openConfirm(row.id)"
-                />
-              </div>
-            </template>
-          </Column>
-        </DataTable>
-      </div>
 
       <!-- ── Pagination controls ───────────────────────────────────────────── -->
-      <div class="flex items-center justify-between mt-4 text-sm text-gray-600 dark:text-zinc-400">
-        <span v-if="totalCount > 0">
-          Showing {{ startRow }}–{{ endRow }} of {{ totalCount }}
-        </span>
-        <span v-else>No results</span>
-        <div class="flex items-center gap-1">
-          <Button
-            icon="pi pi-chevron-left"
-            text
-            class="min-h-11 min-w-11"
-            :disabled="page === 0"
-            aria-label="Previous page"
-            @click="goToPage(page - 1)"
-          />
-          <span class="text-xs px-2 tabular-nums">{{ page + 1 }} / {{ Math.max(1, totalPages) }}</span>
-          <Button
-            icon="pi pi-chevron-right"
-            text
-            class="min-h-11 min-w-11"
-            :disabled="page >= totalPages - 1"
-            aria-label="Next page"
-            @click="goToPage(page + 1)"
-          />
-        </div>
-      </div>
+      <EarlierEntries v-if="rows.length" :shown="rows.length" :total="totalCount" :loading="extending" :error="historyError?.message ?? null"
+        @more="loadDataPoints(historyError?.mode ?? 'append')" @top="returnToFilters" />
     </template>
   </div>
 </template>

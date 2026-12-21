@@ -5,6 +5,8 @@
 import type { DataPoint } from '../models/index.js'
 import { pointSchema, ValidationError } from '../models/validation.js'
 
+export const MAX_CSV_BYTES = 20 * 1024 * 1024
+
 const HEADER = 'id,asset_id,year_month,value,notes,created_at,updated_at'
 
 function quoteField(v: string): string {

@@ -1,86 +1,104 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import BudgetEditor from '../components/budget/BudgetEditor.vue'
-import EmptyState from '../components/ui/EmptyState.vue'
-import MetricCard from '../components/ui/MetricCard.vue'
-import MonthPicker from '../components/ui/MonthPicker.vue'
-import PageShell from '../components/ui/PageShell.vue'
-import PageHeader from '../components/ui/PageHeader.vue'
-import SectionTabs from '../components/ui/SectionTabs.vue'
+import BudgetSheet from '../components/budget/BudgetSheet.vue'
+import BudgetLayout from '../components/budget/BudgetLayout.vue'
+import MonthActions from '../components/budget/MonthActions.vue'
+import type { BudgetBucket } from '../types/budget'
 import { useBudgetMonth } from '../composables/useBudgetMonth'
-import type { BudgetBucket, BudgetOccurrence } from '../types/budget'
-import { activeRevision, budgetGroups, budgetMoney, monthName } from '../utils/budget'
-import { formatDay } from '../utils/format'
 
-const { month, selectMonth, data, state, target, openEditor, error, reload } = useBudgetMonth()
-const sources = { rule: 'Rule', override: 'This month', 'one-off': 'One-off' }
-const buckets: BudgetBucket[] = ['income', 'fixed', 'flexible']
-const groups = computed(() => buckets.map(bucket => ({
-  bucket, name: budgetGroups[bucket], rows: data.value?.occurrences.filter(row => row.bucket === bucket) ?? [],
-})))
-const skipped = computed(() => (state.value?.budget.rules ?? []).filter(rule =>
-  (!rule.end_from || rule.end_from > month.value) && rule.exceptions.some(edit => edit.month === month.value && 'skip' in edit),
-).map(rule => ({ id: rule.id, label: activeRevision(rule, month.value)?.label })))
-function dateLabel(row: BudgetOccurrence) {
-  return row.date ? `${formatDay(row.date)} · ${row.confidence === 'known' ? 'Known' : 'Estimated'}` : 'Unscheduled'
+const route = useRoute()
+const router = useRouter()
+const view = ref({ focus: 'all', group: '', query: '' })
+watch([() => route.query.focus, () => route.query.group], ([focus, group]) => {
+  view.value = {
+    focus: typeof focus === 'string' && ['income','costs','pockets'].includes(focus) ? focus : 'all',
+    group: typeof group === 'string' ? group : '',
+    query: '',
+  }
+}, { immediate: true })
+const quick = ref(route.query.mode === 'quick')
+const actions = ref<InstanceType<typeof MonthActions>>()
+const sheet = ref<InstanceType<typeof BudgetSheet>>()
+const { month, requestedMonth, switching, selectMonth, data, state, copyFrom, target, openEditor, error, reload } = useBudgetMonth()
+const expansion = ref<Record<string, boolean>>({})
+let pendingCategory = ''
+watch(month, () => {
+  expansion.value = pendingCategory ? { [pendingCategory]: true } : {}
+  pendingCategory = ''
+}, { flush: 'sync' })
+const categoryToFocus = ref('')
+watch(data, rows => {
+  if (!rows || !categoryToFocus.value) return
+  const key = CSS.escape('add-' + categoryToFocus.value)
+  document.querySelector<HTMLElement>(`[data-budget-opener="${key}"]`)?.focus()
+  categoryToFocus.value = ''
+}, { flush: 'post' })
+watch(sheet, active => {
+  const { focus, group } = view.value
+  const { pocket, add, item, copy } = route.query
+  if (!active || pocket || add || item || copy || quick.value) return
+  if (focus === 'income' || focus === 'costs' || focus === 'pockets') void active.jumpTo(focus, group)
+}, { once: true, flush: 'post' })
+watch([sheet, () => route.query.pocket, switching], ([active, id]) => {
+  if (switching.value || !active || typeof id !== 'string' || route.query.add || route.query.item || route.query.copy) return
+  if (data.value?.pockets.some(p => p.id === id)) void active.jumpTo('pockets', id)
+  void router.replace({ query: { ...route.query, pocket: undefined } })
+}, { flush: 'post' })
+watch([actions, () => route.query.copy, switching], ([controls, from]) => {
+  if (switching.value || !controls || typeof from !== 'string' || target.value || route.query.add || route.query.item) return
+  controls.openCopy(from)
+  void router.replace({ query: { ...route.query, copy: undefined } })
+}, { flush: 'post' })
+watch([sheet, () => route.query.add, () => route.query.item, switching], ([active, request, item]) => {
+  if (switching.value || !active || !data.value || (!request && !item) || active.saving) return
+  if (active.dirty) active.discard()
+  const row = data.value.occurrences.find(entry => entry.id === item)
+  if (row) target.value = { kind: 'occurrence', row }
+  else if (request === 'cost' || request === 'income') {
+    target.value = { kind: 'new-rule', month: month.value, defaults: { bucket: request === 'income' ? 'income' : 'fixed' } }
+  } else if (request === 'once') target.value = { kind: 'new-one-off', month: month.value }
+  else if (typeof request === 'string') active.quickAdd(request)
+  void router.replace({ query: { ...route.query, add: undefined, item: undefined } })
+}, { flush: 'post' })
+
+function refreshPlan() {
+  view.value = { focus: 'all', group: '', query: '' }
+  expansion.value = {}
+  reload()
+}
+function showAdded(start: string, category: string, bucket: BudgetBucket) {
+  quick.value = false
+  const section = bucket === 'income' ? 'income' : 'costs'
+  view.value = { focus: view.value.focus === 'all' ? 'all' : section, group: '', query: '' }
+  const key = section + ':' + category
+  if (start !== month.value && target.value?.kind === 'new-rule' && target.value.defaults) {
+    pendingCategory = key
+    selectMonth(start)
+  } else expansion.value[key] = true
+}
+function showCategory(key: string) {
+  if (key) quick.value = false
+  categoryToFocus.value = key
+  if (key) {
+    expansion.value[key] = true
+    view.value = { focus: key.split(':')[0], group: '', query: '' }
+  }
 }
 </script>
 
 <template>
-  <PageShell>
-      <PageHeader title="Budget">
-        <template #actions><MonthPicker :month="month" label="Budget month" @select="selectMonth" /></template>
-      </PageHeader>
-      <SectionTabs />
-      <p v-if="error" role="alert">{{ error }} <Button label="Retry" text @click="reload" /></p>
-      <p v-else-if="!data" role="status">Loading budget…</p>
-      <template v-else>
-        <section aria-label="Planned totals" class="wt-metrics grid-cols-2 lg:grid-cols-4 mb-6">
-          <MetricCard v-for="group in groups" :key="group.bucket" :label="group.name" :value="budgetMoney(data.totals[`${group.bucket}_cents`])" />
-          <MetricCard label="What’s left" :value="budgetMoney(data.totals.remaining_cents)" :tone="data.totals.remaining_cents < 0 ? 'negative' : 'neutral'" data-testid="budget-remaining" />
-        </section>
-        <div class="flex flex-wrap justify-end gap-2 mb-3">
-          <Button icon="pi pi-plus" label="Recurring rule" data-budget-opener="new-rule" @click="openEditor({ kind: 'new-rule', month }, $event)" />
-          <Button icon="pi pi-plus" label="One-off item" severity="secondary" data-budget-opener="new-one-off" @click="openEditor({ kind: 'new-one-off', month }, $event)" />
-        </div>
-        <EmptyState v-if="!data.occurrences.length" class="wt-card" icon="pi pi-calendar-plus" title="No items planned for this month" message="Add a recurring rule for regular income or costs, or a one-off item for a single month." />
-        <section v-for="group in groups.filter(g => g.rows.length)" :key="group.bucket" class="wt-card mb-3 overflow-hidden" :aria-label="group.name">
-          <h2 class="group-title">{{ group.name }}</h2>
-          <div v-for="row in group.rows" :key="row.id" class="budget-row" :data-occurrence-id="row.id">
-            <div class="min-w-0">
-              <strong class="item-name">{{ row.label }}</strong>
-              <div class="budget-muted text-sm break-words">{{ row.category }} · {{ sources[row.source] }}<span v-if="row.scheduled_month !== row.month"> · From {{ monthName(row.scheduled_month) }}</span></div>
-            </div>
-            <span class="item-date">{{ dateLabel(row) }}</span>
-            <strong class="item-amount">{{ budgetMoney(row.amount_cents) }}</strong>
-            <Button text icon="pi pi-pencil" :aria-label="row.month === row.scheduled_month ? `Edit ${row.label}` : `Edit ${row.label} from ${monthName(row.scheduled_month)}`" class="item-edit wt-touch-target" :data-budget-opener="row.id" @click="openEditor({ kind: 'occurrence', row }, $event)" />
-          </div>
-        </section>
-        <section v-if="skipped.length" aria-label="Skipped this month" class="wt-card mb-3">
-          <h2 class="group-title">Skipped this month</h2>
-          <div v-for="item in skipped" :key="item.id" class="px-4 py-1 flex justify-between gap-3 items-center">
-            <span class="break-words min-w-0">{{ item.label }}</span>
-            <Button class="restore-action" text label="Restore" :aria-label="`Restore ${item.label}`" :data-budget-opener="`skipped:${item.id}`" @click="openEditor({ kind: 'skipped', month, ruleId: item.id }, $event)" />
-          </div>
-        </section>
-      </template>
-      <BudgetEditor v-if="target && state" :state="state" :target="target" @close="target = undefined" @reload="reload" />
-  </PageShell>
+  <BudgetLayout :month="requestedMonth" :switching="switching" :can-add="!!data && !sheet?.dirty && !sheet?.saving" @select="selectMonth" @open="openEditor">
+    <template #month-actions>
+      <MonthActions v-if="data && state" ref="actions" :key="month" :copy-from="copyFrom" :data="data" :state="state"
+        :disabled="!!sheet?.dirty || !!sheet?.saving" @reload="refreshPlan" />
+    </template>
+    <p v-if="error" role="alert">{{ error }} <Button label="Retry" text @click="reload" /></p>
+    <p v-else-if="!data || !state" role="status">Loading budget…</p>
+    <BudgetSheet v-else ref="sheet" :key="month" :switching="switching" v-model:quick="quick" :copy-from="copyFrom" @copy="actions?.openCopy($event)" :state="state" :data="data" v-model:expansion="expansion" v-model:view="view"
+      @adding-category="showCategory" @open="openEditor" @reload="reload" />
+    <BudgetEditor v-if="target && state" :state="state" :target="target" @created="showAdded" @close="target = undefined" @reload="reload" />
+  </BudgetLayout>
 </template>
-
-<style scoped>
-.budget-muted, .item-date { color: var(--wt-text-muted); }
-.group-title { margin: 0; padding: .8rem 1rem; font-size: .95rem; font-weight: 700; }
-.budget-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, .45fr) minmax(6rem, auto) 44px; gap: .75rem; align-items: center; padding: .45rem .75rem .45rem 1rem; border-top: 1px solid var(--wt-surface-border); }
-.item-name, .item-amount { overflow-wrap: anywhere; }
-.item-amount { text-align: right; font-variant-numeric: tabular-nums; }
-.item-date { font-size: .875rem; }
-.item-edit.p-button, .restore-action.p-button { min-width: 44px; min-height: 44px; }
-@media (max-width: 639px) {
-  .budget-row { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 44px; gap: .15rem .5rem; padding: .65rem .5rem .65rem .8rem; }
-  .item-date { grid-area: 2 / 1 / 3 / 3; }
-  .item-amount { grid-area: 1 / 2; max-width: 8rem; }
-  .item-edit { grid-area: 1 / 3 / 3 / 4; }
-}
-</style>

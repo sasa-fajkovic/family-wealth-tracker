@@ -22,7 +22,6 @@ export const sections: Section[] = [
     tabs: [
       { label: 'Plan', path: '/budget' },
       { label: 'Calendar', path: '/calendar' },
-      { label: 'Review', path: '/review' },
     ],
   },
   {
@@ -34,7 +33,7 @@ export const sections: Section[] = [
     ],
   },
   {
-    label: 'Analytics',
+    label: 'Insights',
     path: '/analytics',
     tabs: [
       { label: 'Wealth', path: '/analytics' },
@@ -42,7 +41,7 @@ export const sections: Section[] = [
       { label: 'Projections', path: '/projections' },
     ],
   },
-  { label: 'Admin', path: '/admin', tabs: [] },
+  { label: 'Household', path: '/admin', tabs: [] },
 ]
 
 export function sectionOf(path: string) {

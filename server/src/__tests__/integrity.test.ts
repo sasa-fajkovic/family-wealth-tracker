@@ -270,6 +270,11 @@ test('invalid projection scenario rate yields 400 with files unchanged', async (
   const response = await app.request('/api/v1/projections?scenario=aggressive')
   assert.equal(response.status, 400)
   assert.match((await response.json() as { error: string }).error, /at least -100%/)
+  const all = await app.request('/api/v1/projections?scenario=all')
+  assert.equal(all.status, 200)
+  const { projection, alternatives } = await all.json() as { projection: object; alternatives: { aggressive: { error: string }; conservative: object } }
+  assert.ok(projection && alternatives.conservative)
+  assert.match(alternatives.aggressive.error, /at least -100%/)
   assert.deepEqual(await bytes(), before)
 })
 

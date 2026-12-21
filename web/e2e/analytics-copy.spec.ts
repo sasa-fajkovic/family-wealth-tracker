@@ -1,3 +1,4 @@
+import { choose } from './choose'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -36,35 +37,34 @@ test('analytics names calendar-month value changes and selected-period income ex
   ] })
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
-  await page.getByRole('button', { name: person.name, exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   const detail = page.getByTestId('analytics-drilldown-detail')
   const changedRow = detail.getByText(changed.name, { exact: true }).locator('../..')
-  await expect(changedRow).toContainText(`Change vs ${monthLabel(-1)}`)
+  await expect(detail).toContainText(`Change since ${monthLabel(-1)}`)
   await expect(changedRow).toContainText('+20.000,00')
-  await expect(changedRow).toContainText(`Value recorded in ${monthLabel(0)}`)
-  await expect(changedRow).not.toContainText(`Change vs ${monthLabel(-3)}`)
+  await expect(changedRow).toContainText(`Recorded ${monthLabel(0)}`)
+  await expect(changedRow).not.toContainText(`Change since ${monthLabel(-3)}`)
   const carriedRow = detail.getByText(carried.name, { exact: true }).locator('../..')
-  await expect(carriedRow).toContainText(`Using value recorded in ${monthLabel(-3)}`)
-  await expect(carriedRow).toContainText(`Change vs ${monthLabel(-1)}`)
+  await expect(carriedRow).toContainText(`Carried from ${monthLabel(-3)}`)
   await expect(carriedRow).toContainText('+0,00')
-  await expect(detail.getByText(latest.name, { exact: true }).locator('../..')).toContainText('Unavailable')
+  await expect(detail.getByText(latest.name, { exact: true }).locator('../..')).toContainText('No comparison')
   await expect(detail).not.toContainText(' mo')
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
-  await page.getByLabel('Category detail type').getByRole('button', { name: 'Income', exact: true }).click()
-  await expect(page.getByText(`Income totals for ${monthLabel(-11)} to ${monthLabel(0)}. Future entries are excluded.`)).toBeVisible()
+  await page.getByLabel('Show balances for').getByRole('button', { name: 'Income', exact: true }).click()
+  await expect(page.getByText(`Income from ${monthLabel(-11)} to ${monthLabel(0)}`)).toBeVisible()
   const incomeRow = detail.getByText(salary.name, { exact: true }).locator('../..')
   await expect(incomeRow).toContainText('300,00')
-  await expect(incomeRow).toContainText('Income in selected period')
-  await expect(incomeRow).not.toContainText('Change vs')
+  await expect(detail).toContainText('Total in period')
+  await expect(incomeRow).not.toContainText('Change since')
   const personal = (await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()).monthly_coverage
   expect(personal).toEqual({ observed: 3, carried: 1, missing: 0, total: 4 })
   const household = (await (await request.get('/api/v1/summary?range=1y')).json()).monthly_coverage
   await page.goto('/')
   await expect(page.getByRole('button', { name: person.name, exact: true })).toHaveCount(0)
-  const coverage = page.getByTestId('home-balances')
+  const coverage = page.getByRole('link', { name: /Enter missing/ })
   await expect(coverage).toContainText(`${household.observed} of ${household.total} recorded`)
-  await expect(coverage).toContainText(`${household.carried} using an earlier value`)
+  await expect(coverage).toHaveAttribute('href', /missing=1/)
 })

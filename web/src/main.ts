@@ -1,14 +1,15 @@
 import { createApp } from 'vue'
 import PrimeVue from 'primevue/config'
-import ConfirmationService from 'primevue/confirmationservice'
 import Tooltip from 'primevue/tooltip'
 import Aura from '@primeuix/themes/aura'
 import 'primeicons/primeicons.css'
 import './index.css'
+import './design/house.css'
 import App from './App.vue'
 import router from './router'
 import { vActiveScroll } from './directives/activeScroll'
 import './utils/crispCharts'
+import './design/charts'
 
 const app = createApp(App)
 app.use(PrimeVue, {
@@ -21,7 +22,6 @@ app.use(PrimeVue, {
     },
   },
 })
-app.use(ConfirmationService)
 app.directive('tooltip', Tooltip)
 app.directive('active-scroll', vActiveScroll)
 app.use(router)

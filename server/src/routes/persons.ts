@@ -67,10 +67,11 @@ router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
 router.delete('/:id', async (c) => {
   const id = c.req.param('id')
   const reassignTo = c.req.query('reassign_to')
+  const expected = c.req.query('expected_count')
   await mutateDb(db => {
     if (!db.persons.some(record => record.id === id)) throw new HTTPException(404, { message: 'Person not found' })
     const affected = db.assets.filter(a => a.person_id === id)
-    if (affected.length && !reassignTo) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected }, 409) })
+    if ((affected.length && !reassignTo) || (expected !== undefined && String(affected.length) !== expected)) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected }, 409) })
     if (reassignTo && (reassignTo === id || !db.persons.some(record => record.id === reassignTo))) throw new HTTPException(400, { message: 'Invalid reassign_to person' })
     return { ...db, persons: db.persons.filter(record => record.id !== id),
       assets: db.assets.map(a => a.person_id === id ? { ...a, person_id: reassignTo! } : a) }

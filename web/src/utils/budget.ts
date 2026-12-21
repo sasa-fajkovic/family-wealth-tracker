@@ -1,11 +1,21 @@
 import { formatMonth } from './format'
 import { eurFmt } from './formatters'
-import type { BudgetBucket, BudgetRule } from '../types/budget'
+import type { BudgetBucket, BudgetRevision, BudgetRule } from '../types/budget'
+export { archivePeriods, resumeRule, ruleInEffect, setRuleEnd, stopRuleFrom, setPocketAmount, setPocketArchive } from '../../../server/src/shared/budgetSchedule'
 
 export const budgetGroups: Record<BudgetBucket, string> = {
   income: 'Income',
   fixed: 'Fixed costs',
   flexible: 'Flexible plan',
+}
+
+export function categoryName(names: string[], input: string) {
+  const name = input.trim()
+  return names.includes(name) ? name : names.find(existing => existing.toLowerCase() === name.toLowerCase()) ?? name
+}
+
+export function budgetId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 export function amountInput(cents: number) {
@@ -48,6 +58,39 @@ export function monthName(month: string) {
   return formatMonth(month)
 }
 
+export function weeklySchedule(firstDate: string, month: string) {
+  const first = new Date(firstDate)
+  if (!isMonth(month) || !Number.isFinite(first.getTime()) || first.toISOString().slice(0, 10) !== firstDate || month < firstDate.slice(0, 7)) return
+  const visit = new Date(month + '-01')
+  const weekday = first.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
+  visit.setUTCDate(firstDate.startsWith(month) ? first.getUTCDate() : 1 + (first.getUTCDay() - visit.getUTCDay() + 7) % 7)
+  const days = []
+  while (visit.toISOString().startsWith(month + '-')) {
+    days.push(visit.getUTCDate())
+    visit.setUTCDate(visit.getUTCDate() + 7)
+  }
+  return { weekday, days }
+}
+
 export function activeRevision(rule: BudgetRule, month: string) {
   return [...rule.revisions].reverse().find(revision => revision.effective_from <= month)
+}
+
+export function setBudgetRevision(rule: BudgetRule, revision: BudgetRevision) {
+  const current = activeRevision(rule, revision.effective_from)
+  if (current && current.amount_cents === revision.amount_cents && current.label === revision.label &&
+    current.category === revision.category && current.bucket === revision.bucket &&
+    current.due?.day === revision.due?.day && current.due?.confidence === revision.due?.confidence) return
+  if (current) {
+    for (const field of ['label', 'category'] as const) {
+      if (current[field] === revision[field]) continue
+      for (const later of rule.revisions) {
+        if (later.effective_from <= revision.effective_from) continue
+        if (later[field] !== current[field] || (field === 'category' && (later.bucket === 'income') !== (current.bucket === 'income'))) break
+        later[field] = revision[field]
+      }
+    }
+  }
+  rule.revisions = [...rule.revisions.filter(r => r.effective_from !== revision.effective_from), revision]
+    .sort((a, b) => a.effective_from.localeCompare(b.effective_from))
 }

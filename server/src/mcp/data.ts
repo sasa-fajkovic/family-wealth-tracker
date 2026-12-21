@@ -1,7 +1,7 @@
-import { isActiveInMonth } from '../calc/closure.js'
+import { acceptsMonthlyEntry, isActiveItem } from '../shared/household.js'
 import { resolveInclusion } from '../calc/inclusion.js'
 import { resolveGrowthRate } from '../calc/projections.js'
-import type { Asset, Category, DataPoint, Database } from '../models/index.js'
+import type { Category, DataPoint, Database } from '../models/index.js'
 
 type Observation = { id: string; month: string; value: number; notes: string | null }
 
@@ -50,10 +50,6 @@ function firstAfter(points: DataPoint[], month: string): DataPoint | undefined {
   return first
 }
 
-function visibleIn(asset: Asset, month: string): boolean {
-  return isActiveInMonth(asset, month) && (!asset.show_from || asset.show_from <= month) && (!asset.show_until || asset.show_until >= month)
-}
-
 export function describeCategory(category: Category) {
   return {
     id: category.id,
@@ -80,7 +76,7 @@ export function listAssets(db: Database, points: DataPoint[], currentMonth: stri
     .filter(asset => !filter.person_id || asset.person_id === filter.person_id)
     .filter(asset => !filter.category_id || asset.category_id === filter.category_id)
     .filter(asset => !filter.category_type || categories.get(asset.category_id)?.type === filter.category_type)
-    .filter(asset => filter.include_closed || isActiveInMonth(asset, currentMonth))
+    .filter(asset => filter.include_closed || isActiveItem(asset, currentMonth))
     .map(asset => {
       const category = categories.get(asset.category_id)
       const assetPoints = grouped.get(asset.id) ?? []
@@ -100,6 +96,7 @@ export function listAssets(db: Database, points: DataPoint[], currentMonth: stri
         include_in_current_wealth: asset.include_in_current_wealth ?? null,
         include_in_projections: asset.include_in_projections ?? null,
         ...inclusion,
+        ...(asset.archived && { archived: true }),
         closed_at: asset.closed_at ?? null,
         show_from: asset.show_from ?? null,
         show_until: asset.show_until ?? null,
@@ -118,7 +115,7 @@ export function balanceChecklist(db: Database, points: DataPoint[], month: strin
   const categories = new Map(db.categories.map(category => [category.id, category]))
   const persons = new Map(db.persons.map(person => [person.id, person]))
   const rows = db.assets
-    .filter(asset => visibleIn(asset, month))
+    .filter(asset => acceptsMonthlyEntry(asset, month))
     .filter(asset => !filter.person_id || asset.person_id === filter.person_id)
     .filter(asset => !filter.category_type || categories.get(asset.category_id)?.type === filter.category_type)
     .map(asset => {

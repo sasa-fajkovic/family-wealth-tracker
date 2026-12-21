@@ -7,4 +7,4 @@ DomPlatform.prototype.getMaximumSize = function (canvas, width, height, aspectRa
   return { width: Math.floor(size.width), height: Math.floor(size.height) }
 }
 
-ChartJS.defaults.font.family = 'Inter, system-ui, -apple-system, sans-serif'
+ChartJS.defaults.font.family = getComputedStyle(document.documentElement).getPropertyValue('--type').trim() || 'system-ui, sans-serif'

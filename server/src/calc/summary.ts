@@ -1,9 +1,12 @@
 // server/src/calc/summary.ts
+import type { ObservationStatus, PeriodChange, SummaryResponse } from '../../../contracts/insights.js'
+export type { ObservationStatus, SummaryResponse } from '../../../contracts/insights.js'
 import type { DataPoint, Asset, Category } from '../models/index.js'
+import { indexObservations, type ObservationIndex } from './observations.js'
+import { isActiveItem } from '../shared/household.js'
 import { isActiveInMonth, hasRecordedClosingZero } from './closure.js'
 
 export type FillMode = 'stock' | 'flow'
-export type ObservationStatus = 'observed' | 'carried' | 'missing'
 
 /**
  * Fills monthly values for each asset.
@@ -14,9 +17,6 @@ export type ObservationStatus = 'observed' | 'carried' | 'missing'
  *   (or 0 if missing). Used for income/cash-inflow where a missing
  *   month means "no income that month", not "same as last month".
  *
- * Returns Map<asset_id, Map<year_month, value>> where every month in `months`
- * has a value for every asset.
- *
  * Upsert: when multiple data points share the same asset_id + year_month,
  * the one with the latest updated_at instant wins.
  *
@@ -25,132 +25,26 @@ export type ObservationStatus = 'observed' | 'carried' | 'missing'
  */
 export function locfFill(
   months: string[],
-  dataPoints: DataPoint[],
-  assets: Asset[],
-  mode: FillMode = 'stock'
-): Map<string, Map<string, number>> {
-  const result = new Map<string, Map<string, number>>()
+  observations: ObservationIndex,
+  asset: Asset,
+  mode: FillMode = 'stock',
+) {
+  const values: number[] = []
+  const observation_months: (string | null)[] = []
+  const observation_status: ObservationStatus[] = []
+  const history = observations.history(asset.id)
+  let next = 0
 
-  for (const asset of assets) {
-    const assetDPs = dataPoints.filter(dp => dp.asset_id === asset.id)
-    const assetMap = new Map<string, number>()
-
-    if (assetDPs.length === 0) {
-      for (const month of months) assetMap.set(month, 0)
-      result.set(asset.id, assetMap)
-      continue
-    }
-
-    // Build canonical value per month (upsert: latest updated_at wins)
-    const monthValue = new Map<string, number>()
-    const grouped = new Map<string, DataPoint[]>()
-    for (const dp of assetDPs) {
-      if (!grouped.has(dp.year_month)) grouped.set(dp.year_month, [])
-      grouped.get(dp.year_month)!.push(dp)
-    }
-    for (const [month, dps] of grouped) {
-      const best = dps.reduce((a, b) => (Date.parse(a.updated_at) > Date.parse(b.updated_at) ? a : b))
-      monthValue.set(month, best.value)
-    }
-
-    if (mode === 'flow') {
-      for (const month of months) {
-        assetMap.set(month, isActiveInMonth(asset, month) ? monthValue.get(month) ?? 0 : 0)
-      }
-      result.set(asset.id, assetMap)
-      continue
-    }
-
-    // First known data month — months before this are shown as 0
-    const firstDataMonth = [...monthValue.keys()].sort()[0]
-
-    // Initialise carry to the latest data-point at-or-before the range start,
-    // so ranges beginning after historical entries still LOCF correctly.
-    const sortedDataMonths = [...monthValue.keys()].sort()
-    const latestBeforeStart = sortedDataMonths.filter(m => m <= months[0]).pop()
-    let carry = latestBeforeStart !== undefined ? monthValue.get(latestBeforeStart)! : 0
-
-    for (const month of months) {
-      if (!isActiveInMonth(asset, month) || month < firstDataMonth) {
-        assetMap.set(month, 0)              // no data yet
-      } else {
-        if (monthValue.has(month)) carry = monthValue.get(month)!
-        assetMap.set(month, carry)          // LOCF forward
-      }
-    }
-
-    result.set(asset.id, assetMap)
+  for (const month of months) {
+    while (next < history.length && history[next].year_month <= month) next++
+    const last = isActiveInMonth(asset, month) ? history[next - 1] : undefined
+    const observed = last?.year_month === month
+    const point = observed || mode === 'stock' ? last : undefined
+    values.push(point?.value ?? 0)
+    observation_months.push(point?.year_month ?? null)
+    observation_status.push(observed ? 'observed' : point ? 'carried' : 'missing')
   }
-
-  return result
-}
-
-// ── SummaryResponse ───────────────────────────────────────────────────────────
-
-interface PeriodChange {
-  period_start_month: string | null
-  period_delta_available: boolean
-  period_delta_pct_available: boolean
-  period_delta_abs: number
-  period_delta_pct: number
-}
-
-export interface SummaryResponse extends PeriodChange {
-  coverage: { observed: number; carried: number; missing: number; total: number }
-  months: string[]
-  series: {
-    category_id: string
-    category_name: string
-    color: string
-    category_type: 'asset' | 'cash-inflow' | 'liability'
-    values: number[]
-  }[]
-  totals: number[]
-  current_total: number
-  gross_assets: number
-  total_liabilities: number
-  monthly_delta_abs: number
-  category_breakdown: {
-    category_id: string
-    category_name: string
-    color: string
-    category_type: 'asset' | 'cash-inflow' | 'liability'
-    value: number
-    pct_of_total: number
-  }[]
-  asset_series: {
-    closed_at: string | null
-    observation_months: (string | null)[]
-    observation_status: ObservationStatus[]
-    asset_id: string
-    asset_name: string
-    category_id: string
-    category_name: string
-    color: string
-    category_type: 'asset' | 'cash-inflow' | 'liability'
-    person_id: string
-    values: number[]
-  }[]
-  asset_breakdown: {
-    closed_at: string | null
-    observation_month: string | null
-    observation_status: ObservationStatus
-    asset_id: string
-    asset_name: string
-    category_id: string
-    category_name: string
-    color: string
-    category_type: 'asset' | 'cash-inflow' | 'liability'
-    person_id: string
-    value: number
-    pct_of_total: number
-    monthly_delta_abs: number
-    period_start_month: string | null
-    period_delta_available: boolean
-    period_delta_pct_available: boolean
-    period_delta_abs: number
-    period_delta_pct: number
-  }[]
+  return { values, observation_months, observation_status }
 }
 
 /**
@@ -173,120 +67,130 @@ export interface SummaryResponse extends PeriodChange {
 export function aggregateSummary(
   assets: Asset[],
   categories: Category[],
-  locfData: Map<string, Map<string, number>>,
+  points: DataPoint[] | ObservationIndex,
   months: string[],
   mode: FillMode = 'stock',
-  dataPoints: DataPoint[] = [],
+  asOf = months.at(-1),
 ): SummaryResponse {
+  const observations = indexObservations(points)
   const isFlow = mode === 'flow'
-  const sumValues = (vals: number[]) => vals.reduce((s, v) => s + v, 0)
-  const lastValue = (vals: number[]) => (vals.length > 0 ? vals[vals.length - 1] : 0)
-  const aggregateValues = (vals: number[]) => (isFlow ? sumValues(vals) : lastValue(vals))
+  const end = asOf === undefined ? -1 : months.indexOf(asOf)
+  if (months.length && end < 0) throw new RangeError('Summary date must be in the requested range')
 
-  const categoryById = new Map(categories.map(cat => [cat.id, cat]))
+  function aggregateValues(values: number[]) {
+    if (!isFlow) return values[end] ?? 0
+    let total = 0
+    for (let i = 0; i <= end; i++) total += values[i]
+    return total
+  }
 
-  // Build series: one entry per category, values[] = per-month sum of assets in that category
-  const series = categories.map(cat => {
-    const catAssets = assets.filter(a => a.category_id === cat.id)
-    const values = months.map(month => {
-      return catAssets.reduce((sum, asset) => {
-        const assetMap = locfData.get(asset.id)
-        return sum + (assetMap?.get(month) ?? 0)
-      }, 0)
-    })
-    return { category_id: cat.id, category_name: cat.name, color: cat.color, category_type: cat.type, values }
-  })
+  function monthlyChange(values: number[]) {
+    return isFlow || end < 1 ? 0 : values[end] - values[end - 1]
+  }
 
+  function periodChange(values: number[], known: (index: number) => boolean): PeriodChange {
+    let first = -1
+    if (!isFlow) {
+      for (let i = 0; i <= end; i++) {
+        if (known(i)) { first = i; break }
+      }
+    }
+    const available = first >= 0 && first < end && known(end)
+    const percentageAvailable = available && values[first] !== 0
+    const delta = available ? values[end] - values[first] : 0
+    return {
+      period_start_month: first >= 0 ? months[first] : null,
+      period_delta_available: available,
+      period_delta_pct_available: percentageAvailable,
+      period_delta_abs: delta,
+      period_delta_pct: percentageAvailable ? delta / values[first] * 100 : 0,
+    }
+  }
+
+  const series = categories.map(cat => ({
+    ...(cat.icon && { category_icon: cat.icon }),
+    category_id: cat.id, category_name: cat.name, color: cat.color, category_type: cat.type,
+    values: Array<number>(months.length).fill(0),
+  }))
+  const categoryById = new Map(series.map(cat => [cat.category_id, cat]))
   const asset_series = assets.map(asset => {
     const cat = categoryById.get(asset.category_id)
-    const values = months.map(month => locfData.get(asset.id)?.get(month) ?? 0)
-    const observedMonths = [...new Set(dataPoints.filter(dp => dp.asset_id === asset.id && isActiveInMonth(asset, dp.year_month)).map(dp => dp.year_month))].sort()
-    const observation_months = months.map(month => !isActiveInMonth(asset, month) ? null : observedMonths.includes(month) ? month : isFlow ? null : observedMonths.filter(m => m < month).at(-1) ?? null)
-    const observation_status: ObservationStatus[] = months.map((month, i) => observation_months[i] === month ? 'observed' : observation_months[i] ? 'carried' : 'missing')
+    const data = locfFill(months, observations, asset, mode)
+    if (cat) data.values.forEach((value, i) => { cat.values[i] += value })
     return {
+      ...(asset.archived && { archived: true }),
       closed_at: asset.closed_at ?? null,
-      observation_months,
-      observation_status,
+      observation_months: data.observation_months,
+      observation_status: data.observation_status,
       asset_id: asset.id,
       asset_name: asset.name,
+      ...(asset.icon && { asset_icon: asset.icon }),
+      ...(cat?.category_icon && { category_icon: cat.category_icon }),
       category_id: asset.category_id,
-      category_name: cat?.name ?? asset.category_id,
+      category_name: cat?.category_name ?? asset.category_id,
       color: cat?.color ?? '#64748b',
-      category_type: cat?.type ?? 'asset',
+      category_type: cat?.category_type ?? 'asset',
       person_id: asset.person_id,
-      values,
+      values: data.values,
     }
   })
 
-  // totals[i] = sum across all category series for month i
-  const totals = months.map((_, i) =>
-    series.reduce((sum, s) => sum + s.values[i], 0)
-  )
+  const totals = months.map((_, i) => series.reduce((sum, s) => sum + s.values[i], 0))
+  const currentTotal = aggregateValues(totals)
+  const closedZeros = new Set(assets.filter(asset => hasRecordedClosingZero(asset, observations)).map(asset => asset.id))
+  const period = periodChange(totals, i => asset_series.some(asset =>
+    asset.observation_status[i] !== 'missing'
+      || (asset.closed_at && months[i] > asset.closed_at && closedZeros.has(asset.asset_id))))
 
-  const currentTotal = isFlow ? sumValues(totals) : lastValue(totals)
-  const closedZeros = new Set(assets.filter(asset => hasRecordedClosingZero(asset, dataPoints)).map(asset => asset.id))
-  const period = periodChange(totals, months.map((month, index) =>
-    asset_series.some(asset => asset.observation_status[index] !== 'missing'
-      || (!isFlow && asset.closed_at && month > asset.closed_at && closedZeros.has(asset.asset_id)))), months, isFlow)
-
-  // monthly_delta_abs: change from second-to-last month to last month (stock only)
-  const monthly_delta_abs = isFlow
-    ? 0
-    : (totals.length >= 2 ? totals[totals.length - 1] - totals[totals.length - 2] : 0)
-
-  // gross_assets: sum of asset-type category current values
-  const gross_assets = series
-    .filter(s => s.category_type === 'asset')
-    .reduce((sum, s) => sum + aggregateValues(s.values), 0)
-
-  // total_liabilities: sum of liability-type category current values (negative)
-  const total_liabilities = series
-    .filter(s => s.category_type === 'liability')
-    .reduce((sum, s) => sum + aggregateValues(s.values), 0)
-
-  const category_breakdown = categories.map(cat => {
-    const s = series.find(x => x.category_id === cat.id)!
-    const value = aggregateValues(s.values)
-    const pct_of_total = currentTotal === 0 ? 0 : (value / currentTotal) * 100
-    return { category_id: cat.id, category_name: cat.name, color: cat.color, category_type: cat.type, value, pct_of_total }
+  const percentage = (value: number) => currentTotal === 0 ? 0 : value / currentTotal * 100
+  const category_breakdown = series.map(({ values, ...category }) => {
+    const value = aggregateValues(values)
+    return { ...category, value, pct_of_total: percentage(value) }
   })
+  const totalOf = (type: Category['type']) => category_breakdown
+    .filter(category => category.category_type === type)
+    .reduce((sum, category) => sum + category.value, 0)
 
-  const endpoint = months.at(-1)
-  const asset_breakdown = asset_series.filter(series => !endpoint || isActiveInMonth(series, endpoint)
-    || (isFlow && series.observation_status.some(status => status === 'observed'))).map(s => {
+  const coverage = { observed: 0, carried: 0, missing: 0, total: 0 }
+  const asset_breakdown: SummaryResponse['asset_breakdown'] = []
+  for (const s of asset_series) {
+    const status = s.observation_status[end] ?? 'missing'
+    if (!asOf || isActiveItem(s, asOf)) {
+      coverage[status]++
+      coverage.total++
+    } else if (!isFlow || !s.observation_status.some((v, i) => i <= end && v === 'observed')) {
+      continue
+    }
     const value = aggregateValues(s.values)
-    const prev = s.values.length >= 2 ? s.values[s.values.length - 2] : lastValue(s.values)
-    const pct_of_total = currentTotal === 0 ? 0 : (value / currentTotal) * 100
-    return {
+    asset_breakdown.push({
+      ...(s.archived && { archived: true }),
       closed_at: s.closed_at,
-      observation_month: s.observation_months.at(-1) ?? null,
-      observation_status: s.observation_status.at(-1) ?? 'missing',
+      observation_month: s.observation_months[end] ?? null,
+      observation_status: status,
       asset_id: s.asset_id,
       asset_name: s.asset_name,
+      ...(s.asset_icon && { asset_icon: s.asset_icon }),
+      ...(s.category_icon && { category_icon: s.category_icon }),
       category_id: s.category_id,
       category_name: s.category_name,
       color: s.color,
       category_type: s.category_type,
       person_id: s.person_id,
       value,
-      pct_of_total,
-      monthly_delta_abs: isFlow ? 0 : lastValue(s.values) - prev,
-      ...periodChange(s.values, s.observation_status.map(status => status !== 'missing'), months, isFlow),
-    }
-  })
-
-  const activeSeries = asset_series.filter(series => !endpoint || isActiveInMonth(series, endpoint))
-  const coverage = { observed: 0, carried: 0, missing: 0, total: activeSeries.length }
-  for (const asset of activeSeries) coverage[asset.observation_status.at(-1) ?? 'missing']++
+      pct_of_total: percentage(value),
+      monthly_delta_abs: monthlyChange(s.values),
+      ...periodChange(s.values, i => s.observation_status[i] !== 'missing'),
+    })
+  }
   const response = {
     coverage,
     months,
     series,
     totals,
     current_total: currentTotal,
-    gross_assets,
-    total_liabilities,
-    monthly_delta_abs,
+    gross_assets: totalOf('asset'),
+    total_liabilities: totalOf('liability'),
+    monthly_delta_abs: monthlyChange(totals),
     ...period,
     category_breakdown,
     asset_series,
@@ -296,34 +200,22 @@ export function aggregateSummary(
   return response
 }
 
-function periodChange(values: number[], known: boolean[], months: string[], isFlow: boolean): PeriodChange {
-  const first = isFlow ? -1 : known.findIndex(Boolean)
-  const last = values.length - 1
-  const available = first >= 0 && first < last && known[last]
-  const percentageAvailable = available && values[first] !== 0
-  const delta = available ? values[last] - values[first] : 0
-  return {
-    period_start_month: first >= 0 ? months[first] : null,
-    period_delta_available: available,
-    period_delta_pct_available: percentageAvailable,
-    period_delta_abs: delta,
-    period_delta_pct: percentageAvailable ? delta / values[first] * 100 : 0,
-  }
-}
-
 function assertFiniteNumbers(value: unknown): void {
   if (typeof value === 'number' && !Number.isFinite(value)) throw new RangeError('Summary exceeds finite numeric range')
   if (value !== null && typeof value === 'object') for (const child of Object.values(value)) assertFiniteNumbers(child)
 }
 
-export function observationCoverage(assets: Asset[], categories: Category[], points: DataPoint[], month: string) {
-  const active = assets.filter(asset => isActiveInMonth(asset, month))
-  const coverage = { observed: 0, carried: 0, missing: 0, total: active.length }
-  for (const asset of active) {
-    const months = points.filter(point => point.asset_id === asset.id).map(point => point.year_month)
-    if (months.includes(month)) coverage.observed++
-    else if (categories.find(category => category.id === asset.category_id)?.type !== 'cash-inflow' && months.some(value => value < month)) coverage.carried++
+export function observationCoverage(assets: Asset[], categories: Category[], points: DataPoint[] | ObservationIndex, month: string) {
+  const observations = indexObservations(points)
+  const flows = new Set(categories.filter(category => category.type === 'cash-inflow').map(category => category.id))
+  const coverage = { observed: 0, carried: 0, missing: 0, total: 0 }
+  for (const asset of assets) {
+    if (!isActiveItem(asset, month)) continue
+    const last = observations.latest(asset.id, month)
+    if (last?.year_month === month) coverage.observed++
+    else if (last && !flows.has(asset.category_id)) coverage.carried++
     else coverage.missing++
+    coverage.total++
   }
   return coverage
 }

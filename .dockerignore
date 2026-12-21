@@ -1,6 +1,9 @@
 **
 !docker-entrypoint.sh
 !docker-set-password.sh
+!contracts/
+contracts/*
+!contracts/*.d.ts
 !server/
 server/*
 !server/package.json

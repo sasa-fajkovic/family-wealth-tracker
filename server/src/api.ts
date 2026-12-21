@@ -11,6 +11,7 @@ import projectionsRouter from './routes/projections.js'
 import personsRouter from './routes/persons.js'
 import exportRouter from './routes/export.js'
 import importRouter from './routes/import.js'
+import householdBackup from './routes/householdBackup.js'
 
 export const handleError: ErrorHandler = (err, c) => {
   if (err instanceof RangeError) return c.json({ error: err.message }, 400)
@@ -35,3 +36,4 @@ api.route('/api/v1/projections', projectionsRouter)
 api.route('/api/v1/persons', personsRouter)
 api.route('/api/v1/export', exportRouter)
 api.route('/api/v1/import', importRouter)
+api.route('/api/v1', householdBackup)

@@ -1,15 +1,18 @@
+import { shallowRef } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
+import { rememberMonth } from '../design/month'
 import { pageTitle } from './sections'
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior: (to, from, saved) => saved ?? (to.path !== from.path ? { top: 0 } : false),
   routes: [
-    { path: '/',              component: () => import('../pages/DashboardPage.vue') },
+    { path: '/',              component: () => import('../design/family/Home.vue') },
     { path: '/budget',       component: () => import('../pages/BudgetPage.vue') },
     { path: '/calendar',     component: () => import('../pages/PaymentCalendarPage.vue') },
-    { path: '/review',       component: () => import('../pages/ReviewPage.vue') },
+    { path: '/review',       redirect: '/budget' },
     { path: '/analytics',    component: () => import('../pages/AnalyticsPage.vue') },
-    { path: '/projections',  component: () => import('../pages/ProjectionsPage.vue') },
+    { path: '/projections',  component: () => import('../design/projections/Projections.vue') },
     { path: '/income',      component: () => import('../pages/CashInflowPage.vue') },
     { path: '/data-points',  component: () => import('../pages/DataPointsPage.vue') },
     { path: '/monthly-update', component: () => import('../pages/MonthlyUpdatePage.vue') },
@@ -17,8 +20,31 @@ const router = createRouter({
   ],
 })
 
+const preloadErrors = new WeakSet<Error>()
+window.addEventListener('vite:preloadError', event => preloadErrors.add(event.payload))
+export const failedPage = shallowRef<string>()
+
+router.onError(async (error, to, from) => {
+  if (!preloadErrors.has(error)) {
+    console.error(error)
+    return
+  }
+  const href = router.resolve(to).href
+  failedPage.value = href
+  const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src]')
+  if (!from.matched.length || !navigator.onLine || !entry) return
+  const response = await fetch(entry.src, { method: 'HEAD', cache: 'no-store' }).catch(() => null)
+  if (failedPage.value !== href || !response) return
+  if (response.status === 404 || response.headers.get('content-type')?.startsWith('text/html')) {
+    window.location.assign(href)
+  }
+})
+
 router.afterEach((to, _from, failure) => {
-  if (!failure) document.title = pageTitle(to.path)
+  if (failure) return
+  failedPage.value = undefined
+  rememberMonth(to.query.month)
+  document.title = pageTitle(to.path)
 })
 
 export default router

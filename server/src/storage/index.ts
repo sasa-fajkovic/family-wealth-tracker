@@ -170,6 +170,7 @@ export async function mutateDataPoints(
 export async function mutateDbAndDataPoints(
   fn: (db: Database, points: DataPoint[]) => { db: Database; points: DataPoint[] },
   audit?: { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) },
+  beforeWrite?: (db: Database, points: DataPoint[]) => Promise<void>,
 ): Promise<void> {
   await dbMutex.runExclusive(async () => {
     await recoverPendingTransaction()
@@ -178,6 +179,7 @@ export async function mutateDbAndDataPoints(
     const result = fn(db, points)
     validateDatabase(result.db)
     validatePoints(result.points, result.db, true)
+    if (beforeWrite) await beforeWrite(db, points)
     await _writePair(result.db, result.points)
     if (audit) await auditLog(audit.action, typeof audit.meta === 'function' ? audit.meta() : audit.meta)
   })

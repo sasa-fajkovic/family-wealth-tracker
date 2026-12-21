@@ -17,6 +17,16 @@ const API_ROUTES = [
   '/api/v1/export/datapoints',
 ]
 
+test('sign-in follows the device color scheme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/login')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(21, 22, 26)')
+  await expect(page.locator('.brand')).toHaveCSS('background-color', 'rgb(48, 62, 104)')
+  await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCSS('background-color', 'rgb(172, 195, 255)')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 246, 239)')
+})
+
 test('signed-out visitors get no data from the app or API', async ({ request }) => {
   for (const path of ['/', '/budget', '/admin', '/favicon.svg']) {
     const res = await request.get(path, { maxRedirects: 0 })

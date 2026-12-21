@@ -1,4 +1,30 @@
 // Shared Intl formatters — module-level singletons reused across chart components.
 export const eurFmt = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
-export const compactFmt = new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFractionDigits: 1 })
 export const pctFmt = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1 })
+
+const shortAmount = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 3 })
+
+export function formatCompactEur(value: number | null) {
+  return value === null ? '—' : shortAmount.format(value).replace('K', 'k') + ' €'
+}
+
+const axisFormats = new Map<number, Intl.NumberFormat>()
+
+export function formatAxisValue(value: number, step: number) {
+  if (!Number.isFinite(value)) return '—'
+  if (value === 0 || Math.abs(value) < Math.abs(step) * 1e-10) return '0'
+  const ratio = step ? Math.abs(value / step) : 1
+  const digits = Math.min(16, Math.max(3, Math.floor(Math.log10(ratio)) + 3))
+  let format = axisFormats.get(digits)
+  if (!format) {
+    format = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: digits })
+    axisFormats.set(digits, format)
+  }
+  return format.format(value)
+}
+
+export function moneyTick(value: number | string, index: number, ticks: { value: number }[]) {
+  const number = Number(value)
+  const neighbor = ticks[index + 1] ?? ticks[index - 1]
+  return formatAxisValue(number, neighbor ? neighbor.value - number : 0)
+}

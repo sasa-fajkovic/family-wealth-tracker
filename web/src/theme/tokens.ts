@@ -7,8 +7,6 @@ export interface ChartTokens {
   tooltipBody: string
   tooltipBorder: string
   totalLine: string
-  radarFill: string
-  radarBorder: string
   scatterAsset: string
   scatterLiability: string
   scatterInflow: string
@@ -38,6 +36,25 @@ export const wealthColors = {
 } as const
 
 export function getChartTokens(dark: boolean): ChartTokens {
+  const root = typeof document === 'undefined' ? null : document.documentElement
+  if (root?.dataset.design) {
+    const css = getComputedStyle(root)
+    const token = (name: string) => css.getPropertyValue('--' + name).trim()
+    const accent = token('chart-main')
+    return {
+      grid: token('wt-text') + (dark ? '19' : '15'),
+      tick: token('wt-text-muted'),
+      legend: token('wt-text'),
+      tooltipBg: token('wt-surface'),
+      tooltipTitle: token('wt-text'),
+      tooltipBody: token('wt-text'),
+      tooltipBorder: token('wt-text-muted') + '45',
+      totalLine: accent,
+      scatterAsset: token('chart-blue'),
+      scatterLiability: token('chart-out'),
+      scatterInflow: token('chart-in'),
+    }
+  }
   return dark
     ? {
         grid: '#27272a',
@@ -48,8 +65,6 @@ export function getChartTokens(dark: boolean): ChartTokens {
         tooltipBody: '#a1a1aa',
         tooltipBorder: '#3f3f46',
         totalLine: '#f4f4f5',
-        radarFill: '#818cf844',
-        radarBorder: '#818cf8',
         scatterAsset: '#60a5fa',
         scatterLiability: '#fb7185',
         scatterInflow: '#4ade80',
@@ -63,8 +78,6 @@ export function getChartTokens(dark: boolean): ChartTokens {
         tooltipBody: '#6b7280',
         tooltipBorder: '#e5e7eb',
         totalLine: '#111827',
-        radarFill: '#6366f133',
-        radarBorder: '#6366f1',
         scatterAsset: '#3b82f6',
         scatterLiability: '#f43f5e',
         scatterInflow: '#22c55e',

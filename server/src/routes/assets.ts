@@ -4,6 +4,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb, mutateDbAndDataPoints } from '../storage/index.js'
 import type { Asset, Database } from '../models/index.js'
+import { iconSchema } from '../models/fields.js'
 import { toSlug } from '../util/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
@@ -15,6 +16,8 @@ const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'must be YYYY-MM')
 const yearMonthInput = z.union([yearMonth, z.literal(''), z.null()]).optional()
 
 const baseSchema = z.object({
+  icon: iconSchema.nullable().optional(),
+  archived: z.boolean().optional(),
   name: z.string().trim().min(1, 'name is required').refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
   category_id: z.string().min(1, 'category_id is required'),
   projected_yearly_growth: z.number().finite().min(-1).nullable(),
@@ -149,11 +152,12 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
 router.delete('/:id', async (c) => {
   const id = c.req.param('id')
   const force = c.req.query('force') === 'true'
+  const expected = c.req.query('expected_count')
   let removed = 0
   await mutateDbAndDataPoints((db, points) => {
     if (!db.assets.some(a => a.id === id)) throw new HTTPException(404, { message: 'Asset not found' })
     removed = points.filter(dp => dp.asset_id === id).length
-    if (removed > 0 && !force) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed }, 409) })
+    if ((removed > 0 && !force) || (expected !== undefined && String(removed) !== expected)) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed }, 409) })
     return { db: { ...db, assets: db.assets.filter(a => a.id !== id) }, points: points.filter(dp => dp.asset_id !== id) }
   }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) })
   return c.json({ success: true })

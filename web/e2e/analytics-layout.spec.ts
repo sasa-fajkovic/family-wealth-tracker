@@ -1,3 +1,4 @@
+import { choose } from './choose'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
@@ -22,14 +23,20 @@ test('analytics drilldown and advanced charts use available space at desktop and
     items.push({ asset_id: asset.id, year_month: ym(now.getFullYear() - 4), value: 1000 + i * 100 })
     items.push({ asset_id: asset.id, year_month: ym(now.getFullYear()), value: 2000 + i * 100 })
   }
+  for (const type of ['liability', 'cash-inflow']) {
+    const category = await create(request, 'categories', { name: `Layout ${type} ${suffix}`, type, projected_yearly_growth: 0, color: '#14b8a6' })
+    const asset = await create(request, 'assets', { name: category.name, person_id: people[1].id, category_id: category.id, projected_yearly_growth: null })
+    items.push({ asset_id: asset.id, year_month: ym(now.getFullYear()), value: type === 'liability' ? -300 : 500 })
+  }
   await create(request, 'data-points/batch', { items })
   await page.goto('/analytics')
   await page.getByRole('button', { name: '10Y', exact: true }).click()
-  await page.getByRole('button', { name: people[0].name, exact: true }).click()
-  const period = page.getByText('Period change', { exact: true }).locator('..')
+  const person = page.getByRole('combobox', { name: 'Filter by person' })
+  await choose(person, people[0].name)
+  const period = page.getByRole('button', { name: /^Explain since/ }).locator('../..')
   await expect(period).toContainText('7.000,00')
   await expect(period).toContainText(`Since ${new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(new Date(now.getFullYear() - 4, now.getMonth(), 1))}`)
-  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await choose(person, 'All')
   const drilldown = page.getByTestId('analytics-drilldown')
   await drilldown.getByRole('button', { name: new RegExp(`Layout Category ${suffix} 0`) }).click()
   const detail = page.getByTestId('analytics-drilldown-detail')
@@ -39,22 +46,29 @@ test('analytics drilldown and advanced charts use available space at desktop and
     await page.setViewportSize({ width, height: 900 })
     const drillBox = await drilldown.boundingBox()
     expect(drillBox).not.toBeNull()
-    expect(drillBox!.width).toBeGreaterThanOrEqual(width - 70)
+    expect(drillBox!.width).toBeGreaterThanOrEqual(Math.min(width - 70, 1280))
     const grid = page.getByTestId('analytics-explore-grid')
-    const cards = grid.locator(':scope > div')
-    await expect(cards).toHaveCount(6)
-    for (let i = 0; i < 6; i += 2) {
-      const first = await cards.nth(i).boundingBox()
-      const second = await cards.nth(i + 1).boundingBox()
-      expect(first).not.toBeNull()
-      expect(second).not.toBeNull()
-      if (width >= 1024) {
-        expect(Math.abs(first!.y - second!.y)).toBeLessThan(2)
-        expect(second!.x).toBeGreaterThan(first!.x + first!.width)
-        expect(Math.abs(first!.width - second!.width)).toBeLessThan(2)
+    const choices = grid.getByRole('group', { name: 'Compare finances' })
+    await expect(choices.getByRole('button')).toHaveCount(6)
+    for (const name of ['Categories', 'Net worth', 'Income', 'Period change', 'Monthly change', 'Balances']) {
+      const control = choices.getByRole('button', { name, exact: true })
+      await control.click()
+      await expect(control).toHaveAttribute('aria-pressed', 'true')
+      const card = grid.locator('.wt-chart-card')
+      await expect(card).toHaveCount(1)
+      await expect.poll(async () => (await card.boundingBox())?.width).toBeCloseTo(drillBox!.width, 0)
+      if (name === 'Categories') {
+        const subtitle = card.getByText(/^Each share counts/)
+        await expect(subtitle).toBeVisible()
+        expect(await subtitle.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
       } else {
-        expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height)
-        expect(Math.abs(first!.width - second!.width)).toBeLessThan(2)
+        await expect(card.locator('canvas')).toBeVisible()
+        await expect.poll(() => card.locator('canvas').evaluate(canvas => {
+          const box = canvas.getBoundingClientRect()
+          return Math.abs(canvas.width / window.devicePixelRatio - box.width) <= 2
+            && Math.abs(canvas.height / window.devicePixelRatio - box.height) <= 2
+            && box.width <= canvas.parentElement!.getBoundingClientRect().width + 1
+        })).toBe(true)
       }
     }
     expect(await detail.evaluate(element => [element, ...element.querySelectorAll('*')].some(child => {
@@ -75,21 +89,10 @@ test('analytics drilldown and advanced charts use available space at desktop and
       expect(size.overflow).not.toBe('ellipsis')
     }
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-    // A CSS width limit alone can hide stale Chart.js bitmap dimensions and distort a chart.
-    await expect.poll(() => grid.locator('canvas').evaluateAll(canvases => canvases.flatMap(canvas => {
-      const rect = canvas.getBoundingClientRect()
-      const parent = canvas.parentElement?.getBoundingClientRect()
-      if (rect.width === 0 || (parent && rect.width <= parent.width + 1
-        && Math.abs(canvas.width / window.devicePixelRatio - rect.width) <= 2
-        && Math.abs(canvas.height / window.devicePixelRatio - rect.height) <= 2)) return []
-      return [{ title: canvas.closest('.wt-chart-card')?.textContent?.slice(0, 60), width: rect.width,
-        parentWidth: parent?.width, height: rect.height, bitmapWidth: canvas.width / window.devicePixelRatio,
-        bitmapHeight: canvas.height / window.devicePixelRatio }]
-    }))).toEqual([])
   }
   await page.setViewportSize({ width: 1024, height: 900 })
-  const firstCard = page.getByTestId('analytics-explore-grid').locator(':scope > div').first()
-  await firstCard.getByRole('button', { name: /Current balance sizes/ }).click()
+  const firstCard = page.getByTestId('analytics-explore-grid').locator('.wt-chart-card')
+  await firstCard.getByRole('button', { name: /What you own and owe/ }).click()
   await expect(firstCard.getByRole('button', { name: 'Close fullscreen' })).toBeVisible()
   const fullscreenMatchesBitmap = () => firstCard.locator('canvas').evaluate(canvas => {
     const rect = canvas.getBoundingClientRect()
@@ -109,6 +112,7 @@ test('analytics drilldown and advanced charts use available space at desktop and
   await page.getByText('Explore more', { exact: true }).click()
   await expect(firstCard.locator('canvas')).toBeHidden()
   await page.getByText('Explore more', { exact: true }).click()
+  await page.getByRole('group', { name: 'Compare finances' }).getByRole('button', { name: 'Balances', exact: true }).click()
   await expect.poll(fullscreenMatchesBitmap).toBe(true)
 })
 
@@ -123,13 +127,14 @@ test('analytics shows period baseline from the summary contract', async ({ page 
     await route.fulfill({ response, json })
   })
   await page.goto('/analytics')
-  const card = page.getByText('Period change', { exact: true }).locator('..')
+  const card = page.getByRole('term').filter({ hasText: /^(Since |Period change)/ }).locator('..')
   await expect(card).toContainText('1.250,00')
   const baseline = 'Since Apr 2021'
   await expect(card).toContainText(baseline)
   await page.getByRole('button', { name: '6M', exact: true }).click()
   await expect(card).toContainText('—')
-  await expect(card.locator('p').nth(1)).toHaveClass(/wt-tone-neutral/)
+  await expect(card.getByRole('definition')).not.toHaveClass(/up|down/)
+  await expect(card.getByRole('button')).toHaveCount(0)
   await expect(card).not.toContainText('Since')
   await page.getByRole('button', { name: '3Y', exact: true }).click()
   await expect(card).toContainText(baseline)
@@ -154,15 +159,16 @@ test('analytics includes observed zero balances in drilldown and scatter baselin
     { asset_id: latestOnly.id, year_month: month(0), value: 0 },
   ] })
   await page.goto('/analytics')
-  await page.getByRole('button', { name: person.name, exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   const drilldown = page.getByTestId('analytics-drilldown')
   await drilldown.getByRole('button', { name: new RegExp(`Zero baseline ${suffix}`) }).click()
   const latestRow = page.getByTestId('analytics-drilldown-detail').getByText(latestOnly.name, { exact: true }).locator('../..')
-  await expect(latestRow).toContainText('Unavailable')
-  await expect(latestRow).toContainText('Change vs')
+  await expect(latestRow).toContainText('No comparison')
+  await expect(page.getByTestId('analytics-drilldown-detail')).toContainText('Change since')
   await drilldown.getByRole('button', { name: new RegExp(`Zero only ${suffix}`) }).click()
   await expect(page.getByTestId('analytics-drilldown-detail').getByText(zero.name, { exact: true })).toBeVisible()
   await page.getByText('Explore more', { exact: true }).click()
+  await page.getByRole('button', { name: 'Period change', exact: true }).click()
   await page.getByText('View category balance changes data').click()
   const scatter = page.getByRole('table', { name: 'category balance changes chart data' })
   await expect(scatter.getByRole('row').filter({ hasText: first.name })).toContainText('150,00')

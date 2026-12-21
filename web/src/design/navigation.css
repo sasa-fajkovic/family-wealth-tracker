@@ -1,0 +1,107 @@
+.house-shell { min-width: 0; }
+.house-nav {
+  position: sticky;
+  top: 0;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  height: var(--nav-height);
+  padding-inline: max(var(--wt-gutter), (100% - var(--wt-page-max)) / 2);
+  background: var(--wt-surface);
+  border-bottom: 1px solid var(--wt-surface-border);
+  gap: clamp(.55rem,1.4vw,1.65rem);
+}
+.house-brand { display: inline-flex; gap: .45rem; align-items: center; font: var(--display-weight) 1.68rem/1 var(--type); letter-spacing: -.04em; }
+.house-brand .house-mark { width: 2.1rem; height: 2.1rem; color: var(--wt-accent); }
+.house-nav nav { display: flex; align-items: center; gap: .22rem; margin-right: auto; }
+.house-nav nav a, .house-nav-tools button, .house-add, .house-dock a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .55rem;
+  font-size: .865rem;
+  font-weight: 500;
+  color: var(--wt-text-muted);
+  min-height: 2.6rem;
+  border-radius: var(--wt-radius);
+}
+.house-nav nav a { padding-inline: clamp(.62rem, 1.2vw, 1.25rem); }
+.house-nav :is(nav a,.house-nav-tools button):hover, .house-dock a:hover { background: var(--wt-hover); color: var(--wt-text); }
+.house-nav nav a[aria-current], .house-dock a[aria-current] { background: var(--wt-selected); color: var(--wt-accent); font-weight: 650; }
+.house-nav-tools { display: flex; align-items: center; justify-content: center; gap: .2rem; order: 4; }
+.house-nav-tools button { width: 2.55rem; }
+.house-nav-tools .house-menu-toggle, .house-dock { display: none; }
+.house-add { order: 3; min-height: 2.5rem; gap: .35rem; padding: 0 1.02rem; color: var(--wt-on-action); background: var(--wt-action); font-weight: 650; flex-shrink: 0; }
+.house-add:enabled:hover { background: var(--wt-action-hover); }
+html[data-design] .house-add svg { stroke-width: 2.2; }
+@media (min-width: 950px) and (max-width: 1110px) {
+  .house-nav nav svg { display: none; }
+  .house-nav nav a { padding-inline: .8rem; }
+}
+@media (max-width: 949px) {
+  html[data-design] .house-shell { --nav-height: 3.8rem; --wt-bottom-bar: calc(60px + env(safe-area-inset-bottom)); }
+  .house-nav { gap: .34rem; }
+  .house-nav .house-brand { font-size: 1.46rem; margin-right: auto; gap: .25rem; }
+  .house-brand .house-mark { width: 1.84rem; height: 1.84rem; }
+  .house-nav nav, .house-nav-tools form { display: none; }
+  .house-nav-tools { gap: 0; }
+  .house-nav-tools button, .house-add { min-height: 2.7rem; }
+  .house-nav-tools .house-menu-toggle { display: flex; }
+  .house-dock { display: grid; position: fixed; z-index: 30; bottom: 0; left: 0; right: 0; border-top: 1px solid var(--wt-surface-border); background: var(--wt-surface); grid-template-columns: repeat(5,1fr); padding-bottom: env(safe-area-inset-bottom); }
+  .house-dock a { min-height: 60px; flex-direction: column; font-size: .69rem; gap: .22rem; border-radius: 0; }
+  .house-shell .wt-page-inner { padding-bottom: calc(var(--wt-bottom-bar) + 1.5rem); }
+}
+@media (max-width: 490px) {
+  .house-add { width: 2.55rem; padding: 0; min-height: 2.5rem; }
+  .house-add span { display: none; }
+  .house-nav-tools button { width: 2.45rem; }
+}
+@media (max-width: 355px) {
+  .house-nav-tools button { width: 2.1rem; }
+  .house-nav { padding-inline: .6rem; }
+  .house-nav .house-brand { font-size: 1.24rem; }
+}
+.house-chooser { width: 35rem; }
+.house-action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
+.house-action-grid button, .house-comparison a, .house-find { display: flex; align-items: center; gap: .75rem; border-radius: var(--wt-radius); border: 1px solid var(--wt-surface-border); padding: .86rem; font-size: .91rem; font-weight: 650; text-align: left; width: 100%; }
+.house-action-grid button { height: 100%; }
+.house-find { background: var(--wt-bg); padding: .71rem 1rem; margin-bottom: 1rem; }
+.house-find input { flex: 1; background: none; outline: none; min-width: 0; font-weight: 500; }
+.house-find:focus-within { outline: 2px solid var(--wt-accent); outline-offset: -1px; }
+.house-find input:focus-visible { outline: 0; }
+.house-action-grid small,.house-comparison small { display: block; font-size: .76rem; font-weight: 500; color: var(--wt-text-muted); }
+.house-action-grid button:hover,.house-comparison a:hover,.house-comparison a[aria-current] { background: var(--wt-hover); border-color: var(--wt-accent); }
+.house-action-grid svg, .house-comparison .lucide { color: var(--wt-accent); }
+.house-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.house-comparison a { gap: .55rem; padding: .8rem .7rem; }
+.house-comparison a[aria-current] { color: var(--wt-accent); background: var(--wt-selected); }
+.house-comparison p { grid-column: 1 / -1; }
+.house-comparison p { font-size: .9rem; color: var(--wt-text-muted); margin-bottom: .65rem; }
+.house-comparison .house-mark { width: 2.3rem; height: 2.3rem; border-radius: 50%; background: #fff; padding: .3rem; }
+.house-comparison .lucide { flex: none; width: 1rem; margin-left: auto; }
+@media (max-width: 525px), (max-height: 570px) {
+  .house-comparison { gap: .45rem; }
+  .house-comparison a { min-height: 3.2rem; padding: .55rem .5rem; gap: .4rem; }
+  .house-comparison small, .house-comparison .lucide-arrow-right { display: none; }
+  .house-comparison .house-mark { width: 1.8rem; height: 1.8rem; flex: none; }
+}
+@media (max-width: 390px) {
+  .house-comparison a { position: relative; flex-direction: column; font-size: .865rem; gap: .2rem; }
+  .house-comparison .lucide { position: absolute; top: .35rem; right: .45rem; }
+}
+@media (max-width: 520px) {
+  .house-action-grid { grid-template-columns: 1fr; }
+  .house-action-grid button { padding: .62rem .8rem; }
+}
+@media (min-width: 950px) {
+  [data-design=willow] .house-nav .house-brand { font-size: 1.65rem; }
+  [data-design=willow] .house-nav nav { margin-inline: auto; }
+  [data-design=willow] .house-nav nav a { padding-inline: clamp(.52rem,1vw,1.1rem); }
+  [data-design=willow] .house-nav nav a[aria-current] { background: var(--wt-selected); }
+  [data-design=willow] .house-nav nav a[aria-current]:hover { color: var(--wt-accent); }
+  [data-design=willow] .house-nav nav a[aria-current] svg { stroke-width: 2.2; }
+}
+@media (min-width: 950px) and (max-width: 1240px) {
+  [data-design=willow] .house-nav { gap: .68rem; }
+  [data-design=willow] .house-nav nav a { padding-inline: .55rem; }
+}

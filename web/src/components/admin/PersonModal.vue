@@ -46,19 +46,19 @@ function handleSubmit() {
 
 <template>
   <Dialog
-    :header="mode === 'create' ? 'Add Person' : 'Edit Person'"
+    :header="`${mode === 'create' ? 'Add' : 'Edit'} person`"
     :visible="true"
     @update:visible="(v) => !v && onCancel()"
     :style="{ width: '100%', maxWidth: '32rem' }"
     :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     modal
-    :draggable="false"
+    :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
   >
     <div class="mb-3">
       <label for="person-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
-      <InputText id="person-name" v-model="name" class="w-full" autofocus />
+      <InputText id="person-name" v-model="name" class="w-full" autofocus @keydown.enter.prevent="!saving && !slugConflict && handleSubmit()" />
     </div>
-    <div class="mb-3">
+    <div v-if="slugConflict" class="mb-3">
       <label for="person-slug" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">ID (slug) — read only</label>
       <input
         id="person-slug"

@@ -1,5 +1,6 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { ObservationIndex } from './observations.js'
 import { locfFill, aggregateSummary } from './summary.js'
 import type { DataPoint, Asset, Category } from '../models/index.js'
 
@@ -39,20 +40,19 @@ describe('locfFill', () => {
     const asset = makeAsset('a1')
     const dp = makeDP('a1', '2024-03', 1000, '2024-03-01T00:00:00.000Z')
     const months = ['2024-01', '2024-02', '2024-03', '2024-04']
-    const result = locfFill(months, [dp], [asset])
-    const a1 = result.get('a1')!
-    assert.equal(a1.get('2024-01'), 0, 'before first dp: must be 0')
-    assert.equal(a1.get('2024-02'), 0, 'before first dp: must be 0')
-    assert.equal(a1.get('2024-03'), 1000, 'dp month: exact value')
-    assert.equal(a1.get('2024-04'), 1000, 'after dp: carry forward')
+    const a1 = locfFill(months, new ObservationIndex([dp]), asset).values
+    assert.equal(a1[0], 0, 'before first dp: must be 0')
+    assert.equal(a1[1], 0, 'before first dp: must be 0')
+    assert.equal(a1[2], 1000, 'dp month: exact value')
+    assert.equal(a1[3], 1000, 'after dp: carry forward')
   })
 
   test('upsert: latest updated_at wins for same asset+month', () => {
     const asset = makeAsset('a1')
     const early = makeDP('a1', '2024-03', 500, '2024-03-01T00:00:00.000Z')
     const late = makeDP('a1', '2024-03', 9999, '2024-03-15T00:00:00.000Z')
-    const result = locfFill(['2024-03'], [early, late], [asset])
-    assert.equal(result.get('a1')!.get('2024-03'), 9999, 'later updated_at must win')
+    const result = locfFill(['2024-03'], new ObservationIndex([early, late]), asset)
+    assert.equal(result.values[0], 9999, 'later updated_at must win')
   })
 
   test('upsert: order in array does not matter — only updated_at', () => {
@@ -60,18 +60,17 @@ describe('locfFill', () => {
     const late = makeDP('a1', '2024-03', 9999, '2024-03-15T00:00:00.000Z')
     const early = makeDP('a1', '2024-03', 500, '2024-03-01T00:00:00.000Z')
     // late comes first in array — still must win
-    const result = locfFill(['2024-03'], [late, early], [asset])
-    assert.equal(result.get('a1')!.get('2024-03'), 9999)
+    const result = locfFill(['2024-03'], new ObservationIndex([late, early]), asset)
+    assert.equal(result.values[0], 9999)
   })
 
   test('no data points returns all zeros', () => {
     const asset = makeAsset('a1')
     const months = ['2024-01', '2024-02', '2024-03']
-    const result = locfFill(months, [], [asset])
-    const a1 = result.get('a1')!
-    assert.equal(a1.get('2024-01'), 0)
-    assert.equal(a1.get('2024-02'), 0)
-    assert.equal(a1.get('2024-03'), 0)
+    const a1 = locfFill(months, new ObservationIndex([]), asset).values
+    assert.equal(a1[0], 0)
+    assert.equal(a1[1], 0)
+    assert.equal(a1[2], 0)
   })
 
   test('multiple assets tracked independently', () => {
@@ -80,13 +79,15 @@ describe('locfFill', () => {
     const dp1 = makeDP('a1', '2024-02', 1000, '2024-02-01T00:00:00.000Z')
     const dp2 = makeDP('a2', '2024-03', 2000, '2024-03-01T00:00:00.000Z')
     const months = ['2024-01', '2024-02', '2024-03']
-    const result = locfFill(months, [dp1, dp2], [a1, a2])
-    assert.equal(result.get('a1')!.get('2024-01'), 0)
-    assert.equal(result.get('a1')!.get('2024-02'), 1000)
-    assert.equal(result.get('a1')!.get('2024-03'), 1000)  // LOCF carry
-    assert.equal(result.get('a2')!.get('2024-01'), 0)
-    assert.equal(result.get('a2')!.get('2024-02'), 0)
-    assert.equal(result.get('a2')!.get('2024-03'), 2000)
+    const observations = new ObservationIndex([dp1, dp2])
+    const first = locfFill(months, observations, a1).values
+    const second = locfFill(months, observations, a2).values
+    assert.equal(first[0], 0)
+    assert.equal(first[1], 1000)
+    assert.equal(first[2], 1000)  // LOCF carry
+    assert.equal(second[0], 0)
+    assert.equal(second[1], 0)
+    assert.equal(second[2], 2000)
   })
 })
 
@@ -103,8 +104,7 @@ describe('aggregateSummary', () => {
     // All zero data → firstTotal === 0
     const cat = makeCategory('cat1', 'Stocks')
     const asset = makeAsset('a1', 'cat1')
-    const locfData = locfFill(months3, [], [asset])
-    const result = aggregateSummary([asset], [cat], locfData, months3)
+    const result = aggregateSummary([asset], [cat], [], months3)
     assert.equal(result.period_delta_pct, 0, 'period_delta_pct must be 0 when firstTotal === 0')
     assert.ok(!isNaN(result.period_delta_pct), 'period_delta_pct must not be NaN')
     assert.ok(isFinite(result.period_delta_pct), 'period_delta_pct must be finite')
@@ -113,8 +113,7 @@ describe('aggregateSummary', () => {
   test('divide-by-zero guard: currentTotal === 0 → all pct_of_total are 0', () => {
     const cat1 = makeCategory('cat1', 'Stocks')
     const cat2 = makeCategory('cat2', 'Bonds')
-    const locfData = new Map<string, Map<string, number>>()
-    const result = aggregateSummary([], [cat1, cat2], locfData, months3)
+    const result = aggregateSummary([], [cat1, cat2], [], months3)
     assert.equal(result.current_total, 0)
     for (const b of result.category_breakdown) {
       assert.equal(b.pct_of_total, 0, `pct_of_total must be 0 for ${b.category_id} when currentTotal === 0`)
@@ -129,8 +128,7 @@ describe('aggregateSummary', () => {
     // Only cat1 has an asset
     const asset = makeAsset('a1', 'cat1')
     const dp = makeDP('a1', '2024-02', 5000, '2024-02-01T00:00:00.000Z')
-    const locfData = locfFill(months3, [dp], [asset])
-    const result = aggregateSummary([asset], [cat1, cat2, cat3], locfData, months3)
+    const result = aggregateSummary([asset], [cat1, cat2, cat3], [dp], months3)
     assert.equal(result.series.length, 3, 'must have one series per category')
     const catIds = result.series.map(s => s.category_id)
     assert.ok(catIds.includes('cat1'))
@@ -142,8 +140,7 @@ describe('aggregateSummary', () => {
     const months6 = ['2024-01', '2024-02', '2024-03', '2024-04', '2024-05', '2024-06']
     const cat = makeCategory('cat1', 'Stocks')
     const asset = makeAsset('a1', 'cat1')
-    const locfData = locfFill(months6, [], [asset])
-    const result = aggregateSummary([asset], [cat], locfData, months6)
+    const result = aggregateSummary([asset], [cat], [], months6)
     assert.equal(result.series[0].values.length, 6, 'values[] must have one entry per month')
     assert.equal(result.months.length, 6)
   })
@@ -157,8 +154,7 @@ describe('aggregateSummary', () => {
     const dp1 = makeDP('a1', '2024-01', 1000, '2024-01-01T00:00:00.000Z')
     const dp2 = makeDP('a2', '2024-01', 500, '2024-01-01T00:00:00.000Z')
     const dp3 = makeDP('a1', '2024-02', 1200, '2024-02-01T00:00:00.000Z')
-    const locfData = locfFill(months3, [dp1, dp2, dp3], [a1, a2])
-    const result = aggregateSummary([a1, a2], [cat1, cat2], locfData, months3)
+    const result = aggregateSummary([a1, a2], [cat1, cat2], [dp1, dp2, dp3], months3)
     // totals[0]: 1000 + 500 = 1500
     assert.equal(result.totals[0], 1500, 'Jan total must be 1500')
     // totals[1]: 1200 (a1 updated) + 500 (a2 carry) = 1700
@@ -172,8 +168,7 @@ describe('aggregateSummary', () => {
     const cat = makeCategory('cat1', 'Stocks')
     const asset = makeAsset('a1', 'cat1')
     const dp = makeDP('a1', '2024-03', 9999, '2024-03-01T00:00:00.000Z')
-    const locfData = locfFill(months3, [dp], [asset])
-    const result = aggregateSummary([asset], [cat], locfData, months3)
+    const result = aggregateSummary([asset], [cat], [dp], months3)
     assert.equal(result.current_total, result.totals[result.totals.length - 1])
     assert.equal(result.current_total, 9999)
   })
@@ -184,8 +179,7 @@ describe('aggregateSummary', () => {
     // first month = 1000, last month = 1500
     const dp1 = makeDP('a1', '2024-01', 1000, '2024-01-01T00:00:00.000Z')
     const dp2 = makeDP('a1', '2024-03', 1500, '2024-03-01T00:00:00.000Z')
-    const locfData = locfFill(months3, [dp1, dp2], [asset])
-    const result = aggregateSummary([asset], [cat], locfData, months3, 'stock', [dp1, dp2])
+    const result = aggregateSummary([asset], [cat], [dp1, dp2], months3)
     assert.equal(result.period_delta_abs, 500, 'delta_abs = 1500 - 1000')
     assert.equal(result.period_delta_pct, 50, 'delta_pct = 50% gain')
   })
@@ -200,8 +194,7 @@ describe('aggregateSummary', () => {
       makeDP('a2', '2024-02', 500, '2024-02-01T00:00:00.000Z'),
       makeDP('a2', '2024-03', 700, '2024-03-01T00:00:00.000Z'),
     ]
-    const locfData = locfFill(months3, dps, [a1, a2])
-    const result = aggregateSummary([a1, a2], [cat], locfData, months3, 'stock', dps)
+    const result = aggregateSummary([a1, a2], [cat], dps, months3)
 
     assert.equal(result.asset_series.length, 2)
     assert.deepEqual(result.asset_series.find(s => s.asset_id === 'a1')?.values, [1000, 1000, 1400])
@@ -226,11 +219,10 @@ describe('flow mode', () => {
   test('locfFill flow: missing months are 0 — no carry forward', () => {
     const asset = makeAsset('a1')
     const dp = makeDP('a1', '2024-01', 500, '2024-01-01T00:00:00.000Z')
-    const result = locfFill(months3, [dp], [asset], 'flow')
-    const a1 = result.get('a1')!
-    assert.equal(a1.get('2024-01'), 500, 'dp month: exact value')
-    assert.equal(a1.get('2024-02'), 0, 'no dp: must be 0 (flow zero-fill)')
-    assert.equal(a1.get('2024-03'), 0, 'no dp: must be 0 (flow zero-fill)')
+    const a1 = locfFill(months3, new ObservationIndex([dp]), asset, 'flow').values
+    assert.equal(a1[0], 500, 'dp month: exact value')
+    assert.equal(a1[1], 0, 'no dp: must be 0 (flow zero-fill)')
+    assert.equal(a1[2], 0, 'no dp: must be 0 (flow zero-fill)')
   })
 
   test('aggregateSummary flow: current_total equals sum of totals', () => {
@@ -241,8 +233,7 @@ describe('flow mode', () => {
       makeDP('a1', '2024-02', 2000, '2024-02-01T00:00:00.000Z'),
       makeDP('a1', '2024-03', 1500, '2024-03-01T00:00:00.000Z'),
     ]
-    const locfData = locfFill(months3, dps, [asset], 'flow')
-    const result = aggregateSummary([asset], [cat], locfData, months3, 'flow')
+    const result = aggregateSummary([asset], [cat], dps, months3, 'flow')
     assert.equal(result.current_total, 4500, 'current_total = sum across range, not last')
     assert.equal(result.totals[0] + result.totals[1] + result.totals[2], 4500)
   })
@@ -256,8 +247,7 @@ describe('flow mode', () => {
       makeDP('a1', '2024-03', 1500, '2024-03-01T00:00:00.000Z'),
       makeDP('a2', '2024-02', 800, '2024-02-01T00:00:00.000Z'),
     ]
-    const locfData = locfFill(months3, dps, [a1, a2], 'flow')
-    const result = aggregateSummary([a1, a2], [cat], locfData, months3, 'flow')
+    const result = aggregateSummary([a1, a2], [cat], dps, months3, 'flow')
     const a1Row = result.asset_breakdown.find(r => r.asset_id === 'a1')
     const a2Row = result.asset_breakdown.find(r => r.asset_id === 'a2')
     assert.equal(a1Row?.value, 2500, 'a1 sum: 1000 + 0 + 1500')
@@ -272,8 +262,7 @@ describe('flow mode', () => {
       makeDP('a1', '2024-01', 1000, '2024-01-01T00:00:00.000Z'),
       makeDP('a1', '2024-03', 5000, '2024-03-01T00:00:00.000Z'),
     ]
-    const locfData = locfFill(months3, dps, [asset], 'flow')
-    const result = aggregateSummary([asset], [cat], locfData, months3, 'flow')
+    const result = aggregateSummary([asset], [cat], dps, months3, 'flow')
     assert.equal(result.monthly_delta_abs, 0, 'flow: delta semantics not meaningful')
     assert.equal(result.period_delta_abs, 0, 'flow: delta semantics not meaningful')
     assert.equal(result.period_delta_pct, 0, 'flow: delta semantics not meaningful')
@@ -284,11 +273,10 @@ describe('flow mode', () => {
     const asset = makeAsset('former-client', 'cat1')
     const oldDP = makeDP('former-client', '2019-12', 400, '2019-12-01T00:00:00.000Z')
     const months2024 = ['2024-01', '2024-02', '2024-03']
-    const locfData = locfFill(months2024, [oldDP], [asset], 'flow')
-    const formerClient = locfData.get('former-client')!
-    assert.equal(formerClient.get('2024-01'), 0)
-    assert.equal(formerClient.get('2024-02'), 0)
-    assert.equal(formerClient.get('2024-03'), 0)
+    const formerClient = locfFill(months2024, new ObservationIndex([oldDP]), asset, 'flow').values
+    assert.equal(formerClient[0], 0)
+    assert.equal(formerClient[1], 0)
+    assert.equal(formerClient[2], 0)
   })
 })
 
@@ -297,7 +285,7 @@ describe('observation provenance', () => {
     const months = ['2024-01', '2024-02', '2024-03']
     const assets = [makeAsset('a1'), makeAsset('a2')]
     const points = [makeDP('a1', '2024-02', 0, '2024-02-01T00:00:00Z')]
-    const result = aggregateSummary(assets, [makeCategory('cat1', 'Stock')], locfFill(months, points, assets), months, 'stock', points)
+    const result = aggregateSummary(assets, [makeCategory('cat1', 'Stock')], points, months, 'stock')
     assert.deepEqual(result.asset_series[0].observation_status, ['missing', 'observed', 'carried'])
     assert.deepEqual(result.asset_series[0].observation_months, [null, '2024-02', '2024-02'])
     assert.deepEqual(result.coverage, { observed: 0, carried: 1, missing: 1, total: 2 })
@@ -308,7 +296,7 @@ describe('observation provenance', () => {
     const months = ['2024-01', '2024-02', '2024-03']
     const assets = [makeAsset('a1')]
     const points = [makeDP('a1', '2024-01', 0, '2024-01-01T00:00:00Z'), makeDP('a1', '2024-03', -20, '2024-03-01T00:00:00Z')]
-    const result = aggregateSummary(assets, [makeCategory('cat1', 'Income')], locfFill(months, points, assets, 'flow'), months, 'flow', points)
+    const result = aggregateSummary(assets, [makeCategory('cat1', 'Income')], points, months, 'flow')
     assert.deepEqual(result.asset_series[0].values, [0, 0, -20])
     assert.deepEqual(result.asset_series[0].observation_status, ['observed', 'missing', 'observed'])
     assert.deepEqual(result.asset_series[0].observation_months, ['2024-01', null, '2024-03'])
@@ -318,13 +306,13 @@ describe('observation provenance', () => {
   test('compares updated timestamps by instant rather than timezone text', () => {
     const assets = [makeAsset('a1')]
     const points = [makeDP('a1', '2024-01', 10, '2024-01-02T01:00:00+02:00'), makeDP('a1', '2024-01', 20, '2024-01-01T23:30:00Z')]
-    assert.equal(locfFill(['2024-01'], points, assets).get('a1')?.get('2024-01'), 20)
+    assert.equal(locfFill(['2024-01'], new ObservationIndex(points), assets[0]).values[0], 20)
   })
 
   test('rejects aggregate numeric overflow instead of emitting JSON null', () => {
     const assets = [makeAsset('a1'), makeAsset('a2')]
     const points = assets.map(asset => makeDP(asset.id, '2024-01', 1e308, '2024-01-01T00:00:00Z'))
-    assert.throws(() => aggregateSummary(assets, [makeCategory('cat1', 'Stock')], locfFill(['2024-01'], points, assets), ['2024-01']), /finite numeric range/)
+    assert.throws(() => aggregateSummary(assets, [makeCategory('cat1', 'Stock')], points, ['2024-01']), /finite numeric range/)
   })
 })
 
@@ -333,7 +321,7 @@ describe('period baselines', () => {
   const assets = [makeAsset('a1')]
   const categories = [makeCategory('cat1', 'Stock')]
   const summarize = (points: DataPoint[], mode: 'stock' | 'flow' = 'stock') => aggregateSummary(
-    assets, categories, locfFill(months, points, assets, mode), months, mode, points,
+    assets, categories, points, months, mode,
   )
 
   test('skips leading missing months instead of treating their zero fill as the baseline', () => {
@@ -416,12 +404,45 @@ describe('period baselines', () => {
       makeDP('a1', '2024-03', 150, '2024-03-01T00:00:00Z'),
       makeDP('a2', '2024-03', 50, '2024-03-01T00:00:00Z'),
     ]
-    const result = aggregateSummary(pair, categories, locfFill(months, points, pair), months, 'stock', points)
+    const result = aggregateSummary(pair, categories, points, months, 'stock')
     assert.equal(result.period_start_month, '2024-02')
     assert.equal(result.period_delta_abs, 100)
     assert.equal(result.period_delta_pct, 100)
     assert.equal(result.asset_breakdown[0].period_delta_abs, 50)
     assert.equal(result.asset_breakdown[1].period_start_month, '2024-03')
     assert.equal(result.asset_breakdown[1].period_delta_available, false)
+  })
+})
+
+describe('planned timeline', () => {
+  const months = ['2024-01', '2024-03', '2024-04', '2024-05']
+  const assets = [makeAsset('a'), { ...makeAsset('b'), closed_at: '2024-04' }, makeAsset('later')]
+  const points = [
+    makeDP('a', '2024-05', 900, '2024-01-01T00:00:00Z'),
+    makeDP('b', '2024-04', 0, '2024-01-01T00:00:00Z'),
+    makeDP('a', '2024-02', 20, '2024-01-01T00:00:00Z'),
+    makeDP('a', '2023-12', 10, '2024-01-01T00:00:00Z'),
+    makeDP('b', '2024-03', 100, '2024-01-01T00:00:00Z'),
+    makeDP('later', '2024-05', 15, '2024-01-01T00:00:00Z'),
+  ]
+  const observations = new ObservationIndex(points)
+  for (const mode of ['stock', 'flow'] as const) {
+    test(`${mode} extends only timelines beyond the selected month`, () => {
+      const categories = [{ ...makeCategory('cat1', 'Savings'), type: mode === 'flow' ? 'cash-inflow' as const : 'asset' as const }]
+      const recorded = aggregateSummary(assets, categories, observations, months.slice(0, 2), mode)
+      const extended = aggregateSummary(assets, categories, observations, months, mode, '2024-03')
+      assert.deepEqual(extended.totals, mode === 'flow' ? [0, 100, 0, 915] : [10, 120, 20, 915])
+      assert.deepEqual(extended.asset_series[0].observation_months, mode === 'flow'
+        ? [null, null, null, '2024-05'] : ['2023-12', '2024-02', '2024-02', '2024-05'])
+      assert.deepEqual(extended.asset_series[1].observation_status, ['missing', 'observed', 'observed', 'missing'])
+      const { series, totals, asset_series } = recorded
+      assert.deepEqual({ ...extended, months: recorded.months, series, totals, asset_series }, recorded)
+      assert.deepEqual(extended.coverage, mode === 'flow'
+        ? { observed: 1, carried: 0, missing: 2, total: 3 }
+        : { observed: 1, carried: 1, missing: 1, total: 3 })
+    })
+  }
+  test('rejects a headline month outside the supplied timeline', () => {
+    assert.throws(() => aggregateSummary([], [], observations, months, 'stock', '2023-10'), RangeError)
   })
 })

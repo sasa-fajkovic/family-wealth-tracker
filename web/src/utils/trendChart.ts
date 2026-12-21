@@ -1,7 +1,7 @@
 import type { ActiveElement, Chart, ChartEvent, ChartOptions, TooltipItem } from 'chart.js'
 import type { SummaryResponse } from '../types/index'
 import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
-import { compactFmt, eurFmt } from './formatters'
+import { moneyTick, eurFmt } from './formatters'
 import { monthTicks, monthTooltipTitle } from './chartAxes'
 
 export function trendLabels(summary: SummaryResponse) {
@@ -48,7 +48,7 @@ export function trendChartOptions(dark: boolean, today: number, labels: string[]
       y: {
         grid: { color: tokens.grid },
         border: { display: false },
-        ticks: { color: tokens.tick, font: { size: 11 }, callback: value => compactFmt.format(value as number) },
+        ticks: { color: tokens.tick, font: { size: 11 }, callback: moneyTick },
       },
     },
   }

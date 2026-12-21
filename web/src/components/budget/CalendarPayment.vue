@@ -1,45 +1,49 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import type { BudgetOccurrence } from '../../types/budget'
-import { budgetMoney, monthName } from '../../utils/budget'
+import { planColor } from '../../design/planColors'
 import { formatDay } from '../../utils/format'
 
-const props = defineProps<{ row: BudgetOccurrence }>()
+defineProps<{ row: BudgetOccurrence; expanded: boolean }>()
 defineEmits<{ edit: [event: Event] }>()
-const incoming = computed(() => props.row.bucket === 'income')
-const direction = computed(() => incoming.value ? 'Expected inflow' : 'Expected outflow')
-const dateKind = computed(() => props.row.confidence === 'known' ? 'Known date' : props.row.confidence === 'estimated' ? 'Estimated date' : 'Unscheduled')
-const origin = computed(() => props.row.scheduled_month !== props.row.month ? `From ${monthName(props.row.scheduled_month)}` : '')
 </script>
 
 <template>
-  <button type="button" class="calendar-payment" :class="{ 'calendar-income': incoming }"
+  <button type="button" class="calendar-payment" :class="{ 'calendar-income': row.bucket === 'income' }"
+    :style="{ '--tint': row.bucket === 'income' ? 'var(--chart-in)' : planColor(row.category) }"
+    :title="[row.label, row.category, row.bucket === 'income' ? 'Income' : 'Cost'].join(' · ')" :aria-label="`${row.label} ${row.date ? formatDay(row.date, true) : 'Unscheduled'}, ${row.bucket === 'income' ? 'income' : 'cost'}`"
     :data-occurrence-id="row.id" :data-budget-opener="row.id" @click="$emit('edit', $event)">
-    <strong class="payment-label">{{ row.label }}</strong>
-    <span class="payment-details">
-      <span class="sr-only"> {{ row.date ? formatDay(row.date, true) : 'Unscheduled' }} </span>
-      <span class="payment-value">{{ incoming ? '+' : '−' }}{{ budgetMoney(row.amount_cents) }}</span>
-      <span class="payment-meta">{{ direction }}<span v-if="row.date"> · {{ dateKind }}</span><span v-if="origin"> · {{ origin }}</span></span>
-    </span>
+    <span :class="{ 'md:truncate': !expanded }">{{ row.label }}</span>
   </button>
 </template>
 
 <style scoped>
 .calendar-payment {
-  display: grid; width: 100%; min-width: 0; min-height: 44px; gap: .15rem; box-sizing: border-box;
-  padding: .4rem .5rem; border: 0; border-inline-start: 2px solid var(--wt-field-border); border-radius: 0;
-  color: var(--wt-text); background: var(--wt-bg); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .125rem .25rem;
+  gap: .375rem;
+  border-radius: 4px;
+  color: var(--wt-text);
+  font-size: .875rem;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
+.calendar-payment::before {
+  content: '';
+  flex: none;
+  width: .4375rem;
+  height: .4375rem;
+  border-radius: 50%;
+  background: var(--wt-danger);
+}
+.calendar-income::before { background: var(--wt-positive); }
 .calendar-payment:hover { background: var(--wt-hover); }
-.calendar-income { border-color: var(--wt-accent); }
-.calendar-income .payment-value { color: var(--wt-accent); }
-.calendar-payment:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: 1px; }
-.payment-details { display: grid; gap: .12rem; }
-.payment-label, .payment-value { font-size: .82rem; font-weight: 600; }
-.payment-value { font-variant-numeric: tabular-nums; }
-.payment-meta { color: var(--wt-text-muted); font-size: .75rem; }
-@media (max-width: 767px) {
-  .calendar-payment { padding: .55rem .75rem; }
-  .payment-label, .payment-value { font-size: .9rem; }
+.calendar-payment:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: -2px; }
+@media (min-width: 768px) {
+  .calendar-payment { min-height: var(--payment-height, 1.5rem); font-size: .8125rem; padding-block: 0; }
 }
 </style>

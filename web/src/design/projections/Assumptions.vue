@@ -1,0 +1,77 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { ChevronRight } from '@lucide/vue'
+import type { Category, ProjectionComparison, ProjectionsResponse } from '../../types'
+import { pctFmt } from '../../utils/formatters'
+import { formatMonth } from '../../utils/format'
+import { amount } from './model'
+import { useMonthLink } from '../month'
+
+const monthLink = useMonthLink()
+
+const props = defineProps<{
+  data: ProjectionsResponse
+  categories: Category[]
+  assets: ProjectionComparison['assets']
+  hidden: Set<string>
+  multiplier: number
+}>()
+const rows = computed(() => {
+  const { historical, projection } = props.data
+  const recorded = new Map(historical.asset_breakdown.map(a => [a.asset_id, a]))
+  const metadata = new Map(projection.asset_metadata?.map(m => [m.asset_id, m]))
+  return props.categories.filter(c => c.type !== 'cash-inflow').map(c => {
+    const assets = props.assets.filter(a => a.category_id === c.id && (!a.closed_at || a.closed_at >= projection.asOf)).map(a => {
+      const row = recorded.get(a.id)
+      const meta = metadata.get(a.id)
+      const start = meta?.projection_start_month
+      const now = meta?.effective_include_in_current_wealth ?? a.include_in_current_wealth ?? c.include_in_current_wealth ?? true
+      const projected = meta?.effective_include_in_projections ?? a.include_in_projections ?? c.include_in_projections ?? true
+      const forecast = !projected ? 'Excluded' : a.closed_at === projection.asOf ? 'Closed' : !start ? 'No starting balance' : 'From ' + formatMonth(start, 'short')
+      return {
+        ...a, forecast, rate: (a.projected_yearly_growth ?? c.projected_yearly_growth) * props.multiplier,
+        current: !now ? 'Excluded' : !row || row.observation_status === 'missing' ? 'No entry' : amount(row.value),
+      }
+    })
+    return { ...c, assets }
+  }).filter(c => c.assets.length)
+})
+</script>
+
+<template>
+  <details class="fc-card fc-assumptions">
+    <summary class="fc-title"><ChevronRight />How this works</summary>
+    <p>Balances through {{ formatMonth(data.projection.asOf) }} use the latest entry for each account. Annual growth rates compound monthly. Future entries set the balance for those months and the forecast fills the gaps between them.</p>
+    <p>Budget allocations don’t automatically increase balances. Use <RouterLink class="fc-link" :to="monthLink({ path: '/projections', query: { view: 'planning' } })">What if?</RouterLink> to try changing income, spending or investments.</p>
+    <details v-for="category in rows" :key="category.id">
+      <summary><ChevronRight /><i class="fc-dot" :style="{ background: category.color }" />{{ category.name }}
+        <small>{{ hidden.has(category.id) ? 'Hidden' : pctFmt.format(category.projected_yearly_growth * multiplier) + ' per year' }}</small>
+      </summary>
+      <div v-for="row in category.assets" :key="row.id" class="fc-assumption">
+        <strong>{{ row.name }}</strong>
+        <span>Today · {{ row.current }}</span>
+        <span>Forecast · {{ row.forecast }}</span>
+        <span>{{ pctFmt.format(row.rate) }} {{ row.projected_yearly_growth === null ? 'inherited' : 'custom' }}</span>
+      </div>
+    </details>
+  </details>
+</template>
+
+<style scoped>
+.fc-assumptions { margin-top: var(--panel-gap); font-size: .85rem; }
+.fc-assumptions p { color: var(--wt-text-muted); margin: .65rem 0 .9rem; }
+.fc-assumptions summary { list-style: none; display: flex; gap: .55rem; align-items: center; cursor: pointer; font-weight: 600; }
+.fc-assumptions summary::-webkit-details-marker { display: none; }
+.fc-assumptions summary:hover { color: var(--wt-action); }
+.fc-assumptions[open] > summary svg, details[open] > summary svg { transform: rotate(90deg); }
+.fc-assumptions svg { flex: none; }
+.fc-assumptions details { border-top: 1px solid var(--wt-surface-border); }
+.fc-assumptions details summary { padding-block: .8rem; }
+.fc-assumptions small { color: var(--wt-text-muted); margin-left: auto; font-size: .8rem; flex: none; }
+.fc-assumption { display: grid; grid-template-columns: 1.3fr 1fr 1fr .75fr; gap: .75rem; color: var(--wt-text-muted); padding: .5rem 1.4rem; }
+.fc-assumption strong { font-weight: 600; color: var(--wt-text); }
+@media (max-width: 760px) {
+  .fc-assumption { grid-template-columns: 1fr 1fr; gap: .25rem; padding: .65rem; }
+  .fc-assumption strong, .fc-assumption span:last-child { grid-column: 1/-1; }
+}
+</style>

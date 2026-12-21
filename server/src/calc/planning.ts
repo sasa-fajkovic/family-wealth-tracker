@@ -1,9 +1,11 @@
+import type { Simulation, Owner } from '../../../contracts/planning.js'
 import type { Database, DataPoint } from '../models/index.js'
 import { emptyBudget } from '../models/budget.js'
 import type { Planning } from '../models/planning.js'
-import { budgetMonth } from './budget.js'
+import { monthPayments } from './budget.js'
 import { payments } from './ledger.js'
 import { resolveInclusion } from './inclusion.js'
+import { ObservationIndex } from './observations.js'
 import { isActiveInMonth } from './closure.js'
 import { compoundMonthlyRate, resolveGrowthRate } from './projections.js'
 import { toMonthKey } from './utils.js'
@@ -26,7 +28,7 @@ function balances() {
     property_cents: 0, deposit_cents: 0, loan_cents: 0 }
 }
 
-export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId?: string | null) {
+export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId?: Owner): Simulation {
   if (ownerId != null && !db.persons.some(person => person.id === ownerId)) throw new RangeError('Unknown projection owner')
   const included = (owner: string | null) => ownerId === undefined || ownerId === owner
   const states = new Map<string | null, ReturnType<typeof balances>>([[null, balances()], ...db.persons.map(person => [person.id, balances()] as const)])
@@ -43,18 +45,8 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
     return { ...total, funding_gap_cents: fundingGap, net_worth_cents: cents(netWorth) }
   }
   const asOf = p.as_of
-  const newer = (point: DataPoint, old: DataPoint | undefined) => !old || point.year_month > old.year_month
-    || (point.year_month === old.year_month && Date.parse(point.updated_at) >= Date.parse(old.updated_at))
-  const latest = new Map<string, DataPoint>()
-  const later = new Map<string, Map<string, DataPoint>>()
-  for (const point of points) {
-    if (point.year_month > asOf) {
-      const months = later.get(point.asset_id) ?? new Map<string, DataPoint>()
-      if (newer(point, months.get(point.year_month))) months.set(point.year_month, point)
-      later.set(point.asset_id, months)
-    } else if (newer(point, latest.get(point.asset_id))) latest.set(point.asset_id, point)
-  }
-  const recorded = []
+  const observations = new ObservationIndex(points)
+  const recorded: Simulation['recorded'] = []
   const stocks: { account: ReturnType<typeof balances>; key: 'recorded_assets_cents' | 'recorded_debt_cents'; value: number; rate: number }[] = []
   const schedules: { account: ReturnType<typeof balances>; value: number; points: DataPoint[]; next: number }[] = []
   const cashIds = new Set(p.cash_asset_ids)
@@ -63,7 +55,7 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
     if (!cat || !isActiveInMonth(asset, asOf)) continue
     const flags = resolveInclusion(asset, cat)
     if (!flags.effective_include_in_current_wealth) continue
-    const observation = latest.get(asset.id)
+    const observation = observations.latest(asset.id, asOf)
     const value = observation ? cents(observation.value * 100) : null
     const key = cat.type === 'liability' ? 'recorded_debt_cents' : cashIds.has(asset.id) ? 'cash_cents' : 'recorded_assets_cents'
     if (included(asset.person_id)) recorded.push({ id: asset.id, label: asset.name, owner_id: asset.person_id, observation_month: observation?.year_month ?? null, amount_cents: value, bucket: key })
@@ -73,9 +65,9 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
     if (key === 'recorded_assets_cents' && flags.effective_include_in_projections) {
       stocks.push({ account, key, value, rate: compoundMonthlyRate(resolveGrowthRate(asset, db.categories)) })
     }
-    const scheduled = later.get(asset.id)
-    if (key === 'recorded_debt_cents' && flags.effective_include_in_projections && scheduled) {
-      schedules.push({ account, value, next: 0, points: [...scheduled.values()].sort((x, y) => x.year_month.localeCompare(y.year_month)) })
+    if (key === 'recorded_debt_cents' && flags.effective_include_in_projections) {
+      const scheduled = observations.after(asset.id, asOf)
+      if (scheduled.length) schedules.push({ account, value, next: 0, points: scheduled })
     }
   }
   const opening = snapshot()
@@ -86,10 +78,10 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
   const investmentRate = compoundMonthlyRate(p.investment_growth_pct / 100)
   const propertyRate = compoundMonthlyRate(property.annual_growth_pct / 100)
   const budget = db.budget ?? emptyBudget()
-  const months = []
+  const months: Simulation['months'] = []
   for (let i = 1; i <= p.years * 12; i++) {
     const month = shifted(asOf, i)
-    const events: { label: string; owner_id: string | null; amount_cents: number }[] = []
+    const events: Simulation['months'][number]['events'] = []
     const event = (label: string, owner: string | null, amount: number) => {
       if (included(owner)) events.push({ label, owner_id: owner, amount_cents: amount })
     }
@@ -141,9 +133,9 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
         event('Expected rent', property.owner_id, property.monthly_rent_cents)
       }
     }
-    if (p.include_budget || property.rent_rule_id) for (const row of budgetMonth(budget, month).occurrences) {
+    if (p.include_budget || property.rent_rule_id) for (const row of monthPayments(budget, month)) {
       if (settled.has(row.id)) continue
-      const key = row.source === 'one-off' ? row.id : row.id.slice(0, row.id.lastIndexOf(':'))
+      const key = row.source === 'one-off' ? row.id : 'rule:' + row.source_id
       const linked = property.rent_rule_id !== null && key === 'rule:' + property.rent_rule_id
       if (linked ? (!property.enabled || !property.rent_month || month < property.rent_month || row.bucket !== 'income') : !p.include_budget || excluded.has(key)) continue
       const owner = linked ? property.owner_id : owners.get(key) ?? null

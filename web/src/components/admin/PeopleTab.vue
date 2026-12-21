@@ -1,52 +1,49 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { getPersons, createPerson, updatePerson, deletePerson, ApiError } from '../../api/client'
+import { isActiveItem } from '../../utils/household'
+import { ref, computed, inject } from 'vue'
+import { inventoryKey } from '../../design/inventory'
+import { currentMonth } from '../../utils/budget'
+import { formatMonth } from '../../utils/format'
+import { ArrowRight, Pencil, Trash2 } from '@lucide/vue'
+import { createPerson, updatePerson, ApiError } from '../../api/client'
 import type { Asset, Person, CreatePersonPayload, UpdatePersonPayload } from '../../types/index'
 import PersonModal from './PersonModal.vue'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
-import Dialog from 'primevue/dialog'
-import Select from 'primevue/select'
+import DeleteReference from './DeleteReference.vue'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import EmptyState from '../ui/EmptyState.vue'
 
 type ModalState = { mode: 'create' } | { mode: 'edit'; item: Person }
-type DeleteState =
-  | { phase: 'confirm'; id: string; name: string }
-  | { phase: 'reassign'; id: string; name: string; affectedAssets: Asset[]; reassignTo: string }
 
-const rows = ref<Person[]>([])
-const emit = defineEmits<{
-  'update:count': [count: number]
-}>()
-const loading = ref(true)
-const error = ref<string | null>(null)
-const retryCount = ref(0)
-const sortField = ref('name')
-const sortOrder = ref<1 | -1>(1)
+const props = defineProps<{ month?: string }>()
+const inventory = inject(inventoryKey)!
+const rows = inventory.people
+const { loading, error } = inventory
 const modal = ref<ModalState | null>(null)
 const saving = ref(false)
 const saveError = ref<string | null>(null)
-const deleteState = ref<DeleteState | null>(null)
-const deleting = ref(false)
+const removing = ref<Person>()
 const { notifyReferenceDataChanged } = useDataRefresh()
-
-watch(retryCount, async () => {
-  loading.value = true
-  error.value = null
-  try {
-    rows.value = await getPersons()
-  } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Unexpected error'
-  } finally {
-    loading.value = false
+const assets = inventory.items
+const categoryColors = computed(() => new Map(inventory.categories.value.map(c => [c.id, c.color])))
+const members = computed(() => {
+  const groups = new Map<string, Asset[]>()
+  for (const asset of assets.value) {
+    const group = groups.get(asset.person_id) ?? []
+    group.push(asset)
+    groups.set(asset.person_id, group)
   }
-}, { immediate: true })
-
-watch(rows, value => emit('update:count', value.length), { immediate: true })
+  const month = props.month ?? currentMonth()
+  return rows.value.map(person => {
+    const items = groups.get(person.id) ?? []
+    const active = items.filter(item => isActiveItem(item, month))
+    const monthly = active.filter(item => inventory.balances.value.get(item.id)?.active)
+    const entered = monthly.filter(item => inventory.balances.value.get(item.id)?.value != null).length
+    return { person, active, items, monthly, entered, missing: monthly.length - entered }
+  }).sort((a,b) => a.person.name.localeCompare(b.person.name))
+})
 
 async function handleSave(payload: CreatePersonPayload | UpdatePersonPayload) {
   saving.value = true
@@ -58,7 +55,6 @@ async function handleSave(payload: CreatePersonPayload | UpdatePersonPayload) {
       await updatePerson((modal.value as { mode: 'edit'; item: Person }).item.id, payload as UpdatePersonPayload)
     }
     modal.value = null
-    retryCount.value++
     notifyReferenceDataChanged()
   } catch (e) {
     saveError.value = e instanceof ApiError ? e.message : 'Unexpected error'
@@ -67,62 +63,9 @@ async function handleSave(payload: CreatePersonPayload | UpdatePersonPayload) {
   }
 }
 
-function handleDeleteClick(person: Person) {
-  deleteState.value = { phase: 'confirm', id: person.id, name: person.name }
-}
-
-async function handleConfirm() {
-  if (!deleteState.value) return
-  deleting.value = true
-  try {
-    const result = await deletePerson(deleteState.value.id)
-    if (result.ok) {
-      deleteState.value = null
-      retryCount.value++
-      notifyReferenceDataChanged()
-    } else if (!result.ok && result.needs_reassign) {
-      deleteState.value = {
-        phase: 'reassign',
-        id: deleteState.value.id,
-        name: deleteState.value.name,
-        affectedAssets: result.assets,
-      reassignTo: rows.value.find(p => p.id !== deleteState.value!.id)?.id ?? '',
-      }
-    }
-  } finally {
-    deleting.value = false
-  }
-}
-
-async function handleReassignConfirm() {
-  if (!deleteState.value || deleteState.value.phase !== 'reassign') return
-  deleting.value = true
-  try {
-    await deletePerson(deleteState.value.id, deleteState.value.reassignTo)
-    deleteState.value = null
-    retryCount.value++
-    notifyReferenceDataChanged()
-  } finally {
-    deleting.value = false
-  }
-}
-
 const editItem = computed(() =>
   modal.value?.mode === 'edit' ? (modal.value as { mode: 'edit'; item: Person }).item : undefined
 )
-
-const otherPersonOptions = computed(() => {
-  if (deleteState.value?.phase !== 'reassign') return []
-  return rows.value
-    .filter(p => p.id !== deleteState.value!.id)
-    .map(p => ({ label: p.name, value: p.id }))
-})
-
-function setReassignTo(val: string) {
-  if (deleteState.value?.phase === 'reassign') {
-    deleteState.value = { ...deleteState.value, reassignTo: val }
-  }
-}
 
 function openCreate() {
   modal.value = { mode: 'create' }
@@ -132,11 +75,11 @@ defineExpose({ openCreate })
 </script>
 
 <template>
-  <div>
+  <div class="people-pane">
     <div v-if="error" class="mb-4">
       <Message severity="error" class="w-full">Could not load persons: {{ error }}</Message>
       <div class="mt-2">
-        <Button label="Retry" text size="small" @click="retryCount++" />
+        <Button label="Retry" text size="small" @click="inventory.refresh()" />
       </div>
     </div>
 
@@ -146,88 +89,40 @@ defineExpose({ openCreate })
       Click <strong>+ Add Person</strong> to get started.
     </EmptyState>
 
-    <DataTable
-      v-else-if="!loading && !error"
-      class="wt-admin-table wt-stack-table"
-      :value="rows"
-      :sort-field="sortField"
-      :sort-order="sortOrder"
-      :pt="{ table: { 'aria-label': 'People table' } }"
-      @sort="(e) => { sortField = (e.sortField as string) ?? sortField; sortOrder = (e.sortOrder as 1 | -1) ?? sortOrder }"
-      size="small"
-    >
-      <Column field="name" header="Name" sortable body-class="wt-cell-main">
-        <template #body="{ data: row }">
-          <p class="wt-admin-name">{{ row.name }}</p>
-          <p class="wt-admin-meta">{{ row.id }}</p>
-        </template>
-      </Column>
-      <Column header="Actions" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
-        <template #body="{ data: row }">
-          <div class="wt-admin-actions">
-            <Button icon="pi pi-pencil" text size="small" :aria-label="`Edit person ${row.name}`" @click="modal = { mode: 'edit', item: row }" />
-            <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="`Delete person ${row.name}`"
-              :disabled="rows.length === 1"
-              v-tooltip.top="rows.length === 1 ? 'Cannot delete the only person — items cannot be reassigned' : undefined"
-              @click="handleDeleteClick(row)" />
-          </div>
-        </template>
-      </Column>
-    </DataTable>
+    <div v-else-if="!error" class="house-members house-people">
+      <article v-for="({person,active,items,monthly,entered,missing}, i) in members" :key="person.id" class="member-card wt-card"
+        :style="{ '--tint': 'var(--chart-' + ['in','fund','out','blue','gold','pink'][i%6]+')' }">
+        <header>
+          <span class="member-face" aria-hidden="true">{{ person.name.slice(0,1).toLocaleUpperCase() }}</span>
+          <div><h2>{{ person.name }}</h2><p>{{ active.length }} active {{ active.length === 1 ? 'item' : 'items' }}<template v-if="active.length < items.length"> · {{ items.length - active.length }} closed</template></p></div>
+          <button :aria-label="'Edit person ' + person.name" title="Rename person" @click="modal = { mode: 'edit', item: person }"><Pencil /></button>
+          <button class="remove" :aria-label="'Delete person ' + person.name" title="Remove person" @click="removing = person"><Trash2 /></button>
+        </header>
+        <RouterLink v-if="props.month && monthly.length" class="member-progress"
+          :aria-label="person.name + ' · ' + formatMonth(props.month) + ' · ' + (missing ? missing + ' missing' : 'All balances entered')"
+          :to="{path:'/monthly-update',query:{person:person.id,month:props.month,missing:missing ? '1' : undefined}}">
+          <span>{{ formatMonth(props.month, 'short') }} · {{ entered }} of {{ monthly.length }} entered</span>
+          <b>{{ missing ? missing + ' missing' : 'Complete' }} <ArrowRight /></b>
+          <span class="member-track"><i :style="{ width: (100 * entered / monthly.length) + '%' }"></i></span>
+        </RouterLink>
+        <div class="member-list">
+          <template v-for="item in active.slice(0,4)" :key="item.id">
+            <RouterLink :to="monthly.includes(item) ? {path:'/monthly-update',query:{asset:item.id,month:props.month}} : {path:'/data-points',query:{asset:item.id}}" :style="{ '--chip': categoryColors.get(item.category_id) }">
+              <i aria-hidden="true"></i>{{ item.name }}
+            </RouterLink>
+          </template>
+          <RouterLink v-if="active.length > 4" :to="{path:'/monthly-update',query:{person:person.id,month:props.month}}">+{{ active.length - 4 }} more</RouterLink>
+          <p v-else-if="!active.length">No active items yet.</p>
+        </div>
+        <footer>
+          <RouterLink :to="{path:'/admin',query:{view:'assets',person:person.id,month:props.month,add:'1'}}">+ Add asset</RouterLink>
+          <RouterLink v-if="active.length" :to="{path:'/monthly-update',query:{person:person.id,month:props.month}}">Balances <ArrowRight /></RouterLink>
+        </footer>
+      </article>
+    </div>
 
-    <Dialog
-      :visible="!!deleteState"
-      :header="deleteState ? `Delete &quot;${deleteState.name}&quot;?` : ''"
-      :style="{ width: 'calc(100vw - 2rem)', maxWidth: '32rem' }"
-      @update:visible="(v) => !v && (deleteState = null)"
-      modal
-    >
-      <template v-if="deleteState?.phase === 'confirm'">
-        <p class="text-sm text-gray-700 dark:text-zinc-300">Are you sure you want to delete <strong>{{ deleteState.name }}</strong>? This cannot be undone.</p>
-      </template>
-      <template v-else-if="deleteState?.phase === 'reassign'">
-        <div class="flex flex-col gap-3">
-          <p class="text-sm text-gray-700 dark:text-zinc-300">
-            <strong>{{ deleteState.affectedAssets.length }}</strong> item(s) are assigned to this person.
-            Choose who to reassign them to:
-          </p>
-          <Select
-            :model-value="deleteState.reassignTo"
-            :options="otherPersonOptions"
-            option-label="label"
-            option-value="value"
-            class="w-full"
-            placeholder="Select person"
-            @update:model-value="setReassignTo"
-          />
-          <ul class="text-xs text-gray-500 dark:text-zinc-400 list-disc list-inside max-h-32 overflow-y-auto">
-            <li v-for="a in deleteState.affectedAssets" :key="a.id">{{ a.name }}</li>
-          </ul>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex flex-wrap justify-end gap-2">
-          <Button label="Cancel" severity="secondary" outlined size="small" @click="deleteState = null" />
-          <Button
-            v-if="deleteState?.phase === 'reassign'"
-            label="Delete & reassign"
-            severity="danger"
-            size="small"
-            :loading="deleting"
-            :disabled="otherPersonOptions.length === 0 || !deleteState.reassignTo"
-            @click="handleReassignConfirm"
-          />
-          <Button
-            v-else
-            label="Delete"
-            severity="danger"
-            size="small"
-            :loading="deleting"
-            @click="handleConfirm"
-          />
-        </div>
-      </template>
-    </Dialog>
+
+    <DeleteReference v-if="removing" :target="removing" @close="removing = undefined" />
 
     <PersonModal
       v-if="modal"

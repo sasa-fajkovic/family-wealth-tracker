@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
+import IconField from '../ui/IconField.vue'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
@@ -22,6 +23,7 @@ const TYPE_OPTIONS = [
 const props = defineProps<{
   mode: 'create' | 'edit'
   item?: Category
+  preferredKind?: string | null
   existingColors?: string[]
   existingIds?: string[]
   saving: boolean
@@ -44,13 +46,15 @@ function pickUniqueColor(): string {
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
+const more = ref(false)
+const icon = ref(props.item?.icon ?? undefined)
 const name = ref(props.mode === 'edit' ? props.item!.name : '')
 const rateInput = ref<number | null>(
-  props.mode === 'edit' ? props.item!.projected_yearly_growth * 100 : null
+  props.mode === 'edit' ? props.item!.projected_yearly_growth * 100 : 0
 )
 const color = ref(props.mode === 'edit' ? props.item!.color : pickUniqueColor())
 const categoryType = ref<'asset' | 'cash-inflow' | 'liability'>(
-  props.mode === 'edit' ? props.item!.type : 'asset'
+  props.mode === 'edit' ? props.item!.type : props.preferredKind === 'cash-inflow' || props.preferredKind === 'liability' ? props.preferredKind : 'asset'
 )
 const includeCurrent = ref(props.item?.include_in_current_wealth ?? true)
 const includeProjection = ref(props.item?.include_in_projections ?? true)
@@ -87,9 +91,11 @@ function handleSubmit() {
     return
   }
   validationError.value = null
+  const iconChange = icon.value === (props.item?.icon ?? undefined) ? {} : { icon: icon.value ?? null }
   const storedRate = rateInput.value / 100
   if (props.mode === 'create') {
     props.onSave({
+      ...iconChange,
       name: name.value.trim(),
       projected_yearly_growth: storedRate,
       color: color.value,
@@ -99,6 +105,7 @@ function handleSubmit() {
     })
   } else {
     props.onSave({
+      ...iconChange,
       name: name.value.trim(),
       projected_yearly_growth: storedRate,
       color: color.value,
@@ -112,19 +119,24 @@ function handleSubmit() {
 
 <template>
   <Dialog
-    :header="mode === 'create' ? 'Add Category' : 'Edit Category'"
+    :header="`${mode === 'create' ? 'Add' : 'Edit'} category`"
     :visible="true"
     @update:visible="(v) => !v && onCancel()"
     :style="{ width: '100%', maxWidth: '32rem' }"
     :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     modal
-    :draggable="false"
+    :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
   >
-    <div class="mb-3">
-      <label for="category-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
-      <InputText id="category-name" v-model="name" class="w-full" />
+    <div class="mb-3 flex items-end gap-3">
+      <IconField v-model="icon" household :disabled="saving"
+        kind="category" :name="name" :color="color"
+        :section="categoryType === 'cash-inflow' ? 'income' : categoryType" />
+      <div class="min-w-0 flex-1">
+        <label for="category-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
+        <InputText id="category-name" :autofocus="true" @keydown.enter.prevent="!saving && handleSubmit()" v-model="name" class="w-full" />
+      </div>
     </div>
-    <div class="mb-3">
+    <div v-if="slugConflict" class="mb-3">
       <label for="category-slug" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">ID (slug) — read only</label>
       <input id="category-slug" type="text" :value="slugPreview" readonly class="wt-field w-full cursor-not-allowed" />
       <p v-if="slugConflict" class="text-xs text-red-600 mt-1">A category with id '{{ slugPreview }}' already exists.</p>
@@ -133,19 +145,26 @@ function handleSubmit() {
       <label id="category-type-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Type</label>
       <Select v-model="categoryType" aria-labelledby="category-type-label" :options="TYPE_OPTIONS" option-label="label" option-value="value" class="w-full" />
     </div>
-    <div class="mb-3">
-      <label for="category-rate" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Annual projection rate (%)</label>
-      <InputNumber v-model="rateInput" input-id="category-rate" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" :max="isLiability ? 0 : undefined" class="w-full" placeholder="e.g. 8" />
-      <p v-if="categoryType !== 'cash-inflow'" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">An assumed annual rate for future balances, not a measured return. Items inherit it unless overridden.</p>
-      <p v-if="isLiability" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Zero keeps the projected debt balance unchanged; a negative rate assumes it shrinks annually. This does not record repayments or income.</p>
-      <p v-if="categoryType === 'cash-inflow'" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">This rate is stored but unused for income. Income totals use recorded entries; future entries are plans.</p>
-    </div>
+
     <div class="mb-4">
       <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Color</label>
       <div class="flex items-center gap-3">
         <ColorPicker v-model="colorHex" format="hex" />
+        <div class="house-swatches">
+          <button v-for="swatch in PALETTE.slice(0,8)" :key="swatch" type="button" :aria-label="'Choose color ' + swatch" :aria-pressed="color === swatch" :style="{background:swatch}" @click="color = swatch" />
+        </div>
         <span class="text-sm font-medium text-gray-500 dark:text-zinc-400">{{ color }}</span>
       </div>
+    </div>
+    <button v-if="categoryType !== 'cash-inflow'" type="button" class="more-fields" :aria-expanded="more" @click="more = !more">
+      {{ more ? 'Hide details' : 'Growth and totals' }}<i :class="more ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" />
+    </button>
+    <div v-show="more">
+    <div v-if="categoryType !== 'cash-inflow'" class="mb-3">
+      <label for="category-rate" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Annual projection rate (%)</label>
+      <InputNumber v-model="rateInput" input-id="category-rate" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" :max="isLiability ? 0 : undefined" class="w-full" placeholder="e.g. 8" />
+      <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">An assumed annual rate for future balances, not a measured return. Items inherit it unless overridden.</p>
+      <p v-if="isLiability" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">Zero keeps the projected debt balance unchanged; a negative rate assumes it shrinks annually. This does not record repayments or income.</p>
     </div>
     <fieldset v-if="categoryType !== 'cash-inflow'" class="mb-4 space-y-3 rounded-lg border border-gray-200 p-3 dark:border-zinc-700">
       <legend class="px-1 text-xs font-semibold text-gray-600 dark:text-zinc-300">Inclusion defaults</legend>
@@ -155,6 +174,7 @@ function handleSubmit() {
       <p v-if="!includeCurrent && includeProjection" class="m-0 text-xs text-gray-500 dark:text-zinc-400">Starts projections at the first entry after the current month. Earlier estimates are excluded; no future entry means no projected contribution.</p>
     </fieldset>
     <p v-else class="mb-4 text-xs text-gray-500 dark:text-zinc-400">Income is tracked separately on the Income page.</p>
+    </div>
     <p v-if="validationError" class="text-xs text-red-600 mt-2">{{ validationError }}</p>
     <p v-if="saveError" class="text-xs text-red-600 mt-2">{{ saveError }}</p>
     <template #footer>

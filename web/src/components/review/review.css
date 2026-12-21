@@ -1,5 +1,0 @@
-.review-form { display: grid; gap: .85rem; }
-.review-form label, .review-field { display: grid; gap: .3rem; min-width: 0; font-size: .875rem; font-weight: 600; }
-.review-note { color: var(--wt-text-muted); font-size: .875rem; overflow-wrap: anywhere; }
-.review-error { color: var(--wt-danger); overflow-wrap: anywhere; }
-.review-break { overflow-wrap: anywhere; }

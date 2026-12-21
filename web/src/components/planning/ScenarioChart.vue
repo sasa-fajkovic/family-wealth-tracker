@@ -1,29 +1,99 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Line } from 'vue-chartjs'
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, type ChartOptions } from 'chart.js'
-import { useTheme } from '../../composables/useTheme'
-import { buildTooltipDefaults, getChartTokens, wealthColors } from '../../theme/tokens'
-import { compactFmt, eurFmt } from '../../utils/formatters'
-import { monthTicks, monthTooltipTitle } from '../../utils/chartAxes'
+import { computed, ref } from 'vue'
+import { ChartSpline, ChevronRight, Wallet } from '@lucide/vue'
+import ForecastChart from '../../design/projections/ForecastChart.vue'
+import { formatMonth, formatEur } from '../../utils/format'
 import type { Simulation } from '../../types/planning'
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend)
-const props = defineProps<{ result: Simulation }>()
-const { theme } = useTheme()
-const data = computed(() => ({
-  labels: [props.result.as_of, ...props.result.months.map(m => m.month)],
-  datasets: [
-    { label: 'Net worth', borderColor: wealthColors.assets.emerald, data: [props.result.opening, ...props.result.months].map(m => m.net_worth_cents / 100), pointRadius: 0, borderWidth: 3 },
-    { label: 'Cash', borderColor: wealthColors.assets.indigo, data: [props.result.opening, ...props.result.months].map(m => m.cash_cents / 100), pointRadius: 0, borderWidth: 2 },
-  ],
-}))
-const options = computed<ChartOptions<'line'>>(() => {
-  const t = getChartTokens(theme.value === 'dark')
-  return { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
-    plugins: { datalabels: { display: false }, legend: { position: 'bottom', labels: { color: t.legend, usePointStyle: true, boxWidth: 9 } },
-      tooltip: { ...buildTooltipDefaults(t), callbacks: { title: monthTooltipTitle, label: context => context.dataset.label + ' ' + eurFmt.format(Number(context.raw)) } } },
-    scales: { x: { ticks: { ...monthTicks, maxTicksLimit: 6, color: t.tick }, grid: { display: false } },
-      y: { ticks: { color: t.tick, callback: n => compactFmt.format(Number(n)) }, grid: { color: t.grid } } } }
+
+const props = defineProps<{ result: Simulation; index: number }>()
+const emit = defineEmits<{ select: [index: number] }>()
+const choices = [
+  { key: 'net_worth_cents', name: 'Net worth', icon: ChartSpline, color: 'var(--chart-main, var(--wt-action))' },
+  { key: 'cash_cents', name: 'Cash', icon: Wallet, color: 'var(--chart-in, var(--wt-positive))' },
+] as const
+const metric = ref<typeof choices[number]>(choices[0])
+const rows = computed(() => [props.result.opening, ...props.result.months])
+const dates = computed(() => [props.result.as_of, ...props.result.months.map(m => m.month)])
+const hasOpening = computed(() => props.result.recorded.some(entry => entry.amount_cents !== null))
+const series = computed(() => [{
+  name: metric.value.name, color: metric.value.color,
+  values: rows.value.map(row => row[metric.value.key] / 100),
+}])
+const end = computed(() => rows.value[rows.value.length - 1])
+const lowest = computed(() => {
+  const values = props.result.months.map(m => m.cash_cents)
+  return values.indexOf(Math.min(...values)) + 1
 })
+const money = (cents: number) => formatEur(cents / 100)
+const short = (month: string) => formatMonth(month, 'short')
+function goToLow() {
+  metric.value = choices[1]
+  emit('select', lowest.value)
+}
 </script>
-<template><div class="h-52 sm:h-64"><Line :data="data" :options="options" aria-label="Simulated net worth and cash by month" /></div></template>
+
+<template>
+  <div class="wt-card simulation">
+    <div class="projection-at-end">
+      <h3>Projected balances</h3>
+      <span>{{ short(result.as_of) }} – {{ short(dates[dates.length - 1]) }}</span>
+    </div>
+    <div class="outcomes">
+      <button v-for="choice in choices" :key="choice.key" type="button" :aria-pressed="choice.key === metric.key"
+        :style="{ '--series': choice.color }" @click="metric = choice">
+        <span><component :is="choice.icon" :size="16" />{{ choice.name }}</span>
+        <strong>{{ money(end[choice.key]) }}</strong>
+        <small>in {{ short(dates[dates.length - 1]) }}</small>
+      </button>
+    </div>
+    <ForecastChart :key="metric.key" :months="dates" :lines="series" :highlight="index"
+      :label="'Projected ' + metric.name.toLowerCase() + ' by month'" @select="emit('select', $event)" />
+    <div class="landmarks">
+      <button type="button" @click="emit('select', 0)">
+        <span>Recorded opening · {{ short(result.as_of) }}</span>
+        <strong>{{ hasOpening ? money(result.opening[metric.key]) : 'No recorded balance' }}<ChevronRight :size="15" /></strong>
+      </button>
+      <button type="button" @click="goToLow">
+        <span>Lowest cash · {{ short(dates[lowest]) }}</span>
+        <strong :class="{ shortfall: rows[lowest].cash_cents < 0 }">{{ money(rows[lowest].cash_cents) }}<ChevronRight :size="15" /></strong>
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.simulation { padding: clamp(.8rem, 2vw, 1.15rem); container-type: inline-size; font-variant-numeric: tabular-nums; --forecast-height: clamp(11rem, 25dvh, 17rem); }
+.projection-at-end { display: flex; justify-content: space-between; gap: .3rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .8rem; }
+h3 { font-weight: 600; }
+.projection-at-end span, small, .landmarks span { color: var(--wt-text-muted); font-size: .79rem; }
+.outcomes, .landmarks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
+button { min-width: 0; text-align: left; overflow-wrap: anywhere; border-radius: .75rem; }
+button:focus-visible { outline: 2px solid var(--wt-action); outline-offset: 2px; }
+.outcomes { margin-bottom: .5rem; }
+.outcomes button { padding: .7rem .85rem; background: color-mix(in srgb, var(--wt-text-muted) 6%, transparent); border: 1px solid transparent; }
+.outcomes button[aria-pressed=true], .outcomes button:hover { background: color-mix(in srgb, var(--series) 10%, transparent); }
+.outcomes button[aria-pressed=true] { border-color: color-mix(in srgb, var(--series) 50%, transparent); }
+.outcomes span, .landmarks strong { display: flex; align-items: center; gap: .32rem; font-size: .86rem; font-weight: 600; }
+.outcomes span { color: var(--wt-action); }
+.outcomes button:last-child span { color: var(--wt-positive); }
+.outcomes strong { display: block; margin-top: .25rem; font-size: clamp(1.05rem, 4.7cqw, 1.56rem); font-weight: 700; letter-spacing: -.035em; }
+.landmarks { margin-top: .75rem; padding-top: .6rem; border-top: 1px solid var(--wt-surface-border); }
+.landmarks button { display: grid; align-content: start; gap: .15rem; padding: .45rem .6rem; }
+.landmarks button:hover { background: color-mix(in srgb, var(--wt-action) 8%, transparent); }
+.landmarks strong { color: var(--wt-action); }
+.landmarks strong.shortfall { color: var(--wt-danger, #c2413b); }
+.landmarks svg { flex: none; }
+@container (max-width: 29rem) {
+  .outcomes { gap: .35rem; }
+  .outcomes button { padding: .55rem; }
+  .outcomes strong { font-size: clamp(.95rem, 4.3cqw, 1.15rem); }
+  .landmarks { grid-template-columns: minmax(0,1fr); gap: .1rem; }
+  .landmarks button { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; padding: .4rem 0; }
+}
+@container (max-width: 20rem) {
+  .outcomes { grid-template-columns: minmax(0,1fr); }
+  .outcomes button { display: grid; grid-template-columns: auto minmax(0,1fr); gap: .1rem .3rem; }
+  .outcomes strong { text-align: right; align-self: center; grid-row: 1/3; grid-column: 2; margin: 0; }
+  .outcomes span { font-size: .78rem; }
+}
+</style>

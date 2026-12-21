@@ -117,3 +117,22 @@ test('paid-ahead occurrence is omitted and positive investment growth starts aft
   assert.deepEqual([m[1].expected_flow_cents, m[1].investments_cents], [11000, 11000])
   assert.equal(m[2].investments_cents, Math.round(11000 * Math.pow(1.12, 1 / 12)) + 12000)
 })
+test('weekly income uses the same source through exceptions, skips and gaps', () => {
+  const plan = defaultPlanning(anchor)
+  plan.cash_pct = 100
+  plan.budget_owners.push({ source: 'rule:weekly', owner_id: 'a' })
+  const budget = {
+    rules: [{
+      id: 'weekly', first_date: '2024-02-01', frequency: 'weekly' as const,
+      revisions: [{ effective_from: '2024-02', bucket: 'income' as const, label: 'Weekly', category: 'Work', amount_cents: 500 }],
+      exceptions: [{ month: '2024-03', amount_cents: 100 }, { month: '2024-04', skip: true as const }],
+      pauses: [{ from: '2024-05', until: '2024-06' }],
+    }],
+    one_offs: [],
+  }
+  const owner = simulate({ ...db, budget }, [], plan, 'a')
+  const pool = simulate({ ...db, budget }, [], plan, null)
+  assert.deepEqual(owner.months.slice(0, 5).map(m => m.expected_flow_cents), [2500, 400, 0, 0, 2000])
+  assert.equal(owner.months[4].cash_cents, 4900)
+  assert.ok(pool.months.every(m => !m.events.length && !m.expected_flow_cents))
+})

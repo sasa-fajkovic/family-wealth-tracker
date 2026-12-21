@@ -4,6 +4,8 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --prefer-offline
 COPY web/ ./
+COPY server/src/shared/ /server/src/shared/
+COPY contracts/ /contracts/
 RUN npm run build
 
 # ── Stage 2: build server ────────────────────────────────────────────────────
@@ -12,6 +14,7 @@ WORKDIR /server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --prefer-offline
 COPY server/ ./
+COPY contracts/ /contracts/
 RUN npm run build
 
 # ── Stage 3: production image ─────────────────────────────────────────────────

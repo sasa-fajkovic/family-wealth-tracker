@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { choose } from './choose'
+import { expect, test } from './household-fixture'
 import { formatMonth } from '../src/utils/format'
 
 /**
@@ -26,7 +27,7 @@ async function createAssetCategory(request: import('@playwright/test').APIReques
 
 function startsWith(text: string) { return new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }
 function rowContaining(page: import('@playwright/test').Page, text: string) {
-  return page.locator('tbody tr').filter({ hasText: text }).first()
+  return page.getByRole('article').filter({ hasText: text }).first()
 }
 
 async function setMonthlyUpdatePeriod(page: import('@playwright/test').Page, yearMonth: string) {
@@ -45,14 +46,14 @@ async function setMonthlyUpdatePeriod(page: import('@playwright/test').Page, yea
 }
 
 test.describe('Home', () => {
-  test('loads page title and chart controls', async ({ page }) => {
+  test('loads the monthly overview and month controls', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveTitle('Home — WealthTrack')
-    await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your month', level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByText('YTD')).toBeVisible()
-    await expect(page.getByText('Max')).toBeVisible()
-    await expect(page.getByText('Net Worth Trend')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Plan month:/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Net worth' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Open budget' })).toBeVisible()
   })
 })
 
@@ -96,18 +97,18 @@ test.describe('Data Points page', () => {
 test.describe('Admin page', () => {
   test('renders tab list with Assets, Categories, People', async ({ page }) => {
     await page.goto('/admin')
-    await expect(page).toHaveTitle('Admin — WealthTrack')
-    await expect(page.getByRole('heading', { name: 'Admin', level: 1 })).toBeVisible()
+    await expect(page).toHaveTitle('Household — WealthTrack')
+    await expect(page.getByRole('heading', { name: 'Assets', level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: 'History', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('tab', { name: 'Assets' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Categories' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'People' })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Assets \d+/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Categories \d+/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^People \d+/ })).toBeVisible()
   })
 
   test('Add Asset button is visible on Assets tab', async ({ page }) => {
     await page.goto('/admin')
-    await page.getByRole('tab', { name: 'Assets' }).click()
-    await expect(page.getByRole('button', { name: 'Add Asset' })).toBeVisible()
+    await page.getByRole('link', { name: /^Assets \d+/ }).click()
+    await expect(page.getByRole('button', { name: 'Add asset' }).first()).toBeVisible()
   })
 
   test('creates a person and asset through the UI', async ({ page, request }) => {
@@ -116,28 +117,26 @@ test.describe('Admin page', () => {
     const assetName = uniqueName('Admin Asset')
 
     await page.goto('/admin')
-    await page.getByRole('tab', { name: 'People' }).click()
-    await page.getByRole('button', { name: 'Add Person' }).click()
-    await page.getByRole('textbox').first().fill(personName)
+    await page.getByRole('link', { name: /^People \d+/ }).click()
+    await page.getByRole('button', { name: 'Add person' }).first().click()
+    await page.getByRole('dialog').getByRole('textbox').first().fill(personName)
     await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText(personName)).toBeVisible()
 
-    await page.getByRole('tab', { name: 'Assets' }).click()
-    await page.getByRole('button', { name: 'Add Asset' }).click()
-    await page.getByRole('textbox').first().fill(assetName)
+    await page.getByRole('link', { name: /^Assets \d+/ }).click()
+    await page.getByRole('button', { name: 'Add asset' }).first().click()
+    await page.getByRole('dialog').getByRole('textbox').first().fill(assetName)
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('combobox').nth(0).click()
-    await page.getByRole('option', { name: category.name, exact: true }).click()
-    await dialog.getByRole('combobox').nth(1).click()
-    await page.getByRole('option', { name: personName, exact: true }).click()
+    await choose(dialog.getByRole('combobox', { name: 'Category' }), category.name)
+    await choose(dialog.getByRole('combobox', { name: 'Person' }), personName)
     await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
     await expect(rowContaining(page, assetName)).toContainText(personName)
   })
 
-  test('Liabilities tab is accessible', async ({ page }) => {
+  test('Debts tab is accessible', async ({ page }) => {
     await page.goto('/admin')
-    await page.getByRole('tab', { name: 'Liabilities' }).click()
-    await expect(page.getByRole('button', { name: 'Add Liability' })).toBeVisible()
+    await page.getByRole('link', { name: /^Debts \d+/ }).click()
+    await expect(page.getByRole('button', { name: 'Add debt' }).first()).toBeVisible()
   })
 
   test('validates liability data points and renders negative values', async ({ page, request }) => {
@@ -186,7 +185,7 @@ test.describe('Monthly Update page', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     const tabs = page.getByRole('navigation', { name: 'Balances views' })
     await expect(tabs.getByRole('link', { name: 'Update', exact: true })).toHaveAttribute('aria-current', 'page')
-    await expect(tabs.getByRole('link', { name: 'History', exact: true })).toHaveAttribute('href', '/data-points')
+    await expect(tabs.getByRole('link', { name: 'History' })).toHaveAttribute('href', /^\/data-points(?:\?|$)/)
   })
 
   test('can jump directly to old years without month-by-month navigation', async ({ page }) => {
@@ -220,14 +219,14 @@ test.describe('Monthly Update page', () => {
     })
 
     await page.goto('/monthly-update')
-    await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
+    await expect(rowContaining(page, assetName)).toBeVisible()
     // Target the desktop table input (mobile cards are CSS-hidden at desktop width)
-    const input = page.locator('table').getByRole('textbox', { name: new RegExp(`Value for ${assetName}`) })
+    const input = page.getByRole('textbox', { name: `${assetName} amount` })
     await input.fill('75000')
     await expect(input).toHaveValue('75000')
   })
 
-  test('keeps rows visible instead of flashing a skeleton while changing months', async ({ page, request }) => {
+  test('prevents editing stale balances while switching months', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Stable Month Person') })
     const category = await createAssetCategory(request, 'Stable Month Category')
     const assetName = uniqueName('Stable Month Asset')
@@ -239,21 +238,22 @@ test.describe('Monthly Update page', () => {
     })
 
     await page.goto('/monthly-update')
-    await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
+    await expect(rowContaining(page, assetName)).toBeVisible()
 
-    let delayed = false
-    await page.route('**/api/v1/data-points?year_month=*', async (route) => {
-      if (!delayed) {
-        delayed = true
-        await new Promise(resolve => setTimeout(resolve, 300))
-      }
+    let release!: () => void
+    const delay = new Promise<void>(resolve => { release = resolve })
+    await page.route('**/api/v1/data-points/months/*', async route => {
+      await delay
       await route.continue()
     })
-
     await page.getByRole('button', { name: 'Next month' }).click()
-    await expect(page.getByText(/Updating month/)).toBeVisible()
-    await expect(page.locator('.p-skeleton')).toHaveCount(0)
-    await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
+    try {
+      await expect(page.getByRole('textbox', { name: `${assetName} amount` })).toBeHidden()
+      await expect(page.getByRole('button', { name: /Save all/ })).toBeDisabled()
+    } finally {
+      release()
+    }
+    await expect(rowContaining(page, assetName)).toBeVisible()
   })
 
   test('orders asset rows alphabetically', async ({ page, request }) => {
@@ -279,7 +279,7 @@ test.describe('Monthly Update page', () => {
     await page.goto('/monthly-update')
     await page.waitForLoadState('networkidle')
 
-    const rowTexts = await page.locator('tbody tr').allTextContents()
+    const rowTexts = await page.locator('article.entry-row').allTextContents()
     const earlierIndex = rowTexts.findIndex(text => text.includes(earlierName))
     const laterIndex = rowTexts.findIndex(text => text.includes(laterName))
     expect(earlierIndex).toBeGreaterThanOrEqual(0)
@@ -300,14 +300,14 @@ test.describe('Monthly Update page', () => {
 
     await page.goto('/monthly-update')
     await setMonthlyUpdatePeriod(page, '2026-05')
-    await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
+    await expect(rowContaining(page, assetName)).toBeVisible()
 
-    const input = page.locator('table').getByRole('textbox', { name: new RegExp(`Value for ${assetName}`) })
+    const input = page.getByRole('textbox', { name: `${assetName} amount` })
     await input.fill('55.000,50')
 
     await page.getByRole('button', { name: /Save all/ }).click()
-    await expect(page.getByText(/Saved —/)).toBeVisible()
-    await expect(page.getByText(/1 created/)).toBeVisible()
+    await expect(page.getByText('1 saved for May 2026')).toBeVisible()
+    await expect(page.getByText('All changes saved')).toBeVisible()
 
     // Verify data was persisted via API
     const dps = await request.get(`/api/v1/data-points?asset_id=${asset.id}`)
@@ -337,18 +337,18 @@ test.describe('Monthly Update page', () => {
 
     await page.goto('/monthly-update')
     await setMonthlyUpdatePeriod(page, '2026-02')
-    await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
+    await expect(rowContaining(page, assetName)).toBeVisible()
 
     // Before copy: input should be empty
-    const input = page.locator('table').getByRole('textbox', { name: new RegExp(`Value for ${assetName}`) })
+    const input = page.getByRole('textbox', { name: `${assetName} amount` })
     await expect(input).toHaveValue('')
 
-    await page.getByRole('button', { name: 'Copy earlier values' }).click()
+    await page.getByRole('button', { name: /^Fill empty/ }).click()
 
     await expect(input).toHaveValue('42000')
   })
 
-  test('rejects positive values for liability assets', async ({ page, request }) => {
+  test('stores a debt entered as a positive amount with a negative sign', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Liab Person') })
     const category = await createJson(request, '/api/v1/categories', {
       name: uniqueName('Liab Cat'),
@@ -357,7 +357,7 @@ test.describe('Monthly Update page', () => {
       type: 'liability',
     })
     const assetName = uniqueName('Liab Asset')
-    await createJson(request, '/api/v1/assets', {
+    const asset = await createJson(request, '/api/v1/assets', {
       name: assetName,
       category_id: category.id,
       projected_yearly_growth: null,
@@ -366,13 +366,15 @@ test.describe('Monthly Update page', () => {
 
     await page.goto('/monthly-update')
     await setMonthlyUpdatePeriod(page, '2026-06')
-    await expect(page.getByRole('cell', { name: assetName, exact: false })).toBeVisible()
+    await expect(rowContaining(page, assetName)).toBeVisible()
 
-    const input = page.locator('table').getByRole('textbox', { name: new RegExp(`Value for ${assetName}`) })
+    const input = page.getByRole('textbox', { name: `${assetName} amount` })
     await input.fill('1000')
     await page.getByRole('button', { name: /Save all/ }).click()
 
-    await expect(page.locator('table').getByText(/Liability — value must be zero or negative/)).toBeVisible()
+    await expect(page.getByText('1 saved for June 2026')).toBeVisible()
+    const entries = await request.get(`/api/v1/data-points?asset_id=${asset.id}`)
+    expect(await entries.json()).toContainEqual(expect.objectContaining({ asset_id: asset.id, year_month: '2026-06', value: -1000 }))
   })
 })
 
@@ -380,69 +382,62 @@ test.describe('Projections page', () => {
   test('renders projections page with horizon selector', async ({ page }) => {
     await page.goto('/projections')
     await expect(page).toHaveTitle(/Projections|WealthTrack/)
-    await expect(page.getByRole('button', { name: '10Y' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '30Y' })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Years ahead' })).toContainText('10 years')
+    await expect(page.getByRole('navigation', { name: 'Projection views' })).toBeVisible()
   })
 
-  test('scenario selector buttons are visible with correct labels', async ({ page }) => {
+  test('growth scenarios are selectable with their household labels', async ({ page }) => {
     await page.goto('/projections')
-    await expect(page.getByRole('button', { name: '0.5× rates', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: '1× rates', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: '1.5× rates', exact: true })).toBeVisible()
+    const rates = page.getByRole('combobox', { name: 'Growth rates' })
+    for (const label of ['Half rates', 'Higher rates', 'Usual rates']) {
+      await choose(rates, label)
+      await expect(rates).toContainText(label)
+    }
   })
 
-  test('custom horizon input and Apply button are present', async ({ page }) => {
+  test('offers each whole-year horizon from one through thirty', async ({ page }) => {
     await page.goto('/projections')
-    await expect(page.getByLabel('Custom horizon in years')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Apply custom horizon' })).toBeVisible()
+    await page.getByRole('combobox', { name: 'Years ahead' }).click()
+    await expect(page.getByRole('option')).toHaveText(Array.from({ length: 30 }, (_, i) => i ? (i + 1) + ' years' : '1 year'))
   })
 
   test('applying a custom horizon triggers a data reload', async ({ page }) => {
     await page.goto('/projections')
     await page.waitForLoadState('networkidle')
-    const reloaded = page.waitForResponse(response => response.url().includes('/projections?years=7&scenario=base') && response.ok())
-    await page.getByLabel('Custom horizon in years').fill('7')
-    await page.getByRole('button', { name: 'Apply custom horizon' }).click()
+    const reloaded = page.waitForResponse(response => response.url().includes('/projections?years=7&scenario=all') && response.ok())
+    await choose(page.getByRole('combobox', { name: 'Years ahead' }), '7 years')
     const { projection } = await (await reloaded).json()
     expect(projection.months).toHaveLength(84)
-    await expect(page.getByText('Target year', { exact: true }).locator('..')).toContainText(String(Number(projection.asOf.slice(0, 4)) + 7))
-    await expect(page.getByLabel('Custom horizon in years')).toBeVisible()
-    await expect(page.getByRole('button', { name: '10Y', exact: true })).not.toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('combobox', { name: 'Years ahead' })).toContainText('7 years')
+    const years = page.getByRole('group', { name: 'Select a projected year' }).getByRole('button')
+    await expect(years).toHaveCount(7)
+    await expect(years.last()).toContainText(projection.months.at(-1).slice(0, 4))
   })
 
-  test('custom horizons validate whole-year bounds and apply with Enter', async ({ page }) => {
-    await page.goto('/projections')
-    await page.waitForLoadState('networkidle')
-    const requestedYears: string[] = []
-    page.on('request', request => {
-      const url = new URL(request.url())
-      if (url.pathname === '/api/v1/projections') requestedYears.push(url.searchParams.get('years') ?? '')
-    })
-    const input = page.getByRole('spinbutton', { name: 'Custom horizon in years', exact: true })
-    for (const value of ['0', '31', '7.5', '']) {
-      await input.fill(value)
-      await page.getByRole('button', { name: 'Apply custom horizon', exact: true }).click()
-      await expect(page.getByRole('alert')).toHaveText('Enter a whole number from 1 to 30.')
-      await expect(page.getByRole('button', { name: '10Y', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  test('horizon rejects out-of-range values and accepts keyboard selection', async ({ page, request }) => {
+    for (const years of ['0', '31', '1.5']) {
+      const response = await request.get(`/api/v1/projections?years=${years}`)
+      expect(response.status()).toBe(400)
     }
-    expect(requestedYears).toEqual([])
-    const reloaded = page.waitForResponse(response => response.url().includes('/projections?years=2&scenario=base') && response.ok())
-    await input.fill('2')
-    await input.press('Enter')
-    const { projection } = await (await reloaded).json()
-    expect(projection.months).toHaveLength(24)
-    await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(page.getByText('Target year', { exact: true }).locator('..')).toContainText(String(Number(projection.asOf.slice(0, 4)) + 2))
+    await page.goto('/projections')
+    const years = page.getByRole('combobox', { name: 'Years ahead' })
+    await years.click()
+    await years.press('Home')
+    await years.press('ArrowDown')
+    await years.press('Enter')
+    await expect(years).toContainText('2 years')
+    await expect(page.getByRole('group', { name: 'Select a projected year' }).getByRole('button')).toHaveCount(2)
   })
 
-  test('sensitivity toggle for liabilities is present without income warning', async ({ page }) => {
+  test('category controls open without an unrelated income warning', async ({ page }) => {
     await page.goto('/projections')
-    await expect(page.getByRole('button', { name: 'Liabilities', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'All categories' }).click()
+    await expect(page.getByRole('region', { name: 'Included categories' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Show information about income/i })).toHaveCount(0)
     await expect(page.getByText(/Income excluded from projections/)).toHaveCount(0)
   })
 
-  test('liability category rows are locked when liabilities are globally hidden', async ({ page, request }) => {
+  test('debt control changes category selection and allows individual overrides', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Locked Debt Person') })
     const category = await createJson(request, '/api/v1/categories', {
       name: uniqueName('Locked Debt Category'),
@@ -464,36 +459,38 @@ test.describe('Projections page', () => {
 
     await page.goto('/projections')
     await page.waitForLoadState('networkidle')
-    await page.getByRole('button', { name: 'Liabilities', exact: true }).click()
-
-    const liabilityRow = page.locator('#assumptions-panel button:disabled').filter({ hasText: category.name })
-    await expect(liabilityRow).toBeVisible()
-    await expect(liabilityRow).toHaveCSS('cursor', 'not-allowed')
+    await page.getByRole('button', { name: 'All categories' }).click()
+    const debt = page.getByRole('button', { name: startsWith(category.name) })
+    await expect(debt).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Exclude debts' }).click()
+    await expect(debt).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: 'Include debts' })).toBeVisible()
+    await debt.click()
+    await expect(debt).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Exclude debts' })).toBeVisible()
   })
 
-  test('assumptions panel is a static visible growth rates section', async ({ page }) => {
+  test('assumptions explain the growth rates on demand', async ({ page }) => {
     await page.goto('/projections')
     await page.waitForLoadState('networkidle')
-    await expect(page.getByText('Assumed annual rates', { exact: true })).toBeVisible()
-    const panel = page.locator('#assumptions-panel')
-    await expect(panel).toBeVisible()
-    await expect(panel.getByText(/rates as stored|half stored rates|1\.5×/i).first()).toBeVisible()
+    const help = page.getByText('How this works', { exact: true })
+    await help.click()
+    await expect(page.getByText(/Annual growth rates compound monthly/)).toBeVisible()
+    await help.click()
+    await expect(page.getByText(/Annual growth rates compound monthly/)).toBeHidden()
   })
 
-  test('horizon uses one custom control and presets update it', async ({ page }) => {
+  test('one horizon control updates the displayed years', async ({ page }) => {
     await page.goto('/projections')
-    const horizon = page.getByLabel('Custom horizon in years')
-    await expect(page.getByLabel('Custom projection target year')).toHaveCount(0)
-    await page.getByRole('button', { name: '5Y' }).click()
-    await expect(horizon).toHaveValue('5')
-    await page.getByRole('button', { name: '30Y' }).click()
-    await expect(horizon).toHaveValue('30')
-    const reloaded = page.waitForResponse(response => response.url().includes('/projections?years=12&scenario=base') && response.ok())
-    await horizon.fill('12')
-    await page.getByRole('button', { name: 'Apply custom horizon' }).click()
-    expect((await (await reloaded).json()).projection.months).toHaveLength(144)
-    await expect(horizon).toHaveValue('12')
-    await expect(page.getByRole('button', { name: '30Y', exact: true })).not.toHaveAttribute('aria-pressed', 'true')
+    const horizon = page.getByRole('combobox', { name: 'Years ahead' })
+    await expect(horizon).toHaveCount(1)
+    for (const years of [5, 30, 12]) {
+      const reloaded = page.waitForResponse(response => response.url().includes(`/projections?years=${years}&`))
+      await choose(horizon, years + ' years')
+      expect((await (await reloaded).json()).projection.months).toHaveLength(12 * years)
+      await expect(horizon).toContainText(years + ' years')
+      await expect(page.getByRole('group', { name: 'Select a projected year' }).getByRole('button')).toHaveCount(years)
+    }
   })
 
   test('scenario API param: conservative scenario loads without error', async ({ request }) => {
@@ -550,8 +547,8 @@ test.describe('Income page', () => {
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByText('Total Income Trend')).toBeVisible()
-    await expect(page.getByText('Total income over time.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Monthly income', exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: /Line chart/ })).toBeVisible()
   })
 
   test('shows summary cards when income data exists', async ({ page, request }) => {
@@ -575,8 +572,8 @@ test.describe('Income page', () => {
     })
 
     await page.goto('/income')
-    await expect(page.getByText('Income in selected period', { exact: true })).toBeVisible()
-    await expect(page.getByText('Average per recorded month')).toBeVisible()
+    await expect(page.getByText('Period total', { exact: true })).toBeVisible()
+    await expect(page.getByText('Monthly average', { exact: true })).toBeVisible()
     await expect(page.getByText('Active Months')).toHaveCount(0)
   })
 
@@ -615,7 +612,7 @@ test.describe('Income page', () => {
     await expect(page.getByRole('button', { name: startsWith(salaryA.name), pressed: true })).toBeVisible()
   })
 
-  test('pie chart does not render the generic net worth trend strip', async ({ page, request }) => {
+  test('income shows its own trend without a wealth or chart selector', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Pie Income Person') })
     const category = await createJson(request, '/api/v1/categories', {
       name: uniqueName('Pie Income'),
@@ -633,10 +630,10 @@ test.describe('Income page', () => {
 
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
-    await page.getByTitle('Pie').click()
+    await expect(page.getByRole('group', { name: 'Chart type' })).toHaveCount(0)
 
     await expect(page.getByRole('heading', { name: 'Income by person', exact: true })).toBeVisible()
-    await expect(page.getByText('Net Worth Trend')).toHaveCount(0)
+    await expect(page.getByText('Net worth over time')).toHaveCount(0)
   })
 })
 
@@ -644,7 +641,7 @@ test.describe('Analytics page', () => {
   test('renders analytics page with range controls', async ({ page }) => {
     await page.goto('/analytics')
     await expect(page).toHaveTitle(/Analytics|WealthTrack/)
-    await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Wealth', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: '1Y', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Max', exact: true })).toBeVisible()
   })
@@ -666,13 +663,13 @@ test.describe('Analytics page', () => {
 
     await page.goto('/analytics')
     await expect(page.getByText('Net worth').first()).toBeVisible()
-    await expect(page.getByText('Gross assets').first()).toBeVisible()
-    await expect(page.getByText('Net Worth Trend')).toBeVisible()
+    await expect(page.getByText('Monthly change', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Net worth over time' })).toBeVisible()
   })
 
   test('analytics link is visible in nav', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('link', { name: 'Analytics' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Insights', exact: true }).first()).toBeVisible()
   })
 
   test('shows advanced chart sections with multi-category data', async ({ page, request }) => {
@@ -710,13 +707,16 @@ test.describe('Analytics page', () => {
     await expect(page.getByText('Wealth composition', { exact: true })).toBeHidden()
     await page.getByText('Explore more', { exact: true }).click()
     await expect(page.getByText('Wealth composition', { exact: true })).toBeVisible()
-    await expect(page.getByText('Category balance changes', { exact: true })).toBeVisible()
-    await expect(page.getByText('Portfolio Bubble Map', { exact: true })).toBeVisible()
-    await expect(page.getByText('Net Worth vs. Gross Assets', { exact: true })).toBeVisible()
     await page.getByText('View wealth composition data', { exact: true }).click()
     const composition = page.getByRole('table', { name: 'wealth composition chart data', exact: true })
-    await expect(composition.getByRole('rowheader', { name: 'Investments', exact: true })).toBeVisible()
+    await expect(composition.getByRole('rowheader', { name: catA.name, exact: true })).toBeVisible()
+    await expect(composition.getByRole('rowheader', { name: catB.name, exact: true })).toBeVisible()
     await expect(composition.getByRole('rowheader', { name: 'Income', exact: true })).toHaveCount(0)
+    const comparisons = page.getByRole('group', { name: 'Compare finances' })
+    await comparisons.getByRole('button', { name: 'Period change' }).click()
+    await expect(page.getByText('View category balance changes data')).toBeVisible()
+    await comparisons.getByRole('button', { name: 'Monthly change' }).click()
+    await expect(page.getByText('View portfolio bubble map data')).toBeVisible()
   })
 
   test('drills from category to individual assets', async ({ page, request }) => {
@@ -745,42 +745,51 @@ test.describe('Analytics page', () => {
     await page.goto('/analytics')
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByText('Category details', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: new RegExp(category.name) }).click()
+    await expect(page.getByTestId('analytics-drilldown')).toBeVisible()
+    await page.getByTestId('analytics-drilldown').getByRole('button', { name: new RegExp(category.name) }).click()
     await expect(page.getByText(firstAsset.name)).toBeVisible()
     await expect(page.getByText(secondAsset.name)).toBeVisible()
 
-    await page.getByLabel('Balance grouping').getByRole('button', { name: 'Items' }).click()
-    await expect(page.getByText('Largest item balances')).toBeVisible()
+    await page.getByLabel('Group by').getByRole('button', { name: 'Items' }).click()
+    const items = page.getByRole('group', { name: 'Items', exact: true })
+    await expect(items.getByRole('button', { name: startsWith(firstAsset.name) })).toBeVisible()
+    await expect(items.getByRole('button', { name: startsWith(secondAsset.name) })).toBeVisible()
   })
 })
 
 test.describe('Home this-month cards', () => {
-  test('shows this month cards and next payments on home', async ({ page }) => {
+  test('shows budget totals with links to the current plan and calendar', async ({ page, request }) => {
+    await page.clock.setFixedTime(new Date('2027-01-15T12:00:00Z'))
+    const state = await (await request.get('/api/v1/budget')).json()
+    state.budget.one_offs.push({ id: 'previewpay', label: 'Preview pay', category: 'Pay', bucket: 'income', amount_cents: 150000, timing: { month: '2027-01' } })
+    await expect(await request.put('/api/v1/budget', { data: state })).toBeOK()
     await page.goto('/')
-    await page.waitForLoadState('networkidle')
-    const month = page.getByRole('region', { name: 'This month' })
-    for (const name of ['Net worth', 'What’s left', 'Review', 'Balances']) {
-      await expect(month.getByText(name, { exact: true })).toBeVisible()
+    const panel = page.getByRole('heading', { name: 'Money in & out' }).locator('../..')
+    for (const name of ['Income', 'Costs', 'Pockets', 'Left to allocate']) {
+      await expect(panel.getByRole('link', { name: startsWith(name) })).toHaveAttribute('href', /^\/budget\?month=2027-01/)
     }
-    await expect(month.getByRole('link', { name: 'Open plan', exact: true })).toHaveAttribute('href', '/budget')
-    await expect(month.getByRole('link', { name: 'Open review', exact: true })).toHaveAttribute('href', '/review')
-    await expect(month.getByRole('button', { name: /^Retry/ })).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Next payments', exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Open calendar', exact: true })).toHaveAttribute('href', '/calendar')
+    await expect(panel.getByRole('link', { name: /^Income/ })).toContainText('1.500')
+    await expect(page.getByRole('heading', { name: 'Up next' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Calendar', exact: true })).toHaveAttribute('href', '/calendar?month=2027-01')
   })
 
-  test('a failed card shows a dash and retries on its own', async ({ page }) => {
-    let fail = true
-    await page.route('**/api/v1/review/months/*', route => fail ? route.fulfill({ status: 503, json: { error: 'Unavailable' } }) : route.continue())
+  test('a failed budget leaves wealth visible and can be retried', async ({ page, request }) => {
+    await page.clock.setFixedTime(new Date('2027-01-15T12:00:00Z'))
+    const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Home person') })
+    const category = await createAssetCategory(request)
+    const asset = await createJson(request, '/api/v1/assets', { name: uniqueName('Home balance'), category_id: category.id, person_id: person.id, projected_yearly_growth: null })
+    await createJson(request, '/api/v1/data-points', { asset_id: asset.id, year_month: '2026-12', value: 123 })
+    await page.route('**/api/v1/budget/months/2027-01?include=overview', route => route.fulfill({ status: 503 }), { times: 1 })
     await page.goto('/')
-    const review = page.getByTestId('home-review')
-    await expect(review.getByRole('button', { name: 'Retry review', exact: true })).toBeVisible()
-    await expect(review).toContainText('—')
-    await expect(page.getByTestId('home-left').getByRole('button', { name: /^Retry/ })).toHaveCount(0)
-    fail = false
-    await review.getByRole('button', { name: 'Retry review', exact: true }).click()
-    await expect(review).toContainText(/\d+ of \d+ confirmed/)
+    const retry = page.getByRole('button', { name: 'Try again' })
+    await expect(retry).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Income/ })).toContainText('—')
+    await expect(page.getByTestId('home-net-worth')).toContainText('€')
+    const response = page.waitForResponse(r => r.url().endsWith('2027-01?include=overview') && r.ok())
+    await retry.click()
+    await response
+    await expect(retry).toHaveCount(0)
+    await expect(page.getByText('Could not load the budget.')).toHaveCount(0)
   })
 })
 
@@ -799,12 +808,15 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     // Focus the WealthTrack logo link first via click, then Tab through nav
     const logo = page.getByRole('link', { name: 'WealthTrack' })
     await logo.focus()
-    // Tab through nav links - all major links should be reachable
-    const navLinks = ['Home', 'Budget', 'Balances', 'Analytics', 'Admin']
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('button', { name: 'Quick add' })).toBeFocused()
+    const navLinks = ['Home', 'Budget', 'Balances', 'Insights', 'Household']
     const nav = page.getByRole('navigation', { name: 'Primary' })
     await expect(nav.getByRole('link')).toHaveCount(navLinks.length)
     for (const linkName of navLinks) {
       const link = nav.getByRole('link', { name: linkName, exact: true })
+      await page.keyboard.press('Tab')
+      await expect(link).toBeFocused()
       await expect(link).toBeVisible()
       await expect(link).toHaveAttribute('href')
     }
@@ -815,7 +827,7 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     await createJson(request, '/api/v1/persons', { name: personName })
 
     await page.goto('/admin')
-    await page.getByRole('tab', { name: 'People' }).click()
+    await page.getByRole('link', { name: /^People \d+/ }).click()
     await expect(page.getByRole('button', { name: `Edit person ${personName}` })).toBeVisible()
     await expect(page.getByRole('button', { name: `Delete person ${personName}` })).toBeVisible()
   })
@@ -833,21 +845,20 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     })
 
     await page.goto('/admin')
-    await page.getByRole('tab', { name: 'Assets' }).click()
+    await page.getByRole('link', { name: /^Assets \d+/ }).click()
     await expect(page.getByRole('button', { name: `Edit asset ${assetName}` })).toBeVisible()
     await expect(page.getByRole('button', { name: `Delete asset ${assetName}` })).toBeVisible()
   })
 
-  test('chart type selector buttons have accessible names', async ({ page }) => {
+  test('income chart controls have accessible names', async ({ page }) => {
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
-    // ChartTypeSelector buttons should show short visible names next to icons.
-    const chartTypeSelector = page.locator('.wt-chart-type-select')
-    await expect(chartTypeSelector.getByRole('button', { name: 'Trend', exact: true })).toBeVisible()
-    await expect(chartTypeSelector.getByRole('button', { name: 'Area', exact: true })).toBeVisible()
-    await expect(chartTypeSelector.getByRole('button', { name: 'Line', exact: true })).toBeVisible()
-    await expect(chartTypeSelector.getByRole('button', { name: 'Bar', exact: true })).toBeVisible()
-    await expect(chartTypeSelector.getByRole('button', { name: 'Pie', exact: true })).toBeVisible()
+    const range = page.getByRole('group', { name: 'Chart time range' })
+    for (const name of ['YTD', '6M', '1Y', '2Y', '3Y', '5Y', '10Y', 'Max']) {
+      await expect(range.getByRole('button', { name, exact: true })).toBeVisible()
+    }
+    await expect(page.getByRole('combobox', { name: 'Filter by person' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Future entries' })).toBeVisible()
   })
 
   test('Admin page: dialog close/cancel is keyboard reachable', async ({ page, request }) => {
@@ -855,7 +866,7 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     await createJson(request, '/api/v1/persons', { name: personName })
 
     await page.goto('/admin')
-    await page.getByRole('tab', { name: 'People' }).click()
+    await page.getByRole('link', { name: /^People \d+/ }).click()
     // Open edit dialog
     await page.getByRole('button', { name: `Edit person ${personName}` }).click()
     // Dialog should be open
@@ -867,16 +878,17 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     await expect(page.getByRole('dialog')).not.toBeVisible()
   })
 
-  test('Projections page: chart type selector has accessible labels', async ({ page }) => {
+  test('Projections page: charts and horizon controls have accessible labels', async ({ page }) => {
     await page.goto('/projections')
     await page.waitForLoadState('networkidle')
-    // Projections chart type buttons show text labels (Area, Line, Bar)
-    await expect(page.getByRole('button', { name: /Area/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Line/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Bar/ })).toBeVisible()
+    const views = page.getByRole('navigation', { name: 'Projection views' })
+    await expect(views.getByRole('link', { name: 'By year' })).toBeVisible()
+    await expect(views.getByRole('link', { name: 'Asset mix' })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Years ahead' })).toBeVisible()
   })
 
   test('Data Points page filter dropdowns are keyboard-focusable', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 760 })
     await page.goto('/data-points')
     await page.waitForLoadState('networkidle')
     // Filter dropdowns should be reachable and have accessible labels
@@ -884,6 +896,12 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     const categoryFilter = page.getByRole('combobox', { name: 'Filter by category' })
     await expect(personFilter).toBeVisible()
     await expect(categoryFilter).toBeVisible()
+    await personFilter.press('Tab')
+    await expect(categoryFilter).toBeFocused()
+    expect.soft(await categoryFilter.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const field = page.locator('.p-select').filter({ has: categoryFilter })
+    await expect.soft(field).toHaveCSS('outline-style', 'solid')
+    await expect(categoryFilter).toHaveCSS('outline-style', 'none')
   })
 })
 
@@ -894,19 +912,19 @@ test('monthly unsaved changes can be kept, discarded, or saved before navigation
     name: uniqueName('Guard Asset'), category_id: category.id, projected_yearly_growth: null, person_id: person.id,
   })
   await page.goto('/monthly-update')
-  const input = page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name}`) }).last()
+  const input = page.getByRole('textbox', { name: `${asset.name} amount` })
   await input.fill('123')
-  await page.getByRole('link', { name: 'Analytics' }).click()
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Insights', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible()
   await page.getByRole('button', { name: 'Stay' }).click()
   await expect(input).toHaveValue('123')
-  await page.getByRole('link', { name: 'Analytics' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Insights', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page).toHaveURL(/analytics/)
   await page.goto('/monthly-update')
   await expect(input).toHaveValue('123')
   await input.fill('456')
-  await page.getByRole('link', { name: 'Analytics' }).click()
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Insights', exact: true }).click()
   await page.getByRole('button', { name: 'Discard' }).click()
   await expect(page).toHaveURL(/analytics/)
   await page.goto('/monthly-update')
@@ -920,7 +938,7 @@ test('monthly failed save keeps the entered value', async ({ page, request }) =>
     name: uniqueName('Failure Asset'), category_id: category.id, projected_yearly_growth: null, person_id: person.id,
   })
   await page.goto('/monthly-update')
-  const input = page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name}`) }).last()
+  const input = page.getByRole('textbox', { name: `${asset.name} amount` })
   await input.fill('789')
   await page.route('**/api/v1/data-points/batch', route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Save failed' }) }))
   await page.getByRole('button', { name: /Save all/ }).click()
@@ -933,19 +951,20 @@ test('failed month load cannot save old rows into the selected month', async ({ 
   const category = await createAssetCategory(request)
   const asset = await createJson(request, '/api/v1/assets', { name: uniqueName('Month failure asset'), category_id: category.id, projected_yearly_growth: null, person_id: person.id })
   await page.goto('/monthly-update?month=2026-03')
-  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name}`) }).last()).toBeVisible()
-  await page.route('**/api/v1/data-points?year_month=2026-04', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Load failed"}' }))
+  await expect(page.getByRole('textbox', { name: `${asset.name} amount` })).toBeVisible()
+  await page.route('**/api/v1/data-points/months/2026-04', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Load failed"}' }))
   await page.getByRole('button', { name: 'Next month' }).click()
   await expect(page.getByRole('button', { name: 'Month: April 2026', exact: true })).toBeVisible()
-  await expect(page.getByText(/Could not load data/)).toBeVisible()
+  await expect(page.getByText(/Load failed/)).toBeVisible()
   await expect(page.getByRole('button', { name: /Save all/ })).toBeDisabled()
   const response = await request.get(`/api/v1/data-points?year_month=2026-04`)
   expect((await response.json()).some((dp: { asset_id: string }) => dp.asset_id === asset.id)).toBe(false)
 })
 
 test('import preview cannot be applied to a different file while awaiting response', async ({ page }) => {
-  await page.goto('/admin')
-  await page.getByRole('button', { name: /Import/ }).first().click()
+  await page.goto('/admin?view=account')
+  await page.getByText('Individual files').click()
+  await page.getByRole('button', { name: 'Import a YAML or CSV file' }).click()
   const dialog = page.getByRole('dialog', { name: 'Import data' })
   const input = dialog.locator('input[type=file]')
   await input.setInputFiles({ name: 'first.yaml', mimeType: 'text/yaml', buffer: Buffer.from('first') })
@@ -965,20 +984,24 @@ test('import preview cannot be applied to a different file while awaiting respon
   await expect(dialog.getByRole('button', { name: 'Preview import' })).toBeEnabled()
 })
 
-test('range persists across home, analytics, and income while the person filter stays off home', async ({ page, request }) => {
+test('range persists between wealth and income while home stays unfiltered', async ({ page, request }) => {
   const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Shared filter person') })
-  await page.goto('/')
-  await page.getByRole('button', { name: '1Y', exact: true }).click()
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
-  await expect(page.getByRole('button', { name: '1Y', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('button', { name: person.name, exact: true }).click()
-  await page.getByRole('navigation', { name: 'Analytics views' }).getByRole('link', { name: 'Income', exact: true }).click()
-  await expect(page).toHaveTitle('Analytics · Income — WealthTrack')
-  await expect(page.getByRole('button', { name: '1Y', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: person.name, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.goto('/analytics')
+  const range = page.getByRole('button', { name: '6M', exact: true })
+  const filter = page.getByRole('combobox', { name: 'Filter by person' })
+  await range.click()
+  await choose(filter, person.name)
+  await page.getByRole('navigation', { name: 'Insights views' }).getByRole('link', { name: 'Income', exact: true }).click()
+  await expect(page).toHaveTitle('Insights · Income — WealthTrack')
+  await expect(range).toHaveAttribute('aria-pressed', 'true')
+  await expect(filter).toContainText(person.name)
   await page.getByRole('link', { name: 'Home', exact: true }).click()
-  await expect(page.getByRole('button', { name: '1Y', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('button', { name: person.name, exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('home-net-worth')).toBeVisible()
+  await expect(filter).toHaveCount(0)
+  await expect(range).toHaveCount(0)
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Insights', exact: true }).click()
+  await expect(range).toHaveAttribute('aria-pressed', 'true')
+  await expect(filter).toContainText(person.name)
 })
 
 test('mobile monthly status and navigation expose state', async ({ page, request }) => {
@@ -987,10 +1010,11 @@ test('mobile monthly status and navigation expose state', async ({ page, request
   const asset = await createJson(request, '/api/v1/assets', { name: uniqueName('Mobile asset'), category_id: category.id, projected_yearly_growth: null, person_id: person.id })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/monthly-update')
-  const card = page.getByTestId('monthly-row').filter({ hasText: asset.name }).first()
-  await expect(card.getByText('No entry', { exact: true })).toBeVisible()
+  const card = page.locator('article.entry-row').filter({ hasText: asset.name })
+  await expect(card.getByRole('textbox')).toHaveValue('')
   await card.getByRole('textbox').fill('42')
-  await expect(card.getByText('Unsaved', { exact: true })).toBeVisible()
+  await expect(card.getByRole('button', { name: `Undo ${asset.name}` })).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('1 unsaved change')
   const nav = page.getByRole('navigation', { name: 'Primary' })
   await expect(nav.getByRole('link', { name: 'Balances', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).not.toHaveAttribute('aria-current', 'page')
@@ -1013,14 +1037,14 @@ test('income average includes recorded zero and negative months and excludes pla
   await createJson(request, '/api/v1/data-points', { asset_id: source.id, year_month: month(1), value: 10000 })
   await page.goto('/income')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
-  await page.getByRole('button', { name: person.name, exact: true }).click()
-  await expect(page.getByText('2 months with income entries · 10 months with no income entry')).toBeVisible()
-  const avg = page.getByText('Average per recorded month').locator('..')
+  await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
+  await expect(page.getByText('2 of 12 months recorded')).toBeVisible()
+  const avg = page.getByText('Monthly average').locator('..')
   await expect(avg).toContainText('-50,00')
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toBeVisible()
   await page.getByRole('button', { name: 'Future entries', exact: true }).click()
   await expect(avg).toContainText('-50,00')
-  await expect(page.getByText('2 months with income entries · 10 months with no income entry')).toBeVisible()
+  await expect(page.getByText('2 of 12 months recorded')).toBeVisible()
   await page.getByRole('button', { name: startsWith(source.name), pressed: true }).click()
   await expect(page.getByText('No sources selected')).toBeVisible()
   await expect(avg).toContainText('—')
@@ -1041,12 +1065,12 @@ test('home balances card counts household wealth and income entries and links to
   expect(personal).toMatchObject({ observed: 1, total: 2 })
   const household = (await (await request.get('/api/v1/summary?range=1y')).json()).monthly_coverage
   await page.goto('/')
-  const card = page.getByTestId('home-balances')
-  await expect(card).toContainText(`${household.observed} of ${household.total} recorded`)
-  await card.getByRole('link', { name: 'Enter missing', exact: true }).click()
+  const link = page.getByRole('link', { name: /Enter missing/ })
+  await expect(link).toContainText(`${household.observed} of ${household.total} recorded`)
+  await link.click()
   await expect(page).toHaveURL(/\/monthly-update/)
-  await expect(page.getByLabel('No entry only')).toBeChecked()
-  const rows = page.getByTestId('monthly-row').filter({ visible: true })
+  await expect(page.getByLabel('Missing only')).toBeChecked()
+  const rows = page.locator('article.entry-row')
   await expect(rows.filter({ hasText: salary.name })).toHaveCount(1)
   await expect(rows.filter({ hasText: asset.name })).toHaveCount(0)
   await expect(rows.filter({ hasText: future.name })).toHaveCount(0)
@@ -1058,9 +1082,9 @@ test('unsaved dialog supports keyboard escape to stay', async ({ page, request }
   const category = await createAssetCategory(request)
   const asset = await createJson(request, '/api/v1/assets', { name: uniqueName('Keyboard guard asset'), category_id: category.id, projected_yearly_growth: null, person_id: person.id })
   await page.goto('/monthly-update')
-  const input = page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name}`) }).last()
+  const input = page.getByRole('textbox', { name: `${asset.name} amount` })
   await input.fill('100')
-  await page.getByRole('link', { name: 'Analytics' }).click()
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Insights', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Unsaved changes' })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Stay' })).toBeFocused()
@@ -1080,7 +1104,7 @@ test('mobile bottom navigation remains usable in both themes', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Open navigation menu' })).toHaveCount(0)
   for (let i = 0; i < 2; i++) {
     await expect(nav.getByRole('link')).toHaveCount(5)
-    for (const name of ['Home', 'Budget', 'Balances', 'Analytics', 'Admin']) {
+    for (const name of ['Home', 'Budget', 'Balances', 'Insights', 'Manage']) {
       const box = await nav.getByRole('link', { name, exact: true }).boundingBox()
       expect(box!.height).toBeGreaterThanOrEqual(56)
       expect(box!.x).toBeGreaterThanOrEqual(0)
@@ -1092,10 +1116,10 @@ test('mobile bottom navigation remains usable in both themes', async ({ page }) 
   }
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   const bar = await nav.boundingBox()
-  const content = await page.locator('.wt-page-inner > *').last().boundingBox()
+  const content = await page.getByRole('main').getByRole('heading', { name: 'Up next' }).locator('..').boundingBox()
   expect(content!.y + content!.height).toBeLessThanOrEqual(bar!.y)
   await nav.getByRole('link', { name: 'Balances', exact: true }).click()
-  await expect(page).toHaveURL(/\/monthly-update$/)
+  await expect(page).toHaveURL(/\/monthly-update\?month=\d{4}-\d{2}/)
   await expect(nav.getByRole('link', { name: 'Balances', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).not.toHaveAttribute('aria-current', 'page')
 })

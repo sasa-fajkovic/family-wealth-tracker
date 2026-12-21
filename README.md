@@ -1,6 +1,6 @@
 # WealthTrack
 
-WealthTrack tracks household balances, monthly budgets and actual spending in a self-hosted app. Each person has their own accounts and holdings.
+WealthTrack tracks household balances and monthly budgets in a self-hosted app. Each person has their own accounts and holdings.
 
 ![Docker](https://img.shields.io/badge/docker-ready-blue)
 ![License](https://img.shields.io/github/license/sasa-fajkovic/family-wealth-tracker)
@@ -11,19 +11,19 @@ These four screens show the fictional household in the [local demo walkthrough](
 
 | Home | Payment calendar |
 |---|---|
-| ![Fictional household home screen in light theme with this month's totals, next payments and net worth trend](docs/demo/household.png) | ![Fictional December payment calendar with the gym date moved to the 13th](docs/demo/calendar.png) |
+| ![Fictional household home screen in light theme with this month's totals, next payments and net worth trend](docs/demo/home.png) | ![Fictional December payment calendar with the gym date moved to the 13th](docs/demo/payments.png) |
 
-| Budget review | Planning scenario |
+| Monthly budget | Projections by year |
 |---|---|
-| ![Fictional statement bookings matched to salary, a gym payment and groceries](docs/demo/review.png) | ![Fictional household property scenario in dark theme](docs/demo/scenario.png) |
+| ![December income, costs and a €300 allocation to the Holidays pocket](docs/demo/plan.png) | ![Year-by-year net worth projection with the selected year’s changes by category](docs/demo/outlook.png) |
 
 ## Features
 
 - 📊 Track net worth across categories (stocks, real estate, crypto, cash, liabilities, …)
 - 📈 Interactive charts — area, line, bar, and pie
 - 🔮 Projections page with configurable growth rates and milestones
-- 💸 Income tracking, recurring budgets, a due-date calendar and monthly review
-- 🧾 Local N26 and Trade Republic CSV import and statement review
+- 💸 Monthly income, costs and savings pockets that carry forward, plus a payment calendar
+- 🧾 [Statement API](docs/review-contract.md) for importing N26 and Trade Republic CSV files and matching payments
 - 🏠 Owner-specific planning scenarios for property, loans and contingent income
 - 🌙 Dark / light theme
 - 🗃️ Data stored in plain YAML + CSV files — easy to back up and edit
@@ -70,7 +70,7 @@ These examples bind to localhost. For access from another device, put WealthTrac
 
 WealthTrack has one account. Every page and API route except `GET /api/v1/health` requires it: pages redirect to `/login`, and API calls get `401`. Writes from another origin get `403`.
 
-The first visit asks you to create the account: a username and a password of at least 12 characters. Until then, the app serves only that page, and whoever reaches it first claims the instance, so create the account before exposing WealthTrack to other devices. The account is stored as a scrypt password hash in `auth.json` next to `database.yaml`.
+The first visit asks you to create the account: a username and a password of at least 4 characters. Choose a long, unique password for a household with real financial data. Until then, the app serves only that page, and whoever reaches it first claims the instance, so create the account before exposing WealthTrack to other devices. The account is stored as a scrypt password hash in `auth.json` next to `database.yaml`.
 
 Sessions last 30 days. After five failed attempts, sign-in is locked for one minute, doubling with each further failure up to 16 minutes. Restarting the container clears the lock.
 
@@ -95,10 +95,10 @@ Each key gets one of three kinds of access:
 | Read (every key) | `GET` and `HEAD`, `POST /api/v1/projection-plan/preview` | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources`, `get_planning_scenario`, `preview_planning_scenario` |
 | Balances | `POST /api/v1/data-points`, `POST /api/v1/data-points/batch`, `PUT` and `DELETE /api/v1/data-points/:id` | `record_balances`, `update_balance`, `delete_balance` |
 | Setup | `POST`, `PUT` and `DELETE` on `/api/v1/persons`; `POST`, `PUT`, `PATCH` and `DELETE` on `/api/v1/categories` and `/api/v1/assets`. Deleting an asset with `force`, which deletes its balances too, also needs Balances. | `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset` (with `delete_balances` only when the key also has Balances) |
-| Budget | `PUT /api/v1/budget` | `edit_budget`, `save_budget_plan` |
+| Budget | `PUT /api/v1/budget`, `POST /api/v1/budget/month-action` | `edit_budget`, `save_budget_plan` |
 | Review | `POST /api/v1/review/edit`, `POST /api/v1/review/statements/preview`, `POST /api/v1/review/statements/apply` | `edit_review` |
 | Planning | `PUT /api/v1/projection-plan` | `save_planning_scenario` |
-| Full access only | `POST /api/v1/import/database`, `POST /api/v1/import/datapoints` | None |
+| Full access only | `POST /api/v1/import/database`, `POST /api/v1/import/datapoints`, `POST /api/v1/import/household` | None |
 
 - Any other request that is not a `GET` or `HEAD` needs full access.
 - Keys created before groups existed keep their access: read keys stay read only and read and write keys become full access.
@@ -149,10 +149,11 @@ docker run -d --name wealthtrack-demo \
 
 Open [the demo on localhost](http://127.0.0.1:8081) and create an account for the demo. Use the month printed by the initializer. All names, balances, transactions and documents in this household are invented.
 
-1. In **Budget › Plan**, edit **Cloudstep gym** (€32). Keep **This occurrence only**, change **Day** from 12 to 13 and save. **Budget › Calendar** shows the new date and the undated grocery estimate. Move to the next month for the scheduled gym increase to €35 and the salary increase to €3,320.
-2. Return to the demo month. In **Budget › Review**, choose **Import statement** and `samples/aster-n26.csv` from the generated directory. Select the **N26** format, owner **Aster · adult** and account identifier `aster-current`, then **Preview statement**. Use **Review choices** to match the €32 gym and €3,200 salary to their planned items. Classify the €24 **Lantern Orchard Market** card payment as an **Expense** in **Groceries** with expense group **Flexible plan**. Choose **Apply selected rows**, then preview the same file with the same account again. The three saved bookings keep their decisions.
-3. For a second owner, preview `samples/clover-tr.csv` using **Trade Republic**, **Clover · child** and `clover-brokerage`. The €15 fund purchase is investment activity. The export only covers part of the account activity. The household’s recorded investment balances are in **Balances › Update**.
-4. In **Analytics › Projections → Planning scenario**, the opening balances are from the preceding month. Switch **View owner** between **Whole household**, **Clover** and **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent in months +1 through +4. The rent links to its budget rule. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available on **Home**.
+1. In **Budget › Plan**, edit **Cloudstep gym** (€32). Under **Applies to**, select **This month only**. Change **Day** from 12 to 13 and save. **Calendar** shows the new date. Next month the gym payment returns to the 12th at €35 and the salary increases to €3,320.
+2. Return to the demo month in **Plan**. Select **New pocket**, name it **Holidays** and save a monthly amount of €300. Choose **Add rest**, keep **This month only** selected and choose **Save changes**. The pocket gets €3,296 this month and returns to €300 next month.
+3. Open **Insights → Projections → How this works → What if?**. The scenario starts with balances from the preceding month. Switch **View owner** between **Whole household**, **Clover** and **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent in months +1 through +4. The rent links to its budget rule. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available on **Home**.
+
+The generated `samples` directory contains fictional N26 and Trade Republic statements for the [statement API](docs/review-contract.md).
 
 Use `docker stop wealthtrack-demo` to stop this instance and `docker start wealthtrack-demo` to revisit it.
 
@@ -193,6 +194,18 @@ make dev
 
 This starts the Hono API server on **:3000** and the Vite dev server on **:5173**.  
 Open [http://localhost:5173](http://localhost:5173) and create the account for the dev data directory, or set it with `make set-password`.
+
+### Start a household
+
+WealthTrack uses the Willow interface on desktop and mobile. Choose light or dark mode from the top bar or **Household → Settings**.
+
+1. Create your account when you first open the app. Under **Household → People**, choose **Add person** for each member.
+2. Add accounts, income sources or debts under **Household**. You can add a category or person while filling out the form.
+3. Choose a month under **Budget**. Enter income, costs and pockets. Changes to recurring amounts carry forward unless you select **This month only**.
+4. To [copy or clear one month](docs/budget-contract.md#copy-or-clear-one-month), choose the month first. **Copy from month** lets you select categories and individual items from a previous month.
+5. Under **Balances**, record amounts and review history. **Insights** shows wealth, income and projections.
+
+Press **⌘ K** or **Ctrl K** for quick entry. In **Budget**, press **⌘ S** or **Ctrl S** to save changes.
 
 ### Verify changes locally
 
@@ -277,8 +290,7 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 
 ## Schema
 
-The on-disk format is intentionally human-readable. The single source of truth
-for shapes is [`server/src/models/index.ts`](server/src/models/index.ts).
+The server [validates household data](server/src/models/validation.ts) at startup and on writes. The browser and server share [typed requests and responses](contracts/). See [how the household data fits together](docs/v2-handoff.md#how-household-data-fits-together) for the read and write paths.
 
 ### `database.yaml`
 
@@ -399,6 +411,14 @@ conflicts without replacing data. Conflicting duplicate observations require
 explicit repair. Omitting notes when updating a value preserves existing notes;
 an explicit empty string clears them. Startup refuses malformed data rather than
 reinitializing it, and reports existing duplicate keys and orphan observations.
+
+### Household backup
+
+**Download backup** exports household settings, people, items, budget, activity, scenario and observations in one readable JSON file. Keep this file private. Sign-in credentials and API keys stay on the server. **Restore** previews additions, changes and removals before replacing the household. Under **Individual files** you can still transfer just the YAML or CSV.
+
+For scripts, download `GET /api/v1/export/household`. To restore, send the original file as the request body to `POST /api/v1/import/household?preview=true`. Inspect the response. To apply, send the identical bytes to `POST /api/v1/import/household` with the returned `revision` in double quotes in the `If-Match` header. Missing confirmation returns 428. If the file or household changed, the server returns 412 and requires a fresh preview. The server verifies a backup of the current household before replacing the two files.
+
+### Full installation backup
 
 Stop the container and back up the entire mounted data directory, including
 `database.yaml`, `datapoints.csv` and any transaction journal.

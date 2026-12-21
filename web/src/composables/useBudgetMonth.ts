@@ -1,8 +1,9 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getBudgetMonth, getBudgetState } from '../api/client'
-import type { BudgetMonth, BudgetState, BudgetTarget } from '../types/budget'
-import { currentMonth, isMonth } from '../utils/budget'
+import { getBudgetSnapshot } from '../api/client'
+import type { BudgetSnapshot, BudgetTarget } from '../types/budget'
+import { isMonth } from '../utils/budget'
+import { householdMonth } from '../design/month'
 
 const version = ref(0)
 
@@ -13,7 +14,7 @@ export function refreshBudget() {
 export function usePlanningMonth() {
   const route = useRoute()
   const router = useRouter()
-  const month = computed(() => isMonth(route.query.month) ? route.query.month : currentMonth())
+  const month = computed(() => householdMonth(route.query.month))
   function selectMonth(value: string) {
     if (isMonth(value)) void router.replace({ query: { ...route.query, month: value } })
   }
@@ -21,17 +22,22 @@ export function usePlanningMonth() {
 }
 
 export function useBudgetMonth() {
-  const { month, selectMonth } = usePlanningMonth()
-  const data = shallowRef<BudgetMonth>()
-  const state = shallowRef<BudgetState>()
+  const { month: requestedMonth, selectMonth } = usePlanningMonth()
+  const snapshot = shallowRef<BudgetSnapshot>()
+  const data = computed(() => snapshot.value?.month)
+  const month = computed(() => data.value?.month ?? requestedMonth.value)
+  const switching = computed(() => month.value !== requestedMonth.value)
+  const state = computed(() => snapshot.value?.state)
+  const copyFrom = computed(() => snapshot.value?.copy_from)
   const target = shallowRef<BudgetTarget>()
   const error = ref('')
   const retry = ref(0)
 
   let opener: HTMLElement | undefined
 
-  function openEditor(editor: BudgetTarget, event: Event) {
-    opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  function openEditor(editor: BudgetTarget, event: Event | HTMLElement) {
+    const trigger = event instanceof HTMLElement ? event : event.currentTarget
+    opener = trigger instanceof HTMLElement ? trigger : undefined
     target.value = editor
   }
 
@@ -54,25 +60,23 @@ export function useBudgetMonth() {
     }
   }, { flush: 'sync' })
 
-  watch([month, retry], async ([requested], _, invalidate) => {
+  watch([requestedMonth, retry], async ([requested], [previous], invalidate) => {
     let current = true
     invalidate(() => { current = false })
     target.value = undefined
-    state.value = undefined
-    data.value = undefined
+    if (requested === previous) snapshot.value = undefined
     error.value = ''
     try {
-      const plan = await getBudgetState()
+      const result = await getBudgetSnapshot(requested)
       if (!current) return
-      const result = await getBudgetMonth(requested)
-      if (!current) return
-      if (result.month !== requested) throw new Error('The server returned a different month.')
-      state.value = plan
-      data.value = result
+      if (result.month.month !== requested) throw new Error('The server returned a different month.')
+      snapshot.value = result
     } catch (e) {
-      if (current) error.value = e instanceof Error ? e.message : 'Could not load the budget.'
+      if (!current) return
+      snapshot.value = undefined
+      error.value = e instanceof Error ? e.message : 'Could not load the budget.'
     }
   }, { immediate: true, flush: 'sync' })
 
-  return { month, selectMonth, data, state, target, openEditor, error, reload: () => retry.value++ }
+  return { month, requestedMonth, switching, selectMonth, data, state, copyFrom, target, openEditor, error, reload: () => retry.value++ }
 }

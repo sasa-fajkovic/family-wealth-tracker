@@ -18,6 +18,7 @@ export const WRITE_ROUTES: Record<string, Requirement> = {
   'POST /api/v1/review/statements/preview': 'review',
   'POST /api/v1/review/statements/apply': 'review',
   'PUT /api/v1/budget': 'budget',
+  'POST /api/v1/budget/month-action': 'budget',
   'POST /api/v1/categories': 'setup',
   'PUT /api/v1/categories/:id': 'setup',
   'PATCH /api/v1/categories/:id': 'setup',
@@ -33,6 +34,7 @@ export const WRITE_ROUTES: Record<string, Requirement> = {
   'POST /api/v1/data-points/batch': 'balances',
   'PUT /api/v1/data-points/:id': 'balances',
   'DELETE /api/v1/data-points/:id': 'balances',
+  'POST /api/v1/import/household': 'full',
   'POST /api/v1/import/database': 'full',
   'POST /api/v1/import/datapoints': 'full',
 }

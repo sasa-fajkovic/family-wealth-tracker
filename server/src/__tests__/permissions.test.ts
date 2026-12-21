@@ -40,6 +40,7 @@ describe('API key permissions', () => {
     assert.deepEqual(requiredAccess('POST', '/api/v1/review/statements/apply'), ['review'])
     assert.deepEqual(requiredAccess('POST', '/api/v1/import/datapoints'), ['full'])
     assert.deepEqual(requiredAccess('POST', '/api/v1/import/database'), ['full'])
+    assert.deepEqual(requiredAccess('POST', '/api/v1/import/household'), ['full'])
     assert.deepEqual(requiredAccess('PUT', '/api/v1/assets/'), ['full'])
     assert.deepEqual(requiredAccess('PUT', '/api/v1/assets/a/b'), ['full'])
     assert.deepEqual(requiredAccess('PATCH', '/api/v1/persons/alice'), ['full'])

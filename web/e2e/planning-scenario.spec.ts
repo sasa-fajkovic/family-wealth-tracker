@@ -1,12 +1,37 @@
 import { choose } from './choose'
 import { test, expect } from '@playwright/test'
 
+test('hover preserves the selected projection view in both themes', async ({ page }) => {
+  await page.goto('/projections')
+  const selected = page.getByRole('link', { name: 'By year', exact: true })
+  const other = page.getByRole('link', { name: 'Asset mix', exact: true })
+  const content = selected
+  const colors = async () => {
+    await expect.poll(() => content.evaluate(el => el.getAnimations().length)).toBe(0)
+    return content.evaluate(el => {
+      const style = getComputedStyle(el)
+      return [style.color, style.backgroundColor, style.borderBottomColor]
+    })
+  }
+  await expect(selected).toHaveAttribute('aria-current', 'page')
+  for (const theme of ['light', 'dark']) {
+    const toggle = page.getByRole('button', { name: `Switch to ${theme} mode` })
+    if (await toggle.isVisible()) await toggle.click()
+    await other.hover()
+    const resting = await colors()
+    await selected.hover()
+    expect.soft(await colors()).toEqual(resting)
+  }
+})
+
 test('scenario preview and save remain separate from recorded wealth at phone and desktop sizes', async ({ page, request }) => {
   const opening = await (await request.get('/api/v1/projection-plan')).json()
   const summary = await (await request.get('/api/v1/summary')).json()
   await page.goto('/projections')
-  await page.getByText('Planning scenario', { exact: true }).first().click()
-  await expect(page.getByRole('heading', { name: 'Monthly balance sheet' })).toBeVisible()
+  await page.getByText('How this works', { exact: true }).click()
+  await page.getByRole('link', { name: 'What if?' }).click()
+  await expect(page).toHaveURL(/view=planning/)
+  await expect(page.getByRole('heading', { name: 'Month in detail' })).toBeVisible()
   await page.getByText('Contingent VSOP', { exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Recipient' })).toHaveText('Household pool')
   await page.getByLabel('Include hypothetical payout').check()
@@ -24,7 +49,8 @@ test('scenario preview and save remain separate from recorded wealth at phone an
   expect(saved.plan.vsop.payout_cents).toBe(50000)
   try {
     await page.setViewportSize({ width: 320, height: 760 })
-    await page.getByRole('button', { name: 'Switch to light mode' }).filter({ visible: true }).click()
+    const light = page.getByRole('button', { name: 'Switch to light mode' })
+    if (await light.isVisible()) await light.click()
     await expect(page.locator('html')).not.toHaveClass(/p-dark/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await choose(page.getByLabel('View owner'), 'Household pool only')
