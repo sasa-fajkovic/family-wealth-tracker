@@ -329,6 +329,24 @@ test.describe('Willow', () => {
     expect(await readPlan(request)).toEqual(original)
   })
 
+  test('moving to Category while the cost editor opens keeps typing in Category', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.addStyleTag({ content: '.wt-sheet.p-dialog-enter-active { transition: opacity 1s linear !important; }' })
+    await page.getByRole('button', { name: 'Quick add' }).click()
+    await page.getByLabel('Find an action').fill('Cost')
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Add cost' })
+    const name = dialog.getByLabel('Name', { exact: true })
+    const category = dialog.getByLabel('Category', { exact: true })
+    await expect(name).toBeFocused()
+    await name.fill('Lunch')
+    await category.focus()
+    await expect(dialog).not.toHaveClass(/p-dialog-enter-active/)
+    await page.keyboard.type('School')
+    await expect(category).toHaveValue('School')
+    await expect(name).toHaveValue('Lunch')
+  })
+
   test('on a phone a household can set both the payment day and the last month while adding a cost', async ({ page, request }) => {
     await page.setViewportSize({ width: 320, height: 640 })
     const name = 'School meals ' + Date.now()
