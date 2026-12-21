@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { formatMonth } from '../src/utils/format'
+import { choose } from './choose'
 
 test('home links to missing entries for the current month', async ({ page, request }) => {
   const suffix = Date.now()
@@ -22,28 +22,31 @@ test('home links to missing entries for the current month', async ({ page, reque
     await route.fulfill({ response, json })
   })
   await page.goto('/')
-  const card = page.getByTestId('home-balances')
-  await expect(card).toContainText('1 of 2 recorded')
-  const link = card.getByRole('link', { name: 'Enter missing', exact: true })
+  const link = page.getByRole('link', { name: /Enter missing/ })
+  await expect(link).toContainText('1 of 2 recorded')
   await expect(link).toHaveAttribute('href', `/monthly-update?month=${current}&missing=1`)
   await link.click()
-  await expect(page.getByLabel('No entry only')).toBeChecked()
+  await expect(page.getByLabel('Missing only')).toBeChecked()
   await expect(page.getByRole('button', { name: `Month: ${new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(now)}`, exact: true })).toBeVisible()
-  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${missing.name} in ${formatMonth(current, 'short')}`) }).last()).toBeVisible()
-  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${saved.name}`) })).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: missing.name + ' amount', exact: true })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: saved.name + ' amount', exact: true })).toHaveCount(0)
 })
 
 test('projection rate sensitivity labels explain assumptions and retain API scenarios', async ({ page }) => {
+  const comparison = page.waitForResponse(result => result.url().includes('/projections?') && result.url().includes('scenario=all'))
   await page.goto('/projections')
-  await expect(page.getByText(/Income is not invested; expenses, taxes and inflation are not included/)).toBeVisible()
-  await expect(page.getByText(/Values change evenly between known values and future entries, including entries beyond the displayed horizon/)).toBeVisible()
-  await expect(page.getByText(/After the last future entry, or when there are none, assumed annual rates compound/)).toBeVisible()
-  for (const [label, scenario] of [['0.5× rates', 'conservative'], ['1× rates', 'base'], ['1.5× rates', 'aggressive']] as const) {
-    const response = page.waitForResponse(result => result.url().includes(`/projections?`) && result.url().includes(`scenario=${scenario}`))
-    await page.getByRole('button', { name: label, exact: true }).click()
-    await response
+  const data = await (await comparison).json()
+  await page.getByText('How this works', { exact: true }).click()
+  await expect(page.getByText(/Budget allocations don’t automatically increase balances/)).toBeVisible()
+  await expect(page.getByText(/Annual growth rates compound monthly/)).toBeVisible()
+  const rates = page.getByRole('combobox', { name: 'Growth rates' })
+  for (const [label, scenario] of [['Half rates', 'conservative'], ['Usual rates', 'base'], ['Higher rates', 'aggressive']] as const) {
+    await choose(rates, label)
+    await expect(rates).toHaveText(label)
+    const result = scenario === 'base' ? data.projection : data.alternatives[scenario]
+    expect(result.months).toEqual(data.projection.months)
+    expect(result.series).toBeDefined()
   }
-  await expect(page.getByText(/From latest data month/)).toHaveCount(0)
 })
 
 test('tablet navigation and page layouts fit in both themes', async ({ page }) => {
@@ -54,8 +57,8 @@ test('tablet navigation and page layouts fit in both themes', async ({ page }) =
       const nav = page.getByRole('navigation', { name: 'Primary' })
       await expect(nav).toHaveCount(1)
       await expect(nav.getByRole('link')).toHaveCount(5)
-      await expect(nav.getByRole('link', { name: 'Admin', exact: true })).toBeInViewport()
-      expect(await page.evaluate(() => getComputedStyle(document.querySelector('.wt-bottom-nav')!).display)).toBe('none')
+      await expect(nav.getByRole('link', { name: 'Manage', exact: true })).toBeInViewport()
+      await expect(nav.locator('[aria-current]')).toHaveCount(1)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768)
       await page.getByRole('button', { name: /Switch to (light|dark) mode/ }).click()
     }

@@ -14,7 +14,7 @@ function subtractMonths(ym: string, n: number): string {
   let [y, m] = ym.split('-').map(Number)
   m -= n
   while (m <= 0) { m += 12; y-- }
-  return toMonthKey(y, m)
+  return y < 0 ? '0000-01' : toMonthKey(y, m)
 }
 
 /**
@@ -65,7 +65,7 @@ export function getRangeBounds(
       return { startYM, endYM }
     }
     case 'ytd': {
-      const startYM = toMonthKey(new Date().getFullYear(), 1)
+      const startYM = currentMonth ? currentMonth.slice(0, 4) + '-01' : toMonthKey(new Date().getFullYear(), 1)
       // Clamp: if Jan of current year is beyond endYM, use endYM
       return { startYM: startYM > endYM ? endYM : startYM, endYM }
     }

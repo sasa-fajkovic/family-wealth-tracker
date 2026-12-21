@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { ObservationIndex } from '../calc/observations.js'
 import { hasRecordedClosingZero } from '../calc/closure.js'
 import type { Database, DataPoint } from './index.js'
-import { monthSchema, idSchema as id } from './fields.js'
+import { iconSchema, monthSchema, idSchema as id } from './fields.js'
 import { validateReviewVariances } from '../calc/monthReview.js'
 import { validateLedger } from '../calc/ledger.js'
 import { planningSchema, validatePlanningOwners } from './planning.js'
@@ -14,6 +15,7 @@ const name = z.string().trim().min(1)
 const timestamp = z.string().datetime({ offset: true }).refine(value => Number.isFinite(Date.parse(value)), 'Invalid timestamp')
 export const categorySchema = z.object({
   id, name, projected_yearly_growth: growthSchema,
+  icon: iconSchema.nullable().optional(),
   include_in_current_wealth: z.boolean().optional(),
   include_in_projections: z.boolean().optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/), type: z.enum(['asset', 'cash-inflow', 'liability']),
@@ -22,6 +24,8 @@ export const categorySchema = z.object({
 })
 export const assetSchema = z.object({
   id, name, category_id: id, person_id: id,
+  icon: iconSchema.nullable().optional(),
+  archived: z.boolean().optional(),
   include_in_current_wealth: z.boolean().nullable().optional(),
   include_in_projections: z.boolean().nullable().optional(),
   closed_at: monthSchema.nullable().optional(),
@@ -84,6 +88,9 @@ export function validateDatabase(value: unknown): Database {
   for (const asset of db.assets) {
     const category = db.categories.find(c => c.id === asset.category_id)
     if (!category) throw new ValidationError([{ record: asset.id, field: 'category_id', message: 'Asset references missing category' }])
+    if (asset.archived && category.type !== 'cash-inflow') {
+      throw new ValidationError([{ record: asset.id, field: 'archived', message: 'Only income sources can be archived. Restore this source first.' }])
+    }
     if (!db.persons.some(p => p.id === asset.person_id)) throw new ValidationError([{ record: asset.id, field: 'person_id', message: 'Asset references missing person' }])
     if (category.type === 'liability' && (asset.projected_yearly_growth ?? category.projected_yearly_growth) > 0) {
       throw new ValidationError([{ record: asset.id, field: 'projected_yearly_growth', message: 'Liability growth must be zero or negative' }])
@@ -105,6 +112,8 @@ export function validateDatabase(value: unknown): Database {
 
 export function validatePoints(points: DataPoint[], db?: Database, allowOrphans = false): void {
   const seen = new Set<string>()
+  const assets = new Map(db?.assets.map(asset => [asset.id, asset]))
+  const categories = new Map(db?.categories.map(category => [category.id, category]))
   for (const [index, point] of points.entries()) {
     const result = pointSchema.safeParse(point)
     if (!result.success) throw new ValidationError(result.error.issues.map(issue => ({
@@ -114,15 +123,17 @@ export function validatePoints(points: DataPoint[], db?: Database, allowOrphans 
     if (seen.has(point.id)) throw new ValidationError([{ row: index + 2, record: point.id, field: 'id', message: 'Duplicate data point id' }])
     seen.add(point.id)
     if (!db) continue
-    const asset = db.assets.find(a => a.id === point.asset_id)
+    const asset = assets.get(point.asset_id)
     if (!asset && !allowOrphans) throw new ValidationError([{ row: index + 2, record: point.id, field: 'asset_id', message: 'Referenced asset does not exist' }])
     if (asset?.closed_at && point.year_month > asset.closed_at && point.value !== 0) throw new ValidationError([{ row: index + 2, record: point.id, field: 'value', message: `Nonzero values after closing month ${asset.closed_at} require reopening the item first` }])
-    const category = db.categories.find(c => c.id === asset?.category_id)
+    const category = asset && categories.get(asset.category_id)
     if (category?.type === 'liability' && point.value > 0) throw new ValidationError([{ row: index + 2, record: point.id, field: 'value', message: 'Liability values must be zero or negative' }])
   }
-  if (db) for (const asset of db.assets) {
-    if (!asset.closed_at || db.categories.find(category => category.id === asset.category_id)?.type === 'cash-inflow') continue
-    if (!hasRecordedClosingZero(asset, points)) throw new ValidationError([{ record: asset.id, field: 'closed_at', message: `Record an explicit zero balance in closing month ${asset.closed_at} before closing; reopen the item before removing or changing its closing zero` }])
+  let observations: ObservationIndex | undefined
+  for (const asset of assets.values()) {
+    if (!asset.closed_at || categories.get(asset.category_id)?.type === 'cash-inflow') continue
+    observations ??= new ObservationIndex(points)
+    if (!hasRecordedClosingZero(asset, observations)) throw new ValidationError([{ record: asset.id, field: 'closed_at', message: `Record an explicit zero balance in closing month ${asset.closed_at} before closing; reopen the item before removing or changing its closing zero` }])
   }
 
 }

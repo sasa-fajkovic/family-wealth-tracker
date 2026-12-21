@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { MIN_PASSWORD_LENGTH, passwordProblem } from '../../../../server/src/shared/password'
+import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { computed, ref } from 'vue'
+import { KeyRound, Lock } from '@lucide/vue'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Column from 'primevue/column'
@@ -16,7 +19,7 @@ import {
 import { formatDateTime } from '../../utils/format'
 import EmptyState from '../ui/EmptyState.vue'
 
-const MIN_PASSWORD_LENGTH = 12
+const confirmDanger = useDangerConfirm()
 const accessOptions: { label: string; value: ApiKeyAccess }[] = [
   { label: 'Read only', value: 'read' },
   { label: 'Full access', value: 'full' },
@@ -49,6 +52,17 @@ const repeatPassword = ref('')
 const passwordSaving = ref(false)
 const passwordError = ref<string | null>(null)
 const passwordChanged = ref(false)
+const editingPassword = ref(false)
+const managingKeys = ref(false)
+
+function togglePassword() {
+  currentPassword.value = ''
+  newPassword.value = ''
+  repeatPassword.value = ''
+  passwordChanged.value = false
+  passwordError.value = null
+  editingPassword.value = !editingPassword.value
+}
 
 const createVisible = ref(false)
 const keyName = ref('')
@@ -102,11 +116,8 @@ async function load() {
 
 async function submitPassword() {
   passwordChanged.value = false
-  passwordError.value = null
-  if ([...newPassword.value].length < MIN_PASSWORD_LENGTH) {
-    passwordError.value = `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`
-    return
-  }
+  passwordError.value = passwordProblem(newPassword.value) ?? null
+  if (passwordError.value) return
   if (newPassword.value !== repeatPassword.value) {
     passwordError.value = 'The new passwords do not match.'
     return
@@ -164,12 +175,17 @@ async function copyKey() {
 }
 
 async function confirmRevoke() {
-  if (!revoking.value) return
+  const key = revoking.value
+  if (!key || revokeBusy.value || !await confirmDanger({
+    title: `Revoke “${key.name}”?`,
+    message: 'Connected apps that use this key will lose access immediately. You can’t restore the key.',
+    action: 'Revoke key',
+  }) || revoking.value?.id !== key.id) return
   revokeBusy.value = true
   revokeError.value = null
   try {
-    await revokeApiKey(revoking.value.id)
-    keys.value = keys.value.filter(key => key.id !== revoking.value?.id)
+    await revokeApiKey(key.id)
+    keys.value = keys.value.filter(item => item.id !== key.id)
     revoking.value = null
   } catch (error) {
     revokeError.value = message(error)
@@ -182,18 +198,23 @@ void load()
 </script>
 
 <template>
-  <div class="flex flex-col gap-8">
+  <div class="house-settings">
     <div v-if="loadError">
       <Message severity="error" class="w-full">Could not load the account: {{ loadError }}</Message>
       <Button label="Retry" text size="small" class="mt-2" @click="load" />
     </div>
 
-    <section aria-labelledby="password-heading" class="max-w-md">
-      <h2 id="password-heading" class="text-base font-semibold mb-1">Password</h2>
-      <p class="text-sm text-gray-500 dark:text-zinc-400 mb-4">
-        <template v-if="username">Signed in as <strong>{{ username }}</strong>. </template>Changing the password signs out your other devices.
+    <section aria-labelledby="password-heading" class="wt-card">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <h2 id="password-heading" class="text-base font-semibold"><Lock />Password</h2>
+        <Button size="small" outlined severity="secondary" :disabled="passwordSaving"
+          :aria-expanded="editingPassword" :label="editingPassword ? 'Close' : 'Change password'" @click="togglePassword" />
+      </div>
+      <p class="text-sm text-gray-500 dark:text-zinc-400" :class="{ 'mb-4': editingPassword }">
+        <template v-if="username">Signed in as <strong>{{ username }}</strong>.</template>
+        <template v-if="editingPassword"> Changing the password signs out your other devices.</template>
       </p>
-      <form class="flex flex-col gap-3" @submit.prevent="submitPassword">
+      <form v-if="editingPassword" class="flex flex-col gap-3" @submit.prevent="submitPassword">
         <input type="text" name="username" autocomplete="username" :value="username" hidden readonly />
         <div>
           <label for="current-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Current password</label>
@@ -211,61 +232,70 @@ void load()
         <p v-if="passwordError" role="alert" class="text-xs text-red-600">{{ passwordError }}</p>
         <Message v-if="passwordChanged" severity="success" class="w-full">Password changed. Your other devices are signed out.</Message>
         <div>
-          <Button type="submit" label="Change password" size="small" :loading="passwordSaving" />
+          <Button type="submit" label="Save password" size="small" :loading="passwordSaving" />
         </div>
       </form>
     </section>
 
-    <section aria-labelledby="api-keys-heading">
+    <section aria-labelledby="api-keys-heading" class="wt-card">
       <div class="flex flex-wrap items-center gap-3 mb-1">
-        <h2 id="api-keys-heading" class="text-base font-semibold">API keys</h2>
-        <Button label="Create API key" icon="pi pi-plus" size="small" class="ml-auto" @click="openCreate" />
+        <h2 id="api-keys-heading" class="text-base font-semibold"><KeyRound />API keys</h2>
+        <Button size="small" outlined severity="secondary" class="ml-auto" :aria-expanded="managingKeys"
+          :label="managingKeys ? 'Close' : 'Manage keys'" @click="managingKeys = !managingKeys" />
       </div>
-      <p class="text-sm text-gray-500 dark:text-zinc-400 mb-4 max-w-2xl">
-        Scripts and automations send a key in the <code>Authorization: Bearer &lt;key&gt;</code> header to call <code>/api/v1</code>.
-        Read-only keys can only read. Custom keys can also change the areas you choose, and full-access keys can change everything, including database imports.
-        Keys cannot open pages, change the password or manage keys.
+      <p class="text-sm">
+        <template v-if="!loading && !loadError">{{ keys.length }} {{ keys.length === 1 ? 'key' : 'keys' }}.</template>
+        Grant apps access to your household data.
       </p>
+      <template v-if="managingKeys">
+        <Button label="Create API key" icon="pi pi-plus" size="small" class="mt-4" @click="openCreate" />
+        <details class="text-sm text-gray-500 dark:text-zinc-400 mb-4 max-w-2xl">
+          <summary>How keys and permissions work</summary>
+          Scripts and automations send a key in the <code>Authorization: Bearer &lt;key&gt;</code> header to call <code>/api/v1</code>.
+          Read-only keys can only read. Custom keys can also change the areas you choose, and full-access keys can change everything, including database imports.
+          Keys cannot open pages, change the password or manage keys.
+        </details>
 
-      <Skeleton v-if="loading" height="6rem" border-radius="8px" />
-      <EmptyState v-else-if="!loadError && keys.length === 0" icon="pi pi-key" title="No API keys yet">
-        Create a key for each script or automation so you can revoke it on its own.
-      </EmptyState>
-      <DataTable
-        v-else-if="!loadError"
-        class="wt-admin-table wt-stack-table"
-        :value="keys"
-        data-key="id"
-        size="small"
-        :pt="{ table: { 'aria-label': 'API keys table' } }"
-      >
-        <Column header="Name" body-class="wt-cell-main">
-          <template #body="{ data: row }">
-            <p class="wt-admin-name">{{ row.name }}</p>
-            <p class="wt-admin-meta">{{ row.prefix }}…</p>
-          </template>
-        </Column>
-        <Column header="Access">
-          <template #body="{ data: row }">{{ accessLabel(row) }}</template>
-        </Column>
-        <Column header="Created">
-          <template #body="{ data: row }">{{ formatDateTime(row.created_at) }}</template>
-        </Column>
-        <Column header="Last used">
-          <template #body="{ data: row }">{{ row.last_used_at ? formatDateTime(row.last_used_at) : 'Never' }}</template>
-        </Column>
-        <Column header="Actions" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
-          <template #body="{ data: row }">
-            <div class="wt-admin-actions">
-              <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="`Revoke API key ${row.name}`" @click="revoking = row; revokeError = null" />
-            </div>
-          </template>
-        </Column>
-      </DataTable>
+        <Skeleton v-if="loading" height="6rem" border-radius="8px" />
+        <EmptyState v-else-if="!loadError && keys.length === 0" icon="pi pi-key" title="No API keys yet">
+          Create a key for each script or automation so you can revoke it on its own.
+        </EmptyState>
+        <DataTable
+          v-else-if="!loadError"
+          class="wt-admin-table wt-stack-table"
+          :value="keys"
+          data-key="id"
+          size="small"
+          :pt="{ table: { 'aria-label': 'API keys table' } }"
+        >
+          <Column header="Name" body-class="wt-cell-main">
+            <template #body="{ data: row }">
+              <p class="wt-admin-name">{{ row.name }}</p>
+              <p class="wt-admin-meta">{{ row.prefix }}…</p>
+            </template>
+          </Column>
+          <Column header="Access">
+            <template #body="{ data: row }">{{ accessLabel(row) }}</template>
+          </Column>
+          <Column header="Created">
+            <template #body="{ data: row }">{{ formatDateTime(row.created_at) }}</template>
+          </Column>
+          <Column header="Last used">
+            <template #body="{ data: row }">{{ row.last_used_at ? formatDateTime(row.last_used_at) : 'Never' }}</template>
+          </Column>
+          <Column header="Actions" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
+            <template #body="{ data: row }">
+              <div class="wt-admin-actions">
+                <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="`Revoke API key ${row.name}`" @click="revoking = row; revokeError = null" />
+              </div>
+            </template>
+          </Column>
+        </DataTable>
+      </template>
     </section>
 
     <Dialog
-      v-model:visible="createVisible"
+      v-model:visible="createVisible" :closable="!creating" :close-on-escape="!creating" :dismissable-mask="!creating && !createdKey"
       :header="createdKey ? 'Copy your API key' : 'Create API key'"
       :style="{ width: '100%', maxWidth: '36rem' }"
       :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
@@ -318,7 +348,7 @@ void load()
     </Dialog>
 
     <Dialog
-      :visible="!!revoking"
+      :visible="!!revoking" :closable="!revokeBusy" :close-on-escape="!revokeBusy" :dismissable-mask="!revokeBusy"
       :header="revoking ? `Revoke &quot;${revoking.name}&quot;?` : ''"
       :style="{ width: 'calc(100vw - 2rem)', maxWidth: '32rem' }"
       modal

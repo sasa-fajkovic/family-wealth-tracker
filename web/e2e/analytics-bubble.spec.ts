@@ -1,3 +1,4 @@
+import { choose } from './choose'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -34,9 +35,10 @@ test('bubble changes distinguish a missing prior observation from a recorded zer
   expect(missing.observation_status.slice(-2)).toEqual(['missing', 'observed'])
   expect(rows[1].category.id).toBe(person.id)
   await page.goto('/analytics')
-  await page.getByRole('button', { name: person.name, exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await page.getByText('Explore more', { exact: true }).click()
+  await page.getByRole('button', { name: 'Monthly change', exact: true }).click()
   await page.getByText('View portfolio bubble map data', { exact: true }).click()
   const table = page.getByRole('table', { name: 'portfolio bubble map chart data', exact: true })
   for (const [index, expected] of [[0, '+100,00'], [1, '—'], [2, '+20,00'], [3, '+15,00']] as const) {
@@ -84,13 +86,13 @@ test('bubble map explains unavailable monthly changes without inventing zeroes',
     await create(request, 'data-points', { asset_id: asset.id, year_month: month(0), value: 100 })
   }
   await page.goto('/analytics')
-  await page.getByRole('button', { name: person.name, exact: true }).click()
+  await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await page.getByText('Explore more', { exact: true }).click()
-  await expect(page.getByText('A value change needs a known balance in both months.', { exact: true })).toBeVisible()
-  await page.getByText('View portfolio bubble map data', { exact: true }).click()
-  const table = page.getByRole('table', { name: 'portfolio bubble map chart data', exact: true })
+  await expect(page.getByRole('group', { name: 'Compare finances' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Monthly change', exact: true })).toHaveCount(0)
+  const explorer = page.getByRole('region', { name: 'Explore balances' })
   for (const name of names) {
-    const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
-    await expect(row.getByRole('cell').nth(1)).toHaveText('—')
+    await explorer.getByRole('button', { name: new RegExp(name) }).click()
+    await expect(explorer.getByRole('link', { name: new RegExp(name) })).toContainText('No comparison')
   }
 })

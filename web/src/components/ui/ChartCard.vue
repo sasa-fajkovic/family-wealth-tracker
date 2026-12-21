@@ -91,24 +91,24 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="container" class="wt-chart-card" :class="containerClass">
-    <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
-      <div class="min-w-[10rem] flex-1">
+    <div class="wt-chart-heading">
+      <div class="wt-chart-caption">
         <component
           :is="props.disableExpand ? 'div' : 'button'"
           v-if="title || subtitle || $slots.title"
           :type="props.disableExpand ? undefined : 'button'"
           :class="[
             'min-w-0 text-left w-full bg-transparent border-0 p-0 m-0',
-            !props.disableExpand && 'wt-chart-title group cursor-pointer hover:opacity-90 rounded',
+            !props.disableExpand && 'wt-chart-title group cursor-pointer rounded',
           ]"
           @click="open"
         >
           <slot name="title">
             <div class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-zinc-100">
-              <span class="truncate">{{ title }}</span>
-              <i v-if="!props.disableExpand" aria-hidden="true" class="pi pi-window-maximize text-[10px] text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+              <span class="wt-chart-name">{{ title }}</span>
+              <i v-if="!props.disableExpand" aria-hidden="true" class="pi pi-window-maximize text-xs text-[color:var(--wt-accent)] invisible group-hover:visible group-focus-visible:visible" />
             </div>
-            <div v-if="subtitle" class="text-xs text-gray-500 dark:text-zinc-400 truncate">{{ subtitle }}</div>
+            <div v-if="subtitle" class="text-xs text-gray-500 dark:text-zinc-400 break-words">{{ subtitle }}</div>
           </slot>
         </component>
       </div>
@@ -133,13 +133,16 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.wt-chart-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.wt-chart-caption { min-width: 10rem; flex: 1; }
+.wt-chart-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .wt-chart-fullscreen { border: 0; border-radius: 0; background: var(--wt-surface); }
 .wt-chart-card :deep(canvas) {
   max-width: 100%;
 }
 
 /* When expanded, force inner fixed-height chart wrappers to fill the screen. */
-.fixed :deep([class*="h-["]) {
+.fixed :deep(.wt-chart-plot),.fixed :deep([class*="h-["]) {
   height: 100% !important;
 }
 </style>

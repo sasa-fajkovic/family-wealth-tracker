@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { computed, ref } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
@@ -6,6 +7,7 @@ import Select from 'primevue/select'
 import { ApiError, importFile, previewImport } from '../../api/client'
 import type { ImportConflict, ImportSuccess, ImportTarget, ImportPreview } from '../../api/client'
 
+const confirmDanger = useDangerConfirm()
 const props = defineProps<{
   visible: boolean
 }>()
@@ -98,10 +100,17 @@ async function inspect() {
 
 async function submit(force = false) {
   if (!file.value || submitting.value || file.value !== previewedFile.value || target.value !== previewedTarget.value) return
+  const selectedFile = file.value
+  const selectedTarget = target.value
+  if (!await confirmDanger({
+    title: 'Replace household data?',
+    message: `Importing “${selectedFile.name}” replaces ${selectedTarget === 'database' ? 'database.yaml' : 'datapoints.csv'}. Changes missing from the file will be lost.${force ? ' Some entries may be excluded from summaries.' : ''}`,
+    action: 'Replace data',
+  }) || file.value !== selectedFile || target.value !== selectedTarget) return
   submitting.value = true
   error.value = null
   try {
-    const res = await importFile(target.value, file.value, force)
+    const res = await importFile(selectedTarget, selectedFile, force)
     if (res.ok) {
       success.value = res
       conflict.value = null

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { isActiveInMonth, hasRecordedClosingZero } from './closure.js'
-import { locfFill, aggregateSummary, observationCoverage } from './summary.js'
+import { aggregateSummary, observationCoverage } from './summary.js'
 import { buildProjection } from './projections.js'
 import type { Asset, Category, DataPoint } from '../models/index.js'
 
@@ -34,7 +34,7 @@ test('closed stock preserves historical values and closing zero, then hides inac
   const closed = { ...asset, closed_at: '2024-02' }
   const months = ['2024-01', '2024-02', '2024-03', '2024-04']
   const points = [point('2024-01', 100), point('2024-02', 0), point('2024-03', 0)]
-  const result = aggregateSummary([closed], [category], locfFill(months, points, [closed]), months, 'stock', points)
+  const result = aggregateSummary([closed], [category], points, months)
   assert.deepEqual(result.totals, [100, 0, 0, 0])
   assert.deepEqual(result.asset_series[0].observation_months, ['2024-01', '2024-02', null, null])
   assert.deepEqual(result.asset_series[0].observation_status, ['observed', 'observed', 'missing', 'missing'])
@@ -51,7 +51,7 @@ test('all-closed loan portfolio retains a known zero endpoint and available hist
   const debt: Category = { ...category, type: 'liability' }
   const months = ['2024-01', '2024-02', '2024-03']
   const points = [point('2024-01', -100), point('2024-02', 0)]
-  const result = aggregateSummary([closed], [debt], locfFill(months, points, [closed]), months, 'stock', points)
+  const result = aggregateSummary([closed], [debt], points, months)
   assert.equal(result.current_total, 0)
   assert.equal(result.period_delta_available, true)
   assert.equal(result.period_delta_pct_available, true)
@@ -65,7 +65,7 @@ test('a closing month still appears in endpoint breakdown and completion', () =>
   const closed = { ...asset, closed_at: '2024-02' }
   const points = [point('2024-01', 100), point('2024-02', 0)]
   const months = ['2024-01', '2024-02']
-  const result = aggregateSummary([closed], [category], locfFill(months, points, [closed]), months, 'stock', points)
+  const result = aggregateSummary([closed], [category], points, months)
   assert.equal(result.asset_breakdown.length, 1)
   assert.equal(result.asset_breakdown[0].value, 0)
   assert.deepEqual(result.coverage, { observed: 1, carried: 0, missing: 0, total: 1 })
@@ -76,14 +76,14 @@ test('closed income retains period income and source breakdown, including record
   const income: Category = { ...category, type: 'cash-inflow' }
   const points = [point('2024-01', 100), point('2024-02', 200), point('2024-03', 0)]
   const months = ['2024-01', '2024-02', '2024-03']
-  const result = aggregateSummary([closed], [income], locfFill(months, points, [closed], 'flow'), months, 'flow', points)
+  const result = aggregateSummary([closed], [income], points, months, 'flow')
   assert.deepEqual(result.totals, [100, 200, 0])
   assert.equal(result.current_total, 300)
   assert.equal(result.asset_breakdown[0].value, 300)
   assert.deepEqual(result.asset_series[0].observation_status, ['observed', 'observed', 'missing'])
   assert.equal(result.coverage.total, 0)
   const later = ['2024-03', '2024-04']
-  const inactive = aggregateSummary([closed], [income], locfFill(later, points, [closed], 'flow'), later, 'flow', points)
+  const inactive = aggregateSummary([closed], [income], points, later, 'flow')
   assert.equal(inactive.current_total, 0)
   assert.deepEqual(inactive.asset_breakdown, [])
 })
@@ -118,4 +118,18 @@ test('projection-only closure waits for an explicit future closing zero and neve
   assert.deepEqual(result.totals.slice(0, 3), [0, 0, 0])
   assert.deepEqual(result.available.slice(0, 3), [false, true, false])
   assert.equal(result.asset_metadata[0].projection_start_month, '2024-03')
+})
+
+test('equal instants use the last edit across history, closing balances and forecast anchors', () => {
+  const closed = { ...asset, closed_at: '2024-02' }
+  const points = [
+    point('2024-02', 100, 'account', '2024-01-01T11:00:00+02:00'),
+    point('2024-01', 10),
+    point('2024-02', 0, 'account', '2024-01-01T09:00:00Z'),
+  ]
+  const months = ['2024-01', '2024-02']
+  assert.equal(hasRecordedClosingZero(closed, points), true)
+  assert.deepEqual(aggregateSummary([closed], [category], points, months).totals, [10, 0])
+  assert.equal(buildProjection([closed], [category], points, 1, 1, months[0]).totals[0], 0)
+  assert.equal(buildProjection([asset], [category], points, 1, 1, months[1]).totals[0], 0)
 })

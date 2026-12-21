@@ -1,5 +1,8 @@
 // server/src/calc/projections.ts
+import type { ProjectionSeries, ProjectionBlock } from '../../../contracts/insights.js'
+export type { ProjectionSeries, ProjectionBlock } from '../../../contracts/insights.js'
 import type { Asset, Category, DataPoint } from '../models/index.js'
+import { indexObservations, type ObservationIndex } from './observations.js'
 import { isActiveInMonth } from './closure.js'
 import { resolveInclusion } from './inclusion.js'
 import { toMonthKey, monthRange } from './utils.js'
@@ -60,33 +63,6 @@ export function resolveGrowthRate(asset: Asset, categories: Category[]): number 
   return cat?.projected_yearly_growth ?? 0
 }
 
-// ── ProjectionSeries / ProjectionBlock ────────────────────────────────────────
-
-export interface ProjectionSeries {
-  category_id: string
-  category_name: string
-  color: string
-  values: number[]   // length === months.length
-  available: boolean[]
-}
-
-export interface ProjectionBlock {
-  asOf: string
-  method: 'compound-growth-with-planned-interpolation'
-  months: string[]
-  series: ProjectionSeries[]
-  totals: number[]
-  available: boolean[]
-  asset_metadata: {
-    asset_id: string
-    category_id: string
-    closed_at: string | null
-    effective_include_in_current_wealth: boolean
-    effective_include_in_projections: boolean
-    projection_start_month: string | null
-  }[]
-}
-
 // ── buildProjection ───────────────────────────────────────────────────────────
 
 /**
@@ -116,12 +92,13 @@ export interface ProjectionBlock {
 export function buildProjection(
   assets: Asset[],
   categories: Category[],
-  dataPoints: DataPoint[],
+  dataPoints: DataPoint[] | ObservationIndex,
   years: number,
   rateMultiplier = 1.0,
   asOf = currentMonthKey(),
 ): ProjectionBlock {
   const latestMonth = asOf
+  const observations = indexObservations(dataPoints)
 
   // 2. Build months array: years*12 months starting one month after latestMonth
   //    PROJ-04: projStart = addOneMonth(latestMonth) — never latestMonth itself
@@ -135,43 +112,27 @@ export function buildProjection(
 
   const months = monthRange(projStart, projEnd)  // length === years * 12
 
-  const asset_metadata = assets.filter(asset => isActiveInMonth(asset, asOf)).map(asset => {
+  const inputs = assets.filter(asset => isActiveInMonth(asset, asOf)).map(asset => {
     const inclusion = resolveInclusion(asset, categories.find(category => category.id === asset.category_id))
-    const points = dataPoints.filter(point => point.asset_id === asset.id)
-    const seeded = inclusion.effective_include_in_current_wealth && points.some(point => point.year_month <= asOf)
-    const firstFuture = points.filter(point => point.year_month > asOf && isActiveInMonth(asset, point.year_month)).map(point => point.year_month).sort()[0]
-    return { asset_id: asset.id, category_id: asset.category_id, closed_at: asset.closed_at ?? null, ...inclusion,
-      projection_start_month: inclusion.effective_include_in_projections && isActiveInMonth(asset, months[0]) ? seeded ? months[0] : firstFuture ?? null : null }
+    const opening = inclusion.effective_include_in_current_wealth ? observations.latest(asset.id, asOf) : undefined
+    const planned = observations.after(asset.id, asOf).filter(point => isActiveInMonth(asset, point.year_month))
+    const included = inclusion.effective_include_in_projections && isActiveInMonth(asset, months[0])
+    const metadata = {
+      asset_id: asset.id, category_id: asset.category_id, closed_at: asset.closed_at ?? null, ...inclusion,
+      projection_start_month: included ? opening ? months[0] : planned[0]?.year_month ?? null : null,
+    }
+    return { asset, metadata, opening, planned, included }
   })
-  const metadataById = new Map(asset_metadata.map(metadata => [metadata.asset_id, metadata]))
+  const asset_metadata = inputs.map(input => input.metadata)
 
   // 3. Build series: one per category (mirrors aggregateSummary categories.map pattern)
   const series: ProjectionSeries[] = categories.map(cat => {
-    const catAssets = assets.filter(a => a.category_id === cat.id && isActiveInMonth(a, months[0]) && metadataById.get(a.id)?.effective_include_in_projections)
+    const catAssets = inputs.filter(({ asset, included }) => asset.category_id === cat.id && included)
     const values: number[] = Array(months.length).fill(0)
     const available: boolean[] = Array(months.length).fill(false)
 
-    for (const asset of catAssets) {
-      // Find this asset's projection seed
-      const metadata = metadataById.get(asset.id)!
-      const assetDPs = metadata.effective_include_in_current_wealth ? dataPoints.filter(dp => dp.asset_id === asset.id && dp.year_month <= latestMonth) : []
-      const planned = new Map<string, DataPoint>()
-      for (const dp of dataPoints) {
-        if (dp.asset_id !== asset.id || dp.year_month <= latestMonth || !isActiveInMonth(asset, dp.year_month)) continue
-        const prev = planned.get(dp.year_month)
-        if (!prev || Date.parse(dp.updated_at) > Date.parse(prev.updated_at)) planned.set(dp.year_month, dp)
-      }
-      let seed = 0
-      if (assetDPs.length > 0) {
-        const latestYM = assetDPs.reduce(
-          (best, dp) => (dp.year_month > best ? dp.year_month : best),
-          assetDPs[0].year_month
-        )
-        const bestDP = assetDPs
-          .filter(dp => dp.year_month === latestYM)
-          .reduce((a, b) => (Date.parse(a.updated_at) > Date.parse(b.updated_at) ? a : b))
-        seed = bestDP.value
-      }
+    for (const { asset, metadata, opening, planned } of catAssets) {
+      const seed = opening?.value ?? 0
 
       const annualRate = resolveGrowthRate(asset, categories) * rateMultiplier
       const monthlyRate = compoundMonthlyRate(annualRate)
@@ -192,12 +153,12 @@ export function buildProjection(
       // Keep every future anchor, including those beyond the displayed horizon.
       // The same projected month must use the same interpolation bounds at any horizon.
       const [anchorYear, anchorMonth] = latestMonth.split('-').map(Number)
-      const plannedValues = [...planned.values()].map(point => {
+      const plannedValues = planned.map(point => {
         const [year, month] = point.year_month.split('-').map(Number)
         return { index: (year - anchorYear) * 12 + month - anchorMonth - 1, value: point.value }
-      }).sort((a, b) => a.index - b.index)
+      })
       let v = seed
-      let prevI = assetDPs.length > 0 ? -1 : null
+      let prevI = opening ? -1 : null
       let prevV = seed
       let nextPlan = 0
       for (let i = 0; i < months.length; i++) {

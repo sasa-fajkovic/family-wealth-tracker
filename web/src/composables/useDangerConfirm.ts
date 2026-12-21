@@ -1,0 +1,45 @@
+import { inject, onScopeDispose, provide, shallowRef, watch, type InjectionKey } from 'vue'
+import { useRoute } from 'vue-router'
+
+export interface DangerPrompt {
+  title: string
+  review?: string
+  message: string
+  action: string
+}
+
+type Question = DangerPrompt & { resolve: (accepted: boolean) => void }
+const dangerKey: InjectionKey<ReturnType<typeof createConfirmation>> = Symbol('danger')
+
+function createConfirmation() {
+  const question = shallowRef<Question>()
+  const route = useRoute()
+  function answer(accepted: boolean) {
+    const current = question.value
+    question.value = undefined
+    current?.resolve(accepted)
+  }
+  watch(() => route.fullPath, () => answer(false))
+  return { question, answer }
+}
+
+export function provideDangerConfirm() {
+  const service = createConfirmation()
+  provide(dangerKey, service)
+  return service
+}
+
+export function useDangerConfirm() {
+  const { question, answer } = inject(dangerKey)!
+  let pending: Question | undefined
+  let disposed = false
+  onScopeDispose(() => {
+    disposed = true
+    if (pending && pending === question.value) answer(false)
+  })
+  return (prompt: DangerPrompt) => new Promise<boolean>(resolve => {
+    if (disposed || question.value) return resolve(false)
+    pending = { ...prompt, resolve }
+    question.value = pending
+  })
+}

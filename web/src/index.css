@@ -1,3 +1,5 @@
+@import '@fontsource-variable/inter';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,6 +7,8 @@
 @layer wt-base, primevue;
 
 :root {
+  --type: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
+  --display-weight: 650;
   color-scheme: light;
   --wt-bg: #f7f8f8;
   --wt-surface: #fff;
@@ -59,10 +63,10 @@
 
 @layer wt-base {
   *, ::before, ::after { box-sizing: border-box; border: 0 solid var(--wt-surface-border); }
-  body { margin: 0; background: var(--wt-bg); color: var(--wt-text); font: 1rem/1.5 Inter, system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--wt-bg); color: var(--wt-text); font: 1rem/1.5 var(--type); font-synthesis: none; }
   h1, h2, h3, p, dl, dd, fieldset { margin: 0; }
   fieldset { min-width: 0; padding: 0; }
-  button, input, textarea { font: inherit; color: inherit; }
+  button, input, textarea, select { font: inherit; color: inherit; }
   button { appearance: none; background: transparent; padding: 0; cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   a { color: inherit; text-decoration: none; }
@@ -92,7 +96,9 @@
   :is(.wt-field, .wt-fields :is(input, textarea))[aria-invalid="true"] { border-color: var(--wt-danger); }
 }
 
-:where(button, a, summary, input, textarea, [tabindex]):focus-visible {
+:where(button, a, summary, input, textarea, [tabindex]):focus-visible,
+.p-select:has(.p-select-label:focus-visible),
+.p-checkbox:has(.p-checkbox-input:focus-visible) .p-checkbox-box {
   outline: 2px solid var(--wt-accent);
   outline-offset: 2px;
 }
@@ -105,6 +111,12 @@
 }
 
 .wt-chart-card { padding: clamp(.85rem, 1.4vw, 1.25rem); }
+.wt-chart-plot { height: 280px; min-width: 0; position: relative; }
+.wt-chart-plot.large { height: 300px; }
+@media (min-width: 640px) {
+  .income-chart-plot { height: 420px; }
+  .projection-chart-plot { height: 440px; }
+}
 
 .p-button, .wt-link-button {
   display: inline-flex;
@@ -188,7 +200,10 @@
   box-shadow: none;
   white-space: nowrap;
 }
-.wt-soft-select .p-togglebutton:hover .p-togglebutton-content { color: var(--wt-text); background: var(--wt-hover); }
+.wt-soft-select .p-togglebutton:enabled:hover:not([aria-pressed="true"]) .p-togglebutton-content {
+  color: var(--wt-text);
+  background: var(--wt-hover);
+}
 .wt-soft-select [aria-pressed="true"] .p-togglebutton-content {
   color: var(--wt-accent);
   background: var(--wt-selected);
@@ -197,42 +212,41 @@
 }
 .wt-soft-select .p-togglebutton:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: -2px; }
 
-.wt-period-group, .wt-period-current {
-  display: inline-flex;
-  align-items: center;
-  height: 44px;
+.wt-month-picker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 100%; }
+.wt-period-group { display: inline-flex; max-width: 100%; }
+.wt-period-group > button, .wt-period-current {
   border: 1px solid var(--wt-field-border);
-  border-radius: var(--wt-radius);
   background: var(--wt-surface);
 }
-.wt-period-arrow, .wt-period-current {
+.wt-period-arrow, .wt-period-current, .wt-month-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  min-width: 44px;
   color: var(--wt-text);
 }
-.wt-period-arrow:hover, .wt-period-current:hover { background: var(--wt-hover); }
+.wt-period-arrow, .wt-period-current {
+  min-width: 44px;
+  border-radius: var(--wt-radius);
+}
+.wt-period-group > :first-child { border-right: 0; border-radius: var(--wt-radius) 0 0 var(--wt-radius); }
+.wt-period-group > :last-child { border-left: 0; border-radius: 0 var(--wt-radius) var(--wt-radius) 0; }
+.wt-period-group > button:focus-visible { outline-offset: -3px; }
+:is(.wt-period-arrow, .wt-period-current, .wt-month-trigger):enabled:hover { background: var(--wt-hover); }
 .wt-period-current { padding-inline: .75rem; font-size: .875rem; font-weight: 500; }
-.wt-period-current:disabled, .wt-period-arrow:disabled { color: var(--wt-text-muted); opacity: .55; background: transparent; }
-.wt-month-picker { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 100%; }
-.wt-month-picker .wt-period-group { max-width: 100%; }
-.wt-month-trigger {
-  display: inline-flex;
-  align-items: center;
+.wt-period-current:disabled { color: var(--wt-text-muted); border-color: var(--wt-surface-border); background: transparent; }
+.wt-period-arrow:disabled .pi { color: var(--wt-text-muted); opacity: .55; }
+.wt-period-group .wt-month-trigger {
   justify-content: space-between;
   gap: .5rem;
   min-width: 9.5rem;
-  min-height: 42px;
   padding-inline: .5rem;
-  border-inline: 1px solid var(--wt-surface-border);
+  border-inline-color: var(--wt-surface-border);
   font-size: .875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.wt-month-trigger:hover { background: var(--wt-hover); }
 .wt-month-trigger .pi { font-size: .7rem; color: var(--wt-text-muted); }
 .wt-month-panel { width: 16rem; }
 .wt-month-panel-year { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; font-variant-numeric: tabular-nums; }
@@ -243,7 +257,7 @@
   font-size: .875rem;
   font-weight: 500;
 }
-.wt-month-panel-grid button:hover:not(:disabled) { background: var(--wt-hover); }
+.wt-month-panel-grid button:hover:not(:disabled, [aria-current]) { background: var(--wt-hover); }
 .wt-month-panel-grid button.is-today { box-shadow: inset 0 0 0 1px var(--wt-field-border); }
 .wt-month-panel-grid button[aria-current="true"] { background: var(--wt-action); color: var(--wt-on-action); font-weight: 700; }
 .wt-month-panel-grid button:disabled { opacity: .4; }
@@ -258,7 +272,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: .5rem 1px;
+  padding: .5rem .35rem;
   border: 0;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -268,6 +282,7 @@
   font-weight: 500;
 }
 .wt-section-tabs a:hover, .wt-admin-tabs .p-tab:hover { color: var(--wt-text); }
+.wt-section-tabs a:focus-visible, .wt-admin-tabs .p-tab:focus-visible { outline-offset: -2px; }
 .wt-section-tabs [aria-current="page"], .wt-admin-tabs .p-tab[aria-selected="true"] {
   border-color: var(--wt-accent);
   color: var(--wt-text);
@@ -382,7 +397,6 @@
   .p-select-label { padding-block: 9px; }
   summary { min-height: 44px; padding-block: .625rem; }
   .wt-section-tabs a { min-width: 44px; justify-content: center; }
-  .wt-month-trigger { min-height: 44px; }
   .wt-chart-title { display: flex; flex-direction: column; justify-content: center; min-height: 44px; }
 }
 
@@ -536,6 +550,7 @@
 }
 
 .p-dialog { max-width: calc(100vw - 2rem); }
+.p-dialog-content { scroll-padding-block: 3rem; }
 .p-dialog-footer { flex-wrap: wrap; }
 .p-confirmdialog { width: calc(100vw - 2rem); max-width: 26rem; }
 .wt-sheet .p-dialog-footer {
@@ -604,6 +619,7 @@
 }
 
 .wt-admin-table .p-datatable-thead > tr > th:is(.p-datatable-column-sorted, .p-datatable-sortable-column:hover) { color: var(--wt-text) !important; }
+.wt-admin-table .p-datatable-sortable-column:focus-visible { outline-offset: -3px; }
 .wt-admin-table .p-datatable-sort-icon { width: .75rem; height: .75rem; color: var(--wt-text-muted); }
 .wt-admin-table .p-datatable-column-sorted .p-datatable-sort-icon { color: var(--wt-accent); }
 .wt-admin-table th.wt-col-actions .p-datatable-column-title {
@@ -737,7 +753,11 @@
 }
 .p-select { align-items: center; min-height: 44px; }
 .p-select-label { min-width: 0; padding: .5rem 0 .5rem .75rem; }
+.p-dialog .p-select-label { white-space: normal; overflow-wrap: anywhere; }
 .p-select-label.p-placeholder { color: var(--wt-text-muted); }
+.p-select-label:focus-visible { outline: none; }
+.p-select-clear-icon { color: var(--wt-text-muted); margin-inline-start: .25rem; }
+.p-select-clear-icon:hover { color: var(--wt-danger); }
 .p-select-dropdown, .p-autocomplete-dropdown {
   width: 2.5rem;
   flex: none;
@@ -747,7 +767,12 @@
 }
 .p-autocomplete:has(.p-autocomplete-dropdown) .p-autocomplete-input { padding-right: 2.5rem; }
 .p-autocomplete-dropdown { position: absolute; inset: 1px 1px 1px auto; }
-.p-autocomplete-dropdown:hover, .p-select:hover .p-select-dropdown { color: var(--wt-accent); }
+.p-autocomplete-dropdown:enabled:hover,
+.p-select:not(.p-disabled, :has(.p-select-clear-icon:hover)):hover .p-select-dropdown { color: var(--wt-accent); }
+@media (max-width: 359px) {
+  .p-select-label { padding-left: .5rem; }
+  .p-select-dropdown { width: 1.75rem; }
+}
 .p-select-overlay, .p-autocomplete-overlay {
   max-width: calc(100vw - 1.5rem);
   background: var(--wt-surface);
@@ -772,6 +797,8 @@
   font-weight: 600;
 }
 :is(.p-select-option, .p-autocomplete-option):is(.p-focus, :hover):not(.p-disabled) {
-  background: var(--wt-hover);
   box-shadow: inset 3px 0 var(--wt-accent);
+}
+:is(.p-select-option, .p-autocomplete-option):is(.p-focus, :hover):not(.p-disabled, [aria-selected="true"]) {
+  background: var(--wt-hover);
 }

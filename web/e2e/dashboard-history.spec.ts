@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { choose } from './choose'
 import { formatMonth } from '../src/utils/format'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -37,13 +38,13 @@ for (const kind of ['closed debt', 'recorded zero'] as const) {
       expect(response.ok()).toBeTruthy()
     }
     await page.goto('/analytics')
-    await page.getByRole('button', { name: person.name, exact: true }).click()
+    await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
     await page.getByRole('button', { name: '1Y', exact: true }).click()
     const card = page.getByTestId('trend-liabilities')
     await expect(card.locator('canvas')).toBeVisible()
     await expect(card.getByText('No data yet', { exact: true })).toHaveCount(0)
     await expect(card.locator('p.tabular-nums')).toHaveText(kind === 'recorded zero' ? '0,00 €' : '—')
-    const tableKind = 'analytics timeline (all categories)'
+    const tableKind = 'monthly'
     await page.getByText(`View ${tableKind} data`, { exact: true }).click()
     const table = page.getByRole('table', { name: `${tableKind} values by month`, exact: true })
     const historicRow = table.getByRole('row').filter({

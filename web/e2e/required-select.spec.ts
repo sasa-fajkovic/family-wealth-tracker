@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { choose } from './choose'
 
 test('required controls retain their selected option when clicked again', async ({ page, request }) => {
   const personResponse = await request.post('/api/v1/persons', { data: { name: `Selection person ${Date.now()}` } })
@@ -25,36 +26,27 @@ test('required controls retain their selected option when clicked again', async 
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
   }
-  for (const path of ['/', '/analytics', '/income']) {
-    await page.goto(path)
-    await page.getByRole('button', { name: '1Y', exact: true }).click()
-    const range = page.getByRole('button', { name: '3Y', exact: true })
-    await range.click()
-    await range.click()
-    await expect(range).toHaveAttribute('aria-pressed', 'true')
-    const selected = page.getByRole('button', { name: person.name, exact: true })
-    if (path === '/') {
-      await expect(selected).toHaveCount(0)
-    } else {
-      await selected.click()
-      await selected.click()
-      await expect(selected).toHaveAttribute('aria-pressed', 'true')
-      const all = page.getByRole('button', { name: 'All', exact: true })
-      await all.click()
-      await all.click()
-      await expect(all).toHaveAttribute('aria-pressed', 'true')
+  async function repeatSelection(name: string, value: string) {
+    const field = page.getByRole('combobox', { name, exact: true })
+    for (let i = 0; i < 2; i++) {
+      await choose(field, value)
+      await expect(field).toHaveText(value === 'All' ? 'Everyone' : value)
     }
+  }
+  for (const path of ['/analytics', '/income']) {
+    await page.goto(path)
+    await repeat('Chart time range', '1Y')
+    await repeat('Chart time range', '3Y')
+    await repeatSelection('Filter by person', person.name)
+    await repeatSelection('Filter by person', 'All')
     await expect(page.getByText(/Could not load data/)).toHaveCount(0)
   }
   await page.goto('/analytics')
-  await repeat('Balance grouping', 'Categories')
-  await repeat('Category detail type', 'Assets')
-  await page.goto('/income')
-  await repeat('Chart type', 'Line')
+  await repeat('Group by', 'Categories')
+  await repeat('Show balances for', 'Assets')
   await page.goto('/projections')
-  await repeat('Projection horizon', '10Y')
-  await repeat('Projection rate sensitivity', '1× rates')
-  await repeat('Chart type', 'Line')
+  await repeatSelection('Years ahead', '10 years')
+  await repeatSelection('Growth rates', 'Usual rates')
   await expect(page.getByText(/Could not load data/)).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.getItem('wealthtrack-range'))).toBe('3y')
   expect(invalid).toEqual([])

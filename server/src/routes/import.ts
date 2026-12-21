@@ -21,22 +21,20 @@ import { validationException } from '../util/validationException.js'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { readFile, writeFile } from 'node:fs/promises'
-import { dirname, resolve, basename } from 'node:path'
-import { createHash, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { basename } from 'node:path'
+import { writeBackupAndVerify } from '../storage/backup.js'
 import { parse } from 'yaml'
 import { encodeDatabase, MAX_YAML_BYTES } from '../storage/yaml.js'
 import writeFileAtomic from 'write-file-atomic'
 import { DB_PATH, CSV_PATH, recoverPendingTransaction } from '../storage/index.js'
 import { dbMutex } from '../storage/mutex.js'
-import { decodeDataPoints, encodeDataPoints } from '../storage/csv.js'
+import { decodeDataPoints, encodeDataPoints, MAX_CSV_BYTES } from '../storage/csv.js'
 import { auditLog } from '../audit/index.js'
 import { validateDatabase as validateDatabaseShape, validatePoints, duplicateKeys } from '../models/validation.js'
 import type { Database, DataPoint } from '../models/index.js'
 
 const router = new Hono()
-
-const MAX_CSV_BYTES = 20 * 1024 * 1024   // 20 MB
 
 interface ImportSummary {
   ok: true
@@ -83,35 +81,6 @@ function checkExtension(filename: string | null, allowed: string[]): void {
   }
 }
 
-function buildBackupName(targetBasename: string): string {
-  // Trusted name: derived from the target file we're replacing, not the upload.
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}_${pad(now.getMinutes())}_${pad(now.getSeconds())}`
-  // Random suffix prevents any chance of collision (sub-second double-import).
-  const suffix = randomUUID().slice(0, 8)
-  return `backup_${stamp}_${suffix}_${targetBasename}`
-}
-
-async function writeBackupAndVerify(targetPath: string, originalBytes: Buffer): Promise<{ path: string; hash: string }> {
-  const backupName = buildBackupName(basename(targetPath))
-  const backupPath = resolve(dirname(targetPath), backupName)
-
-  // Use 'wx' so an exceedingly unlikely collision fails cleanly rather than overwriting an existing backup.
-  await writeFile(backupPath, originalBytes, { flag: 'wx' })
-
-  const verify = await readFile(backupPath)
-  if (verify.length !== originalBytes.length) {
-    throw new HTTPException(500, { message: `Backup verification failed: size mismatch (${verify.length} vs ${originalBytes.length})` })
-  }
-  const expected = createHash('sha256').update(originalBytes).digest('hex')
-  const actual = createHash('sha256').update(verify).digest('hex')
-  if (actual !== expected) {
-    throw new HTTPException(500, { message: 'Backup verification failed: hash mismatch' })
-  }
-  return { path: backupPath, hash: expected }
-}
-
 async function readOriginal(targetPath: string): Promise<Buffer> {
   try {
     return await readFile(targetPath)
@@ -156,6 +125,8 @@ function databaseCollections(db: Database) {
     manual_actuals: db.review?.manual ?? [], category_actuals: (db.review?.categories ?? []).map(c => ({ id: JSON.stringify([c.month, c.category]) })),
     statement_sources: db.review?.sources ?? [], statement_imports: db.review?.imports ?? [],
     budget_rules: db.budget?.rules ?? [], budget_one_offs: db.budget?.one_offs ?? [],
+    budget_pockets: db.budget?.pockets ?? [],
+    pocket_movements: db.budget?.pockets?.flatMap(p => p.movements.map(m => ({ id: p.id + ':' + m.id }))) ?? [],
   }
 }
 

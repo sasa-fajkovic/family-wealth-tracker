@@ -1,53 +1,81 @@
 <script setup lang="ts">
+import { budgetRemoval } from '../../utils/budgetRemoval'
+import { useDangerConfirm } from '../../composables/useDangerConfirm'
+import { CalendarMinus, CalendarPlus } from '@lucide/vue'
+import IconField from '../ui/IconField.vue'
+import IncomeFromBalances from './IncomeFromBalances.vue'
+import type { IncomeDraft } from '../../utils/budgetIncome'
+import RuleEnd from './RuleEnd.vue'
+import RecurringRules from './RecurringRules.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
 import SuggestionField from '../ui/SuggestionField.vue'
-import { computed, provide, reactive, ref, watch } from 'vue'
+import { computed, nextTick, provide, reactive, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import { ApiError, saveBudgetState } from '../../api/client'
+import { budgetCategories, sectionFor, setCategoryIcon } from '../../utils/budgetCategories'
 import { refreshBudget } from '../../composables/useBudgetMonth'
-import type { BudgetAdjustment, BudgetBucket, BudgetState, BudgetTarget, BudgetTerms, Confidence, Frequency, Timing } from '../../types/budget'
-import { activeRevision, amountInput, budgetGroups, inputCents, isMonth, monthName, shiftMonth } from '../../utils/budget'
+import type { BudgetAdjustment, BudgetBucket, BudgetIcon, BudgetState, BudgetTarget, BudgetTerms, Confidence, Frequency, Timing } from '../../types/budget'
+import { activeRevision, amountInput, budgetGroups, budgetId, budgetMoney, categoryName, inputCents, isMonth, monthName, resumeRule, ruleInEffect, setBudgetRevision, setRuleEnd, shiftMonth, stopRuleFrom, weeklySchedule } from '../../utils/budget'
 
+const confirmDanger = useDangerConfirm()
 const props = defineProps<{ state: BudgetState; target: BudgetTarget }>()
-const emit = defineEmits<{ close: []; reload: [] }>()
+const emit = defineEmits<{ close: []; reload: []; created: [month: string, category: string, bucket: BudgetBucket] }>()
+const deleting = ref(false)
+const day = props.target.kind === 'new-rule' ? props.target.day : undefined
+const preset = props.target.kind === 'new-rule' ? props.target.defaults : undefined
+const groupOptions = Object.entries(budgetGroups).filter(([value]) => !preset || value !== 'income').map(([value, label]) => ({ value, label }))
 const row = props.target.kind === 'occurrence' ? props.target.row : undefined
 const scheduled = props.target.kind === 'occurrence' ? props.target.row.scheduled_month : props.target.month
-const id = row?.id.split(':')[1] ?? (props.target.kind === 'skipped' ? props.target.ruleId : undefined)
+const id = row?.source_id ?? (props.target.kind === 'skipped' ? props.target.ruleId : undefined)
 const rule = row?.source === 'one-off' ? undefined : props.state.budget.rules.find(item => item.id === id)
 const oneOff = row?.source === 'one-off' ? props.state.budget.one_offs.find(item => item.id === id) : undefined
 const missing = (props.target.kind === 'occurrence' || props.target.kind === 'skipped') && !rule && !oneOff
 const usual = rule && activeRevision(rule, scheduled)
 const existing = rule?.exceptions.find(e => e.month === scheduled)
-const newId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+const newId = budgetId()
+const originalIcon = rule?.icon ?? oneOff?.icon
+const itemIcon = ref(originalIcon)
+const newCategoryIcon = ref<BudgetIcon>()
 
 type Action = 'new-rule' | 'one-off' | 'occurrence' | 'revision' | 'skip' | 'restore' | 'end' | 'remove'
 const initial: Action = props.target.kind === 'new-rule' ? 'new-rule'
   : props.target.kind === 'skipped' ? 'restore'
-  : props.target.kind === 'new-one-off' || oneOff ? 'one-off' : 'occurrence'
+  : props.target.kind === 'new-one-off' || oneOff ? 'one-off'
+  : row?.source === 'override' ? 'occurrence' : 'revision'
 const action = ref<Action>(initial)
 const effective = ref(scheduled)
+const copiedOnce = !!(rule && existing && 'active' in existing && existing.active && !ruleInEffect(rule, scheduled))
+const stopFrom = ref(copiedOnce ? scheduled : rule ? rule.end_from ?? scheduled : '')
+const endVisible = ref(false)
+const start = rule?.revisions[0].effective_from ?? scheduled
 const form = reactive({
   label: '', category: '', bucket: 'fixed' as BudgetBucket, amount: '', month: scheduled,
-  frequency: 'monthly' as Frequency, certainty: 'unscheduled' as Confidence | 'unscheduled', day: '',
+  frequency: (rule?.frequency ?? (day ? 'once' : 'monthly')) as Frequency | 'once', certainty: 'unscheduled' as Confidence | 'unscheduled', day: '',
 })
 const saving = ref(false)
 const error = ref('')
 const conflict = ref(false)
 const ruleForm = computed(() => action.value === 'new-rule' || action.value === 'revision')
 const hasFields = computed(() => ruleForm.value || action.value === 'one-off' || action.value === 'occurrence')
-const title = props.target.kind === 'new-rule' ? 'New recurring rule'
+const title = day ? 'Add payment' : preset ? (preset.bucket === 'income' ? 'Add income' : 'Add cost')
+  : props.target.kind === 'new-rule' ? 'New recurring rule'
   : props.target.kind === 'new-one-off' ? 'New one-off item' : row?.label ?? usual?.label ?? 'Budget item'
+
+function currentOverride(month: string) {
+  if (month === scheduled && row?.month === scheduled && existing && !('skip' in existing)) return existing
+}
 
 function fieldsFor(scope: Action, month: string) {
   const revision = rule && activeRevision(rule, month)
-  const terms = scope === 'revision' ? revision : row
-  const due = scope === 'revision' ? revision?.due : row?.date && row.confidence
+  const override = currentOverride(month)
+  const terms = scope === 'revision' && !override ? revision : row
+  const due = scope === 'revision' && !override?.timing ? revision?.due : row?.date && row.confidence
     ? { day: Number(row.date.slice(-2)), confidence: row.confidence } : undefined
   return {
-    label: terms?.label ?? '', category: terms?.category ?? '', bucket: terms?.bucket ?? 'fixed',
-    amount: terms ? amountInput(terms.amount_cents) : '', certainty: due?.confidence ?? 'unscheduled',
-    day: String(due?.day ?? ''),
+    label: terms?.label ?? '', category: terms?.category ?? preset?.category ?? '', bucket: terms?.bucket ?? preset?.bucket ?? 'fixed',
+    amount: terms ? amountInput(terms.amount_cents) : '', certainty: due?.confidence ?? (day ? 'known' : 'unscheduled'),
+    day: String(due?.day ?? day ?? ''),
   }
 }
 
@@ -62,15 +90,17 @@ function changedFields(scope: Action, month: string) {
 const drafts = new Map<Action, typeof form>()
 watch(action, (scope, previous) => {
   error.value = ''
-  if (previous) drafts.set(previous, { ...form })
+  const changes = previous ? changedFields(previous, effective.value) : {}
+  if (previous && (drafts.has(previous) || Object.keys(changes).length || form.month !== (row?.month ?? scheduled))) {
+    drafts.set(previous, { ...form })
+  }
   const saved = drafts.get(scope)
   if (saved) {
     Object.assign(form, saved)
     return
   }
   const transfer = (previous === 'occurrence' && scope === 'revision') || (previous === 'revision' && scope === 'occurrence')
-  const changes = transfer ? changedFields(previous, effective.value) : {}
-  Object.assign(form, fieldsFor(scope, effective.value), { month: row?.month ?? scheduled }, changes)
+  Object.assign(form, fieldsFor(scope, effective.value), { month: row?.month ?? scheduled }, transfer ? changes : {})
 }, { immediate: true })
 
 watch(effective, (month, previous) => {
@@ -79,27 +109,69 @@ watch(effective, (month, previous) => {
   Object.assign(form, fieldsFor('revision', month), changes)
 })
 
+const itemMonth = computed(() => ruleForm.value ? effective.value : form.month)
+const weekly = computed(() => form.frequency === 'weekly')
+const optionalEnd = computed(() => action.value === 'new-rule' && form.frequency !== 'once')
+const canSchedule = computed(() => !weekly.value && form.certainty === 'unscheduled')
+const firstDate = ref(rule?.first_date ?? '')
+watch(weekly, enabled => {
+  if (!enabled || rule) return
+  const date = effective.value + '-' + String(Number(form.day) || 1).padStart(2, '0')
+  firstDate.value = weeklySchedule(date, effective.value) ? date : effective.value + '-01'
+})
+watch(firstDate, date => {
+  if (!rule && weekly.value && isMonth(date.slice(0, 7))) effective.value = date.slice(0, 7)
+})
+const schedulePreview = computed(() => weekly.value && weeklySchedule(firstDate.value, itemMonth.value))
+const weeklyTotal = computed(() => {
+  if (!schedulePreview.value) return null
+  try {
+    const total = inputCents(form.amount) * schedulePreview.value.days.length
+    return Number.isSafeInteger(total) ? budgetMoney(total) : null
+  } catch { return null }
+})
 const maxDay = computed(() => {
-  if (ruleForm.value || !isMonth(form.month)) return 31
-  const date = new Date(form.month + '-01T00:00:00Z')
+  if ((ruleForm.value && form.frequency !== 'once') || !isMonth(itemMonth.value)) return 31
+  const date = new Date(itemMonth.value + '-01T00:00:00Z')
   date.setUTCMonth(date.getUTCMonth() + 1, 0)
   return date.getUTCDate()
 })
 const futureRevision = computed(() => rule?.revisions.find(r => r.effective_from > effective.value))
-const categories = [...new Set([
-  ...props.state.budget.rules.flatMap(r => r.revisions.map(v => v.category)),
-  ...props.state.budget.rules.flatMap(r => r.exceptions.flatMap(e => 'category' in e && e.category ? [e.category] : [])),
-  ...props.state.budget.one_offs.map(o => o.category),
-])].sort()
+const categories = computed(() => budgetCategories(props.state.budget, itemMonth.value))
+const previousCategory = ref<string>()
+const categoryInput = ref<HTMLInputElement>()
+const dueDay = ref<HTMLInputElement>()
+const amountField = ref<HTMLInputElement>()
+function useIncome(draft: IncomeDraft) {
+  form.amount = amountInput(draft.cents)
+  if (!form.label.trim()) form.label = draft.label
+  if (!form.category.trim() && previousCategory.value === undefined) form.category = draft.category
+  nextTick(() => amountField.value?.focus())
+}
+function schedule() {
+  form.certainty = 'known'
+  nextTick(() => dueDay.value?.focus())
+}
+function toggleNewCategory() {
+  newCategoryIcon.value = undefined
+  if (previousCategory.value === undefined) {
+    previousCategory.value = form.category
+    form.category = ''
+    nextTick(() => categoryInput.value?.focus())
+  } else {
+    form.category = previousCategory.value
+    previousCategory.value = undefined
+  }
+}
 
 function termsFromForm(): BudgetTerms {
   if (!form.label.trim() || !form.category.trim()) throw new Error('Enter a name and a category.')
-  return { label: form.label.trim(), category: form.category.trim(), bucket: form.bucket, amount_cents: inputCents(form.amount) }
+  return { label: form.label.trim(), category: categoryName(categories.value, form.category), bucket: form.bucket, amount_cents: inputCents(form.amount) }
 }
 
 function timingFromForm(month: string): Timing {
   if (!isMonth(month)) throw new Error('Choose a valid month.')
-  if (form.certainty === 'unscheduled') return { month }
+  if (weekly.value || form.certainty === 'unscheduled') return { month }
   const day = Number(form.day)
   if (!Number.isInteger(day) || day < 1 || day > maxDay.value) throw new Error(`Enter a day between 1 and ${maxDay.value}.`)
   return { month, due: { day, confidence: form.certainty } }
@@ -112,36 +184,63 @@ function adjustOccurrence(): BudgetAdjustment {
   if (terms.label !== row.label) edit.label = terms.label === usual.label ? undefined : terms.label
   if (terms.category !== row.category) edit.category = terms.category === usual.category ? undefined : terms.category
   if (terms.bucket !== row.bucket) edit.bucket = terms.bucket === usual.bucket ? undefined : terms.bucket
-  if (terms.amount_cents !== row.amount_cents) edit.amount_cents = terms.amount_cents === usual.amount_cents ? undefined : terms.amount_cents
+  if (terms.amount_cents !== row.amount_cents) edit.amount_cents = terms.amount_cents
   const timing = timingFromForm(form.month)
   const day = row.date ? Number(row.date.slice(-2)) : undefined
-  if (timing.month !== row.month || timing.due?.day !== day || (timing.due?.confidence ?? null) !== row.confidence) {
+  if (!weekly.value && (timing.month !== row.month || timing.due?.day !== day || (timing.due?.confidence ?? null) !== row.confidence)) {
     const ruleDay = usual.due && Math.min(usual.due.day, maxDay.value)
     const inheritsTiming = timing.month === scheduled && timing.due?.day === ruleDay && timing.due?.confidence === usual.due?.confidence
     edit.timing = inheritsTiming ? undefined : timing
   }
+  if (!existing && Object.keys(edit).length === 1) edit.amount_cents = terms.amount_cents
   return edit
 }
 
 function updatedPlan() {
   const budget = structuredClone(props.state.budget)
-  const editedRule = budget.rules.find(r => r.id === id)
+  const editedRule = rule && budget.rules.find(r => r.id === rule.id)
+  const appearance = itemIcon.value ? { icon: itemIcon.value } : {}
+  const categoryChoice = previousCategory.value !== undefined || !categories.value.length ? newCategoryIcon.value : undefined
+  if (hasFields.value && categoryChoice) {
+    const { category, bucket } = termsFromForm()
+    setCategoryIcon(budget, sectionFor(bucket), category, categoryChoice)
+  }
+  if (hasFields.value && row && (itemIcon.value !== originalIcon || categoryChoice)) {
+    const source = editedRule ?? budget.one_offs.find(item => item.id === row.source_id)
+    if (!source) throw new Error('Reload the budget to edit this item.')
+    if (itemIcon.value) source.icon = itemIcon.value
+    else delete source.icon
+    const sameScope = action.value === initial && effective.value === scheduled && form.month === row.month
+    if (sameScope && !Object.keys(changedFields(action.value, effective.value)).length) {
+      return { revision: props.state.revision, budget }
+    }
+  }
   switch (action.value) {
     case 'new-rule':
     case 'revision': {
       if (!isMonth(effective.value) || (action.value === 'revision' && effective.value < scheduled)) throw new Error('Choose a valid effective month.')
+      if (editedRule && copiedOnce) resumeRule(editedRule, effective.value)
       if (editedRule?.end_from && effective.value >= editedRule.end_from) throw new Error('Choose a month before the rule ends.')
-      const revision = { ...termsFromForm(), effective_from: effective.value, due: timingFromForm(effective.value).due }
+      const terms = termsFromForm()
+      const timing = timingFromForm(effective.value)
+      if (form.frequency === 'once') {
+        budget.one_offs.push({ ...terms, ...appearance, id: newId, timing })
+        break
+      }
+      const revision = { ...terms, effective_from: effective.value, due: timing.due }
       if (!editedRule) {
-        budget.rules.push({ id: newId, frequency: form.frequency, revisions: [revision], exceptions: [] })
+        if (weekly.value && !schedulePreview.value) throw new Error('Choose a valid first payment date.')
+        if (stopFrom.value && (!isMonth(stopFrom.value) || stopFrom.value <= effective.value)) throw new Error('Choose a stop month after the first payment.')
+        budget.rules.push({ id: newId, ...appearance, ...(stopFrom.value && { end_from: stopFrom.value }), frequency: form.frequency, revisions: [revision], exceptions: [],
+          ...(weekly.value && { first_date: firstDate.value }) })
       } else {
-        editedRule.revisions = [...editedRule.revisions.filter(r => r.effective_from !== effective.value), revision]
-          .sort((a, b) => a.effective_from.localeCompare(b.effective_from))
+        setBudgetRevision(editedRule, revision)
+        if (currentOverride(effective.value)) editedRule.exceptions = editedRule.exceptions.filter(e => e.month !== scheduled)
       }
       break
     }
     case 'one-off': {
-      const item = { ...termsFromForm(), id: oneOff?.id ?? newId, timing: timingFromForm(form.month) }
+      const item = { ...termsFromForm(), ...appearance, id: oneOff?.id ?? newId, timing: timingFromForm(form.month) }
       budget.one_offs = [...budget.one_offs.filter(o => o.id !== item.id), item]
       break
     }
@@ -149,7 +248,17 @@ function updatedPlan() {
       budget.one_offs = budget.one_offs.filter(o => o.id !== id)
       break
     case 'end':
-      if (editedRule) editedRule.end_from = scheduled
+      if (!editedRule) throw new Error('Reload the budget to edit this rule.')
+      if (!stopFrom.value && editedRule.end_from && !copiedOnce) {
+        setRuleEnd(editedRule)
+        break
+      }
+      if (!isMonth(stopFrom.value) || stopFrom.value < start) throw new Error('Choose a stop month on or after the first payment.')
+      if (copiedOnce && stopFrom.value <= scheduled) stopRuleFrom(editedRule, stopFrom.value)
+      else {
+        if (copiedOnce) resumeRule(editedRule, scheduled)
+        setRuleEnd(editedRule, stopFrom.value)
+      }
       break
     case 'restore':
     case 'skip':
@@ -172,7 +281,14 @@ async function save() {
   saving.value = true
   error.value = ''
   try {
-    await saveBudgetState(updatedPlan())
+    const next = updatedPlan()
+    const method = action.value
+    if (method === 'remove' || method === 'skip' || (method === 'end' && stopFrom.value)) {
+      const label = row?.label ?? rule?.revisions[0].label ?? form.label
+      if (!await confirmDanger(budgetRemoval(method, label, method === 'end' ? stopFrom.value : scheduled))) return
+    }
+    await saveBudgetState(next)
+    if (hasFields.value) emit('created', itemMonth.value, categoryName(categories.value, form.category), form.bucket)
     emit('close')
     refreshBudget()
   } catch (e) {
@@ -191,11 +307,11 @@ const actions = computed(() => {
   ]
   const options = []
   if (props.target.kind !== 'skipped') {
-    options.push({ value: 'occurrence', label: 'This occurrence only' }, { value: 'revision', label: 'Recurring rule from a month' })
-    options.push({ value: 'skip', label: 'Skip this occurrence' })
+    options.push({ value: 'revision', label: 'This month and future months' }, { value: 'occurrence', label: 'This month only' })
+    options.push({ value: 'skip', label: weekly.value ? 'Skip all payments this month' : 'Skip this occurrence' })
   }
   if (existing) options.push({ value: 'restore', label: 'Restore rule defaults' })
-  options.push({ value: 'end', label: 'End rule from ' + monthName(scheduled) })
+  options.push({ value: 'end', label: 'End rule from a month' })
   return options
 })
 
@@ -203,7 +319,8 @@ provide('choicesLocked', computed(() => saving.value || conflict.value || missin
 </script>
 
 <template>
-  <Dialog :visible="true" modal :header="title" :closable="!saving" :close-on-escape="!saving" :draggable="false"
+  <RecurringRules v-if="deleting && rule" :rule="rule" :state="state" :month="scheduled" @close="deleting = false" @reload="emit('reload')" />
+  <Dialog v-else :visible="true" modal :header="title" :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
     :style="{ width: '31rem', maxWidth: '95vw' }" :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     @update:visible="visible => { if (!visible && !saving) emit('close') }">
     <form id="budget-editor-form" class="budget-form wt-fields" @submit.prevent="save">
@@ -211,34 +328,88 @@ provide('choicesLocked', computed(() => saving.value || conflict.value || missin
         <ChoiceField v-if="rule || oneOff" label="Applies to" v-model="action"
           :options="actions" />
         <template v-if="hasFields">
-          <label v-if="ruleForm">Effective from
-            <input v-model.lazy="effective" type="month" required :min="rule ? scheduled : '0001-01'" :max="rule?.end_from ? shiftMonth(rule.end_from, -1) : '9999-12'">
-          </label>
-          <p v-if="action === 'revision' && futureRevision" class="m-0 text-sm">A later rule change takes effect in {{ monthName(futureRevision.effective_from) }}.</p>
-          <label>Name <input v-model="form.label" type="text" required></label>
-          <SuggestionField v-model="form.category" label="Category" :options="categories" required placeholder="Select or type a category" />
-          <div class="grid min-[420px]:grid-cols-2 gap-3">
-            <ChoiceField label="Budget group" v-model="form.bucket"
-              :options="Object.entries(budgetGroups).map(([value, label]) => ({ value, label }))" />
-            <label>Amount (€) <input v-model="form.amount" inputmode="decimal" type="text" required></label>
+          <IncomeFromBalances v-if="form.bucket === 'income' && !weekly && isMonth(itemMonth)"
+            :month="itemMonth" @use="useIncome" />
+          <div class="grid min-[420px]:grid-cols-2 gap-3 budget-pair with-icon">
+            <div class="item-name">
+              <IconField v-model="itemIcon" kind="item" :name="form.label" :section="sectionFor(form.bucket)"
+                :once="action === 'one-off' || form.frequency === 'once'" />
+              <label>Name <input v-model="form.label" type="text" :autofocus="true" required></label>
+            </div>
+            <label>{{ weekly ? 'Amount per week (€)' : 'Amount (€)' }} <input ref="amountField" v-model="form.amount" inputmode="decimal" type="text" required></label>
           </div>
-          <ChoiceField v-if="action === 'new-rule'" label="Frequency" v-model="form.frequency"
-            :options="[{ value: 'monthly', label: 'Monthly' }, { value: 'quarterly', label: 'Quarterly' }, { value: 'yearly', label: 'Yearly' }]" />
-          <label v-if="!ruleForm">Occurrence month <input v-model="form.month" type="month" min="0001-01" max="9999-12" required></label>
-          <div class="grid min-[420px]:grid-cols-2 gap-3">
-            <ChoiceField label="Date certainty" v-model="form.certainty"
-              :options="[{ value: 'unscheduled', label: 'Unscheduled' }, { value: 'known', label: 'Known' }, { value: 'estimated', label: 'Estimated' }]" />
-            <label v-if="form.certainty !== 'unscheduled'">Day <input v-model="form.day" type="number" min="1" :max="maxDay" required></label>
+          <div class="category-input">
+            <div class="item-name">
+              <IconField v-if="(previousCategory !== undefined || !categories.length)" v-model="newCategoryIcon"
+                kind="category" :name="form.category" :section="sectionFor(form.bucket)" />
+              <SuggestionField v-if="previousCategory === undefined" v-model="form.category" label="Category" :options="categories" required
+                :placeholder="categories.length ? 'Select or type a category' : 'Enter a category name'" />
+              <label v-else>New category
+                <input ref="categoryInput" v-model="form.category" required placeholder="Enter a category name">
+              </label>
+            </div>
+            <button v-if="categories.length" class="category-toggle" type="button" @click="toggleNewCategory">
+              <template v-if="previousCategory === undefined"><i aria-hidden="true" class="pi pi-plus" /> New category</template>
+              <template v-else>Choose existing</template>
+            </button>
+          </div>
+          <div :class="action !== 'new-rule' && (ruleForm || !weekly) ? 'edit-timing' : 'contents'">
+            <ChoiceField v-if="preset?.bucket !== 'income'" label="Type" v-model="form.bucket" :options="groupOptions" />
+            <div v-if="ruleForm" class="grid gap-3" :class="{ 'min-[420px]:grid-cols-2 budget-pair': action === 'new-rule', 'schedule-pair': action === 'new-rule' && !weekly }">
+              <label v-if="weekly && !rule">First payment
+                <input v-model="firstDate" type="date" min="0001-01-01" max="9999-12-31" required>
+              </label>
+              <label v-else>{{ form.frequency === 'once' ? 'Month' : 'Starts in' }}
+                <input v-model.lazy="effective" type="month" required :min="rule ? scheduled : '0001-01'" :max="rule?.end_from && !copiedOnce ? shiftMonth(rule.end_from, -1) : '9999-12'">
+              </label>
+              <ChoiceField v-if="action === 'new-rule'" label="Frequency" v-model="form.frequency"
+                :options="[{ value: 'weekly', label: 'Weekly' }, { value: 'monthly', label: 'Monthly' }, { value: 'quarterly', label: 'Quarterly' }, { value: 'yearly', label: 'Yearly' }, ...(preset || day ? [{ value: 'once', label: 'One-off' }] : [])]" />
+            </div>
+            <label v-if="!ruleForm && !weekly">Month <input v-model="form.month" type="month" min="0001-01" max="9999-12" required></label>
+          </div>
+          <RuleEnd v-if="optionalEnd && endVisible" v-model="stopFrom" :start="effective" optional />
+          <p v-if="copiedOnce && action === 'occurrence'" class="m-0 text-sm">Copied for this month only. Choose “This month and future months” to restart the schedule.</p>
+          <p v-else-if="rule?.end_from && !copiedOnce" class="m-0 text-sm">This rule stops from {{ monthName(rule.end_from) }}.</p>
+          <p v-if="action === 'revision' && currentOverride(effective)" class="m-0 text-sm">Saving makes this month’s details the recurring plan.</p>
+          <p v-if="action === 'revision' && futureRevision" class="m-0 text-sm">A later rule change takes effect in {{ monthName(futureRevision.effective_from) }}.</p>
+          <div v-if="weekly" class="weekly-preview" role="status">
+            <template v-if="schedulePreview">
+              <strong>Every {{ schedulePreview.weekday }}<span v-if="weeklyTotal"> · {{ weeklyTotal }} total</span></strong>
+              <span>{{ schedulePreview.days.length }} {{ schedulePreview.days.length === 1 ? 'payment' : 'payments' }} in {{ monthName(itemMonth) }} · {{ schedulePreview.days.join(', ') }}</span>
+              <span v-if="rule">Changes apply to all weekly payments in the selected months.</span>
+            </template>
+            <span v-else>Choose the first payment date to set the weekday.</span>
+          </div>
+          <div v-else-if="!canSchedule" class="grid min-[420px]:grid-cols-2 gap-3 budget-pair">
+            <ChoiceField label="Timing" v-model="form.certainty"
+              :options="[{ value: 'unscheduled', label: 'No date' }, { value: 'known', label: 'Exact' }, { value: 'estimated', label: 'Estimated' }]" />
+            <label v-if="form.certainty !== 'unscheduled'">Day <input ref="dueDay" v-model="form.day" inputmode="numeric" type="number" min="1" :max="maxDay" required></label>
+          </div>
+          <div v-if="canSchedule || (optionalEnd && !endVisible)" class="schedule-options">
+            <button v-if="canSchedule" type="button" class="budget-schedule" aria-label="Add a payment day" @click="schedule">
+              <CalendarPlus aria-hidden="true" /> Payment day
+            </button>
+            <button v-if="optionalEnd && !endVisible" type="button" class="budget-schedule" @click="endVisible = true">
+              <CalendarMinus aria-hidden="true" /> Set end month
+            </button>
           </div>
         </template>
+        <p v-else-if="copiedOnce && (action === 'restore' || action === 'skip')" class="m-0">Remove this month’s copy and keep the original schedule stopped.</p>
+        <p v-else-if="action === 'skip' && weekly" class="m-0">Skip all weekly payments in {{ monthName(scheduled) }}. Resume next month.</p>
         <p v-else-if="action === 'skip'" class="m-0">Skip the {{ monthName(scheduled) }} occurrence. Later occurrences follow the rule.</p>
-        <p v-else-if="action === 'end'" class="m-0">Stop scheduled occurrences starting in {{ monthName(scheduled) }}. Earlier months keep their history.</p>
+        <RuleEnd v-else-if="action === 'end'" v-model="stopFrom" :start="start" :removable="!!rule?.end_from && !copiedOnce" />
         <p v-else-if="action === 'restore'" class="m-0">Use the recurring rule’s amount and timing for {{ monthName(scheduled) }}.</p>
         <p v-else-if="action === 'remove'" class="m-0">Remove this item from {{ monthName(scheduled) }}?</p>
       </fieldset>
       <p v-if="error || missing" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ error || 'This item changed. Reload the latest budget.' }}</p>
     </form>
     <template #footer>
+      <div v-if="rule" class="rule-actions">
+        <Button v-if="action !== 'end'" :label="rule.end_from && !copiedOnce ? 'Change end' : 'End rule'" text icon="pi pi-calendar-minus"
+          :disabled="saving || conflict" @click="action = 'end'" />
+        <Button label="Delete rule" aria-label="Delete recurring rule" text icon="pi pi-trash" severity="danger"
+          :disabled="saving || conflict" @click="deleting = true" />
+      </div>
       <Button label="Cancel" severity="secondary" outlined :disabled="saving" @click="emit('close')" />
       <Button v-if="conflict || missing" label="Reload budget" @click="emit('reload')" />
       <Button v-else type="submit" form="budget-editor-form" :label="saving ? 'Saving…' : 'Save'" :disabled="saving" />
@@ -247,5 +418,26 @@ provide('choicesLocked', computed(() => saving.value || conflict.value || missin
 </template>
 
 <style scoped>
+.rule-actions { display: flex; flex-wrap: wrap; margin-right: auto; gap: .25rem; }
+.rule-actions .p-button { font-size: .82rem; padding-inline: .5rem; }
+.edit-timing { display: grid; align-items: end; gap: .75rem; grid-template-columns: minmax(0,1fr) minmax(0,1.15fr); }
+.edit-timing > * { min-width: 0; }
+.schedule-options { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+@media (max-width: 640px) {
+  .rule-actions { flex-basis: 100%; justify-content: space-between; }
+  .schedule-options { justify-content: space-between; }
+  .schedule-options .budget-schedule { padding-inline: .18rem; font-size: .82rem; gap: .3rem; }
+}
+.weekly-preview { display: grid; gap: .25rem; padding: .8rem 1rem; border-radius: .8rem; color: var(--wt-text); background: var(--wt-selected); font-size: .85rem; }
+.weekly-preview strong { font-weight: 600; }
 .budget-form label { display: grid; gap: .35rem; min-width: 0; font-size: .875rem; font-weight: 600; }
+@media (max-width: 425px) {
+  .budget-form .budget-pair.with-icon { grid-template-columns: minmax(0, 1fr); }
+}
+.item-name { display: flex; align-items: end; gap: .75rem; min-width: 0; }
+.item-name > :last-child { flex: 1; min-width: 0; }
+.category-input { position: relative; }
+.category-toggle { position: absolute; top: -.25rem; right: 0; min-height: 1.8rem; font-size: .82rem; font-weight: 600; color: var(--wt-accent); cursor: pointer; }
+.category-toggle i { font-size: .75rem; }
+.category-toggle:enabled:hover { text-decoration: underline; }
 </style>

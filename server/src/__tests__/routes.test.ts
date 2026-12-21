@@ -216,6 +216,79 @@ describe('GET /api/v1/data-points', () => {
   })
 })
 
+describe('GET /api/v1/data-points/months/:month', () => {
+  test('keeps zeroes, signed balances and visibility boundaries without sending private notes', async () => {
+    const { balanceMonth } = await import('../calc/balanceMonth.js')
+    const loan = { ...seedDb.assets[1], show_from: '2024-02', closed_at: '2024-06', notes: 'private' }
+    const db = { ...seedDb, assets: [loan] }
+    const list = (month: string) => balanceMonth(db, [
+      { id: 'later', asset_id: loan.id, year_month: '2024-02', value: -7, notes: 'private', created_at: '2024-02-01Z', updated_at: '2024-02-19Z' },
+      { id: 'older', asset_id: loan.id, year_month: '2024-02', value: -8, created_at: '2024-02-01Z', updated_at: '2024-02-11Z' },
+      { id: 'paid', asset_id: loan.id, year_month: '2024-06', value: 0, created_at: '2024-06-01Z', updated_at: '2024-06-01Z' },
+    ], month).entries[0]
+    assert.equal(list('2024-01').active, false)
+    assert.equal(list('2024-02').active, true)
+    assert.equal(list('2024-02').value, -7)
+    assert.equal(list('2024-06').active, true)
+    assert.equal(list('2024-06').value, 0)
+    assert.equal(list('2024-07').active, false)
+    assert.deepEqual(list('2024-07').previous, { year_month: '2024-06', value: 0 })
+    assert.deepEqual(list('2024-07').history, [null,-7,null,null,null,0])
+    assert.equal(JSON.stringify(list('2024-06')).includes('private'), false)
+  })
+
+  test('household cards share a month with their owners, categories and eleven previous months', async () => {
+    const load = async (month: string) => {
+      const res = await get('/api/v1/data-points/months/' + month + '?include=household')
+      assert.equal(res.status, 200)
+      const result = await res.json() as import('../../../contracts/household.js').HouseholdMonth
+      const item = result.balances.find(balance => balance.asset_id === 'vanguard-vti')
+      assert.ok(item)
+      assert.equal(result.month, month)
+      assert.deepEqual(result.assets.map(asset => asset.id), result.balances.map(balance => balance.asset_id))
+      assert.deepEqual(result.categories, seedDb.categories)
+      assert.deepEqual(result.persons, seedDb.persons)
+      assert.equal(result.history_months.length, 11)
+      assert.equal(item.history.length, 11)
+      return item
+    }
+    assert.equal((await load('2024-05')).value, null)
+    assert.equal((await load('2024-06')).value, 1000)
+    const earlier = await load('2025-05')
+    assert.deepEqual(earlier.history, [1000, ...Array(10).fill(null)])
+    const later = await load('2025-06')
+    assert.deepEqual(later.history, Array(11).fill(null))
+    assert.deepEqual(later.previous, { year_month: '2024-06', value: 1000 })
+    assert.equal((await get('/api/v1/data-points/months/2024-06?include=all')).status, 400)
+  })
+
+  test('returns only the selected balance and its earlier context', async () => {
+    const load = async (month: string) => {
+      const res = await get('/api/v1/data-points/months/' + month)
+      assert.equal(res.status, 200)
+      const result = await res.json() as import('../../../contracts/household.js').BalanceMonth
+      assert.equal(result.month, month)
+      const item = result.entries.find(entry => entry.asset_id === 'vanguard-vti')
+      assert.ok(item)
+      return { result, item }
+    }
+    const before = await load('2024-05')
+    assert.equal(before.item.value, null)
+    assert.equal(before.item.previous, null)
+    assert.deepEqual(before.item.history, Array(6).fill(null))
+    const current = await load('2024-06')
+    assert.equal(current.item.value, 1000)
+    assert.equal(current.item.previous, null)
+    const after = await load('2024-08')
+    assert.deepEqual(after.result.history_months, ['2024-02','2024-03','2024-04','2024-05','2024-06','2024-07'])
+    assert.equal(after.item.value, null)
+    assert.deepEqual(after.item.history, [null,null,null,null,1000,null])
+    assert.deepEqual(after.item.previous, { year_month: '2024-06', value: 1000 })
+    assert.deepEqual((await load('2025-03')).item.previous, after.item.previous)
+    assert.equal((await get('/api/v1/data-points/months/2024-13')).status, 400)
+  })
+})
+
 describe('POST /api/v1/data-points', () => {
   test('returns 404 for unknown asset', async () => {
     const res = await json('/api/v1/data-points', 'POST', {
@@ -246,6 +319,30 @@ describe('GET /api/v1/summary', () => {
     assert.equal(res.status, 400)
   })
 
+  test('a past month anchors the range, balances and missing entries to the selected date', async () => {
+    type Body = { months: string[]; current_month: string; current_total: number; gross_assets: number; monthly_coverage: { observed: number; carried: number } }
+    const asOf = async (date: string, range = 'ytd') => {
+      const response = await get(`/api/v1/summary?range=${range}&as_of=${date}`)
+      assert.equal(response.status, 200)
+      return await response.json() as Body
+    }
+    const before = await asOf('2024-05')
+    assert.deepEqual(before.months, ['2024-01', '2024-02', '2024-03', '2024-04', '2024-05'])
+    assert.equal(before.current_total, 0)
+    assert.equal(before.monthly_coverage.observed, 0)
+    const june = await asOf('2024-06')
+    assert.equal(june.current_total, 1000)
+    assert.equal(june.gross_assets, 1000)
+    assert.equal(june.monthly_coverage.observed, 1)
+    const july = await asOf('2024-07', '6m')
+    assert.equal(july.current_month, '2024-07')
+    assert.equal(july.months[0], '2024-02')
+    assert.equal(july.monthly_coverage.carried, 1)
+    assert.equal(july.current_total, 1000)
+    assert.deepEqual((await asOf('0000-02', '10y')).months, ['0000-01', '0000-02'])
+    assert.equal((await get('/api/v1/summary?as_of=2024-13')).status, 400)
+  })
+
   test('planned=true extends timelines to the last planned month; headline stays at today', async () => {
     const created = await json('/api/v1/data-points', 'POST', { asset_id: 'vanguard-vti', year_month: '2099-03', value: 5000 })
     assert.equal(created.status, 201)
@@ -263,6 +360,11 @@ describe('GET /api/v1/summary', () => {
       assert.equal(planned.totals.at(-1), 5000)
       assert.equal(planned.totals[planned.months.indexOf(today.current_month)], today.totals.at(-1))
       assert.equal(planned.current_total, today.current_total)
+      const future = await (await get('/api/v1/summary?range=1y&as_of=2099-03&planned=true')).json() as Body
+      assert.deepEqual(future, today)
+      const past = await (await get('/api/v1/summary?range=1y&as_of=2024-06&planned=true')).json() as Body
+      assert.equal(past.months.at(-1), '2024-06')
+      assert.equal(past.current_total, 1000)
     } finally {
       assert.equal((await json(`/api/v1/data-points/${id}`, 'DELETE', {})).status, 200)
     }
@@ -270,6 +372,80 @@ describe('GET /api/v1/summary', () => {
 })
 
 // ── Projections ─────────────────────────────────────────────────────────────
+describe('household income sources', () => {
+  const sources = '/api/v1/assets'
+  const points = '/api/v1/data-points'
+  const categories = '/api/v1/categories'
+  const source = { name: 'Former job', category_id: 'salary', person_id: 'alice', projected_yearly_growth: null }
+  const monthly = async () => (await (await get(points + '/months/2024-06')).json()) as import('../../../contracts/household.js').BalanceMonth
+  const earnings = async () => (await (await get('/api/v1/summary?tracking=true&range=ytd&as_of=2024-06')).json()) as import('../../../contracts/insights.js').SummaryResponse
+
+  test('rejects a stale item count before reassigning a person or category', async () => {
+    for (const path of ['persons/alice?reassign_to=bob', 'categories/stocks?reassign_to=cash']) {
+      const result = await json('/api/v1/' + path + '&expected_count=2', 'DELETE', {})
+      assert.equal(result.status, 409)
+      const details = await result.json() as { assets: { id: string }[] }
+      assert.deepEqual(details.assets.map(item => item.id), ['vanguard-vti'])
+    }
+  })
+
+  test('validates icons, accepts resets and restricts archiving to income sources', async () => {
+    assert.equal((await json(sources + '/home-loan', 'PATCH', { archived: true })).status, 400)
+    assert.equal((await json(sources, 'POST', { ...source, icon: 'invalid' })).status, 400)
+    assert.equal((await json(categories + '/salary', 'PATCH', { icon: 'invalid' })).status, 400)
+    assert.equal((await json(categories + '/salary', 'PATCH', { icon: 'banknote' })).status, 200)
+    assert.equal((await monthly()).categories.find(c => c.id === 'salary')?.icon, 'banknote')
+    assert.equal((await json(categories + '/salary', 'PATCH', { icon: null })).status, 200)
+    assert.ok(!(await monthly()).categories.find(c => c.id === 'salary')?.icon)
+  })
+
+  test('archive keeps earned income and history, blocks new entries and allows restoring and deleting the source', async () => {
+    const created = await json(sources, 'POST', { ...source, icon: 'laptop' })
+    assert.equal(created.status, 201)
+    const { id } = await created.json() as { id: string }
+    const asset = sources + '/' + id
+    const june = { asset_id: id, year_month: '2024-06', value: 2810 }
+    const july = { ...june, year_month: '2024-07' }
+    const juneEntry = await json(points, 'POST', june)
+    assert.equal(juneEntry.status, 201)
+    const entry = points + '/' + (await juneEntry.json() as { id: string }).id
+    assert.equal((await monthly()).entries.find(item => item.asset_id === id)?.icon, 'laptop')
+    const before = await earnings()
+    assert.equal(before.current_total, june.value)
+    assert.equal(before.asset_series.find(item => item.asset_id === id)?.asset_icon, 'laptop')
+    assert.equal((await json(asset, 'PATCH', { archived: true })).status, 200)
+    const after = await earnings()
+    assert.deepEqual(after.totals, before.totals)
+    assert.equal(after.coverage.total, before.coverage.total - 1)
+    assert.equal(after.asset_breakdown.find(item => item.asset_id === id)?.value, june.value)
+    assert.ok(!(await monthly()).entries.some(item => item.asset_id === id))
+    const household = await (await get(points + '/months/2024-06?include=household')).json() as import('../../../contracts/household.js').HouseholdMonth
+    assert.equal(household.assets.find(item => item.id === id)?.archived, true)
+    assert.equal(household.balances.find(item => item.asset_id === id)?.value, june.value)
+    assert.equal((await json(points, 'POST', july)).status, 409)
+    assert.equal((await json(entry, 'PUT', july)).status, 409)
+    assert.equal((await json(entry, 'PUT', { ...june, value: 2800 })).status, 200)
+    const batch = await json(points + '/batch', 'POST', { items: [june, july] })
+    const { created: added, updated, failed } = await batch.json() as Record<string, number>
+    assert.deepEqual([added, updated, failed], [0, 1, 1])
+    assert.equal((await json(asset, 'PATCH', { archived: false, icon: null })).status, 200)
+    const restored = (await monthly()).entries.find(item => item.asset_id === id)
+    assert.equal(restored?.value, june.value)
+    assert.ok(!restored.icon)
+    assert.equal((await json(points, 'POST', july)).status, 201)
+    assert.equal((await json(asset, 'DELETE', {})).status, 409)
+    const stale = await json(asset + '?force=true&expected_count=1', 'DELETE', {})
+    assert.equal(stale.status, 409)
+    assert.deepEqual(await stale.json(), { needs_confirm: true, data_point_count: 2 })
+    assert.equal((await json(asset + '?force=true&expected_count=2', 'DELETE', {})).status, 200)
+    assert.deepEqual(await (await get(points + '?asset_id=' + id)).json(), [])
+    assert.ok(!(await monthly()).entries.some(item => item.asset_id === id))
+    assert.equal((await earnings()).current_total, 0)
+    const remaining = await (await get(points + '?asset_id=vanguard-vti')).json() as { id: string }[]
+    assert.deepEqual(remaining.map(point => point.id), ['dp-1'])
+  })
+})
+
 describe('GET /api/v1/projections', () => {
   test('returns historical and projection blocks', async () => {
     const res = await get('/api/v1/projections?years=5')
@@ -277,6 +453,22 @@ describe('GET /api/v1/projections', () => {
     const body = await res.json() as { historical: unknown; projection: unknown }
     assert.ok(body.historical)
     assert.ok(body.projection)
+  })
+
+  test('calculates the three forecasts against one shared history', async () => {
+    const response = await get('/api/v1/projections?years=5&scenario=all')
+    assert.equal(response.status, 200)
+    const result = await response.json() as import('../../../contracts/insights.js').ProjectionComparison
+    assert.ok(result.categories.every(category => category.type !== 'cash-inflow'))
+    assert.ok(result.assets.every(asset => !('notes' in asset) && !('person_id' in asset)))
+    assert.ok(result.assets.every(asset => result.categories.some(category => category.id === asset.category_id)))
+    for (const scenario of ['base', 'conservative', 'aggressive'] as const) {
+      const expected = await get('/api/v1/projections?years=5&scenario=' + scenario)
+      assert.deepEqual(await expected.json(), {
+        historical: result.historical,
+        projection: scenario === 'base' ? result.projection : result.alternatives[scenario],
+      })
+    }
   })
 
   test('rejects out-of-range years', async () => {

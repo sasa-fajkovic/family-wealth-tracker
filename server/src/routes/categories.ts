@@ -4,12 +4,14 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Category, Database } from '../models/index.js'
+import { iconSchema } from '../models/fields.js'
 import { toSlug } from '../util/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 
 const baseSchema = z.object({
+  icon: iconSchema.nullable().optional(),
   name: z.string().trim().min(1, 'name is required').refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
   projected_yearly_growth: z.number().finite().min(-1),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must be a 6-digit hex color'),
@@ -113,10 +115,11 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
 router.delete('/:id', async (c) => {
   const id = c.req.param('id')
   const reassignTo = c.req.query('reassign_to')
+  const expected = c.req.query('expected_count')
   await mutateDb(db => {
     if (!db.categories.some(record => record.id === id)) throw new HTTPException(404, { message: 'Category not found' })
     const affected = db.assets.filter(a => a.category_id === id)
-    if (affected.length && !reassignTo) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected }, 409) })
+    if ((affected.length && !reassignTo) || (expected !== undefined && String(affected.length) !== expected)) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected }, 409) })
     if (reassignTo && (reassignTo === id || !db.categories.some(record => record.id === reassignTo))) throw new HTTPException(400, { message: 'Invalid reassign_to category' })
     return { ...db, categories: db.categories.filter(record => record.id !== id),
       assets: db.assets.map(a => a.category_id === id ? { ...a, category_id: reassignTo! } : a) }

@@ -17,10 +17,7 @@ test('monthly period controls remain aligned and usable across viewport sizes an
         await fits(page.getByRole('button', { name, exact: true }))
       }
       const trigger = page.getByRole('button', { name: 'Month: May 2026', exact: true })
-      await expect(trigger).toBeVisible()
-      const triggerBox = await trigger.boundingBox()
-      expect(triggerBox!.x).toBeGreaterThanOrEqual(0)
-      expect(triggerBox!.x + triggerBox!.width).toBeLessThanOrEqual(width)
+      await fits(trigger)
       await trigger.click()
       const picker = page.getByRole('dialog', { name: 'Choose month' })
       for (const name of ['Previous year', 'Next year', 'May 2026']) {
@@ -30,6 +27,35 @@ test('monthly period controls remain aligned and usable across viewport sizes an
       await expect(picker).toBeHidden()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       await page.getByRole('button', { name: /Switch to (dark|light) mode/ }).click()
+    }
+  }
+})
+
+test('hovering each part of the month picker preserves its top and bottom borders in both themes', async ({ page }) => {
+  await page.goto('/budget?month=2027-01')
+  const group = page.locator('.wt-period-group')
+  await expect(group).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const theme of ['light', 'dark']) {
+    const toggle = page.getByRole('button', { name: `Switch to ${theme} mode` })
+    if (await toggle.isVisible()) await toggle.click()
+    await page.mouse.move(0, 0)
+    const bounds = (await group.boundingBox())!
+    const cornerInset = await group.getByRole('button').first().evaluate(button =>
+      Math.ceil(parseFloat(getComputedStyle(button).borderTopLeftRadius)),
+    )
+    const edge = (y: number) => page.screenshot({
+      animations: 'disabled',
+      clip: { x: Math.round(bounds.x) + cornerInset, y: Math.round(y), width: Math.round(bounds.width) - 2 * cornerInset, height: 1 },
+    })
+    const top = bounds.y
+    const bottom = bounds.y + bounds.height - 1
+    const topEdge = await edge(top)
+    const bottomEdge = await edge(bottom)
+    for (const name of ['Previous month', 'Budget month: January 2027', 'Next month']) {
+      await group.getByRole('button', { name, exact: true }).hover()
+      expect.soft((await edge(top)).equals(topEdge), `${theme} ${name} top border`).toBe(true)
+      expect.soft((await edge(bottom)).equals(bottomEdge), `${theme} ${name} bottom border`).toBe(true)
     }
   }
 })
@@ -48,7 +74,7 @@ test('monthly navigation works by keyboard and retains the year on stay', async 
   let initialRequested = () => {}
   const initialGate = new Promise<void>(resolve => { releaseInitial = resolve })
   const initialReady = new Promise<void>(resolve => { initialRequested = resolve })
-  await page.route('**/api/v1/data-points?year_month=2026-05', async route => {
+  await page.route('**/api/v1/data-points/months/2026-05', async route => {
     const response = await route.fetch()
     initialRequested()
     await initialGate
@@ -64,9 +90,11 @@ test('monthly navigation works by keyboard and retains the year on stay', async 
   } finally {
     releaseInitial()
   }
-  await expect(page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in Apr 2026`) }).last()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Month: April 2026' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: asset.name + ' amount', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Next month' }).click()
-  const value = page.getByRole('textbox', { name: new RegExp(`Value for ${asset.name} in May 2026`) }).last()
+  await expect(page.getByRole('button', { name: 'Month: May 2026' })).toBeVisible()
+  const value = page.getByRole('textbox', { name: asset.name + ' amount', exact: true })
   await value.fill('25')
   const trigger = page.getByRole('button', { name: 'Month: May 2026', exact: true })
   await trigger.click()

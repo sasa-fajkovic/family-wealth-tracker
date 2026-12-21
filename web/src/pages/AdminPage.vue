@@ -1,19 +1,23 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { isActiveItem } from '../utils/household'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Banknote, CreditCard, Landmark, Settings2, Tags, Users } from '@lucide/vue'
+import { provideInventory } from '../design/inventory'
+import { usePlanningMonth } from '../composables/useBudgetMonth'
+import MonthPicker from '../components/ui/MonthPicker.vue'
 import Button from 'primevue/button'
-import ConfirmDialog from 'primevue/confirmdialog'
+import HouseholdBackup from '../components/admin/HouseholdBackup.vue'
 import Tabs from 'primevue/tabs'
-import TabList from 'primevue/tablist'
-import Tab from 'primevue/tab'
 import TabPanels from 'primevue/tabpanels'
 import TabPanel from 'primevue/tabpanel'
 import AssetsTab from '../components/admin/AssetsTab.vue'
 import CategoriesTab from '../components/admin/CategoriesTab.vue'
 import PeopleTab from '../components/admin/PeopleTab.vue'
+import HouseholdPreferences from '../design/HouseholdPreferences.vue'
 import AccountTab from '../components/admin/AccountTab.vue'
 import ImportDialog from '../components/admin/ImportDialog.vue'
 import PageShell from '../components/ui/PageShell.vue'
-import PageHeader from '../components/ui/PageHeader.vue'
 import { useDataRefresh } from '../composables/useDataRefresh'
 
 const { notifyReferenceDataChanged, notifyDataPointsChanged } = useDataRefresh()
@@ -22,40 +26,42 @@ type CreateAction = {
   openCreate: () => void
 }
 
-const activeTab = ref('0')
-const assetCount = ref(0)
-const incomeCount = ref(0)
-const liabilityCount = ref(0)
-const categoryCount = ref(0)
-const peopleCount = ref(0)
+const adminViews = ['assets', 'debts', 'income', 'categories', 'people', 'account']
+const route = useRoute()
+const router = useRouter()
+const { month, selectMonth } = usePlanningMonth()
+const inventory = provideInventory(month)
+const activeTab = computed({
+  get: () => String(Math.max(0, adminViews.indexOf(String(route.query.view)))),
+  set: (value: string) => {
+    void router.push({ query: { month: month.value, view: adminViews[Number(value)] } })
+  },
+})
+const counts = computed(() => {
+  const kinds = new Map(inventory.categories.value.map(row => [row.id, row.type]))
+  const total = { asset: 0, 'cash-inflow': 0, liability: 0, category: inventory.categories.value.length, person: inventory.people.value.length }
+  for (const item of inventory.items.value) {
+    const kind = kinds.get(item.category_id)
+    if (kind && (kind === 'asset' || isActiveItem(item, month.value))) total[kind]++
+  }
+  return total
+})
 const assetTabRef = ref<CreateAction | null>(null)
 const incomeTabRef = ref<CreateAction | null>(null)
 const liabilityTabRef = ref<CreateAction | null>(null)
 const categoriesTabRef = ref<CreateAction | null>(null)
 const peopleTabRef = ref<CreateAction | null>(null)
 
-const tabLabels = computed(() => ({
-  assets: `Assets (${assetCount.value})`,
-  income: `Income (${incomeCount.value})`,
-  liabilities: `Liabilities (${liabilityCount.value})`,
-  categories: `Categories (${categoryCount.value})`,
-  people: `People (${peopleCount.value})`,
-}))
-
-const createButtonLabel = computed(() => {
-  switch (activeTab.value) {
-    case '1':
-      return 'Add Liability'
-    case '2':
-      return 'Add Income'
-    case '3':
-      return 'Add Category'
-    case '4':
-      return 'Add Person'
-    default:
-      return 'Add Asset'
-  }
-})
+const areas = computed(() => [
+  { title: 'Assets', label: 'Asset', icon: Landmark, count: counts.value.asset, help: 'Accounts, investments and property you own.' },
+  { title: 'Debts', label: 'Debt', icon: CreditCard, count: counts.value.liability, help: 'Loans, mortgages and credit cards you’re paying off.' },
+  { title: 'Income', label: 'Income source', icon: Banknote, count: counts.value['cash-inflow'], help: 'Where money actually comes from. Plan future income in Budget.' },
+  { title: 'Categories', label: 'Category', icon: Tags, count: counts.value.category, help: 'Group your accounts, debts and income for your charts.' },
+  { title: 'People', label: 'Person', icon: Users, count: counts.value.person, help: 'See who owns each item and update their balances.' },
+  { title: 'Settings', label: '', icon: Settings2, count: null, help: 'Appearance, backups and account access.' },
+])
+const area = computed(() => areas.value[Number(activeTab.value)])
+const createButtonLabel = computed(() => 'Add ' + area.value.label.toLowerCase())
 
 async function openCreateDialog() {
   await nextTick()
@@ -69,21 +75,19 @@ async function openCreateDialog() {
   actions[activeTab.value]?.openCreate()
 }
 
-function downloadFile(url: string, filename: string): void {
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-}
+watch([activeTab, () => route.query.add], async ([active, requested]) => {
+  if (!requested || active === '5') return
+  await openCreateDialog()
+  await router.replace({ query: { ...route.query, add: undefined } })
+}, { immediate: true, flush: 'post' })
 
-function exportData(): void {
-  downloadFile('/api/v1/export/database', 'database.yaml')
-  setTimeout(() => downloadFile('/api/v1/export/datapoints', 'datapoints.csv'), 250)
-}
-
+const backupVisible = ref(false)
 const importDialogVisible = ref(false)
+
+function importSingleFile() {
+  backupVisible.value = false
+  importDialogVisible.value = true
+}
 
 function onImported() {
   notifyReferenceDataChanged()
@@ -92,34 +96,39 @@ function onImported() {
 </script>
 
 <template>
-  <PageShell>
-    <ConfirmDialog />
-    <PageHeader title="Admin" />
-    <div class="overflow-hidden">
-      <Tabs v-model:value="activeTab" class="wt-admin-tabs">
-        <div class="flex min-w-0 flex-col gap-3 border-b pb-3 xl:flex-row xl:items-center">
-          <div class="wt-control-strip min-w-0" v-active-scroll>
-            <TabList class="min-w-max">
-              <Tab value="0" class="min-h-12">{{ tabLabels.assets }}</Tab>
-              <Tab value="1" class="min-h-12">{{ tabLabels.liabilities }}</Tab>
-              <Tab value="2" class="min-h-12">{{ tabLabels.income }}</Tab>
-              <Tab value="3" class="min-h-12">{{ tabLabels.categories }}</Tab>
-              <Tab value="4" class="min-h-12">{{ tabLabels.people }}</Tab>
-              <Tab value="5" class="min-h-12">Account</Tab>
-            </TabList>
-          </div>
-          <div v-if="activeTab !== '5'" class="grid grid-cols-2 gap-2 min-[380px]:flex min-[380px]:flex-wrap xl:ml-auto xl:flex-nowrap">
-            <Button label="Import" icon="pi pi-upload" severity="secondary" size="small" class="order-2 min-[380px]:flex-auto sm:flex-none lg:order-1" @click="importDialogVisible = true" />
-            <Button label="Export" icon="pi pi-download" severity="secondary" size="small" class="order-3 min-[380px]:flex-auto sm:flex-none lg:order-2" @click="exportData" />
-            <Button :label="createButtonLabel" icon="pi pi-plus" size="small" class="order-1 col-span-2 min-[380px]:flex-auto sm:flex-none lg:order-3" @click="openCreateDialog" />
-          </div>
-        </div>
+  <PageShell class="house-admin">
+    <header class="house-title">
+      <div>
+        <h1 class="wt-page-title">{{ area.title }}</h1>
+        <p>{{ area.help }}</p>
+      </div>
+      <MonthPicker v-if="Number(activeTab) < 3 || activeTab === '4'" :month="month" label="Balance month" @select="selectMonth" />
+      <Button v-if="area.count !== null" :label="createButtonLabel" icon="pi pi-plus" @click="openCreateDialog" />
+    </header>
+    <nav class="house-manage" aria-label="Household management">
+      <RouterLink v-for="(item,i) in areas" :key="item.title" :to="{path:'/admin', query:{ month, view:adminViews[i] }}" custom v-slot="{href,navigate}">
+        <a :href="href" :aria-current="activeTab === String(i) ? 'page' : undefined" @click="navigate">
+          <component :is="item.icon" aria-hidden="true" />
+          <span>{{ item.title }}</span><b v-if="item.count !== null">{{ item.count }}</b>
+        </a>
+      </RouterLink>
+    </nav>
+    <div v-if="activeTab === '3'" class="house-callout">
+      <span>Budget categories</span>
+      <RouterLink :to="{ path: '/budget', query: { month, focus: 'income' } }">Income</RouterLink>
+      <RouterLink :to="{ path: '/budget', query: { month, focus: 'costs' } }">Costs</RouterLink>
+    </div>
+    <HouseholdPreferences v-if="activeTab === '5'">
+      <HouseholdBackup @legacy="importSingleFile" @imported="onImported" />
+    </HouseholdPreferences>
+    <div class="min-w-0">
+      <Tabs v-model:value="activeTab" lazy class="wt-admin-tabs">
         <TabPanels class="!bg-transparent !p-0">
-          <TabPanel value="0" class="!px-0 !py-4"><AssetsTab ref="assetTabRef" category-type="asset" @update:count="assetCount = $event" /></TabPanel>
-          <TabPanel value="1" class="!px-0 !py-4"><AssetsTab ref="liabilityTabRef" category-type="liability" @update:count="liabilityCount = $event" /></TabPanel>
-          <TabPanel value="2" class="!px-0 !py-4"><AssetsTab ref="incomeTabRef" category-type="cash-inflow" @update:count="incomeCount = $event" /></TabPanel>
-          <TabPanel value="3" class="!px-0 !py-4"><CategoriesTab ref="categoriesTabRef" @update:count="categoryCount = $event" /></TabPanel>
-          <TabPanel value="4" class="!px-0 !py-4"><PeopleTab ref="peopleTabRef" @update:count="peopleCount = $event" /></TabPanel>
+          <TabPanel value="0" class="!px-0 !py-4"><AssetsTab ref="assetTabRef" category-type="asset" /></TabPanel>
+          <TabPanel value="1" class="!px-0 !py-4"><AssetsTab ref="liabilityTabRef" category-type="liability" /></TabPanel>
+          <TabPanel value="2" class="!px-0 !py-4"><AssetsTab ref="incomeTabRef" category-type="cash-inflow" /></TabPanel>
+          <TabPanel value="3" class="!px-0 !py-4"><CategoriesTab ref="categoriesTabRef" /></TabPanel>
+          <TabPanel value="4" class="!px-0 !py-4"><PeopleTab ref="peopleTabRef" :month="month" /></TabPanel>
           <TabPanel value="5" class="!px-0 !py-4"><AccountTab /></TabPanel>
         </TabPanels>
       </Tabs>

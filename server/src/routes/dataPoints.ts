@@ -2,12 +2,14 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
+import { balanceMonth, householdMonth } from '../calc/balanceMonth.js'
 import { randomUUID } from 'node:crypto'
 import type { DataPoint } from '../models/index.js'
 import { readDataPoints, readDbAndDataPoints, mutateDataPoints } from '../storage/index.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
+const archivedMessage = 'Restore this archived income source before adding entries.'
 
 // Optional query params for listing — all params are additive and optional (backward-compat)
 const listQuerySchema = z.object({
@@ -102,6 +104,18 @@ router.get('/', zValidator('query', listQuerySchema, hook), async (c) => {
   return c.json(filtered)
 })
 
+router.get('/months/:month',
+  zValidator('param', z.object({ month: createSchema.shape.year_month }), hook),
+  zValidator('query', z.object({ include: z.literal('household').optional() }), hook),
+  async c => {
+    const { db, dataPoints } = await readDbAndDataPoints()
+    const { month } = c.req.valid('param')
+    return c.req.valid('query').include === 'household'
+      ? c.json(householdMonth(db, dataPoints, month))
+      : c.json(balanceMonth(db, dataPoints, month))
+  },
+)
+
 // DP-02: POST — validate asset_id exists, generate UUID id, set both timestamps
 router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const body = c.req.valid('json')
@@ -120,6 +134,7 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
         throw new HTTPException(404, { message: 'Asset not found' })
       }
 
+      if (asset.archived) throw new HTTPException(409, { message: archivedMessage })
       const category = db.categories.find((cat) => cat.id === asset.category_id)
       if (category?.type === 'liability' && body.value > 0) {
         throw new HTTPException(400, { message: 'Liability values must be zero or negative' })
@@ -160,6 +175,10 @@ router.post('/batch', zValidator('json', batchUpsertSchema, hook), async (c) => 
       const asset = db.assets.find(a => a.id === item.asset_id)
       const category = db.categories.find(cat => cat.id === asset?.category_id)
       const matches = points.filter(p => p.asset_id === item.asset_id && p.year_month === item.year_month)
+      if (asset?.archived && !matches.length) {
+        errors.push({ asset_id: item.asset_id, year_month: item.year_month, error: archivedMessage })
+        continue
+      }
       const error = !asset ? 'Asset not found' : category?.type === 'liability' && item.value > 0
         ? 'Liability values must be zero or negative' : matches.length > 1 ? 'Existing duplicate asset/month keys require manual repair' : null
       if (error) { errors.push({ asset_id: item.asset_id, year_month: item.year_month, error }); continue }
@@ -197,6 +216,7 @@ router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
     if (body.asset_id !== undefined && body.asset_id !== existing.asset_id) throw new HTTPException(400, { message: 'asset_id cannot be changed' })
     const asset = db.assets.find(a => a.id === existing.asset_id)
     if (!asset) throw new HTTPException(404, { message: 'Asset not found' })
+    if (asset.archived && body.year_month !== existing.year_month) throw new HTTPException(409, { message: archivedMessage })
     const category = db.categories.find(cat => cat.id === asset.category_id)
     if (category?.type === 'liability' && body.value > 0) throw new HTTPException(400, { message: 'Liability values must be zero or negative' })
     if (points.some(p => p.id !== paramId && p.asset_id === existing.asset_id && p.year_month === body.year_month)) throw new HTTPException(409, { message: 'A data point already exists for this asset and month' })

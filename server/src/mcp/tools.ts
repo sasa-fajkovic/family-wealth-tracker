@@ -8,6 +8,7 @@ import type { Asset, Category, Database, DataPoint, Person } from '../models/ind
 import { planningSchema } from '../models/planning.js'
 import { changeSchema, type Source } from '../models/review.js'
 import { summarize } from '../routes/summary.js'
+import { setRuleEnd } from '../shared/budgetSchedule.js'
 import { readDb, readDbAndDataPoints } from '../storage/index.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { ApiCallError, callApi, query } from './call.js'
@@ -224,7 +225,7 @@ function registerReadTools(tool: Tool, has: Has) {
       person_id: id.optional(),
       category_id: id.optional(),
       category_type: categoryType.optional(),
-      include_closed: z.boolean().default(false).describe('Include items closed before the current month'),
+      include_closed: z.boolean().default(false).describe('Include archived income sources and items closed before the current month'),
     }),
     annotations: READ,
   }, async filter => {
@@ -347,14 +348,14 @@ function registerReadTools(tool: Tool, has: Has) {
 
   tool('get_budget_month', {
     title: 'Budget for a month',
-    description: `Planned income, fixed and flexible payments for a month with dates and totals in cents. Occurrence ids are rule:<rule id>:<scheduled month> or one-off:<id>.${has('review') ? ' edit_review uses them.' : ''}`,
+    description: `Planned income, fixed and flexible payments for a month with dates and totals in cents. remaining_cents is before pocket targets. unallocated_cents deducts only active targets. archived_pockets have a zero target. All pocket balances reflect recorded movements. Occurrence ids are rule:<rule id>:<scheduled month>, rule:<rule id>:<YYYY-MM-DD> for each weekly payment or one-off:<id>.${has('review') ? ' edit_review uses them.' : ''}`,
     inputSchema: z.object({ month: month.optional().describe('Defaults to the current month') }),
     annotations: READ,
   }, async ({ month: selected }) => result(await callApi<Json>('GET', `/api/v1/budget/months/${selected ?? currentMonth()}`)))
 
   tool('get_budget_plan', {
     title: 'Budget plan',
-    description: `The complete budget plan: recurring rules with dated revisions, ended rules and per-occurrence exceptions, and one-off items, with its revision.${has('budget') ? ' edit_budget needs the revision.' : ''}`,
+    description: `The budget plan and its revision. Includes recurring rules with dated revisions, ended rules and per-occurrence exceptions, one-off items and pockets with targets, archive periods and recorded movements.${has('budget') ? ' edit_budget needs the revision.' : ''}`,
     inputSchema: noInput,
     annotations: READ,
   }, async () => result(await callApi<Json>('GET', '/api/v1/budget')))
@@ -449,7 +450,7 @@ const assetFields = {
 }
 
 const budgetChange = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('add_rule'), rule: ruleSchema }).describe('Add a recurring rule'),
+  z.object({ kind: z.literal('add_rule'), rule: ruleSchema }).describe('Add a recurring rule. Weekly rules need first_date in the starting month and an amount per payment. They repeat every seven days with month-wide exceptions and no due or timing fields.'),
   z.object({ kind: z.literal('set_revision'), rule_id: id, revision: revisionSchema }).describe('Change a rule\'s terms from effective_from on, or correct the revision that starts in that month'),
   z.object({ kind: z.literal('end_rule'), rule_id: id, end_from: month.nullable().describe('First scheduled month without the rule; null removes the end') }),
   z.object({ kind: z.literal('set_exception'), rule_id: id, exception: exceptionSchema }).describe('Skip, change or move one occurrence, keyed by its original scheduled month'),
@@ -480,8 +481,7 @@ function applyBudgetChange(budget: Budget, change: BudgetChange): { budget: Budg
     rule.revisions = [...rule.revisions.filter(r => r.effective_from !== change.revision.effective_from), change.revision]
       .sort((a, b) => a.effective_from.localeCompare(b.effective_from))
   } else if (change.kind === 'end_rule') {
-    if (change.end_from === null) delete rule.end_from
-    else rule.end_from = change.end_from
+    setRuleEnd(rule, change.end_from ?? undefined)
   } else if (change.kind === 'set_exception') {
     rule.exceptions = [...rule.exceptions.filter(e => e.month !== change.exception.month), change.exception]
       .sort((a, b) => a.month.localeCompare(b.month))
@@ -679,7 +679,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   budget('save_budget_plan', {
     title: 'Replace the budget plan',
-    description: 'Replace the whole budget plan; prefer edit_budget for single changes. Send the revision from get_budget_plan with the complete edited plan. Keep every rule with its id, frequency and first effective month and all existing revisions.',
+    description: 'Replace the whole budget plan. Prefer edit_budget for single changes. Send the revision from get_budget_plan with the complete edited plan. Keep every rule with its id, frequency and first effective month and all existing revisions. Retain all pockets and target months. Pocket movement cents are signed. In a pocket’s archives array, "from" is the first paused month and "until" is the first active month. Omit "until" to pause indefinitely.',
     inputSchema: z.object({ revision, budget: budgetSchema }),
     annotations: CHANGE,
   }, async body => {

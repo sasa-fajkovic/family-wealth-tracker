@@ -1,4 +1,5 @@
 // server/src/routes/projections.ts
+import type { ProjectionComparison } from '../../../contracts/insights.js'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
@@ -7,7 +8,8 @@ import { readDbAndDataPoints } from '../storage/index.js'
 import { resolveInclusion } from '../calc/inclusion.js'
 import { monthRange } from '../calc/utils.js'
 import { getRangeBounds } from '../calc/ranges.js'
-import { locfFill, aggregateSummary } from '../calc/summary.js'
+import { ObservationIndex } from '../calc/observations.js'
+import { aggregateSummary } from '../calc/summary.js'
 import { buildProjection } from '../calc/projections.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
@@ -20,7 +22,7 @@ const router = new Hono()
 const querySchema = z.object({
   years: z.coerce.number().int().min(1).max(30).default(10),
   // Scenario multipliers: conservative=0.5×, base=1.0× (default), aggressive=1.5×
-  scenario: z.enum(['conservative', 'base', 'aggressive']).default('base'),
+  scenario: z.enum(['conservative', 'base', 'aggressive', 'all']).default('base'),
 })
 
 router.get('/', zValidator('query', querySchema, hook), async (c) => {
@@ -31,14 +33,13 @@ router.get('/', zValidator('query', querySchema, hook), async (c) => {
 
   // Exclude cash-inflow-only categories from projections (same as net-worth chart)
   const wealthCategories = db.categories.filter(c => c.type !== 'cash-inflow')
-  const wealthAssetIds = new Set(
-    db.assets.filter(a => wealthCategories.some(c => c.id === a.category_id)).map(a => a.id),
-  )
-  const wealthAssets = db.assets.filter(a => wealthAssetIds.has(a.id))
-  const wealthDataPoints = dataPoints.filter(dp => wealthAssetIds.has(dp.asset_id))
-  const historicalAssets = wealthAssets.filter(asset => resolveInclusion(asset, wealthCategories.find(category => category.id === asset.category_id)).effective_include_in_current_wealth)
+  const categoriesById = new Map(wealthCategories.map(category => [category.id, category]))
+  const wealthAssets = db.assets.filter(asset => categoriesById.has(asset.category_id))
+  const observations = new ObservationIndex(dataPoints)
+  const historicalAssets = wealthAssets.filter(asset =>
+    resolveInclusion(asset, categoriesById.get(asset.category_id)).effective_include_in_current_wealth)
   const historicalAssetIds = new Set(historicalAssets.map(asset => asset.id))
-  const historicalPoints = wealthDataPoints.filter(point => historicalAssetIds.has(point.asset_id))
+  const historicalPoints = dataPoints.filter(point => historicalAssetIds.has(point.asset_id))
 
   const { latestMonth, earliestMonth, currentMonth } = deriveMonthBounds(historicalPoints)
 
@@ -47,18 +48,37 @@ router.get('/', zValidator('query', querySchema, hook), async (c) => {
   // DO NOT reimplement LOCF or aggregation — reuse the tested functions from summary.ts
   const { startYM, endYM } = getRangeBounds('max', latestMonth, earliestMonth, currentMonth)
   const histMonths = monthRange(startYM, endYM)
-  const locfData = locfFill(histMonths, historicalPoints, historicalAssets)
-  const historical = aggregateSummary(historicalAssets, wealthCategories, locfData, histMonths, 'stock', historicalPoints)
+  const historical = aggregateSummary(historicalAssets, wealthCategories, observations, histMonths)
 
   // Projection starts at "now"; future-dated (planned) data points override growth in their months.
+  function forecast(multiplier: number) {
+    return buildProjection(wealthAssets, wealthCategories, observations, years, multiplier, currentMonth)
+  }
+  function alternative(multiplier: number) {
+    try { return forecast(multiplier) }
+    catch (error) {
+      if (error instanceof RangeError) return { error: error.message }
+      throw error
+    }
+  }
+
   let projection
-  try { projection = buildProjection(wealthAssets, wealthCategories, wealthDataPoints, years, rateMultiplier, currentMonth) }
+  try { projection = forecast(rateMultiplier) }
   catch (error) {
     if (error instanceof RangeError) throw new HTTPException(400, { message: error.message })
     throw error
   }
 
   // PROJ-05: combined response with both keys
+  if (scenario === 'all') {
+    const assets = wealthAssets.map(({ id, name, category_id, closed_at, projected_yearly_growth, include_in_current_wealth, include_in_projections }) => ({
+      id, name, category_id, closed_at, projected_yearly_growth, include_in_current_wealth, include_in_projections,
+    }))
+    return c.json({
+      historical, projection, categories: wealthCategories, assets,
+      alternatives: { conservative: alternative(0.5), aggressive: alternative(1.5) },
+    } satisfies ProjectionComparison)
+  }
   return c.json({ historical, projection })
 })
 

@@ -1,3 +1,4 @@
+import { choose } from './choose'
 import { expect, test, type APIRequestContext } from '@playwright/test'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -24,26 +25,22 @@ test('projection assumptions list inherited and overridden asset rates including
     { asset_id: override.id, year_month: month(0), value: 50 },
   ] })
   await page.goto('/projections')
-  const panel = page.locator('#assumptions-panel')
+  const panel = page.locator('.fc-assumptions')
+  await panel.getByText('How this works').click()
+  await panel.locator('summary').filter({ hasText: category.name }).click()
   const currentRow = panel.getByText(inherited.name, { exact: true }).locator('..')
   const futureRow = panel.getByText(future.name, { exact: true }).locator('..')
   const overrideRow = panel.getByText(override.name, { exact: true }).locator('..')
   const customRow = panel.getByText(custom.name, { exact: true }).locator('..')
   for (const name of [inherited.name, future.name, override.name, custom.name]) await expect(panel.getByText(name, { exact: true })).toHaveCount(1)
-  for (const row of [currentRow, futureRow]) {
-    await expect(row.locator('p').nth(1)).toHaveText(/Category rate\s*·\s*5\s*%\/yr/)
-  }
-  await expect(overrideRow.locator('p').nth(1)).toHaveText(/Custom rate\s*·\s*0\s*%\/yr/)
-  await expect(customRow.locator('p').nth(1)).toHaveText(/Custom rate\s*·\s*2\s*%\/yr/)
+  for (const row of [currentRow, futureRow]) await expect(row).toContainText(/5\s*% inherited/)
+  await expect(overrideRow).toContainText(/0\s*% custom/)
+  await expect(customRow).toContainText(/2\s*% custom/)
   await expect(panel.getByText(income.name, { exact: true })).toHaveCount(0)
-  await expect(page.getByText('Current category breakdown', { exact: true })).toBeVisible()
-  await expect(page.getByText(/Only nonzero current balances are shown/)).toBeVisible()
-  const breakdown = page.getByTestId('current-category-breakdown')
-  const categoryRow = breakdown.getByRole('button', { name: new RegExp(category.name) }).locator('..')
-  await categoryRow.getByRole('button', { name: 'View 2 items', exact: true }).click()
-  await expect(categoryRow.getByRole('button', { name: 'Hide items', exact: true })).toBeVisible()
-  await expect(breakdown.getByText(inherited.name, { exact: true })).toBeVisible()
-  await expect(breakdown.getByText(future.name, { exact: true })).toHaveCount(0)
+  await expect(currentRow).toContainText(/Today · 1\.000,00/)
+  await expect(futureRow).toContainText('Today · No entry')
+  await expect(futureRow).toContainText('Forecast · From')
+  await expect(overrideRow).toContainText('Today · 50,00')
   const response = await request.get('/api/v1/projections?years=10&scenario=base')
   expect(response.ok()).toBeTruthy()
   const projection = (await response.json()).projection
@@ -51,10 +48,9 @@ test('projection assumptions list inherited and overridden asset rates including
   const categorySeries = projection.series.find((item: { category_id: string }) => item.category_id === category.id)
   expect(next).toBeGreaterThanOrEqual(0)
   expect(categorySeries.values[next]).toBeCloseTo(1000 * (1.05 ** (1 / 12)) + 700 + 50, 5)
-  await page.getByRole('button', { name: '1.5× rates', exact: true }).click()
-  await expect(currentRow.locator('p').nth(1)).toHaveText(/Category rate\s*·\s*7,5\s*%\/yr/)
-  await expect(futureRow.locator('p').nth(1)).toHaveText(/Category rate\s*·\s*7,5\s*%\/yr/)
-  await expect(overrideRow.locator('p').nth(1)).toHaveText(/Custom rate\s*·\s*0\s*%\/yr/)
-  await expect(customRow.locator('p').nth(1)).toHaveText(/Custom rate\s*·\s*3\s*%\/yr/)
-  await expect(futureRow.locator('p').first()).toHaveCSS('white-space', 'normal')
+  await choose(page.getByRole('combobox', { name: 'Growth rates' }), 'Higher rates')
+  for (const row of [currentRow, futureRow]) await expect(row).toContainText(/7,5\s*% inherited/)
+  await expect(overrideRow).toContainText(/0\s*% custom/)
+  await expect(customRow).toContainText(/3\s*% custom/)
+  await expect(futureRow.locator('strong')).toHaveCSS('white-space', 'normal')
 })

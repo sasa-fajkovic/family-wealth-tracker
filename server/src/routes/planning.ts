@@ -1,3 +1,4 @@
+import type { PlanState } from '../../../contracts/planning.js'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
@@ -34,7 +35,7 @@ router.get('/', async c => {
     }).map(a => ({ id: a.id, label: a.name, owner_id: a.person_id })),
     sources: [...budget.rules.map(r => ({ key: 'rule:' + r.id, label: r.revisions[r.revisions.length - 1].label,
       income_rule: r.revisions.some(r => r.bucket === 'income') })), ...budget.one_offs.map(o => ({ key: 'one-off:' + o.id, label: o.label, income_rule: false }))],
-  })
+  } satisfies PlanState)
 })
 router.post('/preview', zValidator('json', preview, hook), async c => {
   const { plan, owner_id } = c.req.valid('json')

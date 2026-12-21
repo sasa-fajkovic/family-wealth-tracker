@@ -1,53 +1,42 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { getCategories, createCategory, updateCategory, deleteCategory, ApiError } from '../../api/client'
+import { ref, computed, inject } from 'vue'
+import { Pencil, Plus, Search, Trash2 } from '@lucide/vue'
+import { inventoryKey } from '../../design/inventory'
+import { createCategory, updateCategory, ApiError } from '../../api/client'
 import type { Asset, Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import CategoryModal from './CategoryModal.vue'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
+import Glyph from '../../design/Glyph.vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
-import Dialog from 'primevue/dialog'
+import DeleteReference from './DeleteReference.vue'
 import Select from 'primevue/select'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import EmptyState from '../ui/EmptyState.vue'
 
 type ModalState = { mode: 'create' } | { mode: 'edit'; item: Category }
-type DeleteState =
-  | { phase: 'confirm'; id: string; name: string }
-  | { phase: 'reassign'; id: string; name: string; affectedAssets: Asset[]; reassignTo: string }
 
-const rows = ref<Category[]>([])
-const emit = defineEmits<{
-  'update:count': [count: number]
-}>()
-const loading = ref(true)
-const error = ref<string | null>(null)
-const retryCount = ref(0)
-const sortField = ref('name')
-const sortOrder = ref<1 | -1>(1)
+const inventory = inject(inventoryKey)!
+const rows = inventory.categories
+const items = inventory.items
+const query = ref('')
+const views = { asset: 'assets', liability: 'debts', 'cash-inflow': 'income' }
+const kinds = { asset: 'Asset', liability: 'Debt', 'cash-inflow': 'Income' }
+const byCategory = computed(() => {
+  const groups = new Map<string, Asset[]>()
+  for (const item of items.value) {
+    const group = groups.get(item.category_id) ?? []
+    group.push(item)
+    groups.set(item.category_id, group)
+  }
+  return groups
+})
+const { loading, error } = inventory
 const modal = ref<ModalState | null>(null)
 const saving = ref(false)
 const saveError = ref<string | null>(null)
-const deleteState = ref<DeleteState | null>(null)
-const deleting = ref(false)
-const reassignError = ref<string | null>(null)
+const removing = ref<Category>()
 const { notifyReferenceDataChanged } = useDataRefresh()
-
-watch(retryCount, async () => {
-  loading.value = true
-  error.value = null
-  try {
-    rows.value = await getCategories()
-  } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Unexpected error'
-  } finally {
-    loading.value = false
-  }
-}, { immediate: true })
-
-watch(rows, value => emit('update:count', value.length), { immediate: true })
 
 async function handleSave(payload: CreateCategoryPayload | UpdateCategoryPayload) {
   saving.value = true
@@ -59,57 +48,11 @@ async function handleSave(payload: CreateCategoryPayload | UpdateCategoryPayload
       await updateCategory((modal.value as { mode: 'edit'; item: Category }).item.id, payload as UpdateCategoryPayload)
     }
     modal.value = null
-    retryCount.value++
     notifyReferenceDataChanged()
   } catch (e) {
     saveError.value = e instanceof ApiError ? e.message : 'Unexpected error'
   } finally {
     saving.value = false
-  }
-}
-
-function handleDeleteClick(cat: Category) {
-  deleteState.value = { phase: 'confirm', id: cat.id, name: cat.name }
-}
-
-async function handleConfirm() {
-  if (!deleteState.value) return
-  deleting.value = true
-  try {
-    const result = await deleteCategory(deleteState.value.id)
-    if (result.ok) {
-      deleteState.value = null
-      retryCount.value++
-      notifyReferenceDataChanged()
-    } else if (!result.ok && result.needs_reassign) {
-      const others = rows.value.filter(c => c.id !== deleteState.value!.id)
-      deleteState.value = {
-        phase: 'reassign',
-        id: deleteState.value.id,
-        name: deleteState.value.name,
-        affectedAssets: result.assets,
-        reassignTo: others[0]?.id ?? '',
-      }
-    }
-  } finally {
-    deleting.value = false
-  }
-}
-
-async function handleReassignConfirm() {
-  if (!deleteState.value || deleteState.value.phase !== 'reassign') return
-  if (!deleteState.value.reassignTo) {
-    reassignError.value = 'Please select a category to move the items to.'
-    return
-  }
-  deleting.value = true
-  try {
-    await deleteCategory(deleteState.value.id, deleteState.value.reassignTo)
-    deleteState.value = null
-    retryCount.value++
-    notifyReferenceDataChanged()
-  } finally {
-    deleting.value = false
   }
 }
 
@@ -123,30 +66,13 @@ const TYPE_FILTER_OPTIONS = [
 const typeFilter = ref<string | null>(null)
 
 const filteredRows = computed(() => {
-  if (!typeFilter.value) return rows.value
-  return rows.value.filter(c => c.type === typeFilter.value)
+  const term = query.value.toLocaleLowerCase().trim()
+  return rows.value.filter(c => (!typeFilter.value || c.type === typeFilter.value) &&
+    (!term || c.name.toLocaleLowerCase().includes(term) || byCategory.value.get(c.id)?.some(item => item.name.toLocaleLowerCase().includes(term))))
 })
-
-const otherCategoryOptions = computed(() => {
-  if (deleteState.value?.phase !== 'reassign') return []
-  return rows.value
-    .filter(c => c.id !== deleteState.value!.id)
-    .map(c => ({ label: c.name, value: c.id }))
-})
-
-function setReassignTo(val: string) {
-  if (deleteState.value?.phase === 'reassign') {
-    deleteState.value = { ...deleteState.value, reassignTo: val }
-    reassignError.value = null
-  }
-}
-
-function closeDeleteDialog() {
-  deleteState.value = null
-  reassignError.value = null
-}
 
 function openCreate() {
+  saveError.value = null
   modal.value = { mode: 'create' }
 }
 
@@ -155,9 +81,11 @@ defineExpose({ openCreate })
 
 <template>
   <div>
-    <div class="flex flex-wrap items-center gap-3 mb-3">
+    <div class="house-tools">
+      <label class="house-search"><Search /><input v-model="query" type="search" placeholder="Search" aria-label="Find a category or item" /></label>
       <Select
         v-model="typeFilter"
+        aria-label="Filter by type"
         :options="TYPE_FILTER_OPTIONS"
         option-label="label"
         option-value="value"
@@ -170,7 +98,7 @@ defineExpose({ openCreate })
     <div v-if="error" class="mb-4">
       <Message severity="error" class="w-full">Could not load data: {{ error }}</Message>
       <div class="mt-2">
-        <Button label="Retry" text size="small" @click="retryCount++" />
+        <Button label="Retry" text size="small" @click="inventory.refresh()" />
       </div>
     </div>
 
@@ -180,107 +108,42 @@ defineExpose({ openCreate })
       Click <strong>+ Add Category</strong> to get started.
     </EmptyState>
 
-    <DataTable
-      v-else-if="!loading && !error"
-      class="wt-admin-table wt-stack-table"
-      :value="filteredRows"
-      :sort-field="sortField"
-      :sort-order="sortOrder"
-      :pt="{ table: { 'aria-label': 'Categories table' } }"
-      @sort="(e) => { sortField = (e.sortField as string) ?? sortField; sortOrder = (e.sortOrder as 1 | -1) ?? sortOrder }"
-      size="small"
-    >
-      <template #empty>
-        <EmptyState icon="pi pi-filter-slash" title="No categories match the selected filter." />
-      </template>
-      <Column field="name" header="Name" sortable body-class="wt-cell-main">
-        <template #body="{ data: row }">
-          <div class="flex min-w-0 items-start gap-2.5">
-            <span class="wt-admin-dot mt-[.4rem]" aria-hidden="true" :style="{ backgroundColor: row.color }" />
-            <div class="min-w-0">
-              <p class="wt-admin-name">{{ row.name }}</p>
-              <p class="wt-admin-meta">{{ row.id }}</p>
-            </div>
+    <div v-else-if="!error" class="house-members house-categories">
+      <article v-for="row in filteredRows" :key="row.id" class="wt-card member-card" :style="{ '--tint': row.color }">
+        <header>
+          <Glyph :name="row.name" :type="row.type === 'cash-inflow' ? 'income' : row.type" :icon="row.icon" :color="row.color" />
+          <div>
+            <h2>{{ row.name }}</h2>
+            <p>{{ kinds[row.type] }}<template v-if="row.type !== 'cash-inflow'"> · {{ +(row.projected_yearly_growth * 100).toFixed(2) }}% annual projection</template></p>
           </div>
-        </template>
-      </Column>
-      <Column field="type" header="Type" sortable body-class="wt-cell-meta">
-        <template #body="{ data: row }">{{ row.type === 'asset' ? 'Asset' : row.type === 'cash-inflow' ? 'Income' : 'Liability' }}</template>
-      </Column>
-      <Column field="projected_yearly_growth" header="Annual projection rate (%)" sortable header-class="wt-col-num" body-class="wt-col-num wt-cell-meta">
-        <template #body="{ data: row }">
-          <span v-if="row.type === 'cash-inflow'" class="wt-admin-muted">Not used for income</span>
-          <template v-else><span class="sm:hidden">Rate&nbsp;</span>{{ (row.projected_yearly_growth * 100).toFixed(2) }}%</template>
-        </template>
-      </Column>
-      <Column header="Actions" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
-        <template #body="{ data: row }">
-          <div class="wt-admin-actions">
-            <Button icon="pi pi-pencil" text size="small" :aria-label="`Edit category ${row.name}`" @click="modal = { mode: 'edit', item: row }" />
-            <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="`Delete category ${row.name}`" @click="handleDeleteClick(row)" />
-          </div>
-        </template>
-      </Column>
-    </DataTable>
+          <button type="button" title="Edit category" :aria-label="'Edit category ' + row.name" @click="saveError = null; modal = { mode: 'edit', item: row }"><Pencil /></button>
+          <button type="button" title="Delete category" :aria-label="'Delete category ' + row.name" class="remove" @click="removing = row"><Trash2 /></button>
+        </header>
+        <div class="member-list">
+          <template v-for="item in byCategory.get(row.id)?.slice(0,4)" :key="item.id">
+            <RouterLink :to="{path:'/data-points',query:{asset:item.id}}" :title="'History for ' + item.name">
+              <i aria-hidden="true"></i>{{ item.name }}
+            </RouterLink>
+          </template>
+          <span v-if="(byCategory.get(row.id)?.length ?? 0) > 4">+{{ byCategory.get(row.id)!.length - 4 }}</span>
+          <p v-if="!byCategory.has(row.id)">No items yet</p>
+        </div>
+        <footer>
+          <RouterLink :to="{path:'/admin',query:{ view:views[row.type], category:row.id, add:'1' }}" :aria-label="'Add item to ' + row.name"><Plus />Add item</RouterLink>
+          <RouterLink v-if="byCategory.has(row.id)" :to="{path:'/admin',query:{ view:views[row.type], category:row.id }}">View items ({{ byCategory.get(row.id)?.length }})</RouterLink>
+        </footer>
+      </article>
+      <p v-if="!filteredRows.length">No matching categories. <button class="copy-amount" type="button" @click="query = ''; typeFilter = null">Clear filters</button></p>
+    </div>
 
-    <Dialog
-      :visible="!!deleteState"
-      :header="deleteState ? `Delete &quot;${deleteState.name}&quot;?` : ''"
-      :style="{ width: 'calc(100vw - 2rem)', maxWidth: '32rem' }"
-      @update:visible="(v) => !v && closeDeleteDialog()"
-      modal
-    >
-      <template v-if="deleteState?.phase === 'confirm'">
-        <p class="text-sm text-gray-700 dark:text-zinc-300">Are you sure you want to delete <strong>{{ deleteState.name }}</strong>? This cannot be undone.</p>
-      </template>
-      <template v-else-if="deleteState?.phase === 'reassign'">
-        <div class="flex flex-col gap-3">
-          <p class="text-sm text-gray-700 dark:text-zinc-300">
-            <strong>{{ deleteState.affectedAssets.length }}</strong> item(s) are in this category.
-            You must move them to another category:
-          </p>
-          <Select
-            :model-value="deleteState.reassignTo"
-            :options="otherCategoryOptions"
-            option-label="label"
-            option-value="value"
-            class="w-full"
-            placeholder="Select category"
-            @update:model-value="setReassignTo"
-          />
-          <p v-if="reassignError" class="text-xs text-red-600">{{ reassignError }}</p>
-          <ul class="text-xs text-gray-500 dark:text-zinc-400 list-disc list-inside max-h-32 overflow-y-auto">
-            <li v-for="a in deleteState.affectedAssets" :key="a.id">{{ a.name }}</li>
-          </ul>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex flex-wrap justify-end gap-2">
-          <Button label="Cancel" severity="secondary" outlined size="small" @click="closeDeleteDialog" />
-          <Button
-            v-if="deleteState?.phase === 'reassign'"
-            label="Delete & reassign"
-            severity="danger"
-            size="small"
-            :loading="deleting"
-            @click="handleReassignConfirm"
-          />
-          <Button
-            v-else
-            label="Delete"
-            severity="danger"
-            size="small"
-            :loading="deleting"
-            @click="handleConfirm"
-          />
-        </div>
-      </template>
-    </Dialog>
+
+    <DeleteReference v-if="removing" :target="removing" @close="removing = undefined" />
 
     <CategoryModal
       v-if="modal"
       :mode="modal.mode"
       :item="modal.mode === 'edit' ? modal.item : undefined"
+      :preferred-kind="typeFilter"
       :existing-colors="rows.map(r => r.color)"
       :existing-ids="rows.map(r => r.id)"
       :saving="saving"

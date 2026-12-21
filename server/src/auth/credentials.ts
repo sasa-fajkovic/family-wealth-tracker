@@ -4,9 +4,10 @@ import { dirname, join } from 'node:path'
 import writeFileAtomic from 'write-file-atomic'
 import { dbMutex } from '../storage/mutex.js'
 
+export { MIN_PASSWORD_LENGTH, passwordProblem } from '../shared/password.js'
+
 export const AUTH_PATH = process.env.AUTH_FILE ?? join(dirname(process.env.DATA_FILE ?? '/data/database.yaml'), 'auth.json')
 export const SESSION_MS = 30 * 24 * 60 * 60 * 1000
-export const MIN_PASSWORD_LENGTH = 12
 
 const KEY_LENGTH = 32
 const SCRYPT = { N: 32768, r: 8, p: 1 }
@@ -161,10 +162,6 @@ export async function loadCredentials(): Promise<Credentials | null> {
   }
   cache = { key, value }
   return value
-}
-
-export function passwordProblem(password: string): string | undefined {
-  return [...password].length < MIN_PASSWORD_LENGTH ? `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.` : undefined
 }
 
 function serialize(credentials: Credentials): string {

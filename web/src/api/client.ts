@@ -1,15 +1,18 @@
+import type { RestorePreview, RestoreResult } from '../../../contracts/backup'
 // web/src/api/client.ts
-import type { Change, Choice, MonthReview, ReviewState, StatementPreview, StatementUpload } from '../types/review'
-import type { BudgetMonth, BudgetState } from '../types/budget'
+import type { BudgetMonthAction, MonthActionMode, BudgetMonth, BudgetOverview, BudgetSave, BudgetSnapshot, BudgetState } from '../types/budget'
 import type {
   Category,
   Asset,
   DataPoint,
+  BalanceMonth,
+  HouseholdMonth,
   Person,
   SummaryResponse,
   ProjectionsResponse,
+  ProjectionComparison,
   ProjectionScenario,
-  RangeKey,
+  SummaryOptions,
   CreateCategoryPayload,
   UpdateCategoryPayload,
   CreateAssetPayload,
@@ -85,9 +88,10 @@ export type DeleteCategoryResult =
   | { ok: true }
   | { ok: false; needs_reassign: true; assets: Asset[] }
 
-export async function deleteCategory(id: string, reassignTo?: string): Promise<DeleteCategoryResult> {
-  const params = reassignTo !== undefined ? `?reassign_to=${encodeURIComponent(reassignTo)}` : ''
-  const res = await apiFetchRaw<{ needs_reassign?: boolean; assets?: Asset[] }>(`/categories/${id}${params}`, { method: 'DELETE' })
+export async function deleteCategory(id: string, expectedCount: number, reassignTo?: string): Promise<DeleteCategoryResult> {
+  const params = new URLSearchParams({ expected_count: String(expectedCount) })
+  if (reassignTo) params.set('reassign_to', reassignTo)
+  const res = await apiFetchRaw<{ needs_reassign?: boolean; assets?: Asset[] }>(`/categories/${id}?${params}`, { method: 'DELETE' })
   if (res.ok) return { ok: true }
   if (res.status === 409 && res.data.needs_reassign) {
     return { ok: false, needs_reassign: true, assets: res.data.assets ?? [] }
@@ -109,12 +113,16 @@ export function updateAsset(id: string, data: UpdateAssetPayload): Promise<Asset
   return apiFetch(`/assets/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
+export function setIncomeArchived(id: string, archived: boolean): Promise<Asset> {
+  return apiFetch(`/assets/${id}`, { method: 'PATCH', body: JSON.stringify({ archived }) })
+}
+
 export type DeleteAssetResult =
   | { ok: true }
   | { ok: false; needs_confirm: true; data_point_count: number }
 
-export async function deleteAsset(id: string, force = false): Promise<DeleteAssetResult> {
-  const params = force ? '?force=true' : ''
+export async function deleteAsset(id: string, expectedCount: number): Promise<DeleteAssetResult> {
+  const params = `?expected_count=${expectedCount}${expectedCount > 0 ? '&force=true' : ''}`
   const res = await apiFetchRaw<{ needs_confirm?: boolean; data_point_count?: number }>(`/assets/${id}${params}`, { method: 'DELETE' })
   if (res.ok) return { ok: true }
   if (res.status === 409 && res.data.needs_confirm) {
@@ -149,13 +157,12 @@ export function getDataPointsPage(params: DataPointsPageParams): Promise<DataPoi
   return apiFetch(`/data-points?${p.toString()}`)
 }
 
-export function getAllDataPoints(): Promise<DataPoint[]> {
-  return apiFetch<DataPoint[]>('/data-points')
+export function getHouseholdMonth(month: string): Promise<HouseholdMonth> {
+  return apiFetch(`/data-points/months/${encodeURIComponent(month)}?include=household`)
 }
 
-/** Returns all data points for a single YYYY-MM month (no pagination). */
-export function getDataPointsForMonth(yearMonth: string): Promise<DataPoint[]> {
-  return apiFetch<DataPoint[]>(`/data-points?year_month=${encodeURIComponent(yearMonth)}`)
+export function getBalanceMonth(month: string): Promise<BalanceMonth> {
+  return apiFetch(`/data-points/months/${encodeURIComponent(month)}`)
 }
 
 // ── Batch upsert ───────────────────────────────────────────────────────────────
@@ -186,15 +193,20 @@ export function deleteDataPoint(id: string): Promise<void> {
 
 // ── Summary ────────────────────────────────────────────────────────────────────
 
-export function getSummary(range: RangeKey, person?: string, tracking?: boolean, planned?: boolean): Promise<SummaryResponse> {
+export function getSummary({ range, person, tracking, planned, asOf }: SummaryOptions): Promise<SummaryResponse> {
   const params = new URLSearchParams({ range })
   if (person) params.set('person', person)
   if (tracking) params.set('tracking', 'true')
   if (planned) params.set('planned', 'true')
+  if (asOf) params.set('as_of', asOf)
   return apiFetch(`/summary?${params.toString()}`)
 }
 
 // ── Projections ────────────────────────────────────────────────────────────────
+
+export function getProjectionComparison(years: number): Promise<ProjectionComparison> {
+  return apiFetch(`/projections?years=${years}&scenario=all`)
+}
 
 export function getProjections(years: number, scenario: ProjectionScenario = 'base'): Promise<ProjectionsResponse> {
   return apiFetch(`/projections?years=${years}&scenario=${scenario}`)
@@ -218,10 +230,10 @@ export type DeletePersonResult =
   | { ok: true }
   | { ok: false; needs_reassign: true; assets: Asset[] }
 
-export async function deletePerson(id: string, reassignTo?: string): Promise<DeletePersonResult> {
-  // reassignTo: undefined = first call (get count), '' = Unassigned, '<id>' = specific person
-  const params = reassignTo !== undefined ? `?reassign_to=${encodeURIComponent(reassignTo)}` : ''
-  const res = await apiFetchRaw<{ needs_reassign?: boolean; assets?: Asset[] }>(`/persons/${id}${params}`, { method: 'DELETE' })
+export async function deletePerson(id: string, expectedCount: number, reassignTo?: string): Promise<DeletePersonResult> {
+  const params = new URLSearchParams({ expected_count: String(expectedCount) })
+  if (reassignTo) params.set('reassign_to', reassignTo)
+  const res = await apiFetchRaw<{ needs_reassign?: boolean; assets?: Asset[] }>(`/persons/${id}?${params}`, { method: 'DELETE' })
   if (res.ok) return { ok: true }
   if (res.status === 409 && res.data.needs_reassign) {
     return { ok: false, needs_reassign: true, assets: res.data.assets ?? [] }
@@ -247,6 +259,27 @@ export interface ImportConflict {
 }
 
 export type ImportTarget = 'database' | 'datapoints'
+
+export function previewHousehold(file: File): Promise<RestorePreview> {
+  return apiFetch('/import/household?preview=true', { method: 'POST', body: file })
+}
+
+export function restoreHousehold(file: File, revision: string): Promise<RestoreResult> {
+  return apiFetch('/import/household', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'If-Match': `"${revision}"` },
+    body: file,
+  })
+}
+
+export async function downloadHousehold(): Promise<Blob> {
+  const response = await send(BASE + '/export/household')
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new ApiError(response.status, body.error ?? 'Could not download the backup.')
+  }
+  return response.blob()
+}
 
 export interface ImportPreview {
   preview: true
@@ -280,38 +313,24 @@ export async function importFile(target: ImportTarget, file: File, force = false
   throw new ApiError(res.status, (data as { error?: string }).error ?? res.statusText)
 }
 
-export function getBudgetState(): Promise<BudgetState> {
-  return apiFetch('/budget')
+export function getBudgetSnapshot(month: string): Promise<BudgetSnapshot> {
+  return apiFetch(`/budget/months/${encodeURIComponent(month)}?include=state`)
+}
+
+export function getBudgetOverview(month: string): Promise<BudgetOverview> {
+  return apiFetch(`/budget/months/${encodeURIComponent(month)}?include=overview`)
 }
 
 export function getBudgetMonth(month: string): Promise<BudgetMonth> {
   return apiFetch(`/budget/months/${encodeURIComponent(month)}`)
 }
 
-export function saveBudgetState(state: BudgetState): Promise<BudgetState> {
+export function saveBudgetState(state: BudgetSave): Promise<BudgetState> {
   return apiFetch('/budget', { method: 'PUT', body: JSON.stringify(state) })
 }
 
-export function getMonthReview(month: string): Promise<MonthReview> {
-  return apiFetch(`/review/months/${encodeURIComponent(month)}`)
-}
-
-export function getReviewState(): Promise<ReviewState> {
-  return apiFetch('/review')
-}
-
-export function editReview(revision: string, change: Change): Promise<ReviewState> {
-  return apiFetch('/review/edit', { method: 'POST', body: JSON.stringify({ revision, change }) })
-}
-
-export function previewStatement(input: StatementUpload): Promise<StatementPreview> {
-  return apiFetch('/review/statements/preview', { method: 'POST', body: JSON.stringify(input) })
-}
-
-export function applyStatement(input: StatementUpload, preview: StatementPreview, choices: Choice[]): Promise<ReviewState> {
-  return apiFetch('/review/statements/apply', {
-    method: 'POST', body: JSON.stringify({ ...input, revision: preview.revision, fingerprint: preview.fingerprint, choices }),
-  })
+export function changeBudgetMonth(action: BudgetMonthAction, mode: MonthActionMode): Promise<BudgetMonth> {
+  return apiFetch('/budget/month-action', { method: 'POST', body: JSON.stringify({ ...action, mode }) })
 }
 
 export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const

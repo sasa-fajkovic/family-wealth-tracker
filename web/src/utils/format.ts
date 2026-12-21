@@ -15,6 +15,10 @@ export function formatMonth(yearMonth: string, style: 'long' | 'short' = 'long')
   return `${(style === 'long' ? LONG_MONTHS : SHORT_MONTHS)[month - 1]} ${year}`
 }
 
+export function formatShortMonth(month: string | null | undefined) {
+  return month ? formatMonth(month, 'short') : '—'
+}
+
 export function monthLabel(month: number, style: 'long' | 'short' = 'short') {
   return (style === 'long' ? LONG_MONTHS : SHORT_MONTHS)[month - 1]
 }
@@ -39,8 +43,8 @@ export function formatDateTime(timestamp: string) {
   return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]} ${date.getFullYear()}, ${time}`
 }
 
-export function formatEur(value: number) {
-  return eurFmt.format(value)
+export function formatEur(value: number | null | undefined) {
+  return value == null ? '—' : eurFmt.format(value)
 }
 
 export function parseAmount(text: string): number | null {

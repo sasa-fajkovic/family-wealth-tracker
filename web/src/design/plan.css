@@ -1,0 +1,290 @@
+[data-design] .budget-page { --budget-gap: .85rem; }
+html[data-design] .budget-page .wt-page-inner { padding-top: clamp(.85rem, 1.75vw, 1.6rem); }
+html[data-design] .budget-page .months { gap: .25rem; padding: 3px; border-radius: calc(var(--wt-radius) + 3px); border: 1px solid var(--wt-surface-border); background: var(--wt-surface); }
+html[data-design] .budget-page .months.rolling { grid-template-columns: repeat(7,minmax(0,1fr)); }
+html[data-design] .months.rolling button { display: flex; align-items: center; justify-content: center; gap: .32rem; }
+html[data-design] .months.rolling button:disabled { opacity: .45; }
+html[data-design] .months.rolling button span { font-size: .75rem; font-weight: 500; }
+html[data-design] .budget-page .months button { transition: none; border-radius: var(--wt-radius); font-size: .82rem; font-weight: 600; }
+html[data-design] .budget-page .months button:hover:not([aria-current]) { background: var(--wt-hover); color: var(--wt-text); }
+html[data-design] .budget-page .months button[aria-current] { color: var(--wt-on-action); background: var(--wt-action); }
+html[data-design] .budget-page .months button[aria-current]:hover { color: var(--wt-on-action); background: var(--wt-action-hover); }
+html[data-design] .sheet .summary > div { position: relative; }
+html[data-design] .sheet .summary > div:has(.metric-open:hover) { box-shadow: inset 0 0 0 2px var(--wt-field-border); }
+html[data-design] .sheet .summary strong { font-family: var(--type); font-weight: var(--display-weight); letter-spacing: -.04em; }
+html[data-design] .sheet .summary span { font-size: .83rem; }
+html[data-design] .sheet .summary i { font-size: .92rem; }
+html[data-design] .sheet .metric-open { position: absolute; inset: 0; width: 100%; outline-offset: -3px; }
+html[data-design] .sheet .metric-open:focus-visible { outline-color: currentColor; }
+html[data-design] .sheet .metric-open:has(i)[aria-pressed=true] { box-shadow: inset 0 0 0 2px currentColor; }
+html[data-design] .sheet .metric-open i { position: absolute; top: .95rem; right: 1rem; color: currentColor; font-size: .73rem; opacity: .8; }
+.plan-allocation { display: flex; gap: 2px; min-height: .37rem; margin-top: .65rem; border-radius: 1rem; overflow: hidden; }
+.plan-allocation i { border-radius: 1rem; }
+.plan-allocation i[style^="width: 0%;"] { display: none; }
+html[data-design] .sheet .toolbar { padding: .85rem 0; }
+html[data-design] .sheet .toolbar:not(.editing) { flex-wrap: nowrap; }
+html[data-design] .sheet .plan-rules { flex: none; }
+html[data-design] .sheet .plan-search { flex: 0 1 21rem; }
+html[data-design] .sheet .toolbar.editing { top: var(--nav-height); padding: .75rem; border: 1px solid var(--wt-accent); margin-block: .6rem; box-shadow: var(--shadow); background: var(--wt-surface); border-radius: var(--wt-radius); z-index: 8; }
+html[data-design] .sheet .toolbar strong { color: var(--wt-accent); }
+html[data-design] .sheet .toolbar strong.danger { color: var(--wt-danger); }
+html[data-design] .plan-search { display: flex; align-items: center; gap: .55rem; background: var(--wt-surface); border: 1px solid var(--wt-surface-border); border-radius: var(--wt-radius); color: var(--wt-text-muted); padding: 0 .75rem; min-height: 2.65rem; min-width: 0; font-size: .875rem; }
+html[data-design] .plan-search input { background: transparent; color: var(--wt-text); font-size: inherit; outline: none; flex: 1; min-width: 0; padding-block: .45rem; }
+html[data-design] .plan-search input::placeholder { color: var(--wt-text-muted); }
+html[data-design] .plan-search:focus-within { outline: 2px solid var(--wt-accent); outline-offset: -1px; }
+.plan-filter, .plan-choices, .plan-reset { display: flex; gap: .45rem; align-items: center; }
+.plan-filter { margin-bottom: .7rem; }
+.plan-hint { margin: -.25rem 0 .6rem; font-size: .775rem; color: var(--wt-text-muted); }
+.plan-choices button, .plan-reset { padding: .33rem .82rem; border-radius: var(--wt-radius); font-size: .82rem; min-height: 2rem; font-weight: 600; color: var(--wt-text-muted); }
+.plan-choices button:hover, .plan-reset:hover { background: var(--wt-hover); color: var(--wt-text); }
+.plan-choices button[aria-pressed=true], .plan-reset { background: var(--wt-selected); color: var(--wt-accent); }
+.plan-reset { overflow-wrap: anywhere; }
+html[data-design] .sheet .columns { gap: var(--panel-gap); }
+html[data-design] .sheet .panel h2 { min-height: 3.25rem; font: var(--display-weight) 1.12rem/1.35 var(--type); letter-spacing: -.025em; }
+html[data-design] .sheet .panel h2 .action { font: 600 .805rem/1.25 var(--type); letter-spacing: 0; }
+html[data-design] .sheet .panel h2 .action:last-child { background: var(--wt-surface); border-radius: var(--wt-radius); padding: .35rem .65rem; border: 1px solid var(--wt-surface-border); }
+html[data-design] .sheet .panel h2 .action:last-child:enabled:hover { background: var(--wt-action); color: var(--wt-on-action); text-decoration: none; }
+html[data-design] .sheet .panel .subtotal { min-height: 3.15rem; }
+html[data-design] .sheet .house-glyph { width: 1.95rem; height: 1.95rem; }
+html[data-design] .sheet .house-glyph svg { width: 1.02rem; height: 1.02rem; }
+html[data-design] .sheet .line { padding-block: .42rem; }
+html[data-design] .sheet .line .cell { border-radius: min(.5rem, var(--wt-radius)); background: var(--wt-bg); font-weight: 600; font-size: .875rem; }
+html[data-design] .sheet .line .cell:is(:hover,.changed) { background: var(--wt-selected); color: var(--wt-accent); }
+html[data-design] .sheet .plan-item { font-weight: 500; text-align: left; color: var(--wt-text); overflow-wrap: anywhere; }
+html[data-design] .sheet .plan-item:enabled:hover { color: var(--wt-accent); text-decoration: underline; }
+html[data-design] .sheet .plan-item:disabled { opacity: 1; }
+html[data-design] .sheet .panel .edit { border-radius: var(--wt-radius); }
+html[data-design] .sheet .panel .edit:focus-visible { outline-offset: -3px; }
+html[data-design] .sheet .edit .pi { font-size: .79rem; }
+html[data-design] .sheet .panel .scope { margin-top: .4rem; }
+html[data-design] .sheet .columns.plan-wide { display: flex; flex-direction: column; align-items: stretch; }
+html[data-design] .sheet .columns.plan-wide .panel { width: 100%; }
+@container (min-width: 740px) {
+  html[data-design] .sheet .panel:not(.pockets) .line .label { display: grid; grid-template-columns: minmax(0,1fr) minmax(10rem, 40%); align-items: center; gap: 1rem; padding-right: 1.25rem; padding-left: 1.2rem; }
+  html[data-design] .sheet .line .label small { text-align: right; }
+  html[data-design] .sheet .panel .subtotal, html[data-design] .sheet .panel .head { grid-template-columns: minmax(0,1fr) 8rem 8.5rem; }
+  html[data-design] .sheet .panel .line .cell { width: 9.5rem; }
+}
+html[data-design=willow] .sheet .summary { background: none; border: 0; gap: var(--panel-gap); box-shadow: none; border-radius: 0; }
+html[data-design=willow] .sheet .summary > div { border: 1px solid var(--wt-surface-border); background: var(--wt-surface); border-radius: var(--card-radius); padding: 1rem var(--panel-pad); }
+html[data-design=willow] .sheet .summary > .remainder { background: var(--wt-selected); color: var(--wt-text); }
+html[data-design=willow] .sheet .summary strong { font-family: var(--type); font-weight: 650; font-variant-numeric: tabular-nums; }
+html[data-design=willow] .sheet .summary > div { overflow: hidden; }
+html[data-design=willow] .sheet .summary .metric-open { border-radius: inherit; }
+html[data-design=willow] .sheet .summary .remainder { background: color-mix(in srgb,var(--chart-main) 9%,var(--wt-surface)); border-color: color-mix(in srgb,var(--chart-main) 20%,var(--wt-surface)); }
+html[data-design] .plan-cards .plan-search, html[data-design] .plan-cards .plan-choices button { border-radius: 2rem; }
+html[data-design] .plan-cards .panel:not(.pockets) { background: none; border: 0; box-shadow: none; overflow: visible; }
+html[data-design] .plan-cards .panel h2 { background: none; font-size: 1.4rem; min-height: 2.7rem; }
+html[data-design] .plan-cards .panel:not(.pockets) h2 { padding: 0; }
+html[data-design] .plan-cards .head { border: 0; padding: 0; }
+html[data-design] .plan-cards .head > span { display: none; }
+html[data-design] .plan-cards .plan-groups {
+  --columns: 1;
+  display: grid;
+  grid-template-columns: repeat(min(var(--columns), var(--groups)),minmax(0,1fr));
+  grid-auto-flow: row dense;
+  gap: .8rem;
+}
+@container (min-width: 47rem) {
+  html[data-design] .plan-cards .plan-groups { --columns: 2; }
+}
+@container (min-width: 71rem) {
+  html[data-design] .plan-cards .plan-groups { --columns: 3; }
+}
+@container (min-width: 95rem) {
+  html[data-design] .plan-cards .plan-groups { --columns: 4; }
+}
+html[data-design] .plan-cards .plan-group { display: contents; }
+html[data-design] .plan-cards .plan-group h3 {
+  background: color-mix(in srgb, var(--tint) 7%,var(--wt-surface));
+  border: 1px solid color-mix(in srgb, var(--tint) 25%,var(--wt-surface));
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  padding-right: .25rem;
+  min-height: 5rem;
+  container-type: inline-size;
+}
+html[data-design] .plan-cards .plan-group h3:has([aria-expanded=true]) {
+  border-color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 14%,var(--wt-surface));
+}
+html[data-design] .plan-cards .plan-details {
+  grid-column: 1 / -1;
+  display: block;
+  background: var(--wt-surface);
+  border-radius: var(--card-radius);
+  border: 1px solid color-mix(in srgb, var(--tint) 33%,var(--wt-surface));
+  padding: .6rem .8rem .35rem;
+}
+html[data-design] .plan-cards .plan-details-title {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .85rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  padding-bottom: .45rem;
+}
+html[data-design] .plan-cards .plan-details-title .house-glyph { width: 1.55rem; height: 1.55rem; }
+html[data-design] .plan-cards .plan-lines {
+  display: grid;
+  column-gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit,minmax(min(23rem,100%),1fr));
+}
+html[data-design] .plan-cards .plan-group .subtotal { background: none; min-height: 5rem; grid-template-columns: minmax(0,1fr); gap: .2rem; align-content: center; text-align: left; }
+html[data-design] .plan-cards .plan-group .subtotal:hover { background: color-mix(in srgb, var(--tint) 9%,transparent); }
+html[data-design] .plan-cards .plan-group .subtotal strong { font: var(--display-weight) 1.22rem/1.25 var(--type); letter-spacing: -.036em; padding-left: 1.22rem; }
+html[data-design] .plan-cards .plan-group .subtotal small { display: none; }
+html[data-design] .plan-cards .plan-group .line { padding-left: 0; min-width: 0; container-type: inline-size; }
+html[data-design] .plan-cards .panel .plan-lines .line .cell { margin-right: .4rem; }
+@container (max-width: 46.99rem) {
+  html[data-design] .plan-cards .plan-details-title { display: none; }
+  html[data-design] .plan-cards .plan-details { padding-top: .2rem; margin-top: -.5rem; }
+  html[data-design] .plan-cards .plan-details .line:first-child { border-top: 0; }
+}
+@container (min-width: 71rem) and (max-width: 94.99rem) {
+  html[data-design] .plan-cards .plan-lines:has(.line:nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+}
+html[data-design] .plan-cards .house-glyph { border-radius: 50%; }
+html[data-design] .plan-cards .pockets h2 { min-height: 3.65rem; }
+@container (max-width: 470px) {
+  html[data-design] .sheet .panel h2 { flex-wrap: wrap; gap: .45rem; padding-block: .45rem; }
+  html[data-design] .sheet .panel h2 .action { font-size: .775rem; }
+  html[data-design] .sheet .panel .add-category { margin-right: .1rem; }
+  html[data-design] .sheet .panel .subtotal span { gap: .36rem; }
+}
+@media (max-width: 920px) {
+  html[data-design] .sheet .panel .edit { min-height: 2.75rem; }
+  html[data-design] .sheet .plan-search { font-size: 1rem; }
+}
+@media (max-width: 799px) {
+  html[data-design] .sheet .plan-choices, .plan-hint { display: none; }
+  html[data-design] .sheet .plan-search { flex: 1; width: auto; gap: .45rem; padding-inline: .62rem; }
+  html[data-design] .sheet .plan-search input::placeholder { font-size: .84rem; }
+  html[data-design] .sheet .plan-rules { padding-inline: .7rem; min-height: 2.65rem; }
+  html[data-design] .sheet .summary { gap: 1px; background: var(--wt-surface-border); }
+  html[data-design] .sheet .summary > div { padding: .52rem .7rem; border: 0; }
+  html[data-design] .sheet .summary .pockets { background: var(--wt-surface); }
+  html[data-design] .sheet .summary span { font-size: .75rem; }
+  html[data-design=willow] .sheet .summary { gap: .55rem; background: none; }
+  html[data-design=willow] .sheet .summary > div { border: 1px solid var(--wt-surface-border); border-radius: .9rem; }
+  html[data-design=willow] .sheet .summary .plan-icon { width: .98rem; height: .98rem; }
+  html[data-design] .sheet .metric-open i { top: .7rem; right: .7rem; font-size: .65rem; }
+  html[data-design] .sheet .toolbar { padding: .7rem 0; }
+  html[data-design] .sheet .toolbar.editing { padding: .55rem; }
+  .plan-reset { max-width: 100%; min-height: 2.35rem; }
+}
+@media (max-width: 767px) {
+  html[data-design] .budget-page .months:not(.rolling) { display: none; }
+  html[data-design] .budget-page .months.rolling { gap: .12rem; }
+  html[data-design] .budget-page .months.rolling button { flex-direction: column; font-size: .76rem; gap: 0; }
+  html[data-design] .budget-page .months.rolling button span { font-size: .66rem; }
+  html[data-design] .budget-page .budget-toolbar { margin-bottom: .7rem; }
+}
+@media (max-width: 479px) {
+  html[data-design] .budget-page .budget-toolbar { grid-template-areas: "tabs actions" "picker picker"; grid-template-columns: 1fr auto; }
+  html[data-design] .budget-page .wt-page-title { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+  html[data-design] .budget-page .wt-month-picker { width: 100%; }
+  html[data-design] .budget-page .wt-period-group, html[data-design] .budget-page .wt-month-trigger { flex: 1; }
+  html[data-design] .budget-page .wt-month-trigger { min-width: 0; }
+  html[data-design] .budget-page .actions { padding-inline: .6rem; font-size: .82rem; }
+  html[data-design] .budget-page .wt-section-tabs a { padding-inline: .72rem; }
+}
+@media (max-width: 359px) {
+  html[data-design] .sheet .plan-rules .p-button-label { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  html[data-design] .sheet .plan-rules { width: 2.65rem; }
+  html[data-design] .budget-page .wt-period-current { flex: none; }
+  html[data-design] .budget-page .wt-section-tabs a { padding-inline: .52rem; }
+}
+
+html[data-design] .month-calendar { border-radius: var(--card-radius); box-shadow: var(--shadow); }
+html[data-design] .weekday-labels span { padding-inline: .75rem; background: var(--wt-surface); color: var(--wt-text-muted); }
+html[data-design] .calendar-day .day-heading { padding-inline: 0; min-width: 0; flex: 1; }
+html[data-design] .calendar-day .day-header { gap: .3rem; }
+.calendar-add { display: flex; align-items: center; justify-content: space-between; gap: .25rem; width: 100%; color: var(--wt-control-text); min-height: 1.4rem; border-radius: .45rem; padding-right: .25rem; }
+.calendar-add time { display: inline-grid; place-items: center; min-width: 1.35rem; min-height: 1.35rem; border-radius: 50%; }
+.calendar-add svg { color: var(--wt-accent); opacity: .6; }
+html[data-design] .calendar-add:hover { background: var(--wt-selected); color: var(--wt-accent); }
+html[data-design] .calendar-add:is(:hover,:focus-visible) svg { opacity: 1; }
+html[data-design] .calendar-add:focus-visible { outline-offset: -2px; }
+html[data-design] .calendar-payment { border-radius: .4rem; }
+html[data-design] .calendar-payment:hover { color: var(--wt-accent); background: var(--wt-selected); }
+@media (min-width: 768px) {
+  html[data-design] .calendar-day:nth-child(7n), html[data-design] .calendar-day:nth-child(7n - 1) { background: color-mix(in srgb, var(--wt-bg) 57%, var(--wt-surface)); }
+  html[data-design] .calendar-day.is-today { background: var(--wt-hover); }
+  html[data-design] .is-today .calendar-add time { background: var(--wt-action); color: var(--wt-on-action); }
+  html[data-design] .calendar-day .calendar-payment:hover { background: var(--wt-selected); }
+  html[data-design] .day-header:has(.expand-day) .calendar-add svg { display: none; }
+}
+@media (hover: hover) and (min-width: 768px) {
+  html[data-design] .calendar-day:not(:hover) .calendar-add:not(:focus-visible) svg { opacity: 0; }
+}
+@media (max-width: 767px) {
+  html[data-design] .calendar-day:not(.empty-day) { padding: .5rem; border-radius: var(--card-radius); }
+  html[data-design] .month-calendar { box-shadow: none; }
+  .calendar-add { min-height: 2.45rem; padding-inline: .5rem; }
+  .calendar-add time { border-radius: 0; }
+}
+
+.budget-schedule { display: inline-flex; gap: .6rem; align-items: center; justify-self: start; font-size: .875rem; font-weight: 600; min-height: 2.45rem; color: var(--wt-accent); padding-inline: .5rem; border-radius: var(--wt-radius); }
+.budget-schedule:enabled:hover { background: var(--wt-selected); }
+html[data-design] .budget-form .budget-pair { grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: .7rem; }
+html[data-design] .budget-form .budget-pair > * { min-width: 0; }
+@media (max-width: 480px) {
+  html[data-design] .budget-form fieldset { gap: .75rem; }
+  html[data-design] .budget-form .budget-pair { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: .5rem; }
+  html[data-design] .budget-form .edit-timing { gap: .5rem; }
+  html[data-design] .budget-form :is(.budget-pair, .edit-timing) :is(input, .p-select-label) { padding-inline: .5rem; }
+  html[data-design] .budget-form :is(.budget-pair, .edit-timing) .p-select-dropdown { width: 1.8rem; }
+  html[data-design] .budget-form input[type=month] { min-width: 0; }
+}
+@media (max-height: 740px) {
+  html[data-design] .budget-form fieldset { gap: .65rem !important; }
+}
+@media (max-width: 350px) {
+  html[data-design] .budget-form .edit-timing { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); }
+  html[data-design] .budget-form :is(.edit-timing, .schedule-pair) input[type=month] { padding-inline: .35rem; }
+  html[data-design] .budget-form :is(.edit-timing, .schedule-pair) input[type=month]::-webkit-datetime-edit { font-size: .9em; }
+  html[data-design] .budget-form :is(.edit-timing, .schedule-pair) .p-select-label { font-size: .85rem; padding-right: 0; }
+  html[data-design] .budget-form :is(.edit-timing, .schedule-pair) .p-select-dropdown { width: 1.4rem; }
+  html[data-design] .budget-form .budget-pair:not(.schedule-pair):has(input[type=month]) { grid-template-columns: minmax(0,1fr); }
+  html[data-design] .budget-form .budget-pair.schedule-pair { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: .5rem; }
+}
+
+html[data-design=willow] .calendar-payment {
+  color: color-mix(in srgb,var(--tint) 20%,var(--wt-text));
+  background: color-mix(in srgb,var(--tint) 16%,var(--wt-surface));
+  margin-bottom: 2px;
+  padding-inline: .43rem;
+  font-weight: 600;
+  gap: .38rem;
+}
+html[data-design=willow] .calendar-payment::before { background: var(--tint); width: .45rem; height: .45rem; }
+html[data-design=willow] .calendar-payment.calendar-income::before {
+  background: var(--wt-positive);
+  width: .63rem;
+  height: .63rem;
+  clip-path: polygon(39% 0,61% 0,61% 39%,100% 39%,100% 61%,61% 61%,61% 100%,39% 100%,39% 61%,0 61%,0 39%,39% 39%);
+}
+html[data-design=willow] .budget-page .calendar-payment:is(:hover,:focus-visible) {
+  background: color-mix(in srgb,var(--tint) 28%,var(--wt-surface));
+  color: var(--wt-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--tint) 70%,var(--wt-surface));
+}
+@media (min-width: 768px) {
+  html[data-design=willow] .weekday-labels span { padding-block: .45rem; background: var(--wt-hover); color: var(--wt-accent); font-weight: 650; font-size: .79rem; }
+  html[data-design=willow] .weekday-labels span:nth-last-child(-n+2) { background: color-mix(in srgb,var(--chart-fund) 14%,var(--wt-surface)); color: var(--wt-text); }
+  html[data-design=willow] .month-calendar .calendar-day { padding: .18rem .32rem; min-height: clamp(3rem,8.5svh,5.75rem); }
+  html[data-design=willow] .month-calendar :is(.calendar-day:nth-child(7n - 1),.calendar-day:nth-child(7n)) { background: color-mix(in srgb,var(--chart-fund) 5%,var(--wt-surface)); }
+  html[data-design=willow] .month-calendar .calendar-day.is-today { box-shadow: inset 0 0 0 1.5px var(--wt-accent); background: var(--wt-hover); }
+  html[data-design=willow] .calendar-day .day-header { margin-bottom: .15rem; }
+  html[data-design=willow] .day-header .calendar-add { font-weight: 650; }
+  html[data-design=willow] .day-header .expand-day { background: var(--wt-selected); padding: 0 .45rem; }
+  html[data-design=willow] .day-header .expand-day:hover { background: var(--wt-action); color: var(--wt-on-action); }
+  html[data-design=willow] .unscheduled { padding: .6rem .8rem; }
+}
+@media (max-width: 767px) {
+  html[data-design=willow] .budget-page .calendar-day { gap: .16rem; }
+  html[data-design=willow] .is-today .calendar-add { background: var(--wt-selected); color: var(--wt-accent); }
+  html[data-design=willow] .calendar-payment { padding-inline: .8rem; gap: .65rem; border-radius: .66rem; }
+}

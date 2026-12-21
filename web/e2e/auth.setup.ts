@@ -7,6 +7,9 @@ setup('create the account or sign in', async ({ page }) => {
   await page.getByLabel('Username').fill(E2E_CREDENTIALS.username)
   if (await page.getByRole('heading', { name: 'Create your account' }).isVisible()) {
     await expect(page).toHaveTitle('Create your account · WealthTrack')
+    for (const name of ['Password', 'Repeat password']) {
+      await expect(page.getByLabel(name, { exact: true })).toHaveAttribute('minlength', '4')
+    }
     await page.getByLabel('Password', { exact: true }).fill(E2E_CREDENTIALS.password)
     await page.getByLabel('Repeat password').fill(`${E2E_CREDENTIALS.password}!`)
     await page.getByRole('button', { name: 'Create account' }).click()

@@ -1,0 +1,156 @@
+html[data-family] .entry-book .house-title > div:first-child { margin: 0; }
+html[data-family] .entry-book .wt-section-tabs { margin: 0 auto 0 0; }
+html[data-family] .entry-book .wt-link-button { font-size: .88rem; padding: .5rem .85rem; }
+html[data-family] .entry-book .house-title p { font-size: .8rem; }
+.balance-kinds { display: flex; align-items: center; gap: .25rem; }
+.balance-kinds button {
+  padding: .4rem .82rem;
+  font-size: .89rem;
+  color: var(--wt-text-muted);
+  font-weight: 580;
+  border-radius: 2rem;
+  min-height: 2.45rem;
+}
+.balance-kinds button:hover { color: var(--wt-accent); background: var(--wt-selected); }
+.balance-kinds button[aria-pressed=true] { color: var(--wt-on-action); background: var(--wt-action); }
+html[data-family] .entry-progress > div { max-width: 32rem; margin-right: auto; }
+html[data-family] .entry-progress { padding-block: .65rem; }
+.balance-group {
+  display: grid;
+  min-width: 0;
+  gap: .8rem;
+  align-content: start;
+}
+.balance-group > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+  gap: .55rem;
+  padding: .35rem .15rem 0;
+  font-size: .84rem;
+  font-weight: 600;
+}
+.balance-group h2 { font-size: 1.28rem; font-weight: var(--display-weight); color: var(--wt-text); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.balance-total { display: flex; gap: .5rem; align-items: baseline; color: var(--wt-text-muted); }
+.balance-total b { font-size: 1.1rem; color: var(--wt-text); letter-spacing: -.03em; font-weight: 650; }
+.balance-group .entry-count { font-size: .78rem; }
+.balance-group .entry-row {
+  min-width: 0;
+  background: var(--wt-surface);
+  border: 1px solid var(--wt-surface-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow);
+}
+.balance-group .entry-row:is(:hover, :focus-within) { border-color: color-mix(in srgb,var(--tint) 62%,var(--wt-surface-border)); }
+.balance-group .entry-row:focus-within { z-index: 1; }
+.balance-group .entry-row.changed { background: color-mix(in srgb,var(--wt-selected) 42%,var(--wt-surface)); }
+.balance-group .entry-row .entry-cell input.wt-field { font-size: 1.04rem; letter-spacing: -.025em; font-weight: 625; }
+.balance-amount {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 1.85rem auto .3rem;
+  z-index: 1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  line-height: 2.6rem;
+  white-space: nowrap;
+  font-size: clamp(.85rem, 8.5cqi, 1.06rem);
+  font-weight: 640;
+  letter-spacing: -.025em;
+}
+.balance-group .entry-cell { container-type: inline-size; }
+.balance-group .entry-cell:focus-within .balance-amount { display: none; }
+.balance-group .entry-row .balance-amount + input.wt-field:not(:focus) { color: transparent; }
+.balance-group .entry-row.changed .balance-amount { color: var(--wt-accent); }
+html[data-family=willow] .balance-amount { font-size: 1.17rem; }
+.balance-group .entry-item b { font-size: .95rem; line-height: 1.35; letter-spacing: -.015em; }
+.balance-group .entry-item p { line-height: 1.45; margin-top: .12rem; }
+.balance-group .entry-item .house-glyph { width: 2.65rem; height: 2.65rem; }
+.balance-group .entry-actions { gap: .2rem; }
+.balance-group .entry-actions > svg { width: 1rem; }
+.balance-group .entry-previous button { border-radius: .65rem; text-align: left; min-height: 2.7rem; }
+.balance-group .entry-previous button small { font-size: .75rem; }
+.balance-group .entry-previous button:hover :is(svg,small) { color: var(--wt-accent); }
+.balance-group .entry-previous button svg { width: .98rem; }
+.balance-group .entry-previous button span { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 976px) {
+  html[data-family] .entry-book { grid-template-columns: auto minmax(0,1fr); align-items: center; }
+  html[data-family] .entry-book > * { grid-column: 1/-1; }
+  html[data-family] .entry-book .balance-kinds { grid-column: 1; align-self: start; }
+  html[data-family] .entry-book > .entry-tools { grid-column: 2; justify-self: end; width: min(100%,36rem); align-items: center; }
+  html[data-family] .entry-tools .filter-toggle { display: inline-flex; background: var(--wt-surface); border: 1px solid var(--wt-field-border); }
+  html[data-family] .entry-tools .filter-toggle:is(.active,:hover) { background: var(--wt-selected); }
+  html[data-family] .entry-tools .filter-extra { display: none; }
+  html[data-family] .entry-tools .filter-extra.expanded { display: grid; flex: 1 1 100%; gap: .5rem; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  html[data-family] .entry-tools .filter-extra .p-select { min-width: 0; }
+}
+@media (max-width: 975px) {
+  html[data-family] .entry-book .wt-month-picker { order: 4; }
+  html[data-family] .entry-book .house-title { gap: .55rem; }
+  .balance-kinds { justify-content: space-between; }
+  .balance-kinds button { flex: 1; padding-inline: .5rem; }
+}
+html[data-family=willow] .balance-group { grid-template-columns: repeat(auto-fill,minmax(min(100%,21rem),1fr)); }
+html[data-family=willow] .balance-group .entry-row {
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto;
+  grid-template-areas: 'name name actions' 'trace old old' 'cell cell cell';
+  align-content: space-between;
+  gap: .6rem;
+  padding: .95rem;
+  background: linear-gradient(155deg, color-mix(in srgb,var(--tint) 8%,var(--wt-surface)),var(--wt-surface) 60%);
+}
+html[data-family=willow] .balance-group .entry-item { grid-area: name; }
+html[data-family=willow] .balance-group .entry-previous { grid-area: old; text-align: right; }
+html[data-family=willow] .balance-group .balance-trace { grid-area: trace; justify-items: start; }
+html[data-family=willow] .balance-group .entry-actions { grid-area: actions; }
+html[data-family=willow] .balance-group .entry-cell { grid-area: cell; }
+html[data-family=willow] .balance-group .entry-previous button { margin-right: -.2rem; text-align: right; }
+html[data-family=willow] .balance-group .entry-cell input.wt-field { font-size: 1.18rem; padding-left: .72rem; }
+@media (max-width: 770px) {
+  html[data-family] .balance-group .entry-group-label { gap: .55rem; }
+  html[data-family] .balance-group .entry-count { padding-inline: .45rem; }
+  html[data-family] .entry-book .house-title > div:first-child { flex-basis: 100%; }
+}
+@media (max-width: 380px) {
+  .balance-kinds button, html[data-family] .entry-book .wt-link-button { font-size: .82rem; padding-inline: .45rem; }
+  html[data-family] .entry-book .wt-section-tabs a { padding-inline: .55rem; font-size: .82rem; }
+  html[data-family] .balance-group .entry-item { gap: .55rem; }
+  html[data-family] .balance-group .entry-item .house-glyph { width: 2.35rem; height: 2.35rem; }
+}
+html[data-family] .history-title .wt-section-tabs { margin: 0; }
+html[data-family] .history-list { gap: 1.65rem; }
+html[data-family] .history-entry { grid-template-columns: minmax(0,1fr) auto 2.25rem; padding: .66rem 1rem; }
+html[data-family] .history-month h2 { font-size: 1.28rem; line-height: 1.2; letter-spacing: -.035em; }
+html[data-family] .history-month-link { display: inline-block; padding-block: .2rem; }
+html[data-family] .history-month h2 small { width: fit-content; padding: .32rem .62rem; background: var(--wt-selected); border-radius: 2rem; letter-spacing: normal; font-size: .77rem; font-weight: 580; }
+html[data-family] .history-entry .inventory-value { justify-self: end; }
+html[data-family] .history-entry .inventory-value b { font-size: 1rem; }
+@media (max-width: 965px) {
+  html[data-family] .history-list { gap: .75rem; }
+  html[data-family] .history-month h2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: var(--nav-height);
+    z-index: 1;
+    background: var(--wt-bg);
+    padding: .54rem .25rem;
+    margin: 0;
+    border: 0;
+    font-size: 1.1rem;
+  }
+  html[data-family] .history-month h2 small { margin: 0; }
+  html[data-family] .history-entry { padding: .65rem .75rem; gap: .35rem; }
+}
+@media (max-width: 620px) {
+  html[data-family] .history-entry { grid-template-columns: minmax(0,1fr) auto; gap: .2rem; }
+  html[data-family] .history-entry .inventory-value { justify-self: start; margin-left: 2.88rem; }
+  html[data-family] .history-title { gap: .45rem; }
+  html[data-family] .history-title h1 { margin-right: auto; }
+}
+@media (max-width: 380px) {
+  html[data-family] .history-title .wt-section-tabs a { padding-inline: .55rem; font-size: .82rem; }
+}

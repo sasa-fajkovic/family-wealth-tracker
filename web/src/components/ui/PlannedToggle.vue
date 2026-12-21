@@ -2,7 +2,7 @@
 import { Eye, EyeOff } from '@lucide/vue'
 import { useShowPlanned } from '../../composables/useShowPlanned'
 
-const props = defineProps<{ disabled?: boolean; descriptionId?: string }>()
+const props = defineProps<{ disabled?: boolean; descriptionId?: string; compact?: boolean }>()
 const { showPlanned } = useShowPlanned()
 </script>
 
@@ -18,6 +18,6 @@ const { showPlanned } = useShowPlanned()
   >
     <Eye v-if="showPlanned" aria-hidden="true" />
     <EyeOff v-else aria-hidden="true" />
-    Future entries
+    <span>Future<span :class="{ 'visibility-label': compact }"> entries</span></span>
   </button>
 </template>

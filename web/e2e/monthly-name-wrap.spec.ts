@@ -15,9 +15,9 @@ test('monthly mobile cards wrap long asset and metadata names without overflow',
   await create('assets', { name: assetName, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/monthly-update')
-  const card = page.getByTestId('monthly-row').filter({ hasText: assetName }).first()
+  const card = page.locator('.entry-row').filter({ hasText: assetName }).first()
   const name = card.getByText(assetName, { exact: true })
-  const metadata = card.getByText(`${categoryName} · ${personName}`, { exact: true })
+  const metadata = card.getByText(`${personName} · ${categoryName}`, { exact: true })
   for (let theme = 0; theme < 2; theme++) {
     for (const text of [name, metadata]) {
       await expect(text).toBeVisible()

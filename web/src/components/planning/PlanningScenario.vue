@@ -1,23 +1,23 @@
 <script setup lang="ts">
+import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import ChoiceField from '../ui/ChoiceField.vue'
 import { computed, provide, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import Button from 'primevue/button'
 import { getPlanning, previewPlanning, savePlanning } from '../../api/planning'
 import { ApiError } from '../../api/client'
-import type { Balances, Owner, PlanState, ScenarioPlan, Simulation } from '../../types/planning'
-import { eurFmt } from '../../utils/formatters'
+import type { Owner, PlanState, ScenarioPlan, Simulation } from '../../types/planning'
 import { shiftMonth } from '../../utils/budget'
-import { formatMonth } from '../../utils/format'
-import MetricCard from '../ui/MetricCard.vue'
 import EuroField from './EuroField.vue'
-import ScenarioChart from './ScenarioChart.vue'
+import ScenarioResults from './ScenarioResults.vue'
+import { SlidersHorizontal, ChevronDown } from '@lucide/vue'
 
+const confirmDanger = useDangerConfirm()
 const config = ref<PlanState>()
 const draft = ref<ScenarioPlan>()
 const result = ref<Simulation>()
 const subject = ref('all')
-const index = ref(0)
+const editing = ref(false)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -28,17 +28,8 @@ const dirty = computed(() => !!draft.value && saved.value !== JSON.stringify(dra
 const stale = computed(() => !!result.value && calculated.value !== JSON.stringify([subject.value, draft.value]))
 const owner = (): Owner | undefined => subject.value === 'all' ? undefined : subject.value === 'pool' ? null : subject.value.slice(2)
 const ownerName = (id: Owner) => config.value?.persons.find(p => p.id === id)?.name ?? 'Household pool'
-const fmt = (c: number) => eurFmt.format(c / 100)
-const short = (month: string) => formatMonth(month, 'short')
-const selected = computed(() => result.value?.months[index.value])
-const last = computed(() => result.value && result.value.months[result.value.months.length - 1])
 const rentOptions = computed(() => config.value?.sources.filter(source => source.income_rule) ?? [])
 const missingRent = computed(() => draft.value?.property.rent_rule_id && !rentOptions.value.some(s => s.key === 'rule:' + draft.value?.property.rent_rule_id))
-const moneyRows: [keyof Balances, string][] = [
-  ['cash_cents', 'Cash'], ['investments_cents', 'Scenario investments'],
-  ['recorded_assets_cents', 'Other recorded assets'], ['recorded_debt_cents', 'Recorded liabilities'],
-  ['property_cents', 'Scenario property'], ['deposit_cents', 'Purchase deposit'], ['loan_cents', 'Scenario loan'],
-]
 function failed(e: unknown) {
   error.value = e instanceof Error ? e.message : 'Unable to load the scenario.'
   conflict.value = e instanceof ApiError && e.status === 409
@@ -49,7 +40,6 @@ async function calculate() {
   const key = JSON.stringify([subject.value, body])
   const simulation = await previewPlanning(body, owner())
   result.value = simulation
-  index.value = Math.min(index.value, simulation.months.length - 1)
   calculated.value = key
 }
 async function load() {
@@ -62,7 +52,7 @@ async function load() {
     await calculate()
   } catch (e) { failed(e) } finally { busy.value = false }
 }
-async function run(save = false) {
+async function run(save = false, finish = true) {
   if (busy.value || !draft.value || !config.value) return
   busy.value = true; error.value = ''; notice.value = ''
   try {
@@ -73,6 +63,7 @@ async function run(save = false) {
       saved.value = JSON.stringify(draft.value)
       notice.value = 'Scenario saved.'
     }
+    if (finish) editing.value = false
   } catch (e) { failed(e) } finally { busy.value = false }
 }
 function setBudgetOwner(key: string, value: string) {
@@ -88,6 +79,18 @@ function addTransfer() {
   if (!p) return
   p.transfers.push({ id: Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2, '0')).join(''),
     month: shiftMonth(p.as_of, 1), from_owner: null, to_owner: config.value?.persons[0]?.id ?? null, amount_cents: 0, destination: 'investments' })
+}
+async function removeTransfer(id: string) {
+  const transfer = draft.value?.transfers.find(item => item.id === id)
+  if (!transfer || !draft.value) return
+  const route = `${ownerName(transfer.from_owner)} to ${ownerName(transfer.to_owner)}`
+  if (!await confirmDanger({
+    title: 'Remove this transfer?',
+    review: `Remove the transfer from ${route} for ${transfer.month} from your scenario?`,
+    message: 'Saving the scenario will remove this planned transfer. Recorded balances stay unchanged.',
+    action: 'Confirm removal',
+  })) return
+  draft.value.transfers = draft.value.transfers.filter(item => item.id !== id)
 }
 function confirmDiscard() { return !dirty.value || window.confirm('Discard unsaved scenario changes?') }
 function dateValue(e: Event) { return (e.target as HTMLInputElement).value || null }
@@ -115,20 +118,23 @@ const rentSources = computed(() => [
 provide('choicesLocked', computed(() => busy.value))
 </script>
 <template>
-  <section class="scenario wt-fields py-5">
-    <header class="mb-5 flex flex-wrap items-end justify-between gap-3">
+  <section class="scenario wt-fields">
+    <header class="scenario-header">
       <div><h2 class="text-lg font-semibold">Planning scenario</h2>
-        <p class="mt-1 text-sm text-gray-600 dark:text-zinc-400">Model future cash flows and ownership from a recorded opening balance.</p></div>
+        <p class="mt-1 text-sm text-gray-600 dark:text-zinc-400">Try changes to your income, spending or investments without changing your balances.</p></div>
       <ChoiceField v-if="config" class="plan-field" label="View owner" v-model="subject"
-        :options="viewOptions" @update:model-value="run()" />
+        :options="viewOptions" @update:model-value="run(false, false)" />
+      <button v-if="result" type="button" class="assumptions-toggle" :aria-expanded="editing" :disabled="busy" @click="editing = !editing">
+        <SlidersHorizontal :size="17" />{{ editing ? 'Hide assumptions' : 'Edit assumptions' }}<ChevronDown :size="17" />
+      </button>
     </header>
     <p v-if="error" role="alert" class="mb-3 rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">{{ error }}
       <Button v-if="conflict || !config" type="button" label="Reload saved scenario" text class="ml-2" @click="confirmDiscard() && load()" />
     </p>
     <p v-if="!draft && busy" role="status">Loading scenario…</p>
     <template v-if="draft && config">
-      <div class="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.8fr)]">
-        <form class="wt-card plan-card min-w-0" @submit.prevent="run()">
+      <div class="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(18rem,0.8fr)_minmax(0,1.8fr)]">
+        <form class="wt-card plan-card min-w-0" :class="{ folded: result && !editing }" @submit.prevent="run()">
           <fieldset :disabled="busy" class="space-y-4">
             <legend class="mb-3 font-semibold">Assumptions</legend>
             <div class="plan-grid">
@@ -188,7 +194,7 @@ provide('choicesLocked', computed(() => busy.value))
               </div><p class="hint">Enter a hypothetical cash amount after tax. Payout is disabled by default.</p>
             </details>
             <details><summary>Owner transfers</summary>
-              <div v-for="(t,i) in draft.transfers" :key="t.id" class="mt-3 space-y-2 border-b pb-3 dark:border-zinc-700">
+              <div v-for="t in draft.transfers" :key="t.id" class="mt-3 space-y-2 border-b pb-3 dark:border-zinc-700">
                 <div class="plan-grid">
                   <ChoiceField class="plan-field" label="From owner" v-model="t.from_owner"
                     :options="owners" />
@@ -199,50 +205,58 @@ provide('choicesLocked', computed(() => busy.value))
                   <ChoiceField class="plan-field" label="Destination" v-model="t.destination"
                     :options="[{ value: 'cash', label: 'Cash' }, { value: 'investments', label: 'Brokerage investments' }]" />
                 </div>
-                <Button type="button" label="Remove transfer" severity="danger" size="small" text @click="draft.transfers.splice(i,1)" />
+                <Button type="button" label="Remove transfer" severity="danger" size="small" text @click="removeTransfer(t.id)" />
               </div>
               <Button type="button" label="Add transfer" icon="pi pi-plus" severity="secondary" size="small" outlined class="mt-3" @click="addTransfer" />
             </details>
-            <div class="flex flex-wrap gap-2"><Button type="submit" label="Preview" severity="secondary" outlined /><Button type="button" label="Save scenario" :disabled="!dirty || conflict" @click="run(true)" /></div>
           </fieldset>
-          <p v-if="notice || dirty" role="status" class="hint">{{ dirty ? 'Unsaved assumptions' : notice }}</p>
+          <div class="plan-actions" :class="{ changed: dirty, message: notice }">
+            <Button class="preview" type="submit" label="Preview" severity="secondary" outlined :disabled="busy" />
+            <Button class="save" type="button" label="Save scenario" :disabled="busy || !dirty || conflict" @click="run(true)" />
+            <p v-if="notice || dirty" role="status">{{ dirty ? 'Unsaved assumptions' : notice }}</p>
+          </div>
         </form>
-        <section v-if="result && selected && last" class="min-w-0 space-y-4" aria-label="Scenario results">
-          <p v-if="stale" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">Showing the last preview. Preview your changes to update the figures.</p>
-          <div class="wt-metrics grid-cols-1 sm:grid-cols-3">
-            <MetricCard v-if="result.recorded.some(r => r.amount_cents !== null)" label="Recorded opening" :value="fmt(result.opening.net_worth_cents)" :note="`As of ${short(result.as_of)}`" />
-            <MetricCard v-else label="Recorded opening" value="—" note="No recorded balance" />
-            <MetricCard label="Scenario net worth" :value="fmt(last.net_worth_cents)" :note="`In ${short(last.month)}`" />
-            <MetricCard label="Scenario cash" :value="fmt(last.cash_cents)" :tone="last.cash_cents < 0 ? 'negative' : 'neutral'" :note="`In ${short(last.month)}`" />
-          </div>
-          <div class="wt-card plan-card"><h2 class="mb-3 text-base font-semibold">Projected balances</h2><ScenarioChart :result="result" /></div>
-          <div class="wt-card plan-card">
-            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="text-base font-semibold">Monthly balance sheet</h2>
-              <ChoiceField class="plan-field" label="Scenario month" v-model="index"
-                :options="result.months.map((m, value) => ({ value, label: short(m.month) }))" />
-            </div>
-            <dl class="mt-3 grid gap-x-6 sm:grid-cols-2"><div v-for="[key,label] in moneyRows" :key="key" class="flex justify-between gap-2 border-b py-2 text-sm dark:border-zinc-800"><dt>{{ label }}</dt><dd class="tabular-nums">{{ fmt(selected[key]) }}</dd></div></dl>
-            <div class="mt-3 flex justify-between font-semibold"><span>Net worth</span><span>{{ fmt(selected.net_worth_cents) }}</span></div>
-            <p class="hint">Remaining expected surplus through {{ short(selected.month) }} · {{ fmt(selected.unallocated_cents) }} outside net worth.</p>
-            <p v-if="selected.funding_gap_cents > 0" class="hint text-red-700 dark:text-red-300">Owner-level cash shortfalls total {{ fmt(selected.funding_gap_cents) }} this month.</p>
-            <details class="mt-4"><summary>Expected movements · {{ short(selected.month) }}</summary><ul class="mt-2 text-sm"><li v-for="(e,i) in selected.events" :key="i" class="flex justify-between gap-2 py-1"><span>{{ e.label }} · {{ ownerName(e.owner_id) }}</span><span class="shrink-0 tabular-nums">{{ fmt(e.amount_cents) }}</span></li></ul><p v-if="!selected.events.length" class="hint">No scheduled cash movements.</p></details>
-          </div>
-          <details class="wt-card plan-card"><summary>Opening balances and calculation</summary>
-            <p class="hint">Opening uses the latest recorded balance on or before {{ short(result.as_of) }} for each included asset. Earlier balances carry forward under their stored owner assignment. {{ result.missing_opening }} missing balances contribute no opening value. This scenario omits {{ result.ignored_future_points }} later-dated legacy data points. Asset projections continue to use their existing anchors.</p>
-            <ul class="mt-2 text-sm"><li v-for="r in result.recorded" :key="r.id" class="flex flex-wrap justify-between gap-x-2 py-1"><span>{{ r.label }} · {{ ownerName(r.owner_id) }} · {{ r.observation_month ? short(r.observation_month) : 'missing' }}</span><span>{{ r.amount_cents === null ? '—' : fmt(r.amount_cents) }}</span></li></ul>
-            <p class="hint">Recorded noncash assets grow at their configured annual rates when included in projections. Recorded liabilities follow their later recorded balances when included in projections and stay flat otherwise. Cash earns zero. Net worth sums the asset and liability balances above. Growth applies to the opening monthly balance. Loan interest uses the outstanding balance × annual rate ÷ 12. Principal repayments exchange cash for reduced debt. Assumptions never become observations automatically.</p>
-          </details>
-        </section>
+        <ScenarioResults v-if="result" :result="result" :people="config.persons" :stale="stale" />
       </div>
     </template>
   </section>
 </template>
 <style scoped>
-.scenario { @apply text-gray-900 dark:text-zinc-100; }
+.scenario { color: var(--wt-text); margin-block: 1rem; }
+.scenario-header { display: flex; align-items: flex-end; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.assumptions-toggle { display: none; }
+.plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: 1rem; }
+.plan-actions p { font-size: .82rem; color: var(--wt-text-muted); }
+@media (max-width: 1023px) {
+  form.folded { display: contents; }
+  .folded fieldset, .folded .preview, .folded .plan-actions:not(.changed) .save, .folded .plan-actions:not(.changed,.message) { display: none; }
+  .folded .plan-actions { justify-content: space-between; margin: 0; }
+  .folded .plan-actions p { order: -1; }
+  .scenario-header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; margin-bottom: .8rem; }
+  .scenario-header > div:first-child { grid-column: 1/-1; }
+  .scenario-header > div:first-child p { display: none; }
+  .assumptions-toggle { display: flex; min-height: 2.75rem; gap: .55rem; align-items: center; padding: .65rem .85rem; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); color: var(--wt-action); border-radius: .75rem; font-size: .9rem; font-weight: 600; }
+  .assumptions-toggle svg:last-child { margin-left: auto; }
+  .assumptions-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+}
+@media (max-width: 540px) {
+  .scenario-header > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .scenario-header :deep(.p-select-label) { font-size: .82rem; padding-inline: .55rem 0; align-self: center; }
+  .scenario-header :deep(.p-select) { min-height: 2.75rem; align-items: center; }
+  .assumptions-toggle { font-size: .82rem; padding: .5rem .65rem; }
+  .assumptions-toggle svg:last-child { display: none; }
+}
+@media (max-width: 360px) {
+  .assumptions-toggle svg:first-child { display: none; }
+  .assumptions-toggle { max-width: 7rem; }
+}
 .plan-card { padding: 1rem; }
-.hint { @apply text-xs leading-relaxed text-gray-600 dark:text-zinc-400; }
-.hint { @apply mt-2; }
-.plan-grid { @apply grid grid-cols-1 gap-3 min-[400px]:grid-cols-2; }
+.hint { @apply mt-2 text-xs leading-relaxed; color: var(--wt-text-muted); }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; }
+.plan-grid :is(.wt-choice, :has(> input[type=month])) { grid-column: 1/-1; }
+.scenario :deep(.p-select-label) { white-space: normal; overflow-wrap: anywhere; }
+.scenario :deep(.plan-field input) { min-width: 0; width: 100%; }
+.scenario :deep(.wt-choice) { max-width: 100%; }
 .scenario :deep(.plan-field) { @apply flex min-w-0 flex-col gap-1 text-xs font-medium text-gray-600 dark:text-zinc-300; }
 .scenario details summary { @apply cursor-pointer text-sm font-semibold; }
 form details { @apply border-t border-gray-200 pt-3 dark:border-zinc-700; }

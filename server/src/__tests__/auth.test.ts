@@ -79,6 +79,7 @@ describe('first run', () => {
     assert.match(html, /<title>Create your account · WealthTrack<\/title>/)
     assert.match(html, /action="\/setup"/)
     assert.match(html, /name="confirm"/)
+    assert.equal(html.match(/minlength="4"/g)?.length, 2)
     const signIn = await form({ username: USER, password: PASSWORD, next: '/admin' })
     assert.equal(signIn.status, 303)
     assert.equal(signIn.headers.get('location'), '/login?next=%2Fadmin')
@@ -88,13 +89,13 @@ describe('first run', () => {
     const mismatch = await post('/setup', { username: USER, password: PASSWORD, confirm: `${PASSWORD}!` })
     assert.equal(mismatch.status, 400)
     assert.match(await mismatch.text(), /The passwords do not match/)
-    assert.equal((await post('/setup', { username: USER, password: 'short', confirm: 'short' })).status, 400)
+    assert.equal((await post('/setup', { username: USER, password: 'abc', confirm: 'abc' })).status, 400)
     assert.equal((await post('/setup', { username: 'has space', password: PASSWORD, confirm: PASSWORD })).status, 400)
     assert.equal(await credentials.loadCredentials(), null)
   })
 
-  test('creates the account, signs in and refuses a second setup', async () => {
-    const res = await post('/setup', { username: USER, password: PASSWORD, confirm: PASSWORD, next: '/admin' })
+  test('accepts a four-character password, signs in and refuses a second setup', async () => {
+    const res = await post('/setup', { username: USER, password: 'abcd', confirm: 'abcd', next: '/admin' })
     assert.equal(res.status, 303)
     assert.equal(res.headers.get('location'), '/admin')
     const session = (res.headers.get('set-cookie') ?? '').split(';')[0]
@@ -210,9 +211,16 @@ describe('password change', () => {
     const wrong = await json('/api/v1/account/password', 'PUT', { current_password: 'nope', new_password: 'a brand new password' }, { Cookie: session })
     assert.equal(wrong.status, 400)
     assert.equal((await wrong.json() as { error: string }).error, 'The current password is incorrect.')
-    const short = await json('/api/v1/account/password', 'PUT', { current_password: PASSWORD, new_password: 'short' }, { Cookie: session })
+    const short = await json('/api/v1/account/password', 'PUT', { current_password: PASSWORD, new_password: 'abc' }, { Cookie: session })
     assert.equal(short.status, 400)
     assert.equal((await form({ username: USER, password: PASSWORD })).status, 303)
+  })
+
+  test('allows a four-character password on change', async () => {
+    const session = await signIn()
+    const res = await json('/api/v1/account/password', 'PUT', { current_password: PASSWORD, new_password: 'abcd' }, { Cookie: session })
+    assert.equal(res.status, 204)
+    assert.equal((await form({ username: USER, password: 'abcd' })).status, 303)
   })
 
   test('changes the password, keeps this session and signs out the others', async () => {

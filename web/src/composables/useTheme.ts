@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 type Theme = 'dark' | 'light'
 
@@ -7,7 +7,7 @@ const STORAGE_KEY = 'wealthtrack-theme'
 function getInitial(): Theme {
   const stored = localStorage.getItem(STORAGE_KEY)
   if (stored === 'light' || stored === 'dark') return stored
-  return 'dark'
+  return 'light'
 }
 
 function applyTheme(theme: Theme) {
@@ -28,9 +28,16 @@ watch(theme, (t) => {
   localStorage.setItem(STORAGE_KEY, t)
 })
 
+const personColors = computed(() => {
+  if (theme.value === 'light') return undefined
+  const css = getComputedStyle(document.documentElement)
+  return ['in', 'fund', 'out', 'gold', 'pink', 'rest', 'blue', 'main'].map(tone =>
+    css.getPropertyValue('--chart-' + tone).trim())
+})
+
 export function useTheme() {
   function toggle() {
     theme.value = theme.value === 'dark' ? 'light' : 'dark'
   }
-  return { theme, toggle }
+  return { theme, toggle, personColors }
 }

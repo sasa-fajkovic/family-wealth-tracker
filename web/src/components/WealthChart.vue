@@ -21,15 +21,16 @@ import {
 } from 'chart.js'
 import ChartDataLabels from 'chartjs-plugin-datalabels'
 import type { Context as DatalabelsContext } from 'chartjs-plugin-datalabels'
-import type { SummaryResponse } from '../types/index'
-import { hasObservation } from '../utils/observations'
+import type { IncomeTimeline, IncomePoint } from '../utils/income'
+import { areaPaint, trendStyle } from '../design/plot'
+import DistributionRing from '../design/DistributionRing.vue'
 import type { ChartType } from '../composables/useChartType'
 import { useTheme } from '../composables/useTheme'
 import { usePhoneLayout } from '../composables/usePhoneLayout'
 import { legendLabels, monthTicks, monthTooltipTitle } from '../utils/chartAxes'
 import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
-import { eurFmt, compactFmt } from '../utils/formatters'
-import { formatMonth } from '../utils/format'
+import { eurFmt, moneyTick } from '../utils/formatters'
+import { formatEur, formatMonth } from '../utils/format'
 import { plannedBarColor, plannedSegment, todayIndex } from '../utils/plannedChart'
 
 ChartJS.register(
@@ -45,34 +46,24 @@ ChartJS.register(
   ChartDataLabels,
 )
 
-const props = withDefaults(defineProps<{
-  data: SummaryResponse
+const props = defineProps<{
+  data: IncomeTimeline
   chartType: ChartType
-  hiddenCategories?: Set<string>
-}>(), {
-  hiddenCategories: () => new Set(),
-})
+}>()
 
 const emit = defineEmits<{
-  'point-click': [payload: { monthIndex: number; datasetIndex: number; datasetLabel: string }]
+  'point-click': [payload: IncomePoint]
 }>()
 
 const { theme } = useTheme()
 const phone = usePhoneLayout()
 
-const visibleSeries = computed(() =>
-  props.data.series.filter(s => !props.hiddenCategories.has(s.category_id))
-)
+const visibleSeries = computed(() => props.data.series)
 
 const labels = computed(() => props.data.months.map(m => m.slice(0, 7)))
 const today = computed(() => todayIndex(props.data))
 
 const showTotal = computed(() => visibleSeries.value.length > 1)
-const displayedTotals = computed(() =>
-  props.data.months.map((_, i) =>
-    visibleSeries.value.reduce((sum, s) => sum + s.values[i], 0)
-  )
-)
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
   const normalized = hex.replace('#', '').slice(0, 6)
   if (!/^[\da-f]{6}$/i.test(normalized)) return null
@@ -119,15 +110,14 @@ const chartData = computed((): ChartData<'line'> | ChartData<'bar'> => {
       labels: labels.value,
       datasets: [{
         label: 'Total Income',
-        data: displayedTotals.value.map((value, i) => hasObservation(props.data, i) ? value : null),
+        data: props.data.totals,
         borderColor: color,
-        backgroundColor: color + '22',
-        fill: true,
+        backgroundColor: areaPaint(color, '22'),
+        fill: 'start',
         tension: 0.2,
-        pointRadius: 3,
-        pointHoverRadius: 5,
         borderWidth: 3,
         segment: plannedSegment(today.value),
+        ...trendStyle(props.data.totals, color),
       }],
     } as ChartData<'line'>
   }
@@ -136,30 +126,27 @@ const chartData = computed((): ChartData<'line'> | ChartData<'bar'> => {
     return {
       labels: labels.value,
       datasets: series.map(s => ({
-        label: s.category_name,
-        data: s.values.map((value, i) => hasObservation(props.data, i, s.category_id) ? value : null),
+        label: s.name,
+        data: s.values,
         backgroundColor: plannedBarColor(s.color, today.value),
         borderColor: plannedBarColor(s.color, today.value, '', '88'),
         borderWidth: 1,
-        // Separate stacks so liabilities go below zero and assets stack above
-        stack: s.category_type === 'liability' ? 'liabilities' : 'assets',
+        stack: 'income',
       })),
     } as ChartData<'bar'>
   }
 
   const datasets: ChartData<'line'>['datasets'] = series.map(s => ({
-    label: s.category_name,
-    data: s.values.map((value, i) => hasObservation(props.data, i, s.category_id) ? value : null),
+    label: s.name,
+    data: s.values,
     borderColor: s.color,
     backgroundColor: isArea ? s.color + '99' : s.color,
     fill: isArea,
     tension: 0.1,
-    pointRadius: (context) => context.dataIndex > today.value && hasObservation(props.data, context.dataIndex, s.category_id) ? 3 : 0,
+    pointRadius: (context) => context.dataIndex > today.value && s.values[context.dataIndex] !== null ? 3 : 0,
     borderWidth: 2,
-    // Liabilities: dashed line for visual distinction
-    borderDash: s.category_type === 'liability' ? [5, 4] : undefined,
-    segment: s.category_type === 'liability' ? undefined : plannedSegment(today.value),
-    stack: isArea ? (s.category_type === 'liability' ? 'liabilities' : 'assets') : undefined,
+    segment: plannedSegment(today.value),
+    stack: isArea ? 'income' : undefined,
     order: 1,
   }))
 
@@ -167,7 +154,7 @@ const chartData = computed((): ChartData<'line'> | ChartData<'bar'> => {
     const t = getChartTokens(theme.value === 'dark')
     datasets.push({
       label: 'Total',
-      data: displayedTotals.value.map((value, i) => hasObservation(props.data, i) ? value : null),
+      data: props.data.totals,
       borderColor: t.totalLine,
       backgroundColor: 'transparent',
       fill: false,
@@ -183,15 +170,24 @@ const chartData = computed((): ChartData<'line'> | ChartData<'bar'> => {
   return { labels: labels.value, datasets } as ChartData<'line'>
 })
 
-const observedPieSeries = computed(() => visibleSeries.value.filter(s => hasObservation(props.data, today.value, s.category_id)))
+const observedPieSeries = computed(() => visibleSeries.value.filter(s => s.values[today.value] != null))
 const positivePieSeries = computed(() => observedPieSeries.value.filter(s => (s.values[today.value] ?? 0) > 0))
 const hasNegativePieValues = computed(() => observedPieSeries.value.some(s => (s.values[today.value] ?? 0) < 0))
+
+const pieSlices = computed(() => positivePieSeries.value.map(s => ({
+  id: s.id, label: s.name, value: s.values[today.value] ?? 0, color: s.color,
+})))
+
+function openSlice(id: string) {
+  const series = positivePieSeries.value.find(s => s.id === id)
+  if (series) emit('point-click', { monthIndex: today.value, series })
+}
 
 const pieData = computed((): ChartData<'pie'> => {
   const series = positivePieSeries.value
   const values = series.map(s => s.values[today.value] ?? 0)
   return {
-    labels: series.map(s => s.category_name),
+    labels: series.map(s => s.name),
     datasets: [{
       data: values,
       backgroundColor: series.map(s => s.color + 'cc'),
@@ -215,14 +211,7 @@ const pieOptions = computed((): ChartOptions<'pie'> => {
       const hits = chart.getElementsAtEventForMode(native, 'nearest', { intersect: true }, true)
       if (hits.length === 0) return
       const sliceIndex = hits[0].index
-      const label = chart.data.labels?.[sliceIndex]
-      const pieSeries = positivePieSeries.value
-      const originalIndex = visibleSeries.value.indexOf(pieSeries[sliceIndex])
-      emit('point-click', {
-        monthIndex: lastMonthIndex,
-        datasetIndex: originalIndex,
-        datasetLabel: typeof label === 'string' ? label : '',
-      })
+      emit('point-click', { monthIndex: lastMonthIndex, series: positivePieSeries.value[sliceIndex] })
     },
     plugins: {
       legend: {
@@ -251,7 +240,6 @@ const pieOptions = computed((): ChartOptions<'pie'> => {
         textStrokeColor: pieTextStrokeColor,
         textStrokeWidth: 2,
         font: {
-          family: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
           size: 12,
           weight: 'bold',
           lineHeight: 1.25,
@@ -279,17 +267,17 @@ function setHoverCursor(event: ChartEvent, elements: ActiveElement[]) {
   }
 }
 
-function emitChartPointClick(_event: ChartEvent, _elements: ActiveElement[], chart: Chart) {
-  const native = _event.native as Event | undefined
+function emitChartPointClick(event: ChartEvent, elements: ActiveElement[], chart: Chart) {
+  const native = event.native as Event | undefined
   if (!native) return
-  const hits = chart.getElementsAtEventForMode(native, 'nearest', { intersect: true }, true)
+  const hits = props.chartType === 'trend'
+    ? elements
+    : chart.getElementsAtEventForMode(native, 'nearest', { intersect: true }, true)
   if (hits.length === 0) return
   const hit = hits[0]
-  const dataset = chart.data.datasets[hit.datasetIndex]
   emit('point-click', {
     monthIndex: hit.index,
-    datasetIndex: hit.datasetIndex,
-    datasetLabel: typeof dataset?.label === 'string' ? dataset.label : '',
+    series: props.chartType === 'trend' ? undefined : visibleSeries.value[hit.datasetIndex],
   })
 }
 
@@ -335,7 +323,7 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
             const series = visibleSeries.value
             if (series.length < 2) return ''
             const rows = series
-              .map(s => ({ name: s.category_name, value: s.values[idx] ?? 0 }))
+              .map(s => ({ name: s.name, value: s.values[idx] ?? 0 }))
               .filter(r => r.value > 0)
               .sort((a, b) => b.value - a.value)
             if (rows.length === 0) return ''
@@ -365,7 +353,7 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
         ticks: {
           color: t.tick,
           font: { size: 12 },
-          callback: (value) => compactFmt.format(value as number),
+          callback: moneyTick,
         },
       },
     },
@@ -374,7 +362,9 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
 </script>
 
 <template>
-  <div class="h-[280px] sm:h-[420px]">
+  <DistributionRing v-if="chartType === 'pie' && pieSlices.length"
+    :slices="pieSlices" title="Income" action="Record income" @open="openSlice" />
+  <div v-else class="wt-chart-plot income-chart-plot">
     <Pie
       v-if="chartType === 'pie' && positivePieSeries.length"
       aria-label="Pie chart of current month values by category"
@@ -398,9 +388,9 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
   <p v-if="chartType === 'pie' && positivePieSeries.length" class="mt-3 text-sm text-gray-600 dark:text-zinc-400">Pie percentages are shares of positive values only.<template v-if="hasNegativePieValues"> Negative values are omitted from the pie; see the signed values below.</template></p>
   <p v-else-if="chartType === 'pie' && hasNegativePieValues" class="mt-3 text-sm text-gray-600 dark:text-zinc-400">Negative values are omitted from the pie; see the signed values below.</p>
   <details v-if="chartType === 'pie'" class="mt-3"><summary class="cursor-pointer text-sm">View pie chart data</summary>
-    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">Pie chart values</caption><thead><tr><th scope="col">Category</th><th scope="col">Value</th></tr></thead><tbody><tr v-for="series in visibleSeries" :key="series.category_id"><th scope="row">{{ series.category_name }}</th><td>{{ hasObservation(data, today, series.category_id) ? eurFmt.format(series.values[today] ?? 0) : '—' }}</td></tr></tbody></table></div>
+    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">Pie chart values</caption><thead><tr><th scope="col">Category</th><th scope="col">Value</th></tr></thead><tbody><tr v-for="series in visibleSeries" :key="series.id"><th scope="row">{{ series.name }}</th><td>{{ formatEur(series.values[today]) }}</td></tr></tbody></table></div>
   </details>
   <details class="mt-3"><summary class="cursor-pointer text-sm">View chart data</summary>
-    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">Chart values by month</caption><thead><tr><th scope="col">Month</th><th scope="col">Timeframe</th><th v-for="series in visibleSeries" :key="series.category_id" scope="col">{{ series.category_name }}</th></tr></thead><tbody><tr v-for="(month, i) in data.months" :key="month"><th scope="row">{{ formatMonth(month, 'short') }}</th><td>{{ data.current_month && month.slice(0, 7) > data.current_month ? 'Future' : 'Past / current' }}</td><td v-for="series in visibleSeries" :key="series.category_id">{{ hasObservation(data, i, series.category_id) ? eurFmt.format(series.values[i] ?? 0) : '—' }}</td></tr></tbody></table></div>
+    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">Chart values by month</caption><thead><tr><th scope="col">Month</th><th scope="col">Timeframe</th><th v-for="series in visibleSeries" :key="series.id" scope="col">{{ series.name }}</th></tr></thead><tbody><tr v-for="(month, i) in data.months" :key="month"><th scope="row">{{ formatMonth(month, 'short') }}</th><td>{{ data.current_month && month.slice(0, 7) > data.current_month ? 'Future' : 'Past / current' }}</td><td v-for="series in visibleSeries" :key="series.id">{{ formatEur(series.values[i]) }}</td></tr></tbody></table></div>
   </details>
 </template>
