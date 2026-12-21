@@ -14,6 +14,12 @@ export function setRuleEnd(rule: BudgetRule, end?: string) {
   stopRuleFrom(rule, end)
 }
 
+export function linkedCutoff(rule: BudgetRule, end: string) {
+  const cutoff = end < rule.revisions[0].effective_from ? rule.revisions[0].effective_from : end
+  if (rule.end_from && rule.end_from <= cutoff && !rule.exceptions.some(e => 'active' in e && e.active && e.month >= end)) return
+  return cutoff
+}
+
 export function stopRuleFrom(rule: BudgetRule, month: string) {
   if (!rule.end_from || rule.end_from > month) rule.end_from = month
   rule.exceptions = rule.exceptions.map(edit => {

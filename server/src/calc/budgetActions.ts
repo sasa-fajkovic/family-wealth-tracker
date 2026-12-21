@@ -24,7 +24,7 @@ function skipPayments(plan: Budget, month: string) {
 
 function copyPayment(plan: Budget, item: Payment, month: string, source: Rule | undefined, carry: boolean) {
   const { label, category, bucket, amount_cents } = item
-  const terms: BudgetTerms = { label, category, bucket, amount_cents }
+  const terms: BudgetTerms = { ...(item.property_id && { property_id: item.property_id }), label, category, bucket, amount_cents }
   const origin = item.scheduled_month
   const normal = source && [...source.revisions].reverse().find(r => r.effective_from <= origin)
   const edit = source?.exceptions.find(e => e.month === origin)
@@ -45,12 +45,13 @@ function copyPayment(plan: Budget, item: Payment, month: string, source: Rule | 
   if (carry) resumeRule(rule, month)
   const current = [...rule.revisions].reverse().find(r => r.effective_from <= month)!
   const sameDate = current.due?.day === due?.day && current.due?.confidence === due?.confidence
-  if (carry && sameDate && current.label === label && current.bucket === bucket && current.amount_cents === amount_cents && current.category === category) return
+  const sameProperty = (current.property_id ?? null) === (item.property_id ?? null)
+  if (carry && sameProperty && sameDate && current.label === label && current.bucket === bucket && current.amount_cents === amount_cents && current.category === category) return
   if (carry) {
     rule.revisions = [...rule.revisions.filter(r => r.effective_from !== month), revision].sort((a, b) => a.effective_from.localeCompare(b.effective_from))
   } else {
     rule.exceptions.push({
-      month, amount_cents, ...(inactive && { active: true }),
+      month, amount_cents, ...(!sameProperty && { property_id: item.property_id ?? null }), ...(inactive && { active: true }),
       ...(label !== current.label && { label }), ...(category !== current.category && { category }),
       ...(bucket !== current.bucket && { bucket }), ...(!sameDate && { timing }),
     })

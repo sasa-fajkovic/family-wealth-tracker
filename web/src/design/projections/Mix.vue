@@ -26,29 +26,29 @@ const slices = computed(() => rows.value.filter(s => !s.debt).map(s => ({ label:
 <template>
   <div class="fc-mix fc-split">
     <article class="fc-card fc-balance">
-      <h2 class="fc-title">Asset mix · {{ formatMonth(month, 'short') }}</h2>
+      <h2 class="fc-title">{{ $t('assetMixLabel') }} {{ formatMonth(month, 'short') }}</h2>
       <Ring :slices="slices" :width="13">
-        <span class="fc-label">Assets</span>
+        <span class="fc-label">{{ $t('assets') }}</span>
         <strong class="fc-number">{{ compact(assets) }}</strong>
       </Ring>
-      <div v-if="debt !== null" class="fc-row"><span class="fc-label">Debt</span><strong>{{ amount(debt) }}</strong></div>
+      <div v-if="debt !== null" class="fc-row"><span class="fc-label">{{ $t('debt') }}</span><strong>{{ amount(debt) }}</strong></div>
       <div class="fc-row"><span class="fc-label">{{ title }}</span><strong>{{ amount(current ? plan.current : plan.values[selected]) }}</strong></div>
-      <input v-model.number="selected" type="range" min="-1" :max="last" aria-label="Asset mix month" :aria-valuetext="formatMonth(month)" />
-      <div class="fc-row"><button class="fc-link" @click="selected = -1">Today</button><button class="fc-link" @click="selected = last">{{ formatMonth(plan.months[last], 'short') }}</button></div>
+      <input v-model.number="selected" type="range" min="-1" :max="last" :aria-label="$t('assetMixMonth')" :aria-valuetext="formatMonth(month)" />
+      <div class="fc-row"><button class="fc-link" @click="selected = -1">{{ $t('todayLabel') }}</button><button class="fc-link" @click="selected = last">{{ formatMonth(plan.months[last], 'short') }}</button></div>
     </article>
     <div v-if="rows.length" class="fc-tiles">
       <article v-for="s in rows" :key="s.id" class="fc-card fc-tile" :style="{ '--tint': s.color }">
         <h3 class="fc-title"><i class="fc-dot" />{{ s.name }}</h3>
         <strong class="fc-number">{{ amount(s.value) }}</strong>
         <div class="fc-label">
-          <template v-if="s.debt">Debt</template>
-          <template v-else-if="assets">{{ pctFmt.format(s.value! / assets) }} of assets</template>
-          <template v-if="s.change !== null"> · {{ signed(s.change) }} from today</template>
+          <template v-if="s.debt">{{ $t('debt') }}</template>
+          <template v-else-if="assets">{{ pctFmt.format(s.value! / assets) }} {{ $t('ofAssets') }}</template>
+          <template v-if="s.change !== null"> · {{ signed(s.change) }} {{ $t('fromToday') }}</template>
         </div>
         <Spark v-if="s.trend.every(v => v !== null)" :values="s.trend.filter(v => v !== null)" fade />
       </article>
     </div>
-    <p v-else class="fc-card">No balances for this month.</p>
+    <p v-else class="fc-card">{{ $t('noBalancesForThisMonth') }}</p>
   </div>
 </template>
 

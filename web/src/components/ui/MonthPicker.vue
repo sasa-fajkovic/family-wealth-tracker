@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, nextTick, ref, watch } from 'vue'
 import Popover from 'primevue/popover'
 import { currentMonth, isMonth, shiftMonth } from '../../utils/budget'
 import { formatMonth, monthLabel } from '../../utils/format'
 
 const props = withDefaults(defineProps<{ month: string; label?: string; min?: string; max?: string; unselected?: boolean }>(), {
-  label: 'Month',
+  label: tr('month'),
   min: '1900-01',
   max: '2100-12',
 })
@@ -52,7 +53,7 @@ function choose(value: string) {
   <div class="wt-month-picker">
     <slot v-if="$slots.trigger" name="trigger" :open="open" :toggle="toggle" />
     <div v-else class="wt-period-group">
-      <button type="button" class="wt-period-arrow" aria-label="Previous month" :disabled="!inRange(previous)" @click="select(previous)">
+      <button type="button" class="wt-period-arrow" :aria-label="$t('previousMonth')" :disabled="!inRange(previous)" @click="select(previous)">
         <i class="pi pi-chevron-left" aria-hidden="true" />
       </button>
       <button type="button" class="wt-month-trigger" data-month-trigger :aria-label="`${label}: ${formatMonth(month)}`"
@@ -61,19 +62,19 @@ function choose(value: string) {
         <span class="wt-month-short" hidden>{{ formatMonth(month, 'short') }}</span>
         <i class="pi pi-chevron-down" aria-hidden="true" />
       </button>
-      <button type="button" class="wt-period-arrow" aria-label="Next month" :disabled="!inRange(next)" @click="select(next)">
+      <button type="button" class="wt-period-arrow" :aria-label="$t('nextMonth')" :disabled="!inRange(next)" @click="select(next)">
         <i class="pi pi-chevron-right" aria-hidden="true" />
       </button>
     </div>
-    <button v-if="!$slots.trigger" type="button" class="wt-period-current" :disabled="month === today || !inRange(today)" @click="select(today)">This month</button>
+    <button v-if="!$slots.trigger" type="button" class="wt-period-current" :disabled="month === today || !inRange(today)" @click="select(today)">{{ $t('thisMonth') }}</button>
     <Popover ref="popover" @show="shown" @hide="open = false">
-      <div ref="panel" class="wt-month-panel" role="dialog" :aria-label="`Choose ${label.toLowerCase()}`">
+      <div ref="panel" class="wt-month-panel" role="dialog" :aria-label="tr('choosePeriodLabel', { label: label.toLowerCase() })">
         <div class="wt-month-panel-year">
-          <button type="button" class="wt-period-arrow" aria-label="Previous year" :disabled="year <= Number(min.slice(0, 4))" @click="year--">
+          <button type="button" class="wt-period-arrow" :aria-label="$t('previousYear')" :disabled="year <= Number(min.slice(0, 4))" @click="year--">
             <i class="pi pi-chevron-left" aria-hidden="true" />
           </button>
           <strong aria-live="polite">{{ year }}</strong>
-          <button type="button" class="wt-period-arrow" aria-label="Next year" :disabled="year >= Number(max.slice(0, 4))" @click="year++">
+          <button type="button" class="wt-period-arrow" :aria-label="$t('nextYear')" :disabled="year >= Number(max.slice(0, 4))" @click="year++">
             <i class="pi pi-chevron-right" aria-hidden="true" />
           </button>
         </div>

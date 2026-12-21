@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { computed, nextTick, ref } from 'vue'
+import { itemRole } from '../../../server/src/shared/itemRoles'
 import { Plus } from '@lucide/vue'
 import Button from 'primevue/button'
-import { createCategory, createPerson } from '../api/client'
+import { createCategory } from '../api/client'
 import { useDataRefresh } from '../composables/useDataRefresh'
 import type { Category, IconId } from '../types'
+import { categoryNames } from '../components/admin/householdCategories'
 import IconField from '../components/ui/IconField.vue'
 
-const props = defineProps<{ kind?: Category['type']; colors?: string[] }>()
+const props = defineProps<{ kind: Category['type']; colors?: string[] }>()
 const emit = defineEmits<{ created: [id: string]; editing: [value: boolean] }>()
 const { notifyReferenceDataChanged } = useDataRefresh()
-const title = props.kind ? 'category' : 'person'
+const title = 'category'
 const field = ref<HTMLInputElement>()
 const adding = ref(false)
 const name = ref('')
@@ -36,14 +39,12 @@ async function submit() {
   if (!clean || saving.value) return
   saving.value = true
   try {
-    const record = props.kind
-      ? await createCategory({ name: clean, color: color.value, icon: icon.value, type: props.kind, projected_yearly_growth: 0 })
-      : await createPerson({ name: clean })
+    const record = await createCategory({ item_role: itemRole({name: clean, type: props.kind}), name: clean, color: color.value, icon: icon.value, type: props.kind, projected_yearly_growth: 0 })
     notifyReferenceDataChanged()
     emit('created', record.id)
     void open(false)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Could not add this ' + title
+    error.value = e instanceof Error ? e.message : tr('couldNotAddThis') + ' ' + title
   } finally {
     saving.value = false
   }
@@ -51,15 +52,16 @@ async function submit() {
 </script>
 
 <template>
-  <button v-if="!adding" type="button" class="inline-new" @click="open(true)"><Plus />New {{ title }}</button>
+  <button v-if="!adding" type="button" class="inline-new" @click="open(true)"><Plus />{{ $t('new') }} {{ title }}</button>
   <form v-else class="inline-create" @submit.prevent="submit" @keydown.esc.stop.prevent="!saving && open(false)">
+    <span class="col-span-full text-xs">{{ $t('newCategoryUnder') }} {{ categoryNames[kind] }}</span>
     <div class="inline-name">
-      <IconField v-if="kind" v-model="icon" kind="category" :name="name" household compact :disabled="saving"
-        :section="kind === 'cash-inflow' ? 'income' : kind" :color="color" />
-      <input ref="field" v-model="name" class="wt-field" type="text" :placeholder="'New ' + title + ' name'" :aria-label="'New ' + title + ' name'" required />
+      <IconField v-model="icon" kind="category" :name="name" household compact :disabled="saving"
+        :section="kind === 'cash-inflow' ? 'income' : kind === 'expense' ? 'costs' : kind" :color="color" />
+      <input ref="field" v-model="name" class="wt-field" type="text" :placeholder="$t('new') + ' ' + title + ' name'" :aria-label="$t('new') + ' ' + title + ' name'" required />
     </div>
-    <Button label="Cancel" severity="secondary" text type="button" size="small" :disabled="saving" @click="open(false)" />
-    <Button :aria-label="'Create ' + title" label="Create" type="submit" size="small" :loading="saving" :disabled="!name.trim()" />
+    <Button :label="$t('cancel')" severity="secondary" text type="button" size="small" :disabled="saving" @click="open(false)" />
+    <Button :aria-label="$t('create') + ' ' + title" :label="$t('create')" type="submit" size="small" :loading="saving" :disabled="!name.trim()" />
     <p v-if="error" role="alert">{{ error }}</p>
   </form>
 </template>

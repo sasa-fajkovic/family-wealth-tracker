@@ -48,14 +48,14 @@ const previousMonthLabel = computed(() => {
 
       <!-- Errors / warnings -->
       <div v-if="error" class="mb-4">
-        <Message severity="error" class="w-full">Could not load analytics data.</Message>
+        <Message severity="error" class="w-full">{{ $t('couldNotLoadAnalyticsData') }}</Message>
         <div class="mt-2">
-          <Button label="Retry" text :disabled="loading" @click="reload" />
+          <Button :label="$t('retry')" text :disabled="loading" @click="reload" />
         </div>
       </div>
       <div v-if="peopleError" class="mb-3">
-        <Message severity="warn" class="w-full text-sm">Person filter unavailable: {{ peopleError }}</Message>
-        <Button label="Retry" aria-label="Retry person filter" text :disabled="peopleLoading" @click="loadPeople" />
+        <Message severity="warn" class="w-full text-sm">{{ $t('personFilterUnavailable') }} {{ peopleError }}</Message>
+        <Button :label="$t('retry')" :aria-label="$t('retryPersonFilter')" text :disabled="peopleLoading" @click="loadPeople" />
       </div>
 
       <!-- Loading -->
@@ -86,20 +86,20 @@ const previousMonthLabel = computed(() => {
         </div>
 
         <div class="insight-note">
-          <span>Changes include new and removed items as well as changes in value.</span>
-          <SummaryDataTable :data="timeline ?? data" title="monthly" />
+          <span>{{ $t('changesIncludeNewAndRemovedItemsAsWell') }}</span>
+          <SummaryDataTable :data="timeline ?? data" :title="$t('monthlyLabel')" />
         </div>
         <WealthTrendCards :data="timeline ?? data" class="insight-pair mb-4" @point-click="openMonth" />
 
         <BalanceExplorer :wealth="data" :income="cashInflowData" :people="people" />
 
         <details class="mb-4 insight-explore" @toggle="toggleDetails">
-          <summary class="cursor-pointer font-semibold mb-3">Explore more</summary>
+          <summary class="cursor-pointer font-semibold mb-3">{{ $t('exploreMore') }}</summary>
           <WealthDetails v-if="exploring" :key="person ?? undefined" :data="data" :timeline="timeline ?? data" :income="cashInflowData" :previous-month-label="previousMonthLabel" />
         </details>
 
         <!-- Empty state -->
-        <EmptyState v-if="data.series.length === 0" icon="pi pi-chart-line" title="No data available" message="Add assets and data points to see analytics." />
+        <EmptyState v-if="data.series.length === 0" icon="pi pi-chart-line" :title="$t('noDataAvailable')" :message="$t('addAssetsAndDataPointsToSeeAnalytics')" />
       </template>
   </PageShell>
 </template>

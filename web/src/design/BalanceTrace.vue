@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { computed, ref, watch } from 'vue'
 import { formatEur, formatMonth } from '../utils/format'
 import Spark from './Spark.vue'
@@ -8,7 +9,7 @@ const active = ref(false)
 const index = ref(0)
 const available = computed(() => props.values.some(value => value !== null))
 const month = computed(() => formatMonth(props.months[index.value], 'short'))
-const amount = computed(() => props.values[index.value] === null ? 'No entry' : formatEur(props.values[index.value]))
+const amount = computed(() => props.values[index.value] === null ? tr('noEntry') : formatEur(props.values[index.value]))
 
 watch(() => props.months, () => {
   index.value = Math.max(0, props.months.length - 1)
@@ -28,7 +29,7 @@ function inspect(event: PointerEvent) {
     <template v-if="available">
       <Spark :values="values" :marker="active ? index : undefined" fade />
       <input v-model.number="index" type="range" min="0" :max="values.length - 1"
-        :aria-label="'Recent balances for ' + name" :aria-valuetext="month + ', ' + amount"
+        :aria-label="$t('recentBalancesFor') + ' ' + name" :aria-valuetext="month + ', ' + amount"
         @pointermove="inspect" @pointerdown="inspect" @pointerleave="active = false"
         @focus="active = true" @blur="active = false" @input="active = true" @keydown.esc="active = false" />
       <div v-if="active" aria-hidden="true" class="trace-amount">
@@ -36,7 +37,7 @@ function inspect(event: PointerEvent) {
         <b>{{ amount }}</b>
       </div>
     </template>
-    <span v-else aria-label="No recent entries">—</span>
+    <span v-else :aria-label="$t('noRecentEntries')">—</span>
   </div>
 </template>
 

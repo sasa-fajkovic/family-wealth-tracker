@@ -28,6 +28,15 @@ test('amounts follow recurring sources and pocket IDs even when names change, in
   assert.deepEqual([...amounts], [['rule:a:2027-01', 0], ['rule:b:2027-01', 1250], ['travel', 0]])
 })
 
+test('a receipt changes spendable income without becoming the next monthly expectation', () => {
+  for (const received of [0, 515000]) {
+    const link = { kind: 'income', expected_cents: 500000, received_cents: received }
+    const before = { occurrences: [payment('salary', '2027-01', received, { link })], pockets: [] }
+    const next = payment('salary', '2027-02', 500000)
+    assert.equal(previousAmounts(before, [next], []).get(next.id), 500000)
+  }
+})
+
 test('a change in the number of weekly payments compares like-for-like per payment', () => {
   function weekly(month, count, amount) {
     return { occurrences: Array.from({ length: count }, (_, i) => payment('class', month, amount, { id: 'class-' + i })), pockets: [] }

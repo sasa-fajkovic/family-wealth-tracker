@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, shallowRef, useId } from 'vue'
 import { ChevronDown, Plus, X } from '@lucide/vue'
 import type { BudgetIcon, BudgetOccurrence, BudgetSection, BudgetState } from '../../types/budget'
 import { categoryIcon, setCategoryIcon, type CategoryAction } from '../../utils/budgetCategories'
 import type { useBudgetSheet } from '../../composables/useBudgetSheet'
 import type { usePlanView } from '../plan'
-import { budgetMoney, monthName } from '../../utils/budget'
+import { budgetMoney, householdDetail, monthName } from '../../utils/budget'
 import { formatDay } from '../../utils/format'
 import { planColor } from '../planColors'
 import IconPicker from '../../components/ui/IconPicker.vue'
@@ -36,12 +37,13 @@ const id = useId()
 const { sum, weeklyCounts, monthlyAmount, saving, dirty, problem, conflict } = props.sheet
 const { showGroup, match } = props.display
 const disabled = computed(() => dirty.value || saving.value || props.switching)
-const item = computed(() => props.tone === 'income' ? 'income' : 'cost')
+const item = computed(() => props.tone === 'income' ? 'income' : 'expense')
 const visible = computed(() => props.groups.flatMap(([name, rows], index) => {
   if (!showGroup(props.tone, name, rows)) return []
   return [{
     icon: categoryIcon(props.state.budget, props.tone, name),
     name, rows, key: id + '-' + index, color: props.color(name),
+    receiptStatus: describeReceipts(rows),
     single: rows.length === 1 ? rows[0] : undefined,
     open: rows.length > 1 && props.isOpen(name),
     matches: match(name) ? rows : rows.filter(row => match(row.label)),
@@ -49,6 +51,19 @@ const visible = computed(() => props.groups.flatMap(([name, rows], index) => {
 }))
 const multipleOpen = computed(() => visible.value.filter(group => group.open).length > 1)
 const picking = shallowRef<{ name: string; color: string; icon?: BudgetIcon; row?: BudgetOccurrence }>()
+
+function describeReceipts(rows: BudgetOccurrence[]) {
+  let pending = 0
+  let received = 0
+  for (const { link } of rows) {
+    if (link?.kind !== 'income') continue
+    if (link.receipt) received++
+    else if (!link.archived) pending++
+  }
+  if (pending) return ' · ' + pending + ' ' + tr('toConfirm')
+  if (!received) return ''
+  return received === rows.length ? ' ' + tr('allReceived') : ' · ' + received + ' received'
+}
 
 function itemColor(row: BudgetOccurrence, tint: string) {
   return props.tone === 'income' ? tint : planColor(row.label, props.tone)
@@ -74,7 +89,7 @@ async function chooseIcon(icon?: BudgetIcon) {
     const sources = row.source === 'one-off' ? next.budget.one_offs : next.budget.rules
     const source = sources.find(item => item.id === row.source_id)
     if (!source) {
-      problem.value = 'This item changed. Reload the latest budget.'
+      problem.value = tr('thisItemChangedReloadTheLatestBudget')
       conflict.value = true
       return
     }
@@ -88,12 +103,12 @@ async function chooseIcon(icon?: BudgetIcon) {
 }
 
 function editLabel(row: BudgetOccurrence) {
-  return 'Edit ' + row.label + (row.scheduled_month === row.month ? '' : ' from ' + monthName(row.scheduled_month))
+  return tr('edit') + ' ' + row.label + (row.scheduled_month === row.month ? '' : ' from ' + monthName(row.scheduled_month))
 }
 function kind(row: BudgetOccurrence) {
   if (row.source === 'one-off') return 'One-off'
-  if (row.source === 'override') return 'This month'
-  return { income: 'Recurring', fixed: 'Fixed', flexible: 'Flexible' }[row.bucket]
+  if (row.source === 'override') return tr('thisMonth')
+  return { income: tr('recurring'), fixed: tr('fixed'), flexible: tr('flexible') }[row.bucket]
 }
 function schedule(row: BudgetOccurrence) {
   const count = weeklyCounts.get(row.id)
@@ -104,28 +119,28 @@ function schedule(row: BudgetOccurrence) {
   } else if (row.date) {
     parts.push(formatDay(row.date) + (row.confidence === 'known' ? '' : ' (estimated)'))
   }
-  if (row.scheduled_month !== row.month) parts.push('From ' + monthName(row.scheduled_month))
+  if (row.scheduled_month !== row.month) parts.push(tr('from') + ' ' + monthName(row.scheduled_month))
   return parts.join(' · ')
 }
 function subtitle(name: string, row: BudgetOccurrence) {
   const same = name.toLocaleLowerCase() === row.label.toLocaleLowerCase()
-  return [same ? kind(row) : row.label, schedule(row)].filter(Boolean).join(' · ')
+  return [same ? row.link ? '' : kind(row) : row.label, householdDetail(row), schedule(row)].filter(Boolean).join(' · ')
 }
 </script>
 
 <template>
   <div class="willow-cards" :class="{ lone: visible.length === 1, quartet: visible.length === 4 }" :style="{ '--count': Math.max(1, visible.length) }">
-    <template v-for="{ name, rows, single, open, matches, key, icon, color: tint } in visible" :key="name">
+    <template v-for="{ name, rows, single, open, matches, key, icon, color: tint, receiptStatus } in visible" :key="name">
       <article :data-budget-category="name" tabindex="-1" :aria-labelledby="key" class="category" :class="{ open, single, rate: single && weeklyCounts.has(single.id) }"
         :style="{ '--tint': tint }" :data-occurrence-id="single?.id">
         <div class="heading">
-          <button type="button" class="pick-icon" aria-haspopup="dialog" :aria-label="'Change category icon for ' + name"
-            title="Change category icon" :disabled="disabled" @click="openIcon(name, tint)">
+          <button type="button" class="pick-icon" aria-haspopup="dialog" :aria-label="$t('changeCategoryIconFor') + ' ' + name"
+            :title="$t('changeCategoryIcon')" :disabled="disabled" @click="openIcon(name, tint)">
             <Glyph :name="name" :icon="icon" :color="tint" :type="tone" />
           </button>
           <h3 :id="key">{{ name }}</h3>
-          <button v-if="rows.length" class="add" type="button" :disabled="disabled" :aria-label="'Add ' + item + ' to ' + name"
-            :title="'Add ' + item + ' to ' + name" :data-budget-opener="'add-' + tone + ':' + name" @click="emit('add', name, rows, $event)">
+          <button v-if="rows.length" class="add" type="button" :disabled="disabled" :aria-label="$t('add') + ' ' + item + ' to ' + name"
+            :title="$t('add') + ' ' + item + ' to ' + name" :data-budget-opener="'add-' + tone + ':' + name" @click="emit('add', name, rows, $event)">
             <Plus :size="17" aria-hidden="true" />
           </button>
           <BudgetActions :category="name" :row="single" @icon="openIcon(name, tint, $event)" :disabled="disabled" @edit="(row, opener) => emit('edit', row, opener)"
@@ -133,49 +148,49 @@ function subtitle(name: string, row: BudgetOccurrence) {
         </div>
         <template v-if="single">
           <OccurrenceAmount :row="single" :sheet="sheet" :switching="switching" />
-          <span v-if="weeklyCounts.has(single.id)" class="rate-unit">per week</span>
+          <span v-if="weeklyCounts.has(single.id)" class="rate-unit">{{ $t('perWeek') }}</span>
           <div class="subtitle">
-            <button v-if="single.icon" type="button" class="pick-icon" aria-haspopup="dialog" :aria-label="'Change item icon for ' + single.label"
-              title="Change item icon" :disabled="disabled" @click="openIcon(name, tint, single)">
+            <button v-if="single.icon" type="button" class="pick-icon" aria-haspopup="dialog" :aria-label="$t('changeItemIconFor') + ' ' + single.label"
+              :title="$t('changeItemIcon')" :disabled="disabled" @click="openIcon(name, tint, single)">
               <Glyph :name="single.label" :icon="single.icon" :type="tone" :color="itemColor(single, tint)" />
             </button>
-            <button type="button" :aria-label="editLabel(single)" :title="'Edit ' + single.label" :disabled="disabled"
+            <button type="button" :aria-label="editLabel(single)" :title="$t('edit') + ' ' + single.label" :disabled="disabled"
               :data-budget-opener="single.id" @click="emit('edit', single, $event)">
               {{ subtitle(name, single) }}
             </button>
           </div>
         </template>
         <button v-else-if="rows.length" type="button" class="disclosure" :aria-expanded="open" :aria-controls="open ? key + '-items' : undefined"
-          :aria-label="name + ', ' + rows.length + ' items'" @click="emit('toggle', name)">
+          :aria-label="name + ', ' + rows.length + ' items' + receiptStatus" @click="emit('toggle', name)">
           <strong>{{ incomplete ? '—' : budgetMoney(sum(rows)) }}</strong>
-          <span>{{ matches.length === rows.length ? rows.length : matches.length + ' of ' + rows.length }} items <ChevronDown :size="15" aria-hidden="true" /></span>
+          <span>{{ matches.length === rows.length ? rows.length : matches.length + ' of ' + rows.length }} {{ $t('itemsLabel') }}{{ receiptStatus }} <ChevronDown :size="15" aria-hidden="true" /></span>
         </button>
-        <button v-else class="first" type="button" :disabled="disabled" :aria-label="'Add ' + item + ' to ' + name"
+        <button v-else class="first" type="button" :disabled="disabled" :aria-label="$t('add') + ' ' + item + ' to ' + name"
           :data-budget-opener="'add-' + tone + ':' + name" @click="emit('add', name, rows, $event)">
-          <Plus :size="16" aria-hidden="true" /> Add {{ item }}
+          <Plus :size="16" aria-hidden="true" /> {{ $t('add') }} {{ item }}
         </button>
       </article>
       <section v-if="open" :id="key + '-items'" class="entries" :aria-labelledby="key" :style="{ '--tint': tint }">
         <div v-if="multipleOpen" class="group-label">
           {{ name }}
-          <button type="button" :aria-label="'Close ' + name" @click="emit('toggle', name)"><X :size="16" aria-hidden="true" /></button>
+          <button type="button" :aria-label="$t('close') + ' ' + name" @click="emit('toggle', name)"><X :size="16" aria-hidden="true" /></button>
         </div>
         <div v-for="row in matches" :key="row.id" class="entry" :data-occurrence-id="row.id">
           <div class="entry-label">
-            <button type="button" class="pick-icon" aria-haspopup="dialog" :aria-label="'Change item icon for ' + row.label"
-              title="Change item icon" :disabled="disabled" @click="openIcon(name, tint, row)">
+            <button type="button" class="pick-icon" aria-haspopup="dialog" :aria-label="$t('changeItemIconFor') + ' ' + row.label"
+              :title="$t('changeItemIcon')" :disabled="disabled" @click="openIcon(name, tint, row)">
               <Glyph :name="row.label" :icon="row.icon" :type="tone" :color="itemColor(row, tint)" />
             </button>
             <button type="button" class="entry-name" :disabled="disabled" :aria-label="editLabel(row)" :data-budget-opener="row.id"
-              title="Edit name, category or schedule" @click="emit('edit', row, $event)">{{ row.label }}</button>
+              :title="$t('editNameCategoryOrSchedule')" @click="emit('edit', row, $event)">{{ row.label }}</button>
           </div>
           <span class="meta">
-            <span>{{ kind(row) }}</span>
-            <span>{{ schedule(row) }}</span>
+            <span>{{ row.link?.kind === 'debt' ? $t('paymentLabel') : kind(row) }}</span>
+            <span>{{ [householdDetail(row), schedule(row)].filter(Boolean).join(' · ') }}</span>
           </span>
           <div class="value" :class="{ weekly: weeklyCounts.has(row.id) }">
             <OccurrenceAmount :row="row" :sheet="sheet" :switching="switching" />
-            <small v-if="weeklyCounts.has(row.id)">per week</small>
+            <small v-if="weeklyCounts.has(row.id)">{{ $t('perWeek') }}</small>
           </div>
           <BudgetActions :row="row" @icon="openIcon(name, tint, row)" :disabled="disabled" @edit="(entry, opener) => emit('edit', entry, opener)" @remove="emit('remove', $event)" />
         </div>
@@ -309,6 +324,8 @@ function subtitle(name: string, row: BudgetOccurrence) {
   cursor: text;
 }
 .entry :deep(.cell) { font-size: 1rem; font-weight: 620; font-variant-numeric: tabular-nums; background: var(--paper); }
+.single :deep(.receipt-cell) { justify-items: start; text-align: left; padding: .35rem .5rem; margin-block: .2rem; }
+.single :deep(.receipt-cell strong) { font: 645 1.43rem/1.2 var(--type); letter-spacing: -.035em; }
 .single :deep(.cell) { text-align: left; margin-left: -.3rem; }
 .single :deep(.cell span), .single :deep(.cell input) { padding: .15rem .3rem; letter-spacing: inherit; text-align: left; }
 .single :deep(.cell span) { text-decoration: underline dotted color-mix(in srgb, var(--wt-text) 26%, transparent) 1px; text-underline-offset: .2em; }
@@ -329,6 +346,7 @@ function subtitle(name: string, row: BudgetOccurrence) {
   .lone .heading .add { grid-area: 1 / 6; margin-left: .5rem; }
   .lone .heading :deep(.more) { grid-area: 1 / 7; }
   .lone .category .subtitle { grid-area: 1 / 3; align-self: center; }
+  .lone .single :deep(.receipt-cell) { grid-area: 1 / 4; justify-items: end; text-align: right; }
   .lone .single :deep(.cell) { display: grid; grid-area: 1 / 4; text-align: right; margin: 0; }
   .lone .single :deep(.cell input), .lone .single :deep(.cell span) { text-align: right; }
   .lone .single :deep(.scope) { justify-self: end; }
@@ -341,7 +359,7 @@ function subtitle(name: string, row: BudgetOccurrence) {
   .entry-label { display: contents; }
   .entry-label .pick-icon { grid-area: 1 / 1 / span 2; }
   .entry-name { grid-area: 1 / 2; min-height: 1.5rem; }
-  .entry :deep(.cell) { grid-area: 1 / 3 / span 2; align-self: center; }
+  .entry :deep(.cell), .entry :deep(.receipt-cell) { grid-area: 1 / 3 / span 2; align-self: center; }
   .entry:has(.weekly) :deep(.cell) { grid-row: 1; }
   .entry :deep(.more) { grid-row: 1 / span 2; }
   .value small { grid-area: 2 / 3; }
@@ -363,7 +381,7 @@ function subtitle(name: string, row: BudgetOccurrence) {
   .entry-name { grid-column: 2 / span 2; }
   .entry-label .pick-icon { grid-row: 1; }
   .meta { grid-column: 1 / span 2; }
-  .entry :deep(.cell), .entry:has(.weekly) :deep(.cell) { grid-row: 2; }
+  .entry :deep(.cell), .entry :deep(.receipt-cell), .entry:has(.weekly) :deep(.cell) { grid-row: 2; }
   .value small { grid-row: 3; }
 }
 @media (pointer: coarse) {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, ref } from 'vue'
 import { Chart } from 'vue-chartjs'
 import { Chart as ChartJS, LinearScale, PointElement, Tooltip, Legend, BubbleController, ScatterController,
@@ -17,11 +18,11 @@ const props = defineProps<{ rows: CategoryComparison[]; previous: string; monthl
 const { theme } = useTheme()
 const active = ref<string | null>(null)
 const chosen = computed(() => props.rows.find(row => row.category_id === active.value))
-const prior = computed(() => props.previous === '—' ? 'previous month' : props.previous)
+const prior = computed(() => props.previous === '—' ? tr('previousMonthLabel') : props.previous)
 const title = computed(() => props.monthly
-  ? ('Change since ' + prior.value)
-  : 'Change across the period')
-const tableTitle = computed(() => props.monthly ? 'portfolio bubble map' : 'category balance changes')
+  ? (tr('changeSince') + ' ' + prior.value)
+  : tr('changeAcrossThePeriod'))
+const tableTitle = computed(() => props.monthly ? tr('portfolioBubbleMap') : tr('categoryBalanceChanges'))
 const table = computed(() => props.rows.map(row => {
   const change = props.monthly ? row.monthlyDelta : row.change
   const cells = [row.category_name, eurFmt.format(row.magnitude), change === null ? '—' : formatSignedEur(change)]
@@ -74,7 +75,7 @@ const options = computed((): ChartOptions => {
           label: ctx => {
             const row = points.value[ctx.datasetIndex]
             const from = props.monthly ? prior.value : formatShortMonth(row.baseline)
-            return [`Balance ${eurFmt.format(row.value)}`, `Since ${from}  ${formatSignedEur(row.y)}`]
+            return [tr('balanceValueLabel', { amount: eurFmt.format(row.value) }), tr('balanceSinceLabel', { from, delta: formatSignedEur(row.y) })]
           },
         },
       },
@@ -83,12 +84,12 @@ const options = computed((): ChartOptions => {
     scales: {
       x: {
         grid: { display: false }, border: { display: false }, beginAtZero: true, grace: '8%',
-        title: { display: true, text: 'Balance size (€)', ...tick },
+        title: { display: true, text: tr('balanceSize'), ...tick },
         ticks: { ...flatTicks, ...tick, callback: moneyTick, maxTicksLimit: 7 },
       },
       y: {
         grid: { color: t.grid }, border: { display: false }, grace: '14%',
-        title: { display: true, text: 'Change (€)', ...tick },
+        title: { display: true, text: tr('changeLabel'), ...tick },
         ticks: { ...tick, callback: moneyTick, maxTicksLimit: 6 },
       },
     },
@@ -98,29 +99,29 @@ const options = computed((): ChartOptions => {
 
 <template>
   <ChartCard :title="title" :subtitle="monthly
-    ? 'Larger bubbles show larger balances. Paying off debt moves a bubble up.'
-    : 'Each dot compares a balance with its first known month in this period. Debt is shown by amount owed.'">
+    ? $t('largerBubblesShowLargerBalancesPayingOffDebt')
+    : $t('eachDotComparesABalanceWithItsFirst')">
     <div class="change-map" :class="{ interactive: points.length }">
       <div class="wt-chart-plot">
-        <Chart type="bubble" v-if="monthly && points.length" aria-label="Portfolio bubble map chart" :data="bubbles" :options="options" />
-        <Chart type="scatter" v-else-if="!monthly && points.length" aria-label="Category balance changes chart" :data="scatter" :options="options" />
+        <Chart type="bubble" v-if="monthly && points.length" :aria-label="$t('portfolioBubbleMapChart')" :data="bubbles" :options="options" />
+        <Chart type="scatter" v-else-if="!monthly && points.length" :aria-label="$t('balanceChangesByType')" :data="scatter" :options="options" />
         <p v-else class="flex items-center justify-center h-full text-gray-500 dark:text-zinc-400 text-sm">
-          {{ monthly ? 'A value change needs a known balance in both months.' : 'Add balances in two different months to compare this period.' }}
+          {{ monthly ? $t('aValueChangeNeedsAKnownBalanceIn') : $t('addBalancesInTwoDifferentMonthsToCompare') }}
         </p>
       </div>
-      <div v-if="points.length" class="key" role="group" aria-label="Highlight a category">
+      <div v-if="points.length" class="key" role="group" :aria-label="$t('highlightACategory')">
         <button v-for="row in points" :key="row.category_id" type="button" :aria-pressed="row.selected"
           @click="active = row.selected ? null : row.category_id">
           <i :style="{ backgroundColor: row.border }" />
           <span>{{ row.category_name }}</span>
           <strong>{{ formatSignedEur(row.y) }}</strong>
-          <small v-if="row.selected">{{ eurFmt.format(row.value) }} · Since {{ monthly ? prior : formatShortMonth(row.baseline) }}</small>
+          <small v-if="row.selected">{{ eurFmt.format(row.value) }} {{ $t('sinceLabel') }} {{ monthly ? prior : formatShortMonth(row.baseline) }}</small>
         </button>
       </div>
     </div>
     <ChartDataTable v-if="rows.length" :title="tableTitle" :columns="monthly
-      ? ['Category', 'Balance size', 'Change vs ' + prior]
-      : ['Category', 'Balance size', 'Value change', 'Compared with']" :rows="table" />
+      ? [$t('category'), $t('balanceSizeLabel'), $t('changeVs') + ' ' + prior]
+      : [$t('category'), $t('balanceSizeLabel'), $t('valueChange'), $t('comparedWith')]" :rows="table" />
   </ChartCard>
 </template>
 

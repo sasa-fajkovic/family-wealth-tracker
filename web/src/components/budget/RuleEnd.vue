@@ -12,18 +12,18 @@ const month = defineModel<string>({ required: true })
 
 <template>
   <div class="rule-end wt-fields">
-    <label>Stop from{{ optional ? ' (optional)' : '' }}
+    <label>{{ $t('stopFrom') }}{{ optional ? ' (optional)' : '' }}
       <input ref="field" v-model="month" type="month" :min="optional && isMonth(start) ? shiftMonth(start, 1) : start" max="9999-12" :required="!optional && !removable">
     </label>
-    <button v-if="removable && month" type="button" class="remove-end" @click="month = ''">Remove end date</button>
+    <button v-if="removable && month" type="button" class="remove-end" @click="month = ''">{{ $t('removeEndDate') }}</button>
     <p role="status" v-if="month && isMonth(month) && month >= start">
-      No payments from <strong>{{ monthName(month) }}</strong> onward.
-      <template v-if="month > start">Keep the schedule through {{ monthName(shiftMonth(month, -1)) }}.</template>
-      <template v-else>This stops the rule in its first month.</template>
+      {{ $t('noPaymentsFrom') }} <strong>{{ monthName(month) }}</strong> {{ $t('onward') }}
+      <template v-if="month > start">{{ $t('keepTheScheduleThrough') }} {{ monthName(shiftMonth(month, -1)) }}.</template>
+      <template v-else>{{ $t('thisStopsTheRuleInItsFirstMonth') }}</template>
     </p>
-    <p v-else-if="!month && removable" role="status">Repeat without an end date. Previously skipped months stay skipped.</p>
-    <p v-else-if="!month && optional">Leave blank to repeat indefinitely.</p>
-    <p v-else>Choose the first month without this payment.</p>
+    <p v-else-if="!month && removable" role="status">{{ $t('repeatWithoutAnEndDatePreviouslySkippedMonths') }}</p>
+    <p v-else-if="!month && optional">{{ $t('leaveBlankToRepeatIndefinitely') }}</p>
+    <p v-else>{{ $t('chooseTheFirstMonthWithoutThisPayment') }}</p>
   </div>
 </template>
 

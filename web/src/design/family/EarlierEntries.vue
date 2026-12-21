@@ -19,12 +19,12 @@ watch([trigger, () => props.loading, () => props.error, () => props.shown], ([bu
 <template>
   <div class="history-end">
     <span v-if="error" role="alert">{{ error }}</span>
-    <span v-else role="status">{{ shown }} of {{ total }} entries</span>
+    <span v-else role="status">{{ shown }} {{ $t('of') }} {{ total }} {{ $t('entries') }}</span>
     <button v-if="error || shown < total" ref="trigger" class="wt-link-button wt-link-button-secondary" :disabled="loading" type="button" @click="emit('more')">
       <component :is="error ? RotateCw : ArrowDown" :size="16" aria-hidden="true" />
-      {{ loading ? 'Loading…' : error ? 'Retry' : 'Load earlier entries' }}
+      {{ loading ? $t('loadingLabel') : error ? $t('retry') : $t('loadEarlierEntries') }}
     </button>
-    <button v-else type="button" class="wt-link-button wt-link-button-secondary" @click="$emit('top')">Back to top</button>
+    <button v-else type="button" class="wt-link-button wt-link-button-secondary" @click="$emit('top')">{{ $t('backToTop') }}</button>
   </div>
 </template>
 

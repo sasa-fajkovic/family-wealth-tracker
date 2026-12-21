@@ -1,3 +1,5 @@
+import { tr } from '../i18n'
+import { budgetVersion } from '../composables/useBudgetMonth'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ApiError, getPersons, getSummary } from '../api/client'
 import type { Person, SummaryResponse } from '../types'
@@ -39,7 +41,7 @@ export function useInsights(view: 'wealth' | 'income') {
       peopleError.value = null
       if (person.value && !list.some(p => p.id === person.value)) person.value = null
     } catch (err) {
-      if (id === peopleRequest) peopleError.value = err instanceof ApiError ? err.message : 'Could not load people'
+      if (id === peopleRequest) peopleError.value = err instanceof ApiError ? err.message : tr('couldNotLoadPeople')
     } finally {
       if (id === peopleRequest) peopleLoading.value = false
     }
@@ -61,14 +63,14 @@ export function useInsights(view: 'wealth' | 'income') {
     } catch (err) {
       if (id !== summaryRequest) return
       snapshot.value = null
-      error.value = err instanceof ApiError ? err.message : 'Could not load the selected period'
+      error.value = err instanceof ApiError ? err.message : tr('couldNotLoadTheSelectedPeriod')
     } finally {
       if (id === summaryRequest) loading.value = false
     }
   }
 
   watch(referenceDataVersion, loadPeople, { immediate: true })
-  watch([range, person, showPlanned, referenceDataVersion, dataPointsVersion], reload, { immediate: true })
+  watch([range, person, showPlanned, referenceDataVersion, dataPointsVersion, budgetVersion], reload, { immediate: true })
   onScopeDispose(() => {
     peopleRequest++
     summaryRequest++

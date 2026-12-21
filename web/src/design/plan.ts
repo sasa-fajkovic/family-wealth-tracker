@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { computed, type Ref } from 'vue'
 import type { BudgetMonth, BudgetOccurrence, BudgetSection } from '../types/budget'
 
@@ -11,16 +12,16 @@ type Group = { tone: string; name: string; rows: {id: string}[]; title: string }
 
 export function usePlanView(view: Ref<PlanView>, income: Category[], costs: Category[], data: BudgetMonth) {
   const index: Group[] = [
-    ...income.map(([name,rows]) => ({ tone: 'income', title: 'Income', name, rows })),
-    ...costs.map(([name,rows]) => ({ tone: 'costs', title: 'Costs', name, rows })),
-    { tone: 'pockets', title: 'Pockets', name: 'Pockets', rows: data.pockets },
+    ...income.map(([name,rows]) => ({ tone: 'income', title: tr('income'), name, rows })),
+    ...costs.map(([name,rows]) => ({ tone: 'costs', title: tr('costs'), name, rows })),
+    { tone: 'pockets', title: tr('pockets'), name: tr('pockets'), rows: data.pockets },
   ]
   const term = computed(() => view.value.query.toLocaleLowerCase().trim())
   const match = (text: string) => text.toLocaleLowerCase().includes(term.value)
   const focus = computed(() => view.value.focus)
   const selected = computed(() => index.find(row => row.tone === focus.value && row.name === view.value.group))
   const detail = computed(() => !term.value && !!selected.value)
-  const filters = [{ label: 'All', value: 'all' }, { label: 'Income', value: 'income' }, { label: 'Costs', value: 'costs' }, { label: 'Pockets', value: 'pockets' }]
+  const filters = [{ label: tr('all'), value: 'all' }, { label: tr('income'), value: 'income' }, { label: tr('costs'), value: 'costs' }, { label: tr('pockets'), value: 'pockets' }]
   function choose(focus: string, group = '') {
     view.value = { focus, group, query: '' }
   }
@@ -37,7 +38,7 @@ export function usePlanView(view: Ref<PlanView>, income: Category[], costs: Cate
   const noMatches = computed(() => term.value && !showPockets.value && !showSection('income', income) && !showSection('costs', costs))
   function nextCell(event: KeyboardEvent) {
     if (event.isComposing || !(event.target instanceof HTMLInputElement) || !event.target.matches('.cell input')) return
-    if (!['Enter','ArrowDown','ArrowUp'].includes(event.key)) return
+    if (![tr('enter'),'ArrowDown','ArrowUp'].includes(event.key)) return
     event.preventDefault()
     const inputs = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLInputElement>('.cell input:enabled')).filter(el => el.getClientRects().length)
     const next = inputs[inputs.indexOf(event.target) + (event.key === 'ArrowUp' || event.shiftKey ? -1 : 1)]

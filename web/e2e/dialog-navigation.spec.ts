@@ -1,0 +1,106 @@
+import { expect, test } from './household-fixture'
+
+const types = '/admin?month=2026-12&view=categories'
+
+test('household categories show their type and add an item in place', async ({ page }, info) => {
+  await page.setViewportSize({ width: 360, height: 760 })
+  await page.goto(types)
+  await expect(page.getByText('Budget types')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Add category', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const category = dialog.getByRole('group', { name: 'Type' })
+  await expect(category.getByRole('radio')).toHaveCount(4)
+  for (const name of ['Assets', 'Debts', 'Expenses', 'Income']) {
+    await category.getByRole('radio', { name }).check()
+    await expect(category.getByRole('radio', { name })).toBeChecked()
+  }
+  await dialog.getByLabel('Category name').fill('Example salary')
+  await dialog.screenshot({ path: info.outputPath('category.png') })
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('link', { name: 'Add item to Example salary' }).click()
+  await expect(dialog.getByRole('combobox', { name: 'Category', exact: true })).toContainText('Example salary')
+  await expect(dialog).toContainText('Add income source')
+  await expect(page).toHaveURL(types)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL(types)
+  await expect(page.getByRole('link', { name: 'Add item to Example salary' })).toBeFocused()
+})
+
+test('budget categories open in place and appear in both Household and Budget', async ({ page }) => {
+  await page.goto(types)
+  const quickAdd = page.getByRole('button', { name: 'Quick add' })
+  const dialog = page.getByRole('dialog')
+  for (const name of ['Income category', 'Expense category']) {
+    await quickAdd.click()
+    await dialog.getByRole('button', { name, exact: true }).click()
+    await expect(dialog).toContainText('December 2026')
+    await expect(page).toHaveURL(types)
+    if (name === 'Income category') await page.keyboard.press('Escape')
+    else {
+      await dialog.getByLabel('Category name').fill('Sample bills')
+      await dialog.getByRole('button', { name: 'Create category' }).click()
+    }
+    await expect(dialog).toHaveCount(0)
+    await expect(page).toHaveURL(types)
+    await expect(quickAdd).toBeFocused()
+  }
+  await expect(page.getByRole('heading', { name: 'Sample bills' })).toBeVisible()
+  await page.goto('/budget?month=2026-12')
+  await expect(page.getByText('Sample bills', { exact: true }).first()).toBeVisible()
+})
+
+test('Household and Budget share expenses without leaving the current page or creating balances', async ({ page, request }, info) => {
+  const assetsBefore = await (await request.get('/api/v1/assets')).json()
+  const url = '/admin?month=2026-12&view=expenses'
+  const dialog = page.getByRole('dialog')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const save = async () => {
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+  await page.goto(url)
+  await button('Add expense').click()
+  await dialog.getByLabel('Name', { exact: true }).fill('Netflix')
+  await expect(button('Save')).toBeDisabled()
+  await button('New category').click()
+  await dialog.getByLabel('New category name').fill('Subscriptions')
+  await button('Create category').click()
+  await save()
+  const card = page.getByRole('article').filter({ hasText: 'Netflix' })
+  await expect(card).toContainText('No payment planned')
+  await card.getByRole('link', { name: 'Add to Budget' }).click()
+  await expect(dialog.getByLabel('Household expense')).toContainText('Netflix')
+  await expect(page).toHaveURL(url)
+  await dialog.getByLabel('Amount (€)').fill('15')
+  await save()
+  await expect(card).toContainText('15,00')
+  await expect(page).toHaveURL(url)
+  await card.getByRole('link', { name: 'Edit payment' }).click()
+  await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Netflix')
+  await dialog.getByLabel('Amount (€)').fill('18')
+  await save()
+  await expect(card).toContainText('18,00')
+  await expect(card.getByRole('button', { name: 'Delete expense Netflix' })).toHaveCount(0)
+  await page.goto('/budget?month=2026-12&add=cost')
+  await dialog.getByLabel('Name', { exact: true }).fill('Music')
+  await dialog.getByLabel('Category', { exact: true }).fill('Subscriptions')
+  await dialog.getByLabel('Amount (€)').fill('8')
+  await save()
+  await page.goto(url)
+  await expect(page.getByRole('article').filter({ hasText: 'Subscriptions' })).toHaveCount(2)
+  await button('Edit expense Music').click()
+  await dialog.getByLabel('Name', { exact: true }).fill('Radio')
+  await save()
+  await expect(page.getByRole('heading', { name: 'Radio' })).toBeVisible()
+  for (const width of [1280, 1121, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    if (width === 390 || width === 1280) await page.screenshot({path: info.outputPath('expenses-' + width + '.png')})
+  }
+  const { budget } = await (await request.get('/api/v1/budget')).json()
+  expect(budget.rules).toHaveLength(2)
+  expect(budget.rules.map((r: { expense_id: string }) => r.expense_id).filter(Boolean)).toHaveLength(2)
+  expect(budget.rules[1].revisions[0].label).toBe('Radio')
+  expect(await (await request.get('/api/v1/assets')).json()).toEqual(assetsBefore)
+})

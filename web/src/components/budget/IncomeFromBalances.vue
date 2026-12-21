@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ChevronDown, Wallet } from '@lucide/vue'
 import { computed, ref, shallowRef, watch } from 'vue'
+import type { BudgetRule } from '../../types/budget'
 import { getBalanceMonth } from '../../api/client'
-import { budgetMoney, monthName } from '../../utils/budget'
+import { budgetMoney, monthName, ruleInEffect } from '../../utils/budget'
 import { chosenIncome, incomeChoices, type IncomeChoice, type IncomeDraft } from '../../utils/budgetIncome'
 
-const props = defineProps<{ month: string }>()
+const props = defineProps<{ month: string; rules: BudgetRule[] }>()
 const emit = defineEmits<{ use: [amount: IncomeDraft] }>()
 const expanded = ref(false)
 const choices = shallowRef<IncomeChoice[]>()
 const selected = ref(new Set<string>())
+const allLinked = ref(false)
 const failed = ref(false)
 const retry = ref(0)
 const draft = computed(() => chosenIncome(choices.value ?? [], selected.value))
@@ -23,7 +25,16 @@ watch([expanded, () => props.month, retry], async ([open, month], _, onCleanup) 
   onCleanup(() => { stale = true })
   try {
     const data = await getBalanceMonth(month)
-    if (!stale) choices.value = incomeChoices(data)
+    if (stale) return
+    const linked = new Set(props.rules.filter(rule => {
+      if (!rule.asset_id || rule.revisions[0].effective_from > month) return false
+      const edit = rule.exceptions.find(change => change.month === month)
+      if (edit && 'skip' in edit) return false
+      return edit?.active || ruleInEffect(rule, month)
+    }).map(rule => rule.asset_id))
+    const sources = incomeChoices(data)
+    choices.value = sources.filter(source => !linked.has(source.id))
+    allLinked.value = sources.length > 0 && !choices.value.length
   } catch {
     if (!stale) failed.value = true
   }
@@ -39,24 +50,25 @@ function useAmount() {
 <template>
   <div class="income-picker">
     <button class="toggle" type="button" :aria-expanded="expanded" @click="expanded = !expanded">
-      <Wallet aria-hidden="true" /> Use income from Balances <ChevronDown aria-hidden="true" />
+      <Wallet aria-hidden="true" /> {{ $t('useIncomeFromBalances') }} <ChevronDown aria-hidden="true" />
     </button>
     <div v-if="expanded" class="details">
-      <p v-if="failed" role="alert">Couldn’t load income. <button type="button" @click="retry++">Try again</button></p>
-      <p v-else-if="!choices" role="status">Loading income…</p>
-      <p v-else-if="!choices.length" role="status">No income entered in Balances for {{ monthName(month) }}.</p>
+      <p v-if="failed" role="alert">{{ $t('couldnTLoadIncome') }} <button type="button" @click="retry++">{{ $t('tryAgain') }}</button></p>
+      <p v-else-if="!choices" role="status">{{ $t('loadingIncome') }}</p>
+      <p v-else-if="allLinked" role="status">{{ $t('allIncomeRecordedThisMonthIsAlreadyLinked') }}</p>
+      <p v-else-if="!choices.length" role="status">{{ $t('noIncomeEnteredInBalancesFor') }} {{ monthName(month) }}.</p>
       <template v-else>
-        <p>Pick income for {{ monthName(month) }}. Only this form will change.</p>
-        <div class="choices" role="group" :aria-label="'Income in ' + monthName(month)">
+        <p>{{ $t('copyAFixedAmountFor') }} {{ monthName(month) }}. Only linked monthly income stays in sync.</p>
+        <div class="choices" role="group" :aria-label="$t('incomeIn') + ' ' + monthName(month)">
           <label v-for="row in choices" :key="row.id" :style="{ '--income-color': row.color }">
             <input v-model="selected" type="checkbox" :value="row.id" :disabled="row.cents === null">
             <span>{{ row.name }}<small>{{ row.name.endsWith(' · ' + row.person) ? row.category : row.person + ' · ' + row.category }}</small></span>
-            <strong>{{ row.cents === null ? 'Out of range' : budgetMoney(row.cents) }}</strong>
+            <strong>{{ row.cents === null ? $t('outOfRange') : budgetMoney(row.cents) }}</strong>
           </label>
         </div>
         <div class="apply">
-          <span role="status">{{ selected.size ? (draft ? selected.size + ' selected' : 'Choose a valid, nonnegative total.') : 'Select income' }}</span>
-          <button type="button" :disabled="!draft" @click="useAmount">{{ draft ? 'Use ' + budgetMoney(draft.cents) : 'Use amount' }}</button>
+          <span role="status">{{ selected.size ? (draft ? selected.size + ' selected' : $t('chooseAValidNonnegativeTotal')) : $t('selectIncome') }}</span>
+          <button type="button" :disabled="!draft" @click="useAmount">{{ draft ? $t('use') + ' ' + budgetMoney(draft.cents) : $t('useAmount') }}</button>
         </div>
       </template>
     </div>

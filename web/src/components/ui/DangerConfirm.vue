@@ -31,13 +31,13 @@ function proceed(event: MouseEvent) {
   <dialog ref="dialog" class="danger-confirm" aria-labelledby="danger-title" aria-describedby="danger-message"
     @cancel.prevent="emit('answer', false)" @keydown.esc.stop @keydown.enter="($event.repeat && $event.preventDefault())">
     <div aria-live="polite">
-      <div class="danger-stage"><TriangleAlert aria-hidden="true" />{{ final ? 'Final confirmation' : 'Review changes' }}</div>
+      <div class="danger-stage"><TriangleAlert aria-hidden="true" />{{ final ? $t('finalConfirmation') : $t('reviewChanges') }}</div>
       <h2 id="danger-title">{{ question.title }}</h2>
       <p id="danger-message">{{ final ? question.message : question.review }}</p>
     </div>
     <footer :class="{ final }">
-      <Button type="button" label="Cancel" autofocus severity="secondary" outlined @click="emit('answer', false)" />
-      <Button :key="String(final)" type="button" :label="final ? question.action : 'Continue'" :severity="final ? 'danger' : 'secondary'" @click="proceed" />
+      <Button type="button" :label="$t('cancel')" autofocus severity="secondary" outlined @click="emit('answer', false)" />
+      <Button :key="String(final)" type="button" :label="final ? question.action : $t('continue')" :severity="final ? 'danger' : 'secondary'" @click="proceed" />
     </footer>
   </dialog>
 </template>

@@ -1,8 +1,11 @@
 // Shared Intl formatters — module-level singletons reused across chart components.
-export const eurFmt = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
-export const pctFmt = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1 })
+import { language, locale } from '../i18n.ts'
 
-const shortAmount = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 3 })
+const moneyLocale = language === 'en' ? 'de-DE' : locale
+export const eurFmt = new Intl.NumberFormat(moneyLocale, { style: 'currency', currency: 'EUR' })
+export const pctFmt = new Intl.NumberFormat(moneyLocale, { style: 'percent', maximumFractionDigits: 1 })
+
+const shortAmount = new Intl.NumberFormat(locale, { notation: 'compact', maximumSignificantDigits: 3 })
 
 export function formatCompactEur(value: number | null) {
   return value === null ? '—' : shortAmount.format(value).replace('K', 'k') + ' €'
@@ -17,7 +20,7 @@ export function formatAxisValue(value: number, step: number) {
   const digits = Math.min(16, Math.max(3, Math.floor(Math.log10(ratio)) + 3))
   let format = axisFormats.get(digits)
   if (!format) {
-    format = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: digits })
+    format = new Intl.NumberFormat(locale, { notation: 'compact', maximumSignificantDigits: digits })
     axisFormats.set(digits, format)
   }
   return format.format(value)

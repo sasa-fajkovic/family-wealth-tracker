@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { computed, ref, watch } from 'vue'
 import { ChevronRight, History, UserRound } from '@lucide/vue'
 import { Line } from 'vue-chartjs'
@@ -16,8 +17,8 @@ import { areaPaint, trendStyle } from './plot'
 
 const props = defineProps<{ wealth: SummaryResponse; income: SummaryResponse | null; people: Person[] }>()
 const { theme, personColors } = useTheme()
-const scopes = { all: 'All balances', asset: 'Assets', liability: 'Debts', 'cash-inflow': 'Income' }
-const modes = { category: 'Categories', item: 'Items', person: 'People' }
+const scopes = { all: tr('allBalances'), asset: tr('assets'), liability: tr('debts'), 'cash-inflow': tr('income') }
+const modes = { category: tr('categories'), item: tr('items'), person: tr('people') }
 const scope = ref<Scope>('all')
 const mode = ref<Grouping>('category')
 const selection = ref('')
@@ -31,7 +32,7 @@ const previous = computed(() => summary.value?.months.slice(-2, -1)[0])
 const trend = computed(() => groupHistory(summary.value?.months ?? [], selected.value?.series ?? []))
 const rows = computed(() => trend.value.months.map((month, i) => {
   const value = trend.value.values[i]
-  return [formatMonth(month, 'short'), value === null ? 'No entry' : eurFmt.format(value)]
+  return [formatMonth(month, 'short'), value === null ? tr('noEntry') : eurFmt.format(value)]
 }))
 
 watch([mode, scope], () => {
@@ -71,23 +72,23 @@ const options = computed((): ChartOptions<'line'> => {
 </script>
 
 <template>
-  <section class="wt-card balance-explorer" aria-label="Explore balances" data-testid="analytics-drilldown">
+  <section class="wt-card balance-explorer" :aria-label="$t('exploreBalances')" data-testid="analytics-drilldown">
     <header>
       <div>
-        <h2>Explore balances</h2>
+        <h2>{{ $t('exploreBalances') }}</h2>
         <p v-if="summary && latest">
-          <template v-if="isIncome">Income from {{ formatMonth(summary.months[0], 'short') }} to {{ formatMonth(latest, 'short') }}</template>
-          <template v-else>As of {{ formatMonth(latest, 'long') }}</template>
-          · Excludes future entries
+          <template v-if="isIncome">{{ $t('incomeFrom') }} {{ formatMonth(summary.months[0], 'short') }} {{ $t('to') }} {{ formatMonth(latest, 'short') }}</template>
+          <template v-else>{{ $t('asOf') }} {{ formatMonth(latest, 'long') }}</template>
+          {{ $t('excludesFutureEntries') }}
         </p>
       </div>
-      <div role="group" aria-label="Group by" class="explorer-options">
+      <div role="group" :aria-label="$t('groupBy')" class="explorer-options">
         <button v-for="(label, key) of modes" :key="key" type="button" :aria-pressed="mode === key" @click="mode = key">{{ label }}</button>
       </div>
     </header>
     <div class="explorer-body">
       <div class="min-w-0">
-        <div role="group" aria-label="Show balances for" class="explorer-filters">
+        <div role="group" :aria-label="$t('showBalancesFor')" class="explorer-filters">
           <button v-for="(label, key) of scopes" :key="key" type="button" :aria-pressed="scope === key" @click="scope = key">{{ label }}</button>
         </div>
         <div ref="list" class="explorer-list" role="group" :aria-label="modes[mode]">
@@ -112,35 +113,35 @@ const options = computed((): ChartOptions<'line'> => {
           <b>{{ eurFmt.format(selected.total) }}</b>
         </div>
         <div v-if="trend.months.length > 1" class="explorer-chart">
-          <Line :aria-label="selected.name + (isIncome ? ' monthly income' : ' balance history')" :data="chart" :options="options" />
+          <Line :aria-label="selected.name + (isIncome ? ' ' + $t('monthlyIncome') : ' ' + $t('balanceHistoryLabel'))" :data="chart" :options="options" />
         </div>
-        <ChartDataTable v-if="rows.length" :title="selected.name" :columns="['Month', isIncome ? 'Income' : 'Balance']" :rows="rows" />
+        <ChartDataTable v-if="rows.length" :title="selected.name" :columns="[$t('month'), isIncome ? $t('income') : $t('balance')]" :rows="rows" />
         <div class="explorer-titles">
-          <span>{{ selected.items.length }} {{ selected.items.length === 1 ? 'item' : 'items' }}</span>
-          <span v-if="isIncome">Total in period</span>
-          <span v-else-if="previous">Change since {{ formatMonth(previous, 'short') }}</span>
+          <span>{{ $t('itemsCount', selected.items.length) }}</span>
+          <span v-if="isIncome">{{ $t('totalInPeriod') }}</span>
+          <span v-else-if="previous">{{ $t('changeSince') }} {{ formatMonth(previous, 'short') }}</span>
         </div>
         <RouterLink v-for="item of selected.items" :key="item.asset_id" class="explorer-item"
-          :to="{path:'/data-points', query:{asset:item.asset_id}}" :title="'History for ' + item.asset_name">
+          :to="{path:'/data-points', query:{asset:item.asset_id}}" :title="$t('historyFor') + ' ' + item.asset_name">
           <i :style="{background: item.color}" />
           <span>
             <strong>{{ item.asset_name }}</strong>
             <small>{{ mode === 'person' ? item.category_name : item.person }}
               <template v-if="!isIncome && item.observation_month">
-                · {{ item.observation_status === 'carried' ? 'Carried from' : 'Recorded' }} {{ formatMonth(item.observation_month, 'short') }}
+                · {{ item.observation_status === 'carried' ? $t('carriedFrom') : $t('recorded') }} {{ formatMonth(item.observation_month, 'short') }}
               </template>
             </small>
           </span>
           <span class="text-right">
             <b>{{ eurFmt.format(item.value) }}</b>
             <small v-if="!isIncome && previous" :class="{gain: item.comparable && item.monthly_delta_abs > 0, loss: item.comparable && item.monthly_delta_abs < 0}">
-              {{ item.comparable ? formatSignedEur(item.monthly_delta_abs) : 'No comparison' }}
+              {{ item.comparable ? formatSignedEur(item.monthly_delta_abs) : $t('noComparison') }}
             </small>
           </span>
           <History aria-hidden="true" />
         </RouterLink>
       </div>
-      <p v-else class="explorer-empty">No recorded {{ scope === 'all' ? 'balances' : scopes[scope].toLowerCase() }} in this period.</p>
+      <p v-else class="explorer-empty">{{ $t(({ all: 'noBalancesInPeriod', asset: 'noAssetsInPeriod', liability: 'noDebtsInPeriod', 'cash-inflow': 'noIncomeInPeriod' })[scope]) }}</p>
     </div>
   </section>
 </template>

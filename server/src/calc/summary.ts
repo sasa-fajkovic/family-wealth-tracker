@@ -6,6 +6,12 @@ import { indexObservations, type ObservationIndex } from './observations.js'
 import { isActiveItem } from '../shared/household.js'
 import { isActiveInMonth, hasRecordedClosingZero } from './closure.js'
 
+function addAmounts(left: number, right: number) {
+  const cents = Math.round(left * 100) + Math.round(right * 100)
+  if (!Number.isSafeInteger(cents)) throw new RangeError('Summary exceeds finite numeric range for cents')
+  return cents / 100
+}
+
 export type FillMode = 'stock' | 'flow'
 
 /**
@@ -80,12 +86,12 @@ export function aggregateSummary(
   function aggregateValues(values: number[]) {
     if (!isFlow) return values[end] ?? 0
     let total = 0
-    for (let i = 0; i <= end; i++) total += values[i]
+    for (let i = 0; i <= end; i++) total = addAmounts(total, values[i])
     return total
   }
 
   function monthlyChange(values: number[]) {
-    return isFlow || end < 1 ? 0 : values[end] - values[end - 1]
+    return isFlow || end < 1 ? 0 : addAmounts(values[end], -values[end - 1])
   }
 
   function periodChange(values: number[], known: (index: number) => boolean): PeriodChange {
@@ -97,7 +103,7 @@ export function aggregateSummary(
     }
     const available = first >= 0 && first < end && known(end)
     const percentageAvailable = available && values[first] !== 0
-    const delta = available ? values[end] - values[first] : 0
+    const delta = available ? addAmounts(values[end], -values[first]) : 0
     return {
       period_start_month: first >= 0 ? months[first] : null,
       period_delta_available: available,
@@ -116,7 +122,7 @@ export function aggregateSummary(
   const asset_series = assets.map(asset => {
     const cat = categoryById.get(asset.category_id)
     const data = locfFill(months, observations, asset, mode)
-    if (cat) data.values.forEach((value, i) => { cat.values[i] += value })
+    if (cat) data.values.forEach((value, i) => { cat.values[i] = addAmounts(cat.values[i], value) })
     return {
       ...(asset.archived && { archived: true }),
       closed_at: asset.closed_at ?? null,
@@ -135,7 +141,7 @@ export function aggregateSummary(
     }
   })
 
-  const totals = months.map((_, i) => series.reduce((sum, s) => sum + s.values[i], 0))
+  const totals = months.map((_, i) => series.reduce((sum, s) => addAmounts(sum, s.values[i]), 0))
   const currentTotal = aggregateValues(totals)
   const closedZeros = new Set(assets.filter(asset => hasRecordedClosingZero(asset, observations)).map(asset => asset.id))
   const period = periodChange(totals, i => asset_series.some(asset =>
@@ -149,7 +155,7 @@ export function aggregateSummary(
   })
   const totalOf = (type: Category['type']) => category_breakdown
     .filter(category => category.category_type === type)
-    .reduce((sum, category) => sum + category.value, 0)
+    .reduce((sum, category) => addAmounts(sum, category.value), 0)
 
   const coverage = { observed: 0, carried: 0, missing: 0, total: 0 }
   const asset_breakdown: SummaryResponse['asset_breakdown'] = []

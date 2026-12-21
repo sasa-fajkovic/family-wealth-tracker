@@ -70,6 +70,30 @@ async function incomeSource(request: APIRequestContext, prefix: string) {
   return { person, source }
 }
 
+test('income types combine employers and can be filtered separately from freelance work', async ({ page, request }) => {
+  const { person, source } = await incomeSource(request, 'Salary')
+  const second = await create(request, 'assets', { name: 'Another employer', category_id: source.category_id, person_id: person.id, projected_yearly_growth: null })
+  const freelance = await create(request, 'categories', { name: 'Freelance work', type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' })
+  const client = await create(request, 'assets', { name: 'Side client', category_id: freelance.id, person_id: person.id, projected_yearly_growth: null })
+  await create(request, 'data-points/batch', { items: [
+    { asset_id: source.id, year_month: month(-1), value: 1000 },
+    { asset_id: second.id, year_month: month(0), value: 1300 },
+    { asset_id: client.id, year_month: month(0), value: 200 },
+  ] })
+  await page.goto('/income')
+  await page.getByRole('button', { name: '1Y', exact: true }).click()
+  await page.getByRole('group', { name: 'Group income by' }).getByText('Category').click()
+  await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
+  const total = page.getByText('Period total', { exact: true }).locator('..')
+  await expect(total).toContainText('2.500,00')
+  await page.getByRole('button', { name: startsWith(freelance.name), pressed: true }).click()
+  await expect(total).toContainText('2.300,00')
+  await expect(page.getByText('Monthly average', { exact: true }).locator('..')).toContainText('1.150,00')
+  await page.getByRole('group', { name: 'Group income by' }).getByText('Source').click()
+  await expect(page.getByRole('button', { name: startsWith(second.name) })).toContainText('1.300,00')
+  await expect(page.getByRole('button', { name: startsWith(source.name) })).toContainText('1.000,00')
+})
+
 test('future income is optional on the timeline and never counted as recorded', async ({ page, request }) => {
   const { person, source } = await incomeSource(request, 'Planned income')
   await create(request, 'data-points/batch', { items: [

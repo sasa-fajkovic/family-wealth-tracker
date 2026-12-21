@@ -1,24 +1,46 @@
+import type { ItemRole } from '../server/src/shared/itemRoles.js'
 import type { IconId } from '../server/src/shared/icons.js'
 
 export type { IconId }
 
 export interface Category {
+  item_role?: ItemRole
   icon?: IconId | null
   id: string
   name: string
   projected_yearly_growth: number
   color: string
-  type: 'asset' | 'cash-inflow' | 'liability'
+  type: 'asset' | 'cash-inflow' | 'liability' | 'expense'
   include_in_current_wealth?: boolean
   include_in_projections?: boolean
+}
+
+export interface Expense {
+  id: string
+  name: string
+  category_id: string
+  icon?: IconId | null
+}
+
+export interface HouseholdExpense extends Expense {
+  linked: boolean
+  payments: { id: string; amount_cents: number }[]
+}
+
+export interface AccountReference {
+  kind: 'iban' | 'trading' | 'depot'
+  institution?: string
+  number: string
 }
 
 export interface Person {
   id: string
   name: string
+  accounts?: AccountReference[]
 }
 
 export interface Asset {
+  property_id?: string | null
   icon?: IconId | null
   archived?: boolean
   id: string
@@ -50,7 +72,13 @@ export interface AssetDetails extends Asset {
   effective_include_in_projections?: boolean
 }
 
+export type HouseholdPlan =
+  | { status: 'scheduled'; id: string; amount_cents: number }
+  | { status: 'upcoming'; month: string }
+  | { status: 'skipped' }
+
 export interface MonthlyBalance {
+  plan?: HouseholdPlan
   asset_id: string
   active: boolean
   value: number | null
@@ -66,6 +94,8 @@ export interface BalanceEntry extends MonthlyBalance {
 }
 
 export interface HouseholdMonth {
+  expenses?: HouseholdExpense[]
+  property_expenses?: { id: string; property_id: string; label: string; amount_cents: number }[]
   month: string
   history_months: string[]
   persons: Person[]
@@ -78,6 +108,6 @@ export interface BalanceMonth {
   month: string
   history_months: string[]
   persons: Person[]
-  categories: Pick<Category, 'id' | 'name' | 'type' | 'color' | 'icon'>[]
+  categories: (Pick<Category, 'id' | 'name' | 'color' | 'icon'> & { type: Exclude<Category['type'], 'expense'> })[]
   entries: BalanceEntry[]
 }

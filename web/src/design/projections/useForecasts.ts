@@ -1,3 +1,4 @@
+import { tr } from '../../i18n'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { getProjectionComparison } from '../../api/client'
@@ -32,14 +33,14 @@ export function useForecasts(show: () => boolean) {
       const issues: string[] = []
       for (const id of ['conservative', 'aggressive'] as const) {
         const alternative = alternatives[id]
-        if ('error' in alternative) issues.push((id === 'conservative' ? 'Half rates' : 'Higher rates') + ' unavailable. ' + alternative.error)
+        if ('error' in alternative) issues.push((id === 'conservative' ? tr('halfRates') : tr('higherRates')) + ' unavailable. ' + alternative.error)
         else forecasts[id] = { historical, projection: alternative }
       }
       if (!forecasts[scenario.value]) scenario.value = 'base'
       data.value = { forecasts, categories, assets, issues }
       hidden.value = new Set([...hidden.value].filter(id => categories.some(c => c.id === id)))
     } catch (e) {
-      if (!obsolete) error.value = e instanceof Error ? e.message : 'Unable to load projections.'
+      if (!obsolete) error.value = e instanceof Error ? e.message : tr('unableToLoadProjections')
     } finally {
       if (!obsolete) loading.value = false
     }

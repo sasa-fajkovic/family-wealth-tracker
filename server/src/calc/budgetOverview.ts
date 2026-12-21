@@ -1,5 +1,6 @@
 import type { BudgetOverview, MonthPlan, PlanSummary } from '../../../contracts/budget.js'
 import type { Budget } from '../models/budget.js'
+import type { BudgetLinks } from './budgetLinks.js'
 import { categoryIcon } from '../shared/budgetIcons.js'
 import { monthPayments, monthPlan } from './budget.js'
 import { adjacentMonth } from './utils.js'
@@ -30,15 +31,15 @@ function summarize(budget: Budget, plan: MonthPlan): PlanSummary {
   }
 }
 
-export function budgetOverview(budget: Budget, month: string): BudgetOverview {
-  const plan = monthPlan(budget, month)
+export function budgetOverview(budget: Budget, month: string, resolve?: BudgetLinks): BudgetOverview {
+  const plan = monthPlan(budget, month, resolve)
   const history = []
   for (let offset = -11; offset < 0; offset++) {
     const earlier = adjacentMonth(month, offset)
-    if (earlier) history.push(summarize(budget, monthPlan(budget, earlier)))
+    if (earlier) history.push(summarize(budget, monthPlan(budget, earlier, resolve)))
   }
   history.push(summarize(budget, plan))
   const next = adjacentMonth(month, 1)
-  const following = next ? monthPayments(budget, next).filter(p => p.date).slice(0, 6) : []
+  const following = next ? monthPayments(budget, next, resolve).filter(p => p.date).slice(0, 6) : []
   return { month: plan, history, following }
 }

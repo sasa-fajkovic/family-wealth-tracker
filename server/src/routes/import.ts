@@ -120,7 +120,7 @@ function replacementCounts(current: { id: string }[], incoming: { id: string }[]
 
 function databaseCollections(db: Database) {
   return {
-    categories: db.categories, assets: db.assets, persons: db.persons,
+    expenses: db.expenses ?? [], categories: db.categories, assets: db.assets, persons: db.persons,
     projection_scenarios: db.planning ? [{ id: 'planning' }] : [],
     manual_actuals: db.review?.manual ?? [], category_actuals: (db.review?.categories ?? []).map(c => ({ id: JSON.stringify([c.month, c.category]) })),
     statement_sources: db.review?.sources ?? [], statement_imports: db.review?.imports ?? [],

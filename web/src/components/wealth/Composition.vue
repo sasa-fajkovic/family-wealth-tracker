@@ -15,7 +15,7 @@ function percent(share: number) {
 </script>
 
 <template>
-  <ChartCard title="Wealth composition" subtitle="Each share counts the size of the balance, including what you owe.">
+  <ChartCard :title="$t('wealthComposition')" :subtitle="$t('eachShareCountsTheSizeOfTheBalance')">
     <template v-if="ordered.length">
       <div class="composition">
         <div class="strip" aria-hidden="true">
@@ -24,7 +24,7 @@ function percent(share: number) {
         <div class="shares">
           <div v-for="row in ordered" :key="row.category_id" class="share" :style="{ '--tint': row.color }">
             <div class="name">
-              <i aria-hidden="true" />{{ row.category_name }}<small v-if="row.category_type === 'liability'">Debt</small>
+              <i aria-hidden="true" />{{ row.category_name }}<small v-if="row.category_type === 'liability'">{{ $t('debt') }}</small>
             </div>
             <strong>{{ eurFmt.format(row.value) }}</strong>
             <span>{{ percent(row.share) }}</span>
@@ -32,9 +32,9 @@ function percent(share: number) {
           </div>
         </div>
       </div>
-      <ChartDataTable title="wealth composition" :columns="['Category', 'Balance', 'Share']" :rows="table" />
+      <ChartDataTable :title="$t('wealthCompositionLabel')" :columns="[$t('category'), $t('balance'), $t('share')]" :rows="table" />
     </template>
-    <p v-else class="text-sm text-gray-500 dark:text-zinc-400">Add balances to see the breakdown.</p>
+    <p v-else class="text-sm text-gray-500 dark:text-zinc-400">{{ $t('addBalancesToSeeTheBreakdown') }}</p>
   </ChartCard>
 </template>
 

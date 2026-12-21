@@ -19,7 +19,7 @@ const active = defineModel<HighlightView>()
       <div v-for="item in items" :key="item.label" :class="{ active: !!item.view && active === item.view }">
         <dt>
           <button v-if="item.view && item.amount != null" type="button" :aria-pressed="active === item.view"
-            :aria-label="item.view === 'trend' ? 'Show net worth trend' : 'Explain ' + item.label.toLowerCase()"
+            :aria-label="item.view === 'trend' ? $t('showNetWorthTrend') : $t('explain') + ' ' + item.label.toLowerCase()"
             @click="active = item.view">{{ item.label }}
             <ChartSpline v-if="item.view === 'trend'" aria-hidden="true" />
             <ChartBar v-else aria-hidden="true" />

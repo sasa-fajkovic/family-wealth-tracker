@@ -52,16 +52,16 @@ const strands = computed(() => sides.value.map(branches))
 
 <template>
   <div class="distribution" :class="{ flows }" :style="{ '--span': height / 16 + 'rem' }">
-    <p v-if="incomplete" role="status">Check the highlighted amounts to see the breakdown.</p>
+    <p v-if="incomplete" role="status">{{ $t('checkTheHighlightedAmountsToSeeTheBreakdown') }}</p>
     <template v-else>
-      <section v-for="(rows, side) in sides" :key="side" :class="side ? 'outgoing' : 'incoming'" :aria-label="side ? 'Costs and pockets' : 'Income sources'">
-        <h3>{{ side ? 'Costs & pockets' : 'Income sources' }} <span v-if="side && income" :class="{ warning: left < 0 }">{{ allocated }} allocated</span></h3>
+      <section v-for="(rows, side) in sides" :key="side" :class="side ? 'outgoing' : 'incoming'" :aria-label="side ? $t('costsAndPockets') : $t('incomeSources')">
+        <h3>{{ side ? $t('expensesPockets') : $t('incomeSources') }} <span v-if="side && income" :class="{ warning: left < 0 }">{{ allocated }} {{ $t('allocated') }}</span></h3>
         <div class="parts" aria-hidden="true">
           <i v-for="row in rows" :key="row.id" :class="{ faint: active && active !== row.id }"
             :style="{ background: row.color, flexGrow: row.value }" @pointerenter="active = row.id" @pointerleave="active = undefined" />
         </div>
         <div class="rows">
-          <p v-if="!rows.length">No income yet</p>
+          <p v-if="!rows.length">{{ $t('noIncomeYet') }}</p>
           <button v-for="row in rows" :key="row.id" type="button" class="flow-row" :title="row.label"
             :class="{ selected: active === row.id, warning: row.id === 'gap' }" :style="{ '--color': row.color }"
             @focus="active = row.id" @blur="active = undefined" @pointerenter="active = row.id" @pointerleave="active = undefined"
@@ -77,7 +77,7 @@ const strands = computed(() => sides.value.map(branches))
         </svg>
         <Ring :slices="slices" :active="hovered?.id" interactive :width="11" @preview="active = $event" @select="follow">
           <strong :class="{ warning: left < 0 }">{{ allocated }}</strong>
-          <span>{{ income ? 'Allocated' : 'No income' }}</span>
+          <span>{{ income ? $t('allocatedLabel') : $t('noIncome') }}</span>
         </Ring>
       </div>
       <ArrowRight v-else class="direction" aria-hidden="true" />

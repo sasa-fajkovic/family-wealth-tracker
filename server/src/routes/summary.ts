@@ -31,7 +31,7 @@ export function summarize(db: Database, dataPoints: DataPoint[], { range, person
 
   // Filter categories by tracking mode: wealth view shows asset+liability; cash-inflow view shows only cash-inflow
   const relevantCategories = db.categories.filter(cat =>
-    trackingMode ? cat.type === 'cash-inflow' : cat.type !== 'cash-inflow',
+    trackingMode ? cat.type === 'cash-inflow' : cat.type !== 'cash-inflow' && cat.type !== 'expense',
   )
   const categoriesById = new Map(relevantCategories.map(cat => [cat.id, cat]))
   const filteredAssets = db.assets.filter(asset => {

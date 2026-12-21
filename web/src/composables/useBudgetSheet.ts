@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { ApiError, saveBudgetState } from '../api/client'
@@ -15,16 +16,16 @@ function changeAmount(plan: BudgetState['budget'], row: BudgetOccurrence, cents:
   const id = row.source_id
   if (row.source === 'one-off') {
     const item = plan.one_offs.find(o => o.id === id)
-    if (!item) throw new Error('Reload the changed plan.')
+    if (!item) throw new Error(tr('reloadTheChangedPlan'))
     item.amount_cents = cents
     return
   }
   const rule = plan.rules.find(r => r.id === id)
   const month = row.scheduled_month
   const usual = rule && activeRevision(rule, month)
-  if (!rule || !usual) throw new Error('Reload the changed plan.')
+  if (!rule || !usual) throw new Error(tr('reloadTheChangedPlan'))
   const existing = rule.exceptions.find(e => e.month === month)
-  if (existing && 'skip' in existing) throw new Error('Reload the changed plan.')
+  if (existing && 'skip' in existing) throw new Error(tr('reloadTheChangedPlan'))
   const edit = { ...existing, month }
   if (!monthOnly && canCarry(row)) {
     resumeRule(rule, month)
@@ -38,7 +39,31 @@ function changeAmount(plan: BudgetState['budget'], row: BudgetOccurrence, cents:
   if (Object.keys(edit).length > 1) rule.exceptions.push(edit)
 }
 
-export function useBudgetSheet(state: BudgetState, data: BudgetMonth) {
+export function useBudgetSave(done: () => void) {
+  const saving = ref(false)
+  const problem = ref('')
+  const conflict = ref(false)
+  async function submit(build: () => BudgetSave) {
+    if (saving.value || conflict.value) return
+    saving.value = true
+    problem.value = ''
+    try {
+      await saveBudgetState(build())
+      done()
+      refreshBudget()
+    } catch (e) {
+      conflict.value = e instanceof ApiError && e.status === 409
+      problem.value = conflict.value ? tr('thePlanChangedReloadAndReapplyYourChanges')
+        : e instanceof Error ? e.message : tr('couldNotSaveYourPlan')
+    } finally {
+      saving.value = false
+    }
+  }
+
+  return { saving, problem, conflict, submit }
+}
+
+export function useBudgetSheet(state: BudgetState, data: BudgetMonth, receive: (row: BudgetOccurrence, event: Event) => void) {
   const values = ref<Record<string, string>>(Object.create(null))
   const monthOnly = ref<Record<string, boolean>>(Object.create(null))
   const { rows, weeklyCounts } = planRows(data)
@@ -54,9 +79,7 @@ export function useBudgetSheet(state: BudgetState, data: BudgetMonth) {
   for (const pocket of state.budget.pockets ?? []) {
     if (pocket.overrides.some(t => t.month === data.month)) savedMonthOnly.add(pocket.id)
   }
-  const saving = ref(false)
-  const problem = ref('')
-  const conflict = ref(false)
+  const { saving, problem, conflict, submit } = useBudgetSave(discard)
   const items = [...rows, ...data.pockets.map(p => ({ id: p.id, amount_cents: p.target_cents }))]
   const original = new Map(items.map(item => [item.id, item.amount_cents]))
   const changed = (id: string) => id in values.value && parse(values.value[id]) !== original.get(id)
@@ -94,11 +117,9 @@ export function useBudgetSheet(state: BudgetState, data: BudgetMonth) {
   const spending = computed(() => groups.reduce((total, [, rows]) => total + sum(rows), 0))
   const reserved = computed(() => sum(data.pockets))
   const left = computed(() => earned.value - spending.value - reserved.value)
-  async function save(next?: BudgetSave) {
-    if (saving.value || conflict.value || invalid.value.length || overflow.value) return
-    saving.value = true
-    problem.value = ''
-    try {
+  function save(next?: BudgetSave) {
+    if (invalid.value.length || overflow.value) return
+    return submit(() => {
       const updated = next ?? structuredClone(state)
       for (const row of rows) {
         if (changed(row.id)) changeAmount(updated.budget, row, amount(row.id), monthOnly.value[row.id])
@@ -106,19 +127,11 @@ export function useBudgetSheet(state: BudgetState, data: BudgetMonth) {
       for (const pocket of data.pockets) {
         if (!changed(pocket.id)) continue
         const plan = updated.budget.pockets?.find(p => p.id === pocket.id)
-        if (!plan) throw new Error('Reload the changed plan.')
+        if (!plan) throw new Error(tr('reloadTheChangedPlan'))
         setPocketAmount(plan, { month: data.month, amount_cents: amount(pocket.id) }, monthOnly.value[pocket.id])
       }
-      await saveBudgetState(updated)
-      discard()
-      refreshBudget()
-    } catch (e) {
-      conflict.value = e instanceof ApiError && e.status === 409
-      problem.value = conflict.value ? 'The plan changed. Reload and reapply your changes.'
-        : e instanceof Error ? e.message : 'Could not save your plan.'
-    } finally {
-      saving.value = false
-    }
+      return updated
+    })
   }
 
   function discard() {
@@ -128,7 +141,7 @@ export function useBudgetSheet(state: BudgetState, data: BudgetMonth) {
     conflict.value = false
   }
   function proceed() {
-    return !saving.value && (!dirty.value || window.confirm('Discard unsaved budget changes?'))
+    return !saving.value && (!dirty.value || window.confirm(tr('discardUnsavedBudgetChanges')))
   }
   onBeforeRouteLeave(proceed)
   onBeforeRouteUpdate(proceed)
@@ -137,6 +150,6 @@ export function useBudgetSheet(state: BudgetState, data: BudgetMonth) {
   }
   onMounted(() => window.addEventListener('beforeunload', guard))
   onUnmounted(() => window.removeEventListener('beforeunload', guard))
-  return { rows, changes, values, monthOnly, savedMonthOnly, undoAmount, canCarry, changed, dirty, saving, problem, conflict, invalid, overflow,
+  return { rows, receive, changes, values, monthOnly, savedMonthOnly, undoAmount, canCarry, changed, dirty, saving, problem, conflict, invalid, overflow,
     groups, income, sum, weeklyCounts, monthlyAmount, earned, spending, reserved, left, amount, setAmount, useOnce, save, discard }
 }

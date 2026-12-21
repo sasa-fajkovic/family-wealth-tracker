@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '../../../../server/src/shared/password'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { computed, ref } from 'vue'
@@ -21,24 +22,24 @@ import EmptyState from '../ui/EmptyState.vue'
 
 const confirmDanger = useDangerConfirm()
 const accessOptions: { label: string; value: ApiKeyAccess }[] = [
-  { label: 'Read only', value: 'read' },
-  { label: 'Full access', value: 'full' },
-  { label: 'Custom', value: 'custom' },
+  { label: tr('readOnly'), value: 'read' },
+  { label: tr('fullAccess'), value: 'full' },
+  { label: tr('custom'), value: 'custom' },
 ]
 const groupLabels: Record<ApiKeyGroup, string> = {
-  read: 'Read',
-  balances: 'Balances',
-  setup: 'Setup',
-  budget: 'Budget',
-  review: 'Review',
-  planning: 'Planning',
+  read: tr('read'),
+  balances: tr('balances'),
+  setup: tr('setup'),
+  budget: tr('budget'),
+  review: tr('review'),
+  planning: tr('planning'),
 }
 const groupOptions: { value: ApiKeyGroup; description: string }[] = [
-  { value: 'balances', description: 'Record, correct and delete monthly balances.' },
-  { value: 'setup', description: 'Add, change and delete people, categories and assets.' },
-  { value: 'budget', description: 'Edit the budget plan.' },
-  { value: 'review', description: 'Edit the month review and import bank statements.' },
-  { value: 'planning', description: 'Save the planning scenario.' },
+  { value: 'balances', description: tr('recordCorrectAndDeleteMonthlyBalances') },
+  { value: 'setup', description: tr('addChangeAndDeletePeopleCategoriesAndAssets') },
+  { value: 'budget', description: tr('editTheBudgetPlan') },
+  { value: 'review', description: tr('editTheMonthReviewAndImportBankStatements') },
+  { value: 'planning', description: tr('saveThePlanningScenario') },
 ]
 
 const username = ref('')
@@ -85,8 +86,8 @@ const mcpCommands = [
 ].join('\n')
 
 function accessLabel(key: ApiKeySummary) {
-  if (key.access === 'full') return 'Full access'
-  if (key.access === 'read') return 'Read only'
+  if (key.access === 'full') return tr('fullAccess')
+  if (key.access === 'read') return tr('readOnly')
   return key.groups.map(group => groupLabels[group]).join(', ')
 }
 
@@ -97,7 +98,7 @@ function chosenAccess(): ApiKeyRequest {
 }
 
 function message(error: unknown) {
-  return error instanceof ApiError ? error.message : 'Unexpected error'
+  return error instanceof ApiError ? error.message : tr('unexpectedError')
 }
 
 async function load() {
@@ -119,7 +120,7 @@ async function submitPassword() {
   passwordError.value = passwordProblem(newPassword.value) ?? null
   if (passwordError.value) return
   if (newPassword.value !== repeatPassword.value) {
-    passwordError.value = 'The new passwords do not match.'
+    passwordError.value = tr('theNewPasswordsDoNotMatch')
     return
   }
   passwordSaving.value = true
@@ -148,11 +149,11 @@ function openCreate() {
 
 async function submitKey() {
   if (!keyName.value.trim()) {
-    createError.value = 'Name is required'
+    createError.value = tr('nameIsRequired')
     return
   }
   if (keyAccess.value === 'custom' && keyGroups.value.length === 0) {
-    createError.value = 'Choose at least one permission, or pick Read only.'
+    createError.value = tr('chooseAtLeastOnePermissionOrPickRead')
     return
   }
   creating.value = true
@@ -177,9 +178,9 @@ async function copyKey() {
 async function confirmRevoke() {
   const key = revoking.value
   if (!key || revokeBusy.value || !await confirmDanger({
-    title: `Revoke “${key.name}”?`,
-    message: 'Connected apps that use this key will lose access immediately. You can’t restore the key.',
-    action: 'Revoke key',
+    title: tr('revokeNamed', { name: key.name }),
+    message: tr('connectedAppsThatUseThisKeyWillLose'),
+    action: tr('revokeKey'),
   }) || revoking.value?.id !== key.id) return
   revokeBusy.value = true
   revokeError.value = null
@@ -200,65 +201,65 @@ void load()
 <template>
   <div class="house-settings">
     <div v-if="loadError">
-      <Message severity="error" class="w-full">Could not load the account: {{ loadError }}</Message>
-      <Button label="Retry" text size="small" class="mt-2" @click="load" />
+      <Message severity="error" class="w-full">{{ $t('couldNotLoadTheAccount') }} {{ loadError }}</Message>
+      <Button :label="$t('retry')" text size="small" class="mt-2" @click="load" />
     </div>
 
     <section aria-labelledby="password-heading" class="wt-card">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <h2 id="password-heading" class="text-base font-semibold"><Lock />Password</h2>
+        <h2 id="password-heading" class="text-base font-semibold"><Lock />{{ $t('password') }}</h2>
         <Button size="small" outlined severity="secondary" :disabled="passwordSaving"
-          :aria-expanded="editingPassword" :label="editingPassword ? 'Close' : 'Change password'" @click="togglePassword" />
+          :aria-expanded="editingPassword" :label="editingPassword ? $t('close') : $t('changePassword')" @click="togglePassword" />
       </div>
       <p class="text-sm text-gray-500 dark:text-zinc-400" :class="{ 'mb-4': editingPassword }">
-        <template v-if="username">Signed in as <strong>{{ username }}</strong>.</template>
-        <template v-if="editingPassword"> Changing the password signs out your other devices.</template>
+        <template v-if="username">{{ $t('signedInAs') }} <strong>{{ username }}</strong>.</template>
+        <template v-if="editingPassword"> {{ $t('changingThePasswordSignsOutYourOtherDevices') }}</template>
       </p>
       <form v-if="editingPassword" class="flex flex-col gap-3" @submit.prevent="submitPassword">
         <input type="text" name="username" autocomplete="username" :value="username" hidden readonly />
         <div>
-          <label for="current-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Current password</label>
+          <label for="current-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('currentPassword') }}</label>
           <InputText id="current-password" v-model="currentPassword" type="password" autocomplete="current-password" class="w-full" required />
         </div>
         <div>
-          <label for="new-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">New password</label>
+          <label for="new-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('newPassword') }}</label>
           <InputText id="new-password" v-model="newPassword" type="password" autocomplete="new-password" class="w-full" required />
-          <p class="text-xs text-gray-500 dark:text-zinc-400 mt-1">At least {{ MIN_PASSWORD_LENGTH }} characters.</p>
+          <p class="text-xs text-gray-500 dark:text-zinc-400 mt-1">{{ $t('atLeast') }} {{ MIN_PASSWORD_LENGTH }} {{ $t('characters') }}</p>
         </div>
         <div>
-          <label for="repeat-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Repeat new password</label>
+          <label for="repeat-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('repeatNewPassword') }}</label>
           <InputText id="repeat-password" v-model="repeatPassword" type="password" autocomplete="new-password" class="w-full" required />
         </div>
         <p v-if="passwordError" role="alert" class="text-xs text-red-600">{{ passwordError }}</p>
-        <Message v-if="passwordChanged" severity="success" class="w-full">Password changed. Your other devices are signed out.</Message>
+        <Message v-if="passwordChanged" severity="success" class="w-full">{{ $t('passwordChangedYourOtherDevicesAreSignedOut') }}</Message>
         <div>
-          <Button type="submit" label="Save password" size="small" :loading="passwordSaving" />
+          <Button type="submit" :label="$t('savePassword')" size="small" :loading="passwordSaving" />
         </div>
       </form>
     </section>
 
     <section aria-labelledby="api-keys-heading" class="wt-card">
       <div class="flex flex-wrap items-center gap-3 mb-1">
-        <h2 id="api-keys-heading" class="text-base font-semibold"><KeyRound />API keys</h2>
+        <h2 id="api-keys-heading" class="text-base font-semibold"><KeyRound />{{ $t('apiKeys') }}</h2>
         <Button size="small" outlined severity="secondary" class="ml-auto" :aria-expanded="managingKeys"
-          :label="managingKeys ? 'Close' : 'Manage keys'" @click="managingKeys = !managingKeys" />
+          :label="managingKeys ? $t('close') : $t('manageKeys')" @click="managingKeys = !managingKeys" />
       </div>
       <p class="text-sm">
-        <template v-if="!loading && !loadError">{{ keys.length }} {{ keys.length === 1 ? 'key' : 'keys' }}.</template>
-        Grant apps access to your household data.
+        <template v-if="!loading && !loadError">{{ $t('keysCount', keys.length) }}.</template>
+        {{ $t('grantAppsAccessToYourHouseholdData') }}
       </p>
       <template v-if="managingKeys">
-        <Button label="Create API key" icon="pi pi-plus" size="small" class="mt-4" @click="openCreate" />
+        <Button :label="$t('createAPIKey')" icon="pi pi-plus" size="small" class="mt-4" @click="openCreate" />
         <details class="text-sm text-gray-500 dark:text-zinc-400 mb-4 max-w-2xl">
-          <summary>How keys and permissions work</summary>
-          Scripts and automations send a key in the <code>Authorization: Bearer &lt;key&gt;</code> header to call <code>/api/v1</code>.
+          <summary>{{ $t('howKeysAndPermissionsWork') }}</summary>
+          {{ $t('scriptsAndAutomationsSendAKeyInThe') }} <code>Authorization: Bearer &lt;key&gt;</code> {{ $t('headerToCall') }} <code>/api/v1</code>.
           Read-only keys can only read. Custom keys can also change the areas you choose, and full-access keys can change everything, including database imports.
           Keys cannot open pages, change the password or manage keys.
         </details>
 
         <Skeleton v-if="loading" height="6rem" border-radius="8px" />
-        <EmptyState v-else-if="!loadError && keys.length === 0" icon="pi pi-key" title="No API keys yet">
-          Create a key for each script or automation so you can revoke it on its own.
+        <EmptyState v-else-if="!loadError && keys.length === 0" icon="pi pi-key" :title="$t('noAPIKeysYet')">
+          {{ $t('createAKeyForEachScriptOrAutomation') }}
         </EmptyState>
         <DataTable
           v-else-if="!loadError"
@@ -266,27 +267,27 @@ void load()
           :value="keys"
           data-key="id"
           size="small"
-          :pt="{ table: { 'aria-label': 'API keys table' } }"
+          :pt="{ table: { 'aria-label': $t('apiKeysTable') } }"
         >
-          <Column header="Name" body-class="wt-cell-main">
+          <Column :header="$t('name')" body-class="wt-cell-main">
             <template #body="{ data: row }">
               <p class="wt-admin-name">{{ row.name }}</p>
               <p class="wt-admin-meta">{{ row.prefix }}…</p>
             </template>
           </Column>
-          <Column header="Access">
+          <Column :header="$t('access')">
             <template #body="{ data: row }">{{ accessLabel(row) }}</template>
           </Column>
-          <Column header="Created">
+          <Column :header="$t('created')">
             <template #body="{ data: row }">{{ formatDateTime(row.created_at) }}</template>
           </Column>
-          <Column header="Last used">
-            <template #body="{ data: row }">{{ row.last_used_at ? formatDateTime(row.last_used_at) : 'Never' }}</template>
+          <Column :header="$t('lastUsed')">
+            <template #body="{ data: row }">{{ row.last_used_at ? formatDateTime(row.last_used_at) : $t('never') }}</template>
           </Column>
-          <Column header="Actions" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
+          <Column :header="$t('actions')" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
             <template #body="{ data: row }">
               <div class="wt-admin-actions">
-                <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="`Revoke API key ${row.name}`" @click="revoking = row; revokeError = null" />
+                <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="tr('revokeKeyNamed', { name: row.name })" @click="revoking = row; revokeError = null" />
               </div>
             </template>
           </Column>
@@ -296,36 +297,36 @@ void load()
 
     <Dialog
       v-model:visible="createVisible" :closable="!creating" :close-on-escape="!creating" :dismissable-mask="!creating && !createdKey"
-      :header="createdKey ? 'Copy your API key' : 'Create API key'"
+      :header="createdKey ? $t('copyYourAPIKey') : $t('createAPIKey')"
       :style="{ width: '100%', maxWidth: '36rem' }"
       :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
       modal
       :draggable="false"
     >
       <template v-if="createdKey">
-        <Message severity="warn" class="w-full mb-3">Copy this key now. It will not be shown again.</Message>
-        <label for="created-key" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">API key</label>
+        <Message severity="warn" class="w-full mb-3">{{ $t('copyThisKeyNowItWillNotBe') }}</Message>
+        <label for="created-key" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('apiKey') }}</label>
         <div class="flex gap-2 mb-3">
           <input id="created-key" :value="createdKey" readonly class="wt-field w-full font-mono text-xs" @focus="($event.target as HTMLInputElement).select()" />
-          <Button :label="copied ? 'Copied' : 'Copy'" :icon="copied ? 'pi pi-check' : 'pi pi-copy'" severity="secondary" size="small" @click="copyKey" />
+          <Button :label="copied ? $t('copied') : $t('copy')" :icon="copied ? 'pi pi-check' : 'pi pi-copy'" severity="secondary" size="small" @click="copyKey" />
         </div>
-        <p class="text-xs text-gray-500 dark:text-zinc-400 mb-1">Example</p>
+        <p class="text-xs text-gray-500 dark:text-zinc-400 mb-1">{{ $t('example') }}</p>
         <pre class="wt-field text-xs whitespace-pre-wrap break-all">{{ exampleCommand }}</pre>
-        <p class="text-xs text-gray-500 dark:text-zinc-400 mt-3 mb-1">AI agents (MCP), with the key in <code>WEALTHTRACK_API_KEY</code></p>
+        <p class="text-xs text-gray-500 dark:text-zinc-400 mt-3 mb-1">{{ $t('aiAgentsMCPWithTheKeyIn') }} <code>WEALTHTRACK_API_KEY</code></p>
         <pre class="wt-field text-xs whitespace-pre-wrap break-all" data-testid="mcp-commands">{{ mcpCommands }}</pre>
       </template>
       <form v-else id="create-key-form" class="flex flex-col gap-3" @submit.prevent="submitKey">
         <div>
-          <label for="key-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Name</label>
-          <InputText id="key-name" v-model="keyName" class="w-full" maxlength="64" placeholder="e.g. Home Assistant" autofocus />
+          <label for="key-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('name') }}</label>
+          <InputText id="key-name" v-model="keyName" class="w-full" maxlength="64" :placeholder="$t('eGHomeAssistant')" autofocus />
         </div>
         <div>
-          <label id="key-access-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Access</label>
+          <label id="key-access-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('access') }}</label>
           <Select v-model="keyAccess" :options="accessOptions" option-label="label" option-value="value" class="w-full" aria-labelledby="key-access-label" />
         </div>
         <fieldset v-if="keyAccess === 'custom'" class="flex flex-col gap-2">
-          <legend class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">Can also change</legend>
-          <p class="text-xs text-gray-500 dark:text-zinc-400">Every key can read everything. Database imports need full access.</p>
+          <legend class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('canAlsoChange') }}</legend>
+          <p class="text-xs text-gray-500 dark:text-zinc-400">{{ $t('everyKeyCanReadEverythingDatabaseImportsNeed') }}</p>
           <div v-for="group in groupOptions" :key="group.value" class="flex items-start gap-2">
             <Checkbox v-model="keyGroups" :value="group.value" :input-id="`key-group-${group.value}`" class="mt-0.5" />
             <div>
@@ -338,10 +339,10 @@ void load()
       </form>
       <template #footer>
         <div class="flex flex-wrap justify-end gap-2">
-          <Button v-if="createdKey" label="Done" @click="createVisible = false" />
+          <Button v-if="createdKey" :label="$t('done')" @click="createVisible = false" />
           <template v-else>
-            <Button label="Cancel" severity="secondary" outlined @click="createVisible = false" />
-            <Button type="submit" form="create-key-form" label="Create key" :loading="creating" />
+            <Button :label="$t('cancel')" severity="secondary" outlined @click="createVisible = false" />
+            <Button type="submit" form="create-key-form" :label="$t('createKey')" :loading="creating" />
           </template>
         </div>
       </template>
@@ -349,17 +350,17 @@ void load()
 
     <Dialog
       :visible="!!revoking" :closable="!revokeBusy" :close-on-escape="!revokeBusy" :dismissable-mask="!revokeBusy"
-      :header="revoking ? `Revoke &quot;${revoking.name}&quot;?` : ''"
+      :header="revoking ? tr('revokeKeyConfirm', { name: revoking.name }) : ''"
       :style="{ width: 'calc(100vw - 2rem)', maxWidth: '32rem' }"
       modal
       @update:visible="(v) => !v && (revoking = null)"
     >
-      <p class="text-sm text-gray-700 dark:text-zinc-300">Anything still using <strong>{{ revoking?.name }}</strong> will get 401 responses. This cannot be undone.</p>
+      <p class="text-sm text-gray-700 dark:text-zinc-300">{{ $t('anythingStillUsing') }} <strong>{{ revoking?.name }}</strong> {{ $t('willGet401ResponsesThisCannotBeUndone') }}</p>
       <p v-if="revokeError" role="alert" class="text-xs text-red-600 mt-2">{{ revokeError }}</p>
       <template #footer>
         <div class="flex flex-wrap justify-end gap-2">
-          <Button label="Cancel" severity="secondary" outlined size="small" @click="revoking = null" />
-          <Button label="Revoke" severity="danger" size="small" :loading="revokeBusy" @click="confirmRevoke" />
+          <Button :label="$t('cancel')" severity="secondary" outlined size="small" @click="revoking = null" />
+          <Button :label="$t('revoke')" severity="danger" size="small" :loading="revokeBusy" @click="confirmRevoke" />
         </div>
       </template>
     </Dialog>

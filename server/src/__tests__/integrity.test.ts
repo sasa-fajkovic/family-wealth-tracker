@@ -128,9 +128,11 @@ for (const [route, body] of [
 }
 
 test('asset creation and category deletion cannot leave stale references', async () => {
+  assert.equal((await app.request('/api/v1/categories/stock?reassign_to=income', { method: 'DELETE' })).status, 400)
+  assert.equal((await json('categories', { name: 'Savings', projected_yearly_growth: 0, color: '#123456', type: 'asset' })).status, 201)
   const results = await Promise.all([
     json('assets', { name: 'Race', category_id: 'stock', person_id: 'alice', projected_yearly_growth: null }),
-    app.request('/api/v1/categories/stock?reassign_to=income', { method: 'DELETE' }),
+    app.request('/api/v1/categories/stock?reassign_to=savings', { method: 'DELETE' }),
   ])
   assert.ok([201, 404].includes(results[0].status))
   assert.equal(results[1].status, 200)

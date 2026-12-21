@@ -4,13 +4,15 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Person } from '../models/index.js'
+import { accountsSchema, displayName } from '../models/validation.js'
 import { toSlug } from '../util/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 
 const createSchema = z.object({
-  name: z.string().trim().min(1, 'name is required').refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
+  accounts: accountsSchema.optional(),
+  name: displayName.refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
 }).strict()
 
 const updateSchema = createSchema.extend({ id: z.string().optional() })
@@ -18,14 +20,21 @@ const updateSchema = createSchema.extend({ id: z.string().optional() })
 // GET /api/v1/persons
 router.get('/', async (c) => {
   const db = await readDb()
-  return c.json([...(db.persons ?? [])].sort((a, b) => a.name.localeCompare(b.name)))
+  return c.json(db.persons.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)))
+})
+
+router.get('/:id', async c => {
+  const person = (await readDb()).persons.find(p => p.id === c.req.param('id'))
+  if (!person) throw new HTTPException(404, { message: 'Person not found' })
+  c.header('Cache-Control', 'no-store')
+  return c.json(person)
 })
 
 // POST /api/v1/persons
 router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const body = c.req.valid('json')
   const id = toSlug(body.name)
-  const person: Person = { id, name: body.name }
+  const person: Person = { id, ...body }
   await mutateDb(
     (db) => {
       if ((db.persons ?? []).find((p) => p.id === id)) {
@@ -35,7 +44,7 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
     },
     { action: 'person.create', meta: { id: person.id, name: person.name } },
   )
-  return c.json(person, 201)
+  return c.json({ id, name: person.name }, 201)
 })
 
 // PUT /api/v1/persons/:id
@@ -58,7 +67,7 @@ router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
     },
     { action: 'person.update', meta: () => ({ id: paramId, name: updated.name }) },
   )
-  return c.json(updated)
+  return c.json({ id: updated.id, name: updated.name })
 })
 
 // DELETE /api/v1/persons/:id?reassign_to=<person_id>

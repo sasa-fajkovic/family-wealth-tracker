@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, ref, shallowRef } from 'vue'
 import { ArrowDownRight, Undo2 } from '@lucide/vue'
 import { getBudgetMonth } from '../../api/client'
 import type { useBudgetSheet } from '../../composables/useBudgetSheet'
 import type { usePlanView } from '../../design/plan'
 import type { BudgetMonth, BudgetOccurrence, BudgetSection } from '../../types/budget'
-import { budgetMoney, isMonth, shiftMonth } from '../../utils/budget'
+import { budgetMoney, householdDetail, isMonth, shiftMonth } from '../../utils/budget'
+import OccurrenceAmount from './OccurrenceAmount.vue'
 import { previousAmounts } from '../../utils/budgetPlan'
 import { formatMonth } from '../../utils/format'
 import PlanIcon from '../../design/PlanIcon.vue'
@@ -33,7 +35,7 @@ async function compare() {
   failed.value = false
   try {
     const data = await getBudgetMonth(prior)
-    if (data.month !== prior) throw new Error('Unexpected month')
+    if (data.month !== prior) throw new Error(tr('unexpectedMonth'))
     previous.value = previousAmounts(data, rows, props.data.pockets)
   } catch {
     failed.value = true
@@ -43,38 +45,42 @@ async function compare() {
 }
 void compare()
 
-type Entry = { id: string; label: string; recurring: boolean; weeks?: number }
+type Entry = { row?: BudgetOccurrence; id: string; label: string; recurring: boolean; weeks?: number }
 function visible(tone: BudgetSection, categories: [string, BudgetOccurrence[]][]) {
   if (!showSection(tone, categories)) return []
   return categories.filter(([name, items]) => showGroup(tone, name, items)).map(([name, items]) => ({
     name,
     entries: items.filter(item => match(name) || match(item.label)).map<Entry>(item => ({
-      id: item.id, label: item.label, recurring: canCarry(item), weeks: weeklyCounts.get(item.id),
+      row: item, id: item.id, label: item.label, recurring: canCarry(item), weeks: weeklyCounts.get(item.id),
     })),
   })).filter(group => group.entries.length)
 }
 const sections = computed(() => [
-  { id: 'income', title: 'Income', icon: 0, total: earned.value, groups: visible('income', income) },
-  { id: 'pockets', title: 'Pockets', icon: 2, total: reserved.value, groups: showPockets.value && pockets.value.length ? [{
-    name: 'Monthly amounts', entries: pockets.value.map<Entry>(p => ({ id: p.id, label: p.name, recurring: true })),
+  { id: 'income', title: tr('income'), icon: 0, total: earned.value, groups: visible('income', income) },
+  { id: 'pockets', title: tr('pockets'), icon: 2, total: reserved.value, groups: showPockets.value && pockets.value.length ? [{
+    name: tr('monthlyAmounts'), entries: pockets.value.map<Entry>(p => ({ id: p.id, label: p.name, recurring: true })),
   }] : [] },
-  { id: 'costs', title: 'Costs', icon: 1, total: spending.value, groups: visible('costs', groups) },
+  { id: 'costs', title: tr('expenses'), icon: 1, total: spending.value, groups: visible('costs', groups) },
 ].filter(section => section.groups.length))
-const previousLabel = isMonth(prior) ? formatMonth(prior, 'short') : 'Previous'
+const hasLinkedIncome = computed(() => sections.value.some(section => section.groups.some(group =>
+  group.entries.some(item => item.row?.link?.kind === 'income'),
+)))
+const previousLabel = isMonth(prior) ? formatMonth(prior, 'short') : tr('previous')
 const currentLabel = formatMonth(month, 'short')
 function fieldName(item: Entry) {
-  return item.label + (item.weeks ? ' per week' : '')
+  return item.label + (item.weeks ? ' ' + tr('perWeek') : '')
 }
 </script>
 
 <template>
   <div class="quick-amounts">
     <div class="helper">
-      <span v-if="failed" role="alert">Couldn’t load {{ previousLabel }}. <button @click="compare">Retry</button></span>
-      <span v-else-if="loading" role="status">Loading {{ previousLabel }}…</span>
-      <span v-else-if="previous.size">Tap a {{ previousLabel }} amount to reuse it for {{ currentLabel }} only.</span>
-      <span v-else>Change any amount below. Recurring amounts carry forward by default.</span>
-      <span class="shortcuts">Enter moves to the next amount</span>
+      <span v-if="failed" role="alert">{{ $t('couldnTLoad') }} {{ previousLabel }}. <button @click="compare">{{ $t('retry') }}</button></span>
+      <span v-else-if="loading" role="status">{{ $t('loading') }} {{ previousLabel }}…</span>
+      <span v-else-if="hasLinkedIncome">{{ $t('tapAnIncomeAmountToConfirmOrCorrect') }}</span>
+      <span v-else-if="previous.size">{{ $t('tapA') }} {{ previousLabel }} {{ $t('amountToReuseItFor') }} {{ currentLabel }} {{ $t('onlyLabelText') }}</span>
+      <span v-else>{{ $t('changeAnyAmountBelowRecurringAmountsCarryForward') }}</span>
+      <span class="shortcuts">{{ $t('enterMovesToTheNextAmount') }}</span>
     </div>
     <div v-if="sections.length" class="quick-panels" :class="{ split: sections.length > 1 && sections.some(s => s.id === 'costs') }">
       <section v-for="section in sections" :key="section.id" class="wt-card quick-panel" :class="section.id" :aria-label="section.title">
@@ -90,30 +96,33 @@ function fieldName(item: Entry) {
               :data-pocket="section.id === 'pockets' ? item.id : undefined">
               <div class="item-name">
                 {{ item.label }}
-                <small v-if="item.weeks">Weekly × {{ item.weeks }}<template v-if="!incomplete"> · {{ budgetMoney(monthlyAmount(item.id)) }}</template></small>
-                <small v-if="!item.recurring">This payment only</small>
-                <small v-else-if="savedMonthOnly.has(item.id) && !changed(item.id)">This month only</small>
-                <button v-if="section.id === 'pockets' && left > 0 && !incomplete" :aria-label="'Allocate rest to ' + item.label"
+                <small v-if="item.row?.link">{{ householdDetail(item.row) }}</small>
+                <small v-if="item.weeks">{{ $t('weeklyLabel') }} {{ item.weeks }}<template v-if="!incomplete"> · {{ budgetMoney(monthlyAmount(item.id)) }}</template></small>
+                <small v-if="!item.recurring">{{ $t('thisPaymentOnly') }}</small>
+                <small v-else-if="savedMonthOnly.has(item.id) && !changed(item.id)">{{ $t('thisMonthOnly') }}</small>
+                <button v-if="section.id === 'pockets' && left > 0 && !incomplete" :aria-label="$t('allocateRestTo') + ' ' + item.label"
                   :disabled="saving" @click="useOnce(item.id, amount(item.id) + left)">
-                  <ArrowDownRight aria-hidden="true" :size="14" />Add rest
+                  <ArrowDownRight aria-hidden="true" :size="14" />{{ $t('addRest') }}
                 </button>
               </div>
-              <button v-if="previous.has(item.id)" class="previous" :disabled="saving || (previous.get(item.id) === amount(item.id) && !invalid.includes(item.id))"
-                :aria-label="'Reuse ' + previousLabel + ' amount for ' + fieldName(item)"
+              <span v-if="item.row?.link?.kind === 'income'" class="previous">{{ previous.has(item.id) ? budgetMoney(previous.get(item.id)!) : '—' }}</span>
+              <button v-else-if="previous.has(item.id)" class="previous" :disabled="saving || (previous.get(item.id) === amount(item.id) && !invalid.includes(item.id))"
+                :aria-label="$t('reuse') + ' ' + previousLabel + ' ' + $t('amountFor') + ' ' + fieldName(item)"
                 @click="useOnce(item.id, previous.get(item.id)!)">{{ budgetMoney(previous.get(item.id)!) }}</button>
-              <span v-else class="previous" aria-label="No previous amount">—</span>
-              <SheetAmount :label="fieldName(item)" :cents="amount(item.id)" :draft="values[item.id]" :disabled="saving || switching"
+              <span v-else class="previous" :aria-label="$t('noPreviousAmount')">—</span>
+              <OccurrenceAmount v-if="item.row" :row="item.row" :sheet="sheet" :switching="switching" />
+              <SheetAmount v-else :label="fieldName(item)" :cents="amount(item.id)" :draft="values[item.id]" :disabled="saving || switching"
                 :changed="changed(item.id)" :recurring="item.recurring" :saved-month-only="savedMonthOnly.has(item.id)" v-model:month-only="monthOnly[item.id]"
                 :invalid="invalid.includes(item.id)" @change="setAmount(item.id, $event)" />
-              <button v-if="changed(item.id)" class="undo" :aria-label="'Undo amount for ' + item.label" :disabled="saving" @click="undoAmount(item.id)">
-                <Undo2 aria-hidden="true" :size="15" /><span>Undo</span>
+              <button v-if="changed(item.id)" class="undo" :aria-label="$t('undoAmountFor') + ' ' + item.label" :disabled="saving" @click="undoAmount(item.id)">
+                <Undo2 aria-hidden="true" :size="15" /><span>{{ $t('undo') }}</span>
               </button>
             </div>
           </div>
         </div>
       </section>
     </div>
-    <p v-else-if="!display.noMatches.value" role="status">No amounts here yet. Switch to Cards to add items.</p>
+    <p v-else-if="!display.noMatches.value" role="status">{{ $t('noAmountsHereYetSwitchToCardsTo') }}</p>
   </div>
 </template>
 
@@ -166,7 +175,7 @@ h3 span, .previous { text-align: right; padding-right: .4rem; }
 .item-name { overflow-wrap: anywhere; line-height: 1.35; font-weight: 500; }
 .item-name small, .item-name button { display: block; font-size: .75rem; color: var(--wt-text-muted); font-weight: 500; }
 .item-name button, .undo { display: flex; gap: .25rem; align-items: center; padding-block: .2rem; border-radius: .35rem; font-size: .78rem; }
-.quick-row :deep(.cell) { width: 100%; grid-area: 1/3; }
+.quick-row :deep(.cell), .quick-row :deep(.receipt-cell) { width: 100%; grid-area: 1/3; }
 .quick-row :deep(.scope) { grid-area: 2 / 1 / 3 / -1; margin-right: 4.25rem; padding: .15rem 0 .25rem; }
 .quick-row :deep(.scope .p-togglebutton) { font-size: .75rem; }
 .undo { grid-area: 2/3; justify-self: end; justify-content: center; min-width: 2.5rem; }

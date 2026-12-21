@@ -5,43 +5,77 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] as string)
 }
 
-const MODES = {
-  'sign-in': { title: 'Sign in', action: '/login', button: 'Sign in', intro: '' },
-  setup: {
-    title: 'Create your account',
-    action: '/setup',
-    button: 'Create account',
-    intro: '<p class="intro">Choose the username and password for your household.</p>',
+const labels = {
+  en: {
+    login: 'Sign in', setup: 'Create your account', create: 'Create account',
+    intro: 'Choose the username and password for your household.',
+    username: 'Username', password: 'Password', repeat: 'Repeat password',
+    minimum: `At least ${MIN_PASSWORD_LENGTH} characters.`,
+    incorrect: 'Incorrect username or password.',
+    invalidName: 'Use 1-64 letters, digits or . _ @ - for the username.',
+    mismatch: 'The passwords do not match.',
+    weak: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`,
+    locked: (minutes: number) => `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
+  },
+  de: {
+    login: 'Anmelden', setup: 'Dein Konto erstellen', create: 'Konto erstellen',
+    intro: 'Wähle einen Benutzernamen und ein Passwort für deinen Haushalt.',
+    username: 'Benutzername', password: 'Passwort', repeat: 'Passwort wiederholen',
+    minimum: `Mindestens ${MIN_PASSWORD_LENGTH} Zeichen.`,
+    incorrect: 'Benutzername oder Passwort falsch.',
+    invalidName: 'Verwende 1–64 Buchstaben, Ziffern oder . _ @ - für den Benutzernamen.',
+    mismatch: 'Die Passwörter stimmen nicht überein.',
+    weak: `Verwende ein Passwort mit mindestens ${MIN_PASSWORD_LENGTH} Zeichen.`,
+    locked: (minutes: number) => `Zu viele Fehlversuche. Versuche es in ${minutes} Min. erneut.`,
+  },
+  hr: {
+    login: 'Prijava', setup: 'Izradi svoj račun', create: 'Izradi račun',
+    intro: 'Odaberi korisničko ime i lozinku za svoje kućanstvo.',
+    username: 'Korisničko ime', password: 'Lozinka', repeat: 'Ponovi lozinku',
+    minimum: `Najmanje ${MIN_PASSWORD_LENGTH} znaka.`,
+    incorrect: 'Netočno korisničko ime ili lozinka.',
+    invalidName: 'Za korisničko ime koristi 1–64 slova, znamenke ili . _ @ -',
+    mismatch: 'Lozinke se ne podudaraju.',
+    weak: `Lozinka mora imati najmanje ${MIN_PASSWORD_LENGTH} znaka.`,
+    locked: (minutes: number) => `Previše neuspjelih pokušaja. Pokušaj ponovno za ${minutes} min.`,
   },
 }
 
-export function loginPage({ mode, next, username = '', message }: { mode: keyof typeof MODES; next: string; username?: string; message?: string }): string {
-  const page = MODES[mode]
-  const alert = message ? `<p class="message" role="alert">${escapeHtml(message)}</p>` : ''
+type LoginProblem = 'incorrect' | 'invalidName' | 'mismatch' | 'weak' | number
+
+export function loginPage({ mode, next, username = '', message, language }: {
+  mode: 'setup' | 'sign-in'; next: string; username?: string; message?: LoginProblem; language?: string
+}): string {
+  const lang = language === 'de' || language === 'hr' ? language : 'en'
+  const t = labels[lang]
+  const setup = mode === 'setup'
+  const title = setup ? t.setup : t.login
+  const error = typeof message === 'number' ? t.locked(message) : message && t[message]
+  const alert = error ? `<p class="message" role="alert">${escapeHtml(error)}</p>` : ''
   const passwordFields = mode === 'setup'
-    ? `<label>Password<input name="password" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" required></label>
-<label>Repeat password<input name="confirm" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" required></label>
-<p class="hint">At least ${MIN_PASSWORD_LENGTH} characters.</p>`
-    : '<label>Password<input name="password" type="password" autocomplete="current-password" required></label>'
+    ? `<label>${t.password}<input name="password" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" required></label>
+<label>${t.repeat}<input name="confirm" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" required></label>
+<p class="hint">${t.minimum}</p>`
+    : `<label>${t.password}<input name="password" type="password" autocomplete="current-password" required></label>`
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${page.title} · WealthTrack</title>
+<title>${title} · WealthTrack</title>
 <style>${loginStyle}</style>
 </head>
 <body>
 <main>
-${loginMark}<h1>${page.title}</h1>
-${page.intro}
+${loginMark}<h1>${title}</h1>
+${setup ? `<p class="intro">${t.intro}</p>` : ''}
 ${alert}
-<form method="post" action="${page.action}">
+<form method="post" action="${setup ? '/setup' : '/login'}">
 <input type="hidden" name="next" value="${escapeHtml(next)}">
-<label>Username<input name="username" autocomplete="username" required autofocus value="${escapeHtml(username)}"></label>
+<label>${t.username}<input name="username" autocomplete="username" required autofocus value="${escapeHtml(username)}"></label>
 ${passwordFields}
-<button type="submit">${page.button}</button>
+<button type="submit">${setup ? t.create : t.login}</button>
 </form>
 </main>
 </body>

@@ -16,16 +16,16 @@ const hasDebt = computed(() => hasObservation(props.data, props.data.months.leng
 </script>
 
 <template>
-  <ChartCard title="Asset mix" class="asset-mix">
-    <DistributionRing :slices="slices" :title="hasNegative ? 'Positive assets' : 'Assets'" />
-    <p v-if="hasNegative" class="mix-note">Shares use positive balances. Gross assets include negative balances too.</p>
+  <ChartCard :title="$t('assetMix')" class="asset-mix">
+    <DistributionRing :slices="slices" :title="hasNegative ? $t('positiveAssets') : $t('assets')" />
+    <p v-if="hasNegative" class="mix-note">{{ $t('sharesUsePositiveBalancesGrossAssetsIncludeNegative') }}</p>
     <dl class="asset-totals">
       <div>
-        <dt>Gross assets</dt>
+        <dt>{{ $t('grossAssets') }}</dt>
         <dd>{{ formatEur(hasAssets ? data.gross_assets : null) }}</dd>
       </div>
       <div v-if="hasDebt">
-        <dt>Debt</dt>
+        <dt>{{ $t('debt') }}</dt>
         <dd>{{ formatEur(data.total_liabilities) }}</dd>
       </div>
     </dl>

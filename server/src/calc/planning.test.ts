@@ -45,6 +45,7 @@ test('property deposit, disbursement, price, valuation and rent follow their ind
   assert.deepEqual([m[1].cash_cents, m[1].loan_cents, m[1].net_worth_cents], [113000, -15000, 150000])
   assert.deepEqual([m[2].cash_cents, m[2].deposit_cents, m[2].property_cents, m[2].net_worth_cents], [95000, 0, 19000, 149000])
   assert.equal(m[3].net_worth_cents, 149900)
+  assert.equal(m[3].events[0].kind, 'scenarioExpectedRent')
   p.property.closing_month = '2024-07'
   m = simulate(db, points, p).months
   assert.deepEqual([m[3].property_cents, m[3].loan_cents, m[3].deposit_cents, m[3].net_worth_cents], [0, -15000, 2000, 150900])
@@ -58,6 +59,7 @@ test('linked rent follows effective budget terms, one-off edits and moved months
   p.cash_pct = 20
   p.investment_pct = 30
   const m = simulate(withRent, points, p, 'b').months
+  assert.ok(m[1].events.every(event => event.kind === undefined))
   assert.deepEqual([m[0].expected_flow_cents, m[1].expected_flow_cents, m[2].expected_flow_cents], [0, 21000, 12000])
   assert.deepEqual([m[1].cash_cents, m[1].investments_cents, m[1].unallocated_cents], [4200, 6300, 10500])
   assert.equal(m[1].net_worth_cents, 60500)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { defineAsyncComponent, ref } from 'vue'
 import { Archive, CalendarDays, ChartNoAxesCombined, ChevronRight, Download, FileSpreadsheet, FileText, Users } from '@lucide/vue'
 import Button from 'primevue/button'
@@ -24,7 +25,7 @@ async function download() {
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Could not download your backup. Try again.'
+    error.value = e instanceof ApiError ? e.message : tr('couldNotDownloadYourBackupTryAgain')
   } finally {
     saving.value = false
   }
@@ -36,7 +37,7 @@ function chooseFile() {
   input.value.value = ''
   error.value = ''
   if (!file.name.toLowerCase().endsWith('.json')) {
-    error.value = 'Choose a JSON backup. To import a YAML or CSV file, open Individual files.'
+    error.value = tr('chooseAJSONBackupToImportAYAML')
     return
   }
   selected.value = file
@@ -45,24 +46,24 @@ function chooseFile() {
 
 <template>
   <div class="backup-tools">
-    <h2><Archive aria-hidden="true" />Household backup</h2>
-    <p>Save your household in one file. Keep it private. It contains financial data and excludes passwords and API keys.</p>
+    <h2><Archive aria-hidden="true" />{{ $t('householdBackup') }}</h2>
+    <p>{{ $t('saveYourHouseholdInOneFileKeepIt') }}</p>
     <div class="includes">
-      <span><Users />People</span>
-      <span><CalendarDays />Plans &amp; pockets</span>
-      <span><ChartNoAxesCombined />Balances</span>
+      <span><Users />{{ $t('people') }}</span>
+      <span><CalendarDays />{{ $t('plansPockets') }}</span>
+      <span><ChartNoAxesCombined />{{ $t('balances') }}</span>
     </div>
     <div class="actions">
-      <Button label="Download backup" icon="pi pi-download" :loading="saving" @click="download" />
-      <Button label="Restore" icon="pi pi-upload" outlined severity="secondary" @click="input?.click()" />
-      <input ref="input" type="file" accept=".json,application/json" hidden aria-label="Choose household backup" @change="chooseFile">
+      <Button :label="$t('downloadBackup')" icon="pi pi-download" :loading="saving" @click="download" />
+      <Button :label="$t('restore')" icon="pi pi-upload" outlined severity="secondary" @click="input?.click()" />
+      <input ref="input" type="file" accept=".json,application/json" hidden :aria-label="$t('chooseHouseholdBackup')" @change="chooseFile">
     </div>
     <Message v-if="error" severity="error">{{ error }}</Message>
     <details>
-      <summary><ChevronRight aria-hidden="true" />Individual files</summary>
-      <a href="/api/v1/export/database" download="database.yaml"><FileText />Household &amp; plans <small>YAML</small><Download /></a>
-      <a href="/api/v1/export/datapoints" download="datapoints.csv"><FileSpreadsheet />Balance history <small>CSV</small><Download /></a>
-      <button type="button" class="legacy" @click="emit('legacy')">Import a YAML or CSV file</button>
+      <summary><ChevronRight aria-hidden="true" />{{ $t('individualFiles') }}</summary>
+      <a href="/api/v1/export/database" download="database.yaml"><FileText />{{ $t('householdPlans') }} <small>YAML</small><Download /></a>
+      <a href="/api/v1/export/datapoints" download="datapoints.csv"><FileSpreadsheet />{{ $t('balanceHistory') }} <small>CSV</small><Download /></a>
+      <button type="button" class="legacy" @click="emit('legacy')">{{ $t('importAYAMLOrCSVFile') }}</button>
     </details>
     <RestoreHousehold v-if="selected" :file="selected" @close="selected = undefined" @imported="emit('imported')" />
   </div>

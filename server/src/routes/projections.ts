@@ -32,7 +32,7 @@ router.get('/', zValidator('query', querySchema, hook), async (c) => {
   const { db, dataPoints } = await readDbAndDataPoints()
 
   // Exclude cash-inflow-only categories from projections (same as net-worth chart)
-  const wealthCategories = db.categories.filter(c => c.type !== 'cash-inflow')
+  const wealthCategories = db.categories.filter(c => c.type !== 'cash-inflow' && c.type !== 'expense')
   const categoriesById = new Map(wealthCategories.map(category => [category.id, category]))
   const wealthAssets = db.assets.filter(asset => categoriesById.has(asset.category_id))
   const observations = new ObservationIndex(dataPoints)

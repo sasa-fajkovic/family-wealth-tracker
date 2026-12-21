@@ -309,6 +309,26 @@ describe('observation provenance', () => {
     assert.equal(locfFill(['2024-01'], new ObservationIndex(points), assets[0]).values[0], 20)
   })
 
+  test('offsetting cents have zero net worth and no percentage denominator', () => {
+    const assets = [makeAsset('a'), makeAsset('b'), makeAsset('c', 'debt')]
+    const categories: Category[] = [makeCategory('cat1', 'Cash'), { ...makeCategory('debt', 'Mortgage'), type: 'liability' }]
+    const points = assets.map(({ id }, index) => makeDP(id, '2026-01', [0.1, 0.2, -0.3][index], '2026-01-01T00:00:00Z'))
+    const summary = aggregateSummary(assets, categories, points, ['2026-01', '2026-02'])
+    assert.equal(summary.gross_assets, 0.3)
+    assert.equal(summary.current_total, 0)
+    assert.equal(summary.period_delta_pct_available, false)
+    assert.ok(summary.asset_breakdown.every(row => row.pct_of_total === 0))
+  })
+
+  test('adds monthly income in cents without carrying missing months', () => {
+    const points = [0.1, 0.2].map((amount, index) => makeDP('a', '2026-0' + (index + 1), amount, '2026-01-01T00:00:00Z'))
+    const summary = aggregateSummary([makeAsset('a')], [{ ...makeCategory('cat1', 'Pay'), type: 'cash-inflow' }], points,
+      ['2026-01', '2026-02', '2026-03'], 'flow')
+    assert.deepEqual(summary.totals, [0.1, 0.2, 0])
+    assert.equal(summary.current_total, 0.3)
+    assert.equal(summary.asset_breakdown[0].value, 0.3)
+  })
+
   test('rejects aggregate numeric overflow instead of emitting JSON null', () => {
     const assets = [makeAsset('a1'), makeAsset('a2')]
     const points = assets.map(asset => makeDP(asset.id, '2024-01', 1e308, '2024-01-01T00:00:00Z'))

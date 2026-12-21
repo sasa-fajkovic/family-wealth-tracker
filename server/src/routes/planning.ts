@@ -28,7 +28,7 @@ router.get('/', async c => {
   const current_month = deriveMonthBounds([]).currentMonth
   const budget = db.budget ?? emptyBudget()
   return c.json({ revision: digest(db.planning ?? null), plan: db.planning ?? defaultPlanning(current_month), current_month,
-    persons: db.persons,
+    persons: db.persons.map(({ id, name }) => ({ id, name })),
     cash_options: db.assets.filter(a => {
       const cat = db.categories.find(c => c.id === a.category_id)
       return cat?.type === 'asset' && resolveInclusion(a, cat).effective_include_in_current_wealth

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, ref } from 'vue'
 import { budgetMoney } from '../../utils/budget'
 import { planColor } from '../../design/planColors'
@@ -11,7 +12,7 @@ const search = ref('')
 const expanded = ref(new Set<string>())
 const query = computed(() => search.value.trim().toLowerCase())
 const all = computed(() => props.groups.flatMap(g => g.items))
-const names = { income: 'Income', costs: 'Costs', pocket: 'Pockets' }
+const names = { income: tr('income'), costs: tr('expenses'), pocket: tr('pockets') }
 const sections = computed(() => (['income', 'costs', 'pocket'] as const).map(key => {
   const groups = props.groups.filter(g => g.section === key).map(g => {
     const matches = !query.value || g.name.toLowerCase().includes(query.value)
@@ -44,21 +45,21 @@ function expand(id: string) {
   <div class="copy-list">
     <div class="copy-tools">
       <label>
-        <input type="checkbox" :aria-label="query ? 'All matching items' : 'All items'" :disabled="disabled || !visible.length"
+        <input type="checkbox" :aria-label="query ? $t('allMatchingItems') : $t('allItems')" :disabled="disabled || !visible.length"
           :checked="!!visible.length && checked === visible.length" :indeterminate="checked > 0 && checked < visible.length" @change="toggle(visible)">
-        <span>{{ query ? 'Matches' : 'All items' }}</span>
+        <span>{{ query ? $t('matches') : $t('allItems') }}</span>
         <small>{{ selected.size }}/{{ all.length }}</small>
       </label>
       <label class="find">
         <i class="pi pi-search" aria-hidden="true" />
-        <input v-model="search" type="search" placeholder="Find an item" aria-label="Find a category or item">
+        <input v-model="search" type="search" :placeholder="$t('findAnItem')" :aria-label="$t('findACategoryOrItem')">
       </label>
     </div>
-    <div class="copy-scroll" role="group" aria-label="Choose what to copy">
-      <p v-if="!visible.length" role="status">No categories or items match your search.</p>
+    <div class="copy-scroll" role="group" :aria-label="$t('chooseWhatToCopy')">
+      <p v-if="!visible.length" role="status">{{ $t('noCategoriesOrItemsMatchYourSearch') }}</p>
       <section v-for="section in sections" :key="section.key">
         <label v-if="section.key !== 'pocket'" class="copy-section">
-          <input type="checkbox" :aria-label="'All ' + section.name.toLowerCase()" :disabled="disabled"
+          <input type="checkbox" :aria-label="$t('all') + ' ' + section.name.toLowerCase()" :disabled="disabled"
             :checked="section.count === section.items.length" :indeterminate="section.count > 0 && section.count < section.items.length" @change="toggle(section.items)">
           {{ section.name }}
           <small>{{ section.count }}/{{ section.items.length }}</small>
@@ -81,7 +82,7 @@ function expand(id: string) {
             <label v-for="item in group.items" :key="item.id">
               <input type="checkbox" :aria-label="item.name" :disabled="disabled" :checked="selected.has(item.id)" @change="toggle([item])">
               <Glyph v-if="group.showIcons" class="copy-icon" :icon="item.icon" :name="item.name" :type="group.section" :color="planColor(item.name, group.section)" />
-              <span>{{ item.name }}<small v-if="item.once">One-off</small><small v-if="item.weekly">{{ item.weekly }} × {{ budgetMoney(item.amount) }}</small></span>
+              <span>{{ item.name }}<small v-if="item.once">{{ $t('oneOff') }}</small><small v-if="item.weekly">{{ item.weekly }} × {{ budgetMoney(item.amount) }}</small></span>
               <span class="amount">{{ budgetMoney(item.amount * (item.weekly ?? 1)) }}</span>
             </label>
           </div>

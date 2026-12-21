@@ -1,0 +1,114 @@
+import { expect, test } from './household-fixture'
+import { i18n } from '../src/i18n'
+import en from '../src/locales/en.json' with { type: 'json' }
+import de from '../src/locales/de.json' with { type: 'json' }
+import hr from '../src/locales/hr.json' with { type: 'json' }
+
+test('translations preserve the English keys and placeholders', () => {
+  const tokens = (s: string) => (s.match(/{\w+}/g) ?? []).sort().join()
+  for (const messages of [de, hr]) {
+    expect(Object.keys(messages).sort()).toEqual(Object.keys(en).sort())
+    for (const key of Object.keys(en) as Array<keyof typeof en>) {
+      const expected = tokens(en[key].split('|')[0])
+      for (const form of messages[key].split('|')) {
+        if (!form.trim() || tokens(form) !== expected) throw new Error(key)
+      }
+    }
+  }
+})
+
+test('Croatian uses singular, few and other forms for counts', () => {
+  const values = [0, 1, 2, 5, 12, 21, 24].map(count => i18n.global.t('itemsCount', { count }, { locale: 'hr', plural: count }))
+  expect(values).toEqual(['0 stavki', '1 stavka', '2 stavke', '5 stavki', '12 stavki', '21 stavka', '24 stavke'])
+})
+
+test.describe('interface language', () => {
+  test.use({ locale: 'de-DE' })
+
+  test('uses the saved preference across pages independently of browser language', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('console', e => { if (/Message compilation error|intlify/.test(e.text())) errors.push(e.text()) })
+    for (const [language, messages] of [['en', en], ['de', de], ['hr', hr]] as const) {
+      await page.goto('/admin?view=account')
+      const select = page.locator('.house-preferences select')
+      if (language !== 'en') {
+        await Promise.all([page.waitForEvent('load'), select.selectOption(language)])
+      }
+      await expect(select).toHaveValue(language)
+      await expect(page.locator('html')).toHaveAttribute('lang', language)
+      await page.goto('/admin?view=categories')
+      await page.getByRole('button', { name: messages.addCategoryLabel, exact: true }).click()
+      await expect(page.getByRole('dialog')).toHaveAccessibleName(messages.addCategoryLabel)
+      for (const name of [messages.assets, messages.debts, messages.income, messages.expenses]) {
+        await expect(page.getByRole('radio', { name, exact: true })).toHaveCount(1)
+      }
+      await page.goto('/calendar?month=2026-12')
+      await expect(page.getByRole('link', { name: messages.calendar, exact: true }).first()).toBeVisible()
+      await page.goto('/analytics?month=2026-12')
+      await expect(page.locator('.insight-heading h1')).toHaveText(messages.insights)
+      await expect(page.locator('.insight-heading [aria-current="page"]')).toHaveText(messages.wealth)
+    }
+    expect(errors).toEqual([])
+  })
+})
+
+test('insight tabs stay in place when switching pages', async ({ page }) => {
+  for (const width of [1366, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    if (width === 320) await page.addInitScript(() => localStorage.setItem('willow-language', 'de'))
+    await page.goto('/analytics?month=2026-12')
+    const tabs = page.locator('.insight-heading nav a')
+    await expect(tabs).toHaveCount(3)
+    await page.evaluate(() => document.fonts.ready)
+    const positions = () => tabs.evaluateAll(links => links.map(link => {
+      const { x, y, width } = link.getBoundingClientRect()
+      return [x, y, width].map(Math.round)
+    }))
+    const title = await page.locator('.insight-heading h1').boundingBox()
+    const nav = await page.locator('.insight-heading nav').boundingBox()
+    if (!title || !nav) throw new Error('Missing Insights header')
+    if (width >= 960) {
+      expect(nav.x).toBeGreaterThan(title.x + title.width)
+      expect(nav.x - title.x - title.width).toBeLessThanOrEqual(20)
+    } else {
+      expect(nav.x).toBeCloseTo(title.x, 0)
+    }
+    const initial = await positions()
+    for (const index of [1, 2, 0]) {
+      await tabs.nth(index).click()
+      await expect(tabs.nth(index)).toHaveAttribute('aria-current', 'page')
+      expect(await positions(), String(width)).toEqual(initial)
+    }
+  }
+})
+
+test('member cards open the private editor and retain account identifiers', async ({ request, page }) => {
+  const result = await request.post('/api/v1/persons', { data: { name: 'Test member' } })
+  await expect(result).toBeOK()
+  const { id } = await result.json()
+  await page.goto('/admin?view=people')
+  const card = page.locator('.person-card').filter({ hasText: 'Test member' })
+  const dialog = page.getByRole('dialog')
+  for (const target of ['h2', '.member-list', '.member-face']) {
+    await card.locator(target).click()
+    await expect(dialog).toHaveAccessibleName('Edit person')
+    await expect(dialog.getByRole('button', { name: 'Add account' })).toBeVisible()
+    if (target !== '.member-face') await dialog.getByRole('button', { name: 'Cancel' }).click()
+  }
+  const numbers = ['DE89 3704 0044 0532 0130 00', '00-TR-1', '000123']
+  for (const [i, kind] of ['iban', 'trading', 'depot'].entries()) {
+    await dialog.getByRole('button', { name: 'Add account' }).click()
+    await dialog.getByLabel('Account type').nth(i).selectOption(kind)
+    await dialog.getByLabel('Account number').nth(i).fill(numbers[i])
+  }
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.reload()
+  await card.locator('h2').click()
+  for (const [i, number] of numbers.entries()) await expect(dialog.getByLabel('Account number').nth(i)).toHaveValue(number.replaceAll(' ', ''))
+  expect(await (await request.get('/api/v1/persons')).text()).not.toContain('accounts')
+  const detail = await request.get('/api/v1/persons/' + id)
+  expect(detail.headers()['cache-control']).toContain('no-store')
+  expect((await detail.json()).accounts).toHaveLength(3)
+})

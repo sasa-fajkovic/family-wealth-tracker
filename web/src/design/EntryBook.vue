@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
+import ActionLink from '../components/ui/ActionLink.vue'
 import { useMonthLink } from './month'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Check, CheckCheck, Copy, History, Plus, Undo2, X } from '@lucide/vue'
@@ -50,13 +52,13 @@ const missing = defineModel<boolean>('missing', { required: true })
 const search = defineModel<string>('search', { required: true })
 const applied = computed(() => [person.value, category.value, null].filter(Boolean).length)
 const options: { value: MonthlyRow['categoryType']; label: string }[] = [
-  { value: 'asset', label: 'Assets' },
-  { value: 'liability', label: 'Debts' },
-  { value: 'cash-inflow', label: 'Income' },
+  { value: 'asset', label: tr('assets') },
+  { value: 'liability', label: tr('debts') },
+  { value: 'cash-inflow', label: tr('income') },
 ]
 const colors = computed(() => new Map(props.categories.map(c => [c.id, c.color])))
 const groupBy = ref<'categoryType'|'personName'|'categoryName'|'none'>('categoryType')
-const groupOptions = [{ label: 'By person', value: 'personName' }, { label: 'By category', value: 'categoryName' }, { label: 'By type', value: 'categoryType' }, { label: 'One list', value: 'none' }]
+const groupOptions = [{ label: tr('byPerson'), value: 'personName' }, { label: tr('byCategory'), value: 'categoryName' }, { label: tr('byType'), value: 'categoryType' }, { label: tr('oneList'), value: 'none' }]
 const order = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 const groups = computed(() => {
   const result = new Map<string, MonthlyRow[]>()
@@ -69,7 +71,7 @@ const groups = computed(() => {
   }
   const sorted = Array.from(result, ([id, rows]) => {
     const type = rows[0].categoryType
-    const name = by === 'none' ? 'All items' : by === 'categoryType' ? options.find(o => o.value === type)!.label : rows[0][by]
+    const name = by === 'none' ? tr('allItems') : by === 'categoryType' ? options.find(o => o.value === type)!.label : rows[0][by]
     if (by === 'categoryType') rows.sort((a, b) => order.compare(a.categoryName,b.categoryName))
     const tone = type === 'asset' ? 'main' : type === 'liability' ? 'out' : 'in'
     const color = by === 'categoryName' ? colors.value.get(rows[0].categoryId)
@@ -108,7 +110,7 @@ function keys(event: KeyboardEvent) {
 }
 function next(event: KeyboardEvent) {
   if (event.isComposing || !(event.target instanceof HTMLInputElement)) return
-  if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return
+  if (!['ArrowDown', 'ArrowUp', tr('enter')].includes(event.key)) return
   event.preventDefault()
   const cells = Array.from(document.querySelectorAll<HTMLInputElement>('.entry-cell input:enabled'))
   const next = cells[cells.indexOf(event.target) + (event.shiftKey || event.key === 'ArrowUp' ? -1 : 1)]
@@ -126,52 +128,52 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
   <div class="entry-book">
     <header class="house-title">
       <div>
-        <h1 class="wt-page-title">Balances</h1>
-        <p v-if="planned">{{ planned ? 'Future amounts are plans. They won’t change today’s balances.' : 'Tap a previous amount to reuse it.' }}</p>
+        <h1 class="wt-page-title">{{ $t('balances') }}</h1>
+        <p v-if="planned">{{ planned ? $t('futureAmountsArePlansTheyWonTChange') : $t('tapAPreviousAmountToReuseIt') }}</p>
       </div>
       <SectionTabs />
-      <RouterLink class="wt-link-button wt-link-button-secondary" :to="addPath"><Plus />Add item</RouterLink>
-      <MonthPicker :month="month" label="Month" @select="emit('month',$event)" />
+      <ActionLink class="wt-link-button wt-link-button-secondary" :to="addPath"><Plus />{{ $t('addItem') }}</ActionLink>
+      <MonthPicker :month="month" :label="$t('month')" @select="emit('month',$event)" />
     </header>
-    <div class="balance-kinds" role="group" aria-label="Filter by type">
-      <button type="button" :aria-pressed="!kind" @click="kind = null">All</button>
+    <div class="balance-kinds" role="group" :aria-label="$t('filterByType')">
+      <button type="button" :aria-pressed="!kind" @click="kind = null">{{ $t('all') }}</button>
       <button v-for="option in options" :key="option.value" type="button" :aria-pressed="kind === option.value"
         @click="kind = kind === option.value ? null : option.value">{{ option.label }}</button>
     </div>
-    <FilterBar v-model="search" class="entry-tools" label="Find a balance" placeholder="Find an item" :applied="applied" @reset="emit('clear')">
-      <Select v-model="person" :options="people" option-value="id" option-label="name" aria-label="Filter by person" placeholder="All people" show-clear />
-      <Select v-model="category" :options="categories" option-value="id" option-label="name" aria-label="Filter by category" placeholder="All categories" show-clear />
-      <Select v-model="groupBy" :options="groupOptions" option-value="value" option-label="label" aria-label="Group balances" />
+    <FilterBar v-model="search" class="entry-tools" :label="$t('findABalance')" :placeholder="$t('findAnItem')" :applied="applied" @reset="emit('clear')">
+      <Select v-model="person" :options="people" option-value="id" option-label="name" :aria-label="$t('filterByPerson')" :placeholder="$t('allPeople')" show-clear />
+      <Select v-model="category" :options="categories" option-value="id" option-label="name" :aria-label="$t('filterByCategory')" :placeholder="$t('allCategories')" show-clear />
+      <Select v-model="groupBy" :options="groupOptions" option-value="value" option-label="label" :aria-label="$t('groupBalances')" />
     </FilterBar>
     <div v-if="!busy && !failed && rows.length" class="entry-progress wt-card">
       <div>
-        <b>{{ ready }} of {{ rows.length }} filled</b>
-        <progress :max="rows.length || 1" :value="ready" aria-label="Balances filled"></progress>
-        <span>{{ recorded }} saved</span>
+        <b>{{ ready }} {{ $t('of') }} {{ rows.length }} {{ $t('filled') }}</b>
+        <progress :max="rows.length || 1" :value="ready" :aria-label="$t('balancesFilled')"></progress>
+        <span>{{ recorded }} {{ $t('savedLabel') }}</span>
       </div>
-      <button v-if="asset" type="button" class="entry-chip" :aria-label="'Remove item filter for ' + assetName" @click="asset = ''">{{ assetName }}<X /></button>
-      <label><input v-model="missing" type="checkbox" />Missing only</label>
-      <Button :disabled="!copyCount || saving || busy || failed" outlined severity="secondary" @click="emit('copy')"><Copy />Fill empty{{ filtered ? ' shown' : '' }} ({{ copyCount }})</Button>
+      <button v-if="asset" type="button" class="entry-chip" :aria-label="$t('removeItemFilterFor') + ' ' + assetName" @click="asset = ''">{{ assetName }}<X /></button>
+      <label><input v-model="missing" type="checkbox" />{{ $t('missingOnly') }}</label>
+      <Button :disabled="!copyCount || saving || busy || failed" outlined severity="secondary" @click="emit('copy')"><Copy />{{ $t('fillEmpty') }}{{ filtered ? ' shown' : '' }} ({{ copyCount }})</Button>
     </div>
-    <Message v-if="error" severity="error">{{ error }} <button v-if="failed" @click="emit('retry')">Retry</button></Message>
+    <Message v-if="error" severity="error">{{ error }} <button v-if="failed" @click="emit('retry')">{{ $t('retry') }}</button></Message>
     <Message v-if="summary" :severity="summary.failed ? 'warn' : 'success'" role="status">
-      {{ summary.created + summary.updated }} saved for {{ formatMonth(month) }}<template v-if="summary.failed">. Check {{ summary.failed }} highlighted amounts.</template>
+      {{ summary.created + summary.updated }} {{ $t('savedFor') }} {{ formatMonth(month) }}<template v-if="summary.failed">. Check {{ summary.failed }} {{ $t('highlightedAmounts') }}</template>
     </Message>
     <Skeleton v-if="busy && !failed" height="9rem" />
     <div v-else-if="!rows.length && !failed" class="inventory-empty wt-card">
       <CheckCheck v-if="missing" />
-      <b>{{ missing ? 'No missing amounts here' : filtered ? 'No matching items this month' : 'No items to update this month' }}</b>
-      <Button v-if="filtered" label="Clear filters" outlined @click="emit('clear')" />
-      <RouterLink v-else class="wt-link-button" :to="addPath">Add item</RouterLink>
+      <b>{{ missing ? $t('noMissingAmountsHere') : filtered ? $t('noMatchingItemsThisMonth') : $t('noItemsToUpdateThisMonth') }}</b>
+      <Button v-if="filtered" :label="$t('clearFilters')" outlined @click="emit('clear')" />
+      <ActionLink v-else class="wt-link-button" :to="addPath">{{ $t('addItem') }}</ActionLink>
     </div>
     <div v-else-if="!failed" class="entry-groups">
       <section v-for="group in groups" :key="group.id" class="balance-group">
         <header :style="{ '--tint': group.color }">
           <div class="entry-group-label">
             <h2>{{ group.name }}</h2>
-            <span class="entry-count">{{ group.filled }} / {{ group.rows.length }}<span class="sr-only"> filled</span></span>
+            <span class="entry-count">{{ group.filled }} / {{ group.rows.length }}<span class="sr-only"> {{ $t('filled') }}</span></span>
           </div>
-          <span v-if="group.total !== null" class="balance-total">{{ group.filled < group.rows.length ? 'Filled' : 'Total' }} <b>{{ formatEur(group.total) }}</b></span>
+          <span v-if="group.total !== null" class="balance-total">{{ group.filled < group.rows.length ? $t('filledLabel') : $t('total') }} <b>{{ formatEur(group.total) }}</b></span>
         </header>
         <article v-for="(row,i) in group.rows" :key="row.assetId" :class="{changed: row.inputValue !== row.existingValue, invalid:row.rowError}" class="entry-row" :style="{ '--tint': colors.get(row.categoryId) }">
           <div class="entry-item">
@@ -180,30 +182,30 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
           </div>
           <BalanceTrace :name="row.assetName" :color="colors.get(row.categoryId)" :months="historyMonths" :values="row.history" />
           <div class="entry-previous">
-            <button v-if="row.prevValue !== null && row.prevMonth" type="button" :disabled="saving" title="Copy previous amount" :aria-label="'Copy previous amount for ' + row.assetName" @click="emit('input',row,amountText(row.prevValue))">
+            <button v-if="row.prevValue !== null && row.prevMonth" type="button" :disabled="saving" :title="$t('copyPreviousAmount')" :aria-label="$t('copyPreviousAmountFor') + ' ' + row.assetName" @click="emit('input',row,amountText(row.prevValue))">
               <Copy /><span>{{ formatEur(row.prevValue) }}<small>{{ formatMonth(row.prevMonth,'short') }}</small></span>
             </button>
-            <small v-else>No previous entry</small>
+            <small v-else>{{ $t('noPreviousEntry') }}</small>
           </div>
           <div class="entry-cell">
             <div v-if="filled(row)" class="balance-amount" aria-hidden="true">{{ displayBalance(row) }}</div>
-            <input class="wt-field" type="text" inputmode="decimal" :aria-label="row.assetName + ' amount'" :aria-invalid="!!row.rowError || Number.isNaN(row.inputValue)" :disabled="saving" :value="row.inputText" placeholder="Empty" :class="{ unfilled: !row.inputText }" autocomplete="off" @keydown="next" @focus="($event.target as HTMLInputElement).select()" @input="emit('input',row,($event.target as HTMLInputElement).value)" />
+            <input class="wt-field" type="text" inputmode="decimal" :aria-label="row.assetName + ' amount'" :aria-invalid="!!row.rowError || Number.isNaN(row.inputValue)" :disabled="saving" :value="row.inputText" :placeholder="$t('empty')" :class="{ unfilled: !row.inputText }" autocomplete="off" @keydown="next" @focus="($event.target as HTMLInputElement).select()" @input="emit('input',row,($event.target as HTMLInputElement).value)" />
             <span>€</span>
-            <small v-if="row.categoryType === 'liability'">Saved as a debt (−)</small>
-            <small v-if="row.inputValue !== row.existingValue && hasBigChange(row)" class="entry-check">Over 10% change</small>
+            <small v-if="row.categoryType === 'liability'">{{ $t('savedAsADebt') }}</small>
+            <small v-if="row.inputValue !== row.existingValue && hasBigChange(row)" class="entry-check">{{ $t('over10Change') }}</small>
           </div>
           <div class="entry-actions">
-            <button v-if="row.inputValue !== row.existingValue" type="button" :disabled="saving" :aria-label="'Undo ' + row.assetName" title="Undo change" @click="emit('input',row,amountText(row.existingValue))"><Undo2 /></button>
-            <Check v-else-if="row.existingValue !== null" aria-label="Saved" />
-            <RouterLink :to="monthLink({path:'/data-points',query:{asset:row.assetId}})" :aria-label="'History for ' + row.assetName" title="History"><History /></RouterLink>
+            <button v-if="row.inputValue !== row.existingValue" type="button" :disabled="saving" :aria-label="$t('undo') + ' ' + row.assetName" :title="$t('undoChange')" @click="emit('input',row,amountText(row.existingValue))"><Undo2 /></button>
+            <Check v-else-if="row.existingValue !== null" :aria-label="$t('saved')" />
+            <RouterLink :to="monthLink({path:'/data-points',query:{asset:row.assetId}})" :aria-label="$t('historyFor') + ' ' + row.assetName" :title="$t('history')"><History /></RouterLink>
           </div>
           <p v-if="row.rowError" role="alert">{{ row.rowError }}</p>
         </article>
       </section>
     </div>
     <footer v-if="changes || rows.length || summary" class="entry-save wt-card" :class="{ 'has-edits': changes }">
-      <span role="status">{{ changes ? changes + (changes === 1 ? ' unsaved change' : ' unsaved changes') : summary && !summary.failed ? 'All changes saved' : 'No unsaved changes' }}<small v-if="hiddenChanges > 0"> · {{ hiddenChanges }} hidden by filters</small></span>
-      <Button :disabled="!canSave" :loading="saving" :label="saving ? 'Saving…' : 'Save all' + (changes ? ' (' + changes + ')' : '')" @click="emit('save')" />
+      <span role="status">{{ changes ? changes + (changes === 1 ? ' ' + $t('unsavedChange') : ' ' + $t('unsavedChanges')) : summary && !summary.failed ? $t('allChangesSaved') : $t('noUnsavedChanges') }}<small v-if="hiddenChanges > 0"> · {{ hiddenChanges }} {{ $t('hiddenByFilters') }}</small></span>
+      <Button :disabled="!canSave" :loading="saving" :label="saving ? $t('saving') : $t('saveAll') + (changes ? ' (' + changes + ')' : '')" @click="emit('save')" />
     </footer>
   </div>
 </template>

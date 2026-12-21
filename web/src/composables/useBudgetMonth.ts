@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getBudgetSnapshot } from '../api/client'
@@ -5,10 +6,10 @@ import type { BudgetSnapshot, BudgetTarget } from '../types/budget'
 import { isMonth } from '../utils/budget'
 import { householdMonth } from '../design/month'
 
-const version = ref(0)
+export const budgetVersion = ref(0)
 
 export function refreshBudget() {
-  version.value++
+  budgetVersion.value++
 }
 
 export function usePlanningMonth() {
@@ -52,7 +53,7 @@ export function useBudgetMonth() {
   }, { flush: 'post' })
 
   let refreshPending = false
-  watch([version, target], ([updatedVersion, editor], [previousVersion]) => {
+  watch([budgetVersion, target], ([updatedVersion, editor], [previousVersion]) => {
     if (updatedVersion !== previousVersion) refreshPending = true
     if (refreshPending && !editor) {
       refreshPending = false
@@ -69,12 +70,12 @@ export function useBudgetMonth() {
     try {
       const result = await getBudgetSnapshot(requested)
       if (!current) return
-      if (result.month.month !== requested) throw new Error('The server returned a different month.')
+      if (result.month.month !== requested) throw new Error(tr('theServerReturnedADifferentMonth'))
       snapshot.value = result
     } catch (e) {
       if (!current) return
       snapshot.value = undefined
-      error.value = e instanceof Error ? e.message : 'Could not load the budget.'
+      error.value = e instanceof Error ? e.message : tr('couldNotLoadTheBudget')
     }
   }, { immediate: true, flush: 'sync' })
 

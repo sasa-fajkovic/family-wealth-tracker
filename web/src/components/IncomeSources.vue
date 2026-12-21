@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Check, ChevronRight } from '@lucide/vue'
-import type { IncomeRow } from '../utils/income'
+import type { IncomeGrouping, IncomeRow } from '../utils/income'
 import { formatEur } from '../utils/format'
 
-const props = defineProps<{ rows: IncomeRow[]; individual: boolean }>()
+const props = defineProps<{ rows: IncomeRow[]; grouping: IncomeGrouping }>()
 defineEmits<{ select: [id: string]; reset: [] }>()
-const canReset = computed(() => props.individual && props.rows.some(row => row.disabled))
+const individual = computed(() => props.grouping !== 'person')
+const canReset = computed(() => individual.value && props.rows.some(row => row.disabled))
 function percentage(value: number | null) {
   if (value === null) return '—'
   if (value > 0 && value < 0.1) return '<0.1%'
@@ -17,10 +18,10 @@ function percentage(value: number | null) {
 <template>
   <section class="wt-card sources source-bars">
     <header>
-      <h2>{{ individual ? 'Income sources' : 'Income by person' }}</h2>
-      <button v-if="canReset" type="button" class="reset" @click="$emit('reset')">Show all</button>
+      <h2>{{ grouping === 'type' ? $t('incomeByCategory') : individual ? $t('incomeSources') : $t('incomeByPerson') }}</h2>
+      <button v-if="canReset" type="button" class="reset" @click="$emit('reset')">{{ $t('showAll') }}</button>
     </header>
-    <p>{{ individual ? 'Select the sources to include.' : 'Choose a person to see their sources.' }}</p>
+    <p>{{ grouping === 'type' ? $t('selectTheCategoriesToInclude') : individual ? $t('selectTheSourcesToInclude') : $t('chooseAPersonToSeeTheirSources') }}</p>
     <button
       v-for="row in rows" :key="row.id" type="button"
       class="wt-touch-row source-row" :class="{ excluded: row.disabled }"
@@ -32,14 +33,14 @@ function percentage(value: number | null) {
       </span>
       <span class="source-label">{{ row.name }}</span>
       <strong>{{ formatEur(row.total) }}</strong>
-      <span class="source-percent">{{ row.total === null ? 'Future only' : percentage(row.share) }}</span>
+      <span class="source-percent">{{ row.total === null ? $t('futureOnly') : percentage(row.share) }}</span>
       <span aria-hidden="true" class="source-meter">
         <i :style="{ width: Math.min(100, Math.max(0, row.share ?? 0)) + '%' }" />
       </span>
       <ChevronRight v-if="!individual" class="source-link" aria-hidden="true" />
-      <span v-if="!individual" class="sr-only"> · Show only this person</span>
+      <span v-if="!individual" class="sr-only"> {{ $t('showOnlyThisPerson') }}</span>
     </button>
-    <div class="source-note">Share of net income for the selected period</div>
+    <div class="source-note">{{ $t('shareOfNetIncomeForTheSelectedPeriod') }}</div>
   </section>
 </template>
 

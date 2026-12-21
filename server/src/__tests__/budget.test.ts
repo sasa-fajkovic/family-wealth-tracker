@@ -188,6 +188,7 @@ test('weekly dates persist through export, and a rule cannot silently move past 
     revisions: [{ ...terms, bucket: 'flexible', amount_cents: 2500, effective_from: '2024-01' }] })
   assert.equal((await put(before.revision, plan)).status, 200)
   const saved = await readBudget()
+  plan.rules[1].expense_id = 'delivery'
   assert.deepEqual(saved.budget, plan)
   const month = await (await get('/budget/months/2024-01')).json() as { totals: { flexible_cents: number } }
   assert.equal(month.totals.flexible_cents, 7500)

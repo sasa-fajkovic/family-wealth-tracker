@@ -31,6 +31,7 @@ web/src/**
 !web/src/**/*.ts
 !web/src/**/*.vue
 !web/src/**/*.css
+!web/src/locales/*.json
 **/node_modules
 **/.env*
 **/*.pem

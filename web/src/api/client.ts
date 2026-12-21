@@ -1,8 +1,10 @@
+import { translateApiError } from '../i18n.ts'
 import type { RestorePreview, RestoreResult } from '../../../contracts/backup'
 // web/src/api/client.ts
-import type { BudgetMonthAction, MonthActionMode, BudgetMonth, BudgetOverview, BudgetSave, BudgetSnapshot, BudgetState } from '../types/budget'
+import type { IncomeReceipt, MonthlyLink, BudgetMonthAction, MonthActionMode, BudgetMonth, BudgetOverview, BudgetSave, BudgetSnapshot, BudgetState } from '../types/budget'
 import type {
   Category,
+  Expense,
   Asset,
   DataPoint,
   BalanceMonth,
@@ -25,7 +27,7 @@ import type {
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
-    super(message)
+    super(translateApiError(message))
     this.name = 'ApiError'
   }
 }
@@ -72,6 +74,14 @@ async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: b
 
 // ── Categories ─────────────────────────────────────────────────────────────────
 
+export function saveExpense(data: Omit<Expense, 'id'>, id?: string): Promise<Expense> {
+  return apiFetch(id ? '/expenses/' + id : '/expenses', { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) })
+}
+
+export function deleteExpense(id: string): Promise<void> {
+  return apiFetch('/expenses/' + id, { method: 'DELETE' })
+}
+
 export function getCategories(): Promise<Category[]> {
   return apiFetch('/categories')
 }
@@ -105,25 +115,32 @@ export function getAssets(): Promise<Asset[]> {
   return apiFetch('/assets')
 }
 
-export function createAsset(data: CreateAssetPayload): Promise<Asset> {
+export function createAsset(data: CreateAssetPayload, plan?: MonthlyLink): Promise<Asset> {
+  if (plan) return apiFetch('/assets/with-budget', { method: 'POST', body: JSON.stringify({ asset: data, plan }) })
   return apiFetch('/assets', { method: 'POST', body: JSON.stringify(data) })
 }
 
-export function updateAsset(id: string, data: UpdateAssetPayload): Promise<Asset> {
-  return apiFetch(`/assets/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+function assetPath(id: string, revision?: string) {
+  return `/assets/${id}` + (revision ? '?budget_revision=' + encodeURIComponent(revision) : '')
 }
 
-export function setIncomeArchived(id: string, archived: boolean): Promise<Asset> {
-  return apiFetch(`/assets/${id}`, { method: 'PATCH', body: JSON.stringify({ archived }) })
+export function updateAsset(id: string, data: UpdateAssetPayload, revision?: string): Promise<Asset> {
+  return apiFetch(assetPath(id, revision), { method: 'PUT', body: JSON.stringify(data) })
+}
+
+export function setIncomeArchived(id: string, archived: boolean, revision?: string): Promise<Asset> {
+  return apiFetch(assetPath(id, revision), { method: 'PATCH', body: JSON.stringify({ archived }) })
 }
 
 export type DeleteAssetResult =
   | { ok: true }
   | { ok: false; needs_confirm: true; data_point_count: number }
 
-export async function deleteAsset(id: string, expectedCount: number): Promise<DeleteAssetResult> {
-  const params = `?expected_count=${expectedCount}${expectedCount > 0 ? '&force=true' : ''}`
-  const res = await apiFetchRaw<{ needs_confirm?: boolean; data_point_count?: number }>(`/assets/${id}${params}`, { method: 'DELETE' })
+export async function deleteAsset(id: string, expectedCount: number, budgetRevision?: string): Promise<DeleteAssetResult> {
+  const params = new URLSearchParams({ expected_count: String(expectedCount) })
+  if (expectedCount > 0 || budgetRevision) params.set('force', 'true')
+  if (budgetRevision) params.set('budget_revision', budgetRevision)
+  const res = await apiFetchRaw<{ needs_confirm?: boolean; data_point_count?: number }>(`/assets/${id}?${params}`, { method: 'DELETE' })
   if (res.ok) return { ok: true }
   if (res.status === 409 && res.data.needs_confirm) {
     return { ok: false, needs_confirm: true, data_point_count: res.data.data_point_count ?? 0 }
@@ -213,6 +230,10 @@ export function getProjections(years: number, scenario: ProjectionScenario = 'ba
 }
 
 // ── Persons ─────────────────────────────────────────────────────────────────
+
+export function getPerson(id: string): Promise<Person> {
+  return apiFetch('/persons/' + encodeURIComponent(id))
+}
 
 export function getPersons(): Promise<Person[]> {
   return apiFetch('/persons')
@@ -311,6 +332,14 @@ export async function importFile(target: ImportTarget, file: File, force = false
     return { ok: false, needs_force: true, message: (data as { message: string }).message, orphans: (data as { orphans: { kind: string; ids: string[] }[] }).orphans }
   }
   throw new ApiError(res.status, (data as { error?: string }).error ?? res.statusText)
+}
+
+export function getBudgetState(): Promise<BudgetState> {
+  return apiFetch('/budget')
+}
+
+export function recordIncome(receipt: IncomeReceipt): Promise<{ success: true }> {
+  return apiFetch('/budget/receipt', { method: 'POST', body: JSON.stringify(receipt) })
 }
 
 export function getBudgetSnapshot(month: string): Promise<BudgetSnapshot> {

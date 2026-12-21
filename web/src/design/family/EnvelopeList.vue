@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionLink from '../../components/ui/ActionLink.vue'
 import { computed } from 'vue'
 import { ArrowRight, Plus } from '@lucide/vue'
 import type { BudgetIcon } from '../../types/budget'
@@ -21,9 +22,9 @@ const query = computed(() => ({ month: props.month, focus: props.focus }))
 <template>
   <section class="wt-card family-panel envelopes" :class="focus">
     <header>
-      <h2>{{ costs ? 'Cost envelopes' : 'Pocket targets' }}</h2>
-      <RouterLink :to="{path:'/budget', query}" :aria-label="'All ' + focus">
-        {{ rows.length > visible.length ? 'All ' + rows.length : 'View' }}<ArrowRight />
+      <h2>{{ costs ? $t('expenseEnvelopes') : $t('pocketTargets') }}</h2>
+      <RouterLink :to="{path:'/budget', query}" :aria-label="$t('all') + ' ' + focus">
+        {{ rows.length > visible.length ? $t('all') + ' ' + rows.length : $t('view') }}<ArrowRight />
       </RouterLink>
     </header>
     <div v-if="visible.length" class="envelope-rows">
@@ -35,8 +36,8 @@ const query = computed(() => ({ month: props.month, focus: props.focus }))
         <span class="home-meter"><i :style="{ width: Math.max(0, row.amount) / largest * 100 + '%' }" /></span>
       </RouterLink>
     </div>
-    <RouterLink v-else class="family-text-link" :to="{path:'/budget', query: { ...query, add: costs ? 'cost' : 'pocket' } }">
-      <Plus />{{ costs ? 'Add a cost' : 'Add a pocket' }}
-    </RouterLink>
+    <ActionLink v-else class="family-text-link" :to="{path:'/budget', query: { ...query, add: costs ? 'cost' : 'pocket' } }">
+      <Plus />{{ costs ? $t('addAnExpense') : $t('addAPocket') }}
+    </ActionLink>
   </section>
 </template>

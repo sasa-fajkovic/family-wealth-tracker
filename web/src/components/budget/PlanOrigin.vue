@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, ref, useId } from 'vue'
 import { Copy, FileSpreadsheet, CalendarRange } from '@lucide/vue'
 import Popover from 'primevue/popover'
@@ -11,25 +12,25 @@ const open = ref(false)
 const id = useId()
 const label = computed(() => {
   const origin = props.origin
-  if (origin.kind === 'copy') return 'From ' + formatMonth(origin.from)
-  return origin.kind === 'estimate' ? 'Modelled' : 'Imported'
+  if (origin.kind === 'copy') return tr('from') + ' ' + formatMonth(origin.from)
+  return origin.kind === 'estimate' ? tr('modelled') : tr('importedLabel')
 })
 </script>
 
 <template>
   <button type="button" class="plan-source" :aria-expanded="open" :aria-controls="id" aria-haspopup="dialog"
-    :aria-label="label + ' · How this budget started'" @click="overlay?.toggle($event)">
+    :aria-label="label + ' ' + $t('howThisBudgetStarted')" @click="overlay?.toggle($event)">
     <Copy v-if="origin.kind === 'copy'" />
     <CalendarRange v-else-if="origin.kind === 'estimate'" />
     <FileSpreadsheet v-else />
     {{ label }}
   </button>
-  <Popover :id="id" ref="overlay" aria-label="How this budget started" @show="open = true" @hide="open = false">
+  <Popover :id="id" ref="overlay" :aria-label="$t('howThisBudgetStartedLabel')" @show="open = true" @hide="open = false">
     <div class="plan-source-detail">
-      <strong>How this budget started</strong>
+      <strong>{{ $t('howThisBudgetStartedLabel') }}</strong>
       <p v-if="origin.kind === 'copy'">
-        Copied from {{ formatMonth(origin.from) }}.
-        {{ origin.carry ? 'Recurring items and pocket targets were carried forward.' : 'The copy applied to this month only.' }}
+        {{ $t('copiedFrom') }} {{ formatMonth(origin.from) }}.
+        {{ origin.carry ? $t('recurringItemsAndPocketTargetsWereCarriedForward') : $t('theCopyAppliedToThisMonthOnly') }}
       </p>
       <p v-else>{{ origin.detail }}</p>
     </div>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { budgetTarget } from '../utils/budgetPlan'
+import { useActionDialog } from '../composables/useActionDialog'
+import { ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import BudgetEditor from '../components/budget/BudgetEditor.vue'
@@ -23,6 +25,11 @@ const quick = ref(route.query.mode === 'quick')
 const actions = ref<InstanceType<typeof MonthActions>>()
 const sheet = ref<InstanceType<typeof BudgetSheet>>()
 const { month, requestedMonth, switching, selectMonth, data, state, copyFrom, target, openEditor, error, reload } = useBudgetMonth()
+const { blocked } = useActionDialog()
+watchEffect(onCleanup => {
+  blocked.value = !!(sheet.value?.dirty || sheet.value?.saving || switching.value)
+  onCleanup(() => { blocked.value = false })
+})
 const expansion = ref<Record<string, boolean>>({})
 let pendingCategory = ''
 watch(month, () => {
@@ -55,13 +62,10 @@ watch([actions, () => route.query.copy, switching], ([controls, from]) => {
 watch([sheet, () => route.query.add, () => route.query.item, switching], ([active, request, item]) => {
   if (switching.value || !active || !data.value || (!request && !item) || active.saving) return
   if (active.dirty) active.discard()
-  const row = data.value.occurrences.find(entry => entry.id === item)
-  if (row) target.value = { kind: 'occurrence', row }
-  else if (request === 'cost' || request === 'income') {
-    target.value = { kind: 'new-rule', month: month.value, defaults: { bucket: request === 'income' ? 'income' : 'fixed' } }
-  } else if (request === 'once') target.value = { kind: 'new-one-off', month: month.value }
+  const editor = budgetTarget(data.value, request, item, route.query.asset, route.query.expense)
+  if (editor) target.value = editor
   else if (typeof request === 'string') active.quickAdd(request)
-  void router.replace({ query: { ...route.query, add: undefined, item: undefined } })
+  void router.replace({ query: { ...route.query, add: undefined, item: undefined, asset: undefined } })
 }, { flush: 'post' })
 
 function refreshPlan() {
@@ -95,8 +99,8 @@ function showCategory(key: string) {
       <MonthActions v-if="data && state" ref="actions" :key="month" :copy-from="copyFrom" :data="data" :state="state"
         :disabled="!!sheet?.dirty || !!sheet?.saving" @reload="refreshPlan" />
     </template>
-    <p v-if="error" role="alert">{{ error }} <Button label="Retry" text @click="reload" /></p>
-    <p v-else-if="!data || !state" role="status">Loading budget…</p>
+    <p v-if="error" role="alert">{{ error }} <Button :label="$t('retry')" text @click="reload" /></p>
+    <p v-else-if="!data || !state" role="status">{{ $t('loadingBudget') }}</p>
     <BudgetSheet v-else ref="sheet" :key="month" :switching="switching" v-model:quick="quick" :copy-from="copyFrom" @copy="actions?.openCopy($event)" :state="state" :data="data" v-model:expansion="expansion" v-model:view="view"
       @adding-category="showCategory" @open="openEditor" @reload="reload" />
     <BudgetEditor v-if="target && state" :state="state" :target="target" @created="showAdded" @close="target = undefined" @reload="reload" />

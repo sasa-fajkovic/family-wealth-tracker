@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import type { Category, ProjectionComparison, ProjectionsResponse } from '../../types'
@@ -27,10 +28,10 @@ const rows = computed(() => {
       const start = meta?.projection_start_month
       const now = meta?.effective_include_in_current_wealth ?? a.include_in_current_wealth ?? c.include_in_current_wealth ?? true
       const projected = meta?.effective_include_in_projections ?? a.include_in_projections ?? c.include_in_projections ?? true
-      const forecast = !projected ? 'Excluded' : a.closed_at === projection.asOf ? 'Closed' : !start ? 'No starting balance' : 'From ' + formatMonth(start, 'short')
+      const forecast = !projected ? tr('excluded') : a.closed_at === projection.asOf ? tr('closed') : !start ? tr('noStartingBalance') : tr('from') + ' ' + formatMonth(start, 'short')
       return {
         ...a, forecast, rate: (a.projected_yearly_growth ?? c.projected_yearly_growth) * props.multiplier,
-        current: !now ? 'Excluded' : !row || row.observation_status === 'missing' ? 'No entry' : amount(row.value),
+        current: !now ? tr('excluded') : !row || row.observation_status === 'missing' ? tr('noEntry') : amount(row.value),
       }
     })
     return { ...c, assets }
@@ -40,18 +41,18 @@ const rows = computed(() => {
 
 <template>
   <details class="fc-card fc-assumptions">
-    <summary class="fc-title"><ChevronRight />How this works</summary>
-    <p>Balances through {{ formatMonth(data.projection.asOf) }} use the latest entry for each account. Annual growth rates compound monthly. Future entries set the balance for those months and the forecast fills the gaps between them.</p>
-    <p>Budget allocations don’t automatically increase balances. Use <RouterLink class="fc-link" :to="monthLink({ path: '/projections', query: { view: 'planning' } })">What if?</RouterLink> to try changing income, spending or investments.</p>
+    <summary class="fc-title"><ChevronRight />{{ $t('howThisWorks') }}</summary>
+    <p>{{ $t('balancesThrough') }} {{ formatMonth(data.projection.asOf) }} {{ $t('useTheLatestEntryForEachAccountAnnual') }}</p>
+    <p>{{ $t('budgetAllocationsDonTAutomaticallyIncreaseBalancesUse') }} <RouterLink class="fc-link" :to="monthLink({ path: '/projections', query: { view: 'planning' } })">{{ $t('whatIf') }}</RouterLink> {{ $t('toTryChangingIncomeSpendingOrInvestments') }}</p>
     <details v-for="category in rows" :key="category.id">
       <summary><ChevronRight /><i class="fc-dot" :style="{ background: category.color }" />{{ category.name }}
-        <small>{{ hidden.has(category.id) ? 'Hidden' : pctFmt.format(category.projected_yearly_growth * multiplier) + ' per year' }}</small>
+        <small>{{ hidden.has(category.id) ? $t('hidden') : pctFmt.format(category.projected_yearly_growth * multiplier) + ' ' + $t('perYear') }}</small>
       </summary>
       <div v-for="row in category.assets" :key="row.id" class="fc-assumption">
         <strong>{{ row.name }}</strong>
-        <span>Today · {{ row.current }}</span>
-        <span>Forecast · {{ row.forecast }}</span>
-        <span>{{ pctFmt.format(row.rate) }} {{ row.projected_yearly_growth === null ? 'inherited' : 'custom' }}</span>
+        <span>{{ $t('today') }} {{ row.current }}</span>
+        <span>{{ $t('forecast') }} {{ row.forecast }}</span>
+        <span>{{ pctFmt.format(row.rate) }} {{ $t(row.projected_yearly_growth === null ? 'inheritedRate' : 'customRate') }}</span>
       </div>
     </details>
   </details>

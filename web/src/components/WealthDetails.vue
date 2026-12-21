@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { computed, ref } from 'vue'
 import { ChartColumn, ChartNoAxesCombined, ChartPie, ChartScatter, Coins, CalendarDays } from '@lucide/vue'
 import type { SummaryResponse } from '../types'
@@ -20,12 +21,12 @@ const categories = computed(() => categoryComparisons(props.data))
 const byPeriod = computed(() => categories.value.filter(row => row.change !== null))
 const byMonth = computed(() => categories.value.filter(row => row.magnitude > 0 || (row.monthlyDelta ?? 0) !== 0))
 const choices = computed(() => [
-  { id: 'composition', label: 'Categories', icon: ChartPie, show: true },
-  { id: 'debt', label: 'Balances', icon: ChartColumn, show: true },
-  { id: 'net', label: 'Net worth', icon: ChartNoAxesCombined, show: months.value.some(row => row.debts !== null) },
-  { id: 'income', label: 'Income', icon: Coins, show: months.value.some(row => row.income !== null) },
-  { id: 'period', label: 'Period change', icon: ChartScatter, show: byPeriod.value.length > 0 },
-  { id: 'month', label: 'Monthly change', icon: CalendarDays, show: byMonth.value.some(row => row.monthlyDelta !== null) },
+  { id: 'composition', label: tr('categories'), icon: ChartPie, show: true },
+  { id: 'debt', label: tr('balances'), icon: ChartColumn, show: true },
+  { id: 'net', label: tr('netWorthLabel'), icon: ChartNoAxesCombined, show: months.value.some(row => row.debts !== null) },
+  { id: 'income', label: tr('income'), icon: Coins, show: months.value.some(row => row.income !== null) },
+  { id: 'period', label: tr('periodChange'), icon: ChartScatter, show: byPeriod.value.length > 0 },
+  { id: 'month', label: tr('monthlyChange'), icon: CalendarDays, show: byMonth.value.some(row => row.monthlyDelta !== null) },
 ].filter(choice => choice.show))
 const selection = ref('composition')
 const active = computed(() => choices.value.some(choice => choice.id === selection.value) ? selection.value : 'composition')
@@ -33,7 +34,7 @@ const active = computed(() => choices.value.some(choice => choice.id === selecti
 
 <template>
   <div data-testid="analytics-explore-grid" class="compare">
-    <div class="choices" role="group" aria-label="Compare finances">
+    <div class="choices" role="group" :aria-label="$t('compareFinances')">
       <button v-for="choice in choices" :key="choice.id" type="button" :aria-pressed="active === choice.id"
         @click="selection = choice.id">
         <component :is="choice.icon" aria-hidden="true" />{{ choice.label }}

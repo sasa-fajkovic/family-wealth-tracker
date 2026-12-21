@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import { Chart as ChartJS, type ChartType, type Plugin, type ScriptableContext, type ScriptableLineSegmentContext } from 'chart.js'
 import type { SummaryResponse } from '../types/index'
 
@@ -60,9 +61,9 @@ export const plannedMarkerPlugin: Plugin = {
     ctx.fillStyle = dark ? 'rgba(161,161,170,0.85)' : 'rgba(107,114,128,0.85)'
     ctx.textBaseline = 'top'
     ctx.textAlign = 'right'
-    ctx.fillText('Current month', midX - 5, chartArea.top + 4)
+    ctx.fillText(tr('currentMonth'), midX - 5, chartArea.top + 4)
     ctx.textAlign = 'left'
-    ctx.fillText('Future entries', midX + 5, chartArea.top + 4)
+    ctx.fillText(tr('futureEntries'), midX + 5, chartArea.top + 4)
     ctx.restore()
   },
 }

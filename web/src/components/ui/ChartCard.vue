@@ -118,7 +118,7 @@ onBeforeUnmount(() => {
           v-if="expanded"
           type="button"
           class="wt-touch-target rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-          aria-label="Close fullscreen"
+          :aria-label="$t('closeFullscreen')"
           @click="close"
         >
           <i class="pi pi-times" />

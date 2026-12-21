@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { computed, ref, shallowRef, watch } from 'vue'
 import Button from 'primevue/button'
@@ -13,8 +14,8 @@ import { copyGroups } from './copyGroups'
 import CopyChecklist from './CopyChecklist.vue'
 
 const confirmDanger = useDangerConfirm()
-const props = defineProps<{ state: BudgetState; data: BudgetMonth; disabled: boolean; copyFrom?: string }>()
-const emit = defineEmits<{ reload: [] }>()
+const props = defineProps<{ state: BudgetState; data: BudgetMonth; disabled: boolean; copyFrom?: string; copyOnly?: boolean }>()
+const emit = defineEmits<{ reload: []; close: [] }>()
 const month = props.data.month
 const label = monthName(month)
 const recent = [3, 2, 1].map(n => shiftMonth(month, -n))
@@ -28,7 +29,16 @@ const error = ref('')
 const loading = ref(false)
 const updating = ref(false)
 const source = shallowRef<BudgetMonth>()
-const groups = computed(() => source.value ? copyGroups(props.state, source.value, month) : [])
+const available = computed(() => {
+  const data = source.value
+  if (!data) return
+  const occurrences = data.occurrences.filter(({ link }) =>
+    !(link?.kind === 'income' && link.archived) && (!link?.closed_at || month <= link.closed_at),
+  )
+  return { ...data, occurrences }
+})
+const skipped = computed(() => available.value?.occurrences.length !== source.value?.occurrences.length)
+const groups = computed(() => available.value ? copyGroups(props.state, available.value, month) : [])
 const selected = shallowRef(new Set<string>())
 const preview = shallowRef<BudgetMonth>()
 const empty = computed(() => !props.data.occurrences.length && !props.data.pockets.length)
@@ -47,12 +57,16 @@ function open(value: 'copy' | 'clear', sourceMonth = props.copyFrom) {
   conflict.value = false
   kind.value = value
 }
+function close() {
+  kind.value = undefined
+  emit('close')
+}
 defineExpose({ openCopy: (from: string) => open('copy', from) })
 
 function failed(cause: unknown) {
   conflict.value = cause instanceof ApiError && cause.status === 409
-  error.value = conflict.value ? 'The budget changed. Reload it before continuing.'
-    : cause instanceof Error ? cause.message : 'Could not update the budget.'
+  error.value = conflict.value ? tr('theBudgetChangedReloadItBeforeContinuing')
+    : cause instanceof Error ? cause.message : tr('couldNotUpdateTheBudget')
 }
 watch([copying, from], async ([active, start], _, invalidate) => {
   let current = true
@@ -95,23 +109,24 @@ watch(action, async (request, _, invalidate) => {
     if (current) updating.value = false
   }
 }, { flush: 'sync' })
+if (props.copyOnly) open('copy')
 const ready = computed(() => !props.disabled && !locked.value && !!action.value && (!copying.value || (!!preview.value && !updating.value)))
 async function apply() {
   if (!ready.value || !action.value) return
   const request = action.value
   if (request.kind === 'clear') {
     if (!await confirmDanger({
-      title: `Clear the ${label} budget?`,
-      message: `This removes the income, costs and pocket allocations planned for ${label}. Other months and recorded movements stay unchanged.`,
-      action: 'Confirm clearing',
+      title: tr('clearNamedMonth', { label }),
+      message: tr('clearNamedMonthDetails', { label }),
+      action: tr('confirmClearing'),
     })) return
   } else if (!empty.value || request.carry) {
-    const change = empty.value ? `This copies your selection into ${label}.` : `This replaces the entire ${label} budget with your selection.`
-    const scope = request.carry ? 'Recurring items and pocket amounts can also change in later months until the next scheduled change.' : 'Other months stay unchanged.'
+    const change = empty.value ? tr('carrySelected', { label }) : tr('replaceSelected', { label })
+    const scope = request.carry ? tr('recurringItemsAndPocketAmountsCanAlsoChange') : tr('otherMonthsStayUnchanged')
     if (!await confirmDanger({
-      title: empty.value ? `Carry items forward from ${label}?` : `Replace the ${label} budget?`,
-      message: `${change} ${scope} Recorded movements stay unchanged.`,
-      action: empty.value ? 'Copy and carry forward' : 'Replace budget',
+      title: empty.value ? tr('carryFrom', { label }) : tr('replaceNamedMonth', { label }),
+      message: tr('carryDetails', { change, scope }),
+      action: empty.value ? tr('copyAndCarryForward') : tr('replaceBudget'),
     })) return
   }
   if (!ready.value || request !== action.value) return
@@ -135,26 +150,26 @@ const after = computed(() => preview.value ? figures(preview.value) : [])
 </script>
 
 <template>
-  <div class="plan-month-buttons" role="group" :aria-label="label + ' budget actions'">
-    <Button label="Copy from month" severity="secondary" outlined icon="pi pi-copy" :disabled="disabled" @click="open('copy')" />
-    <Button label="Clear month" severity="secondary" outlined icon="pi pi-trash" :disabled="disabled || empty"
-      :title="empty ? 'This month is already empty' : 'Clear ' + label" @click="open('clear')" />
+  <div v-if="!copyOnly" class="plan-month-buttons" role="group" :aria-label="label + ' ' + $t('budgetActions')">
+    <Button :label="$t('copyFromMonth')" severity="secondary" outlined icon="pi pi-copy" :disabled="disabled" @click="open('copy')" />
+    <Button :label="$t('clearMonth')" severity="secondary" outlined icon="pi pi-trash" :disabled="disabled || empty"
+      :title="empty ? $t('thisMonthIsAlreadyEmpty') : $t('clear') + ' ' + label" @click="open('clear')" />
   </div>
-  <Dialog v-if="kind" visible modal :header="copying ? 'Copy into ' + label : 'Clear ' + label + '?'"
+  <Dialog v-if="kind" visible modal :header="copying ? $t('copyInto') + ' ' + label : $t('clear') + ' ' + label + '?'"
     :draggable="false" :dismissable-mask="!saving" :closable="!saving" :close-on-escape="!saving"
     :style="{ width: copying ? '56rem' : '32rem', maxWidth: '95vw' }" :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
-    @update:visible="kind = undefined">
+    @update:visible="close">
     <div class="month-confirm" :class="{ 'copy-panel': copying }">
-      <div v-if="copying" class="copy-source" role="group" aria-label="Copy from">
-        <strong>Copy from</strong>
+      <div v-if="copying" class="copy-source" role="group" :aria-label="$t('copyFrom')">
+        <strong>{{ $t('copyFrom') }}</strong>
         <div class="recent">
-          <MonthPicker :month="from" label="Source month" :max="latest" @select="from = $event">
+          <MonthPicker :month="from" :label="$t('sourceMonth')" :max="latest" @select="from = $event">
             <template #trigger="{ open: shown, toggle }">
-              <button type="button" aria-label="Choose source month" :aria-expanded="shown" aria-haspopup="dialog"
+              <button type="button" :aria-label="$t('chooseSourceMonth')" :aria-expanded="shown" aria-haspopup="dialog"
                 :aria-pressed="!recent.includes(from)" :disabled="locked" @click="toggle">
                 <i class="pi pi-calendar" aria-hidden="true" />
                 <span v-if="!recent.includes(from)">{{ formatMonth(from, 'short') }}</span>
-                <span v-else class="earlier">Earlier</span>
+                <span v-else class="earlier">{{ $t('earlier') }}</span>
                 <i class="pi pi-chevron-down" aria-hidden="true" />
               </button>
             </template>
@@ -163,40 +178,43 @@ const after = computed(() => preview.value ? figures(preview.value) : [])
             @click="from = m">{{ formatMonth(m, 'short') }}</button>
         </div>
       </div>
-      <p v-else>Remove income, costs and pocket allocations from <strong>{{ label }} only</strong>? One-off items will be deleted. Other months stay as they are.</p>
+      <p v-else>{{ $t('removeIncomeCostsAndPocketAllocationsFrom') }} <strong>{{ label }} {{ $t('only') }}</strong>{{ $t('oneOffItemsWillBeDeletedOtherMonths') }}</p>
       <template v-if="copying">
-        <p v-if="loading" role="status">Loading {{ monthName(from) }}…</p>
-        <p v-else-if="source && !groups.length" role="status">This month has no entries to copy. Choose another month.</p>
+        <p v-if="loading" role="status">{{ $t('loading') }} {{ monthName(from) }}…</p>
+        <p v-else-if="skipped && !groups.length" role="status">{{ $t('onlyArchivedOrClosedItemsWerePlannedThat') }}</p>
+        <p v-else-if="source && !groups.length" role="status">{{ $t('thisMonthHasNoEntriesToCopyChoose') }}</p>
         <CopyChecklist v-else-if="groups.length" :key="from" v-model="selected" :groups="groups" :disabled="locked" />
       </template>
       <div v-if="!copying || groups.length" class="copy-details">
         <table :aria-label="label + ' budget'" aria-live="polite" :aria-busy="updating">
-          <thead><tr><th>{{ label }}</th><th v-if="!empty">Current</th><th v-if="copying">After copy</th></tr></thead>
+          <thead><tr><th>{{ label }}</th><th v-if="!empty">{{ $t('current') }}</th><th v-if="copying">{{ $t('afterCopy') }}</th></tr></thead>
           <tbody>
-            <tr v-for="(row, i) in ['Income', 'Costs', 'Pockets', 'To allocate']" :key="row">
+            <tr v-for="(row, i) in [$t('income'), $t('expenses'), $t('pockets'), $t('toAllocate')]" :key="row">
               <th scope="row">{{ row }}</th>
               <td v-if="!empty">{{ budgetMoney(before[i]) }}</td>
               <td v-if="copying">{{ after[i] == null ? '—' : budgetMoney(after[i]) }}</td>
             </tr>
           </tbody>
         </table>
-        <p v-if="copying && !empty" class="replace">This replaces the entire <strong>{{ label }}</strong> plan with the checked items.</p>
+        <p v-if="copying && !empty" class="replace">{{ $t('thisReplacesTheEntire') }} <strong>{{ label }}</strong> {{ $t('planWithTheCheckedItems') }}</p>
+        <p v-if="copying && skipped" role="status">{{ $t('archivedIncomeAndClosedDebtsAreLeftOut') }}</p>
+        <p v-if="copying && available?.occurrences.some(row => row.link?.kind === 'income')">{{ $t('copiesExpectedIncomePaymentsAlreadyReceivedStayIn') }}</p>
         <label v-if="copying" class="carry">
           <input v-model="carry" type="checkbox" :disabled="locked">
-          <span>Carry recurring items and pocket amounts forward
-            <small v-if="carry">Continue after {{ label }} until the next scheduled change. One-offs, moved payments and bills outside their normal cycle copy once.</small>
-            <small v-else>Only {{ label }} will change. Weekly amounts follow the calendar.</small>
+          <span>{{ $t('carryRecurringItemsAndPocketAmountsForward') }}
+            <small v-if="carry">{{ $t('continueAfter') }} {{ label }} {{ $t('untilTheNextScheduledChangeOneOffsMoved') }}</small>
+            <small v-else>{{ $t('onlyLabel') }} {{ label }} {{ $t('willChangeWeeklyAmountsFollowTheCalendar') }}</small>
           </span>
         </label>
-        <p>Balances and recorded pocket movements stay unchanged.</p>
-        <p v-if="copying && !selected.size" role="status">Select at least one item to copy.</p>
+        <p>{{ $t('balancesAndRecordedPocketMovementsStayUnchanged') }}</p>
+        <p v-if="copying && !selected.size" role="status">{{ $t('selectAtLeastOneItemToCopy') }}</p>
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
     </div>
     <template #footer>
-      <Button autofocus label="Cancel" severity="secondary" outlined :disabled="saving" @click="kind = undefined" />
-      <Button v-if="conflict" label="Reload budget" @click="emit('reload')" />
-      <Button v-else :label="copying ? 'Copy budget' : 'Clear month'" :severity="copying ? 'primary' : 'danger'"
+      <Button autofocus :label="$t('cancel')" severity="secondary" outlined :disabled="saving" @click="close" />
+      <Button v-if="conflict" :label="$t('reloadBudget')" @click="emit('reload')" />
+      <Button v-else :label="copying ? $t('copyBudget') : $t('clearMonth')" :severity="copying ? 'primary' : 'danger'"
         :loading="saving" :disabled="!ready" @click="apply" />
     </template>
   </Dialog>

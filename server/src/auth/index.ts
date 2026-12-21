@@ -196,7 +196,7 @@ authRoutes.get('/login', async c => {
   const next = safeNext(c.req.query('next'))
   if (await hasSession(c)) return c.redirect(next, 303)
   const credentials = await loadCredentials()
-  return c.html(loginPage({ mode: credentials ? 'sign-in' : 'setup', next }))
+  return c.html(loginPage({ language: getCookie(c, 'willow-language'), mode: credentials ? 'sign-in' : 'setup', next }))
 })
 
 authRoutes.post('/login', formLimit, async c => {
@@ -206,13 +206,13 @@ authRoutes.post('/login', formLimit, async c => {
   const next = safeNext(body.next)
   const now = Date.now()
   const locked = lockMessage(now)
-  if (locked) return c.html(loginPage({ mode: 'sign-in', next, username, message: locked }), 429)
+  if (locked) return c.html(loginPage({ language: getCookie(c, 'willow-language'), mode: 'sign-in', next, username, message: Math.ceil((throttle.lockedUntil - now) / 60_000) }), 429)
   const credentials = await loadCredentials()
   if (!credentials) return c.redirect(`/login?next=${encodeURIComponent(next)}`, 303)
   const passwordOk = await verifyPassword(field(body, 'password'), credentials.password_hash)
   if (!(sameText(username, credentials.username) && passwordOk)) {
     recordFailure(now)
-    return c.html(loginPage({ mode: 'sign-in', next, username, message: 'Incorrect username or password.' }), 401)
+    return c.html(loginPage({ language: getCookie(c, 'willow-language'), mode: 'sign-in', next, username, message: 'incorrect' }), 401)
   }
   resetLoginThrottle()
   startSession(c, credentials, now)
@@ -227,9 +227,9 @@ authRoutes.post('/setup', formLimit, async c => {
   const next = safeNext(body.next)
   if (await loadCredentials()) return c.redirect(`/login?next=${encodeURIComponent(next)}`, 303)
   const problem = !validUsername(username)
-    ? 'Use 1-64 letters, digits or . _ @ - for the username.'
-    : passwordProblem(password) ?? (password === field(body, 'confirm') ? undefined : 'The passwords do not match.')
-  if (problem) return c.html(loginPage({ mode: 'setup', next, username, message: problem }), 400)
+    ? 'invalidName'
+    : passwordProblem(password) ? 'weak' : password === field(body, 'confirm') ? undefined : 'mismatch'
+  if (problem) return c.html(loginPage({ language: getCookie(c, 'willow-language'), mode: 'setup', next, username, message: problem }), 400)
   const credentials = await createCredentials(username, password)
   if (!credentials) return c.redirect(`/login?next=${encodeURIComponent(next)}`, 303)
   startSession(c, credentials)

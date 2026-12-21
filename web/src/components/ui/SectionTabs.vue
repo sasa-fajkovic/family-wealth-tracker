@@ -10,7 +10,7 @@ const section = computed(() => sectionOf(route.path))
 </script>
 
 <template>
-  <nav v-if="section?.tabs.length" class="wt-section-tabs" :aria-label="`${section.label} views`">
+  <nav v-if="section?.tabs.length" class="wt-section-tabs" :aria-label="$t('sectionViews', {name: section.label})">
     <RouterLink v-for="tab in section.tabs" :key="tab.path" :to="monthLink(sectionTarget(section, tab.path, route.query))" custom v-slot="{ href, navigate }">
       <a :href="href" :aria-current="route.path === tab.path ? 'page' : undefined" @click="navigate">{{ tab.label }}</a>
     </RouterLink>

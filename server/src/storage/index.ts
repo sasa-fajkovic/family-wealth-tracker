@@ -126,17 +126,18 @@ export async function readDbAndDataPoints(): Promise<{ db: Database; dataPoints:
 // writeFileAtomic writes to a temp file then renames atomically (POSIX rename(2)) — STOR-03.
 // runExclusive serialises all concurrent callers so reads never race with writes — STOR-02.
 export async function mutateDb(
-  fn: (db: Database) => Database | undefined,
+  fn: (db: Database, points: readonly DataPoint[]) => Database | undefined,
   audit?: { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) },
 ): Promise<void> {
   await dbMutex.runExclusive(async () => {
     await recoverPendingTransaction()
     const db = await _readYaml()
-    const updated = fn(db)
+    const points = await _readCsv()
+    const updated = fn(db, points)
     if (!updated) return
     try {
       validateDatabase(updated)
-      validatePoints(await _readCsv(), updated, true)
+      validatePoints(points, updated, true)
     } catch (error) { throw validationException(error, 'Invalid state') }
     await _writeYaml(updated)
     if (audit) await auditLog(audit.action, typeof audit.meta === 'function' ? audit.meta() : audit.meta)

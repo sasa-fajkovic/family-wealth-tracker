@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { computed } from 'vue'
 import { Line, Bar, Pie } from 'vue-chartjs'
 import {
@@ -109,7 +110,7 @@ const chartData = computed((): ChartData<'line'> | ChartData<'bar'> => {
     return {
       labels: labels.value,
       datasets: [{
-        label: 'Total Income',
+        label: tr('totalIncome'),
         data: props.data.totals,
         borderColor: color,
         backgroundColor: areaPaint(color, '22'),
@@ -153,7 +154,7 @@ const chartData = computed((): ChartData<'line'> | ChartData<'bar'> => {
   if (showTotal.value) {
     const t = getChartTokens(theme.value === 'dark')
     datasets.push({
-      label: 'Total',
+      label: tr('total'),
       data: props.data.totals,
       borderColor: t.totalLine,
       backgroundColor: 'transparent',
@@ -363,34 +364,34 @@ const chartOptions = computed((): ChartOptions<'line'> | ChartOptions<'bar'> => 
 
 <template>
   <DistributionRing v-if="chartType === 'pie' && pieSlices.length"
-    :slices="pieSlices" title="Income" action="Record income" @open="openSlice" />
+    :slices="pieSlices" :title="$t('income')" :action="$t('recordIncome')" @open="openSlice" />
   <div v-else class="wt-chart-plot income-chart-plot">
     <Pie
       v-if="chartType === 'pie' && positivePieSeries.length"
-      aria-label="Pie chart of current month values by category"
+      :aria-label="$t('pieChartOfCurrentMonthValuesByCategory')"
       :data="(pieData as ChartData<'pie'>)"
       :options="(pieOptions as ChartOptions<'pie'>)"
     />
-    <div v-else-if="chartType === 'pie'" class="flex h-full items-center justify-center text-center text-sm text-gray-500 dark:text-zinc-400">No positive values to show in the pie chart for this month.</div>
+    <div v-else-if="chartType === 'pie'" class="flex h-full items-center justify-center text-center text-sm text-gray-500 dark:text-zinc-400">{{ $t('noPositiveValuesToShowInThePie') }}</div>
     <Bar
       v-else-if="chartType === 'bar'"
-      aria-label="Bar chart of values by month and category"
+      :aria-label="$t('barChartOfValuesByMonthAndCategory')"
       :data="(chartData as ChartData<'bar'>)"
       :options="(chartOptions as ChartOptions<'bar'>)"
     />
     <Line
       v-else
-      aria-label="Line chart of values by month and category"
+      :aria-label="$t('lineChartOfValuesByMonthAndCategory')"
       :data="(chartData as ChartData<'line'>)"
       :options="(chartOptions as ChartOptions<'line'>)"
     />
   </div>
-  <p v-if="chartType === 'pie' && positivePieSeries.length" class="mt-3 text-sm text-gray-600 dark:text-zinc-400">Pie percentages are shares of positive values only.<template v-if="hasNegativePieValues"> Negative values are omitted from the pie; see the signed values below.</template></p>
-  <p v-else-if="chartType === 'pie' && hasNegativePieValues" class="mt-3 text-sm text-gray-600 dark:text-zinc-400">Negative values are omitted from the pie; see the signed values below.</p>
-  <details v-if="chartType === 'pie'" class="mt-3"><summary class="cursor-pointer text-sm">View pie chart data</summary>
-    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">Pie chart values</caption><thead><tr><th scope="col">Category</th><th scope="col">Value</th></tr></thead><tbody><tr v-for="series in visibleSeries" :key="series.id"><th scope="row">{{ series.name }}</th><td>{{ formatEur(series.values[today]) }}</td></tr></tbody></table></div>
+  <p v-if="chartType === 'pie' && positivePieSeries.length" class="mt-3 text-sm text-gray-600 dark:text-zinc-400">{{ $t('piePercentagesAreSharesOfPositiveValuesOnly') }}<template v-if="hasNegativePieValues"> {{ $t('negativeValuesAreOmittedFromThePieSee') }}</template></p>
+  <p v-else-if="chartType === 'pie' && hasNegativePieValues" class="mt-3 text-sm text-gray-600 dark:text-zinc-400">{{ $t('negativeValuesAreOmittedFromThePieSee') }}</p>
+  <details v-if="chartType === 'pie'" class="mt-3"><summary class="cursor-pointer text-sm">{{ $t('viewPieChartData') }}</summary>
+    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">{{ $t('pieChartValues') }}</caption><thead><tr><th scope="col">{{ $t('category') }}</th><th scope="col">{{ $t('value') }}</th></tr></thead><tbody><tr v-for="series in visibleSeries" :key="series.id"><th scope="row">{{ series.name }}</th><td>{{ formatEur(series.values[today]) }}</td></tr></tbody></table></div>
   </details>
-  <details class="mt-3"><summary class="cursor-pointer text-sm">View chart data</summary>
-    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">Chart values by month</caption><thead><tr><th scope="col">Month</th><th scope="col">Timeframe</th><th v-for="series in visibleSeries" :key="series.id" scope="col">{{ series.name }}</th></tr></thead><tbody><tr v-for="(month, i) in data.months" :key="month"><th scope="row">{{ formatMonth(month, 'short') }}</th><td>{{ data.current_month && month.slice(0, 7) > data.current_month ? 'Future' : 'Past / current' }}</td><td v-for="series in visibleSeries" :key="series.id">{{ formatEur(series.values[i]) }}</td></tr></tbody></table></div>
+  <details class="mt-3"><summary class="cursor-pointer text-sm">{{ $t('viewChartData') }}</summary>
+    <div class="overflow-x-auto"><table class="wt-data-table text-sm"><caption class="sr-only">{{ $t('chartValuesByMonth') }}</caption><thead><tr><th scope="col">{{ $t('month') }}</th><th scope="col">{{ $t('timeframe') }}</th><th v-for="series in visibleSeries" :key="series.id" scope="col">{{ series.name }}</th></tr></thead><tbody><tr v-for="(month, i) in data.months" :key="month"><th scope="row">{{ formatMonth(month, 'short') }}</th><td>{{ data.current_month && month.slice(0, 7) > data.current_month ? $t('future') : $t('pastCurrent') }}</td><td v-for="series in visibleSeries" :key="series.id">{{ formatEur(series.values[i]) }}</td></tr></tbody></table></div>
   </details>
 </template>

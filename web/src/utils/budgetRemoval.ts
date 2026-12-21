@@ -1,21 +1,22 @@
+import { tr } from '../i18n'
 import type { DangerPrompt } from '../composables/useDangerConfirm'
 import { monthName } from './budget'
 
 export function budgetRemoval(action: 'skip' | 'end' | 'remove', label: string, month: string): DangerPrompt {
   const period = monthName(month)
   if (action === 'end') return {
-    title: `End “${label}”?`,
-    message: `Stop payments from ${period} onward. Earlier months will stay unchanged.`,
-    action: 'Confirm end',
+    title: tr('endPaymentNamed', { label }),
+    message: tr('stopPaymentsOn', { period }),
+    action: tr('confirmEnd'),
   }
   if (action === 'skip') return {
-    title: `Skip “${label}”?`,
-    message: `Remove the payments scheduled for ${period} only. The rest of the schedule will stay unchanged.`,
-    action: 'Confirm skip',
+    title: tr('skipPaymentNamed', { label }),
+    message: tr('skipPaymentsOn', { period }),
+    action: tr('confirmSkip'),
   }
   return {
-    title: `Remove “${label}”?`,
-    message: `This will permanently delete the one-off item from ${period}.`,
-    action: 'Confirm removal',
+    title: tr('removePaymentNamed', { label }),
+    message: tr('removePaymentsOn', { period }),
+    action: tr('confirmRemoval'),
   }
 }
