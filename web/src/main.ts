@@ -13,6 +13,7 @@ import './design/charts'
 
 const app = createApp(App)
 app.use(PrimeVue, {
+  pt: { dialog: { transition: { css: false } } },
   theme: {
     preset: Aura,
     options: {

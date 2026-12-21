@@ -168,7 +168,11 @@ html[data-design] .wt-section-tabs [aria-current=page] { background: var(--wt-se
 @keyframes draw-slice {
   from { stroke-dasharray: 0 100; }
 }
+@keyframes dialog-appear {
+  from { opacity: 0; }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .p-dialog { animation: dialog-appear .15s ease-out; }
   .house-trace { animation: trace-series .85s cubic-bezier(.28,.14,.22,1); }
   .house-bars { transform-origin: bottom; animation: draw-bars .68s cubic-bezier(.23,.48,.21,1); }
   .home-meter > i, .balance-bar > i { transform-origin: left; animation: draw-meter .73s cubic-bezier(.28,.14,.22,1); }
