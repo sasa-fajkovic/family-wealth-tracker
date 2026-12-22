@@ -15,21 +15,19 @@ import { balanceGroups, groupHistory, type Grouping, type Scope } from './balanc
 import Glyph from './Glyph.vue'
 import { areaPaint, trendStyle } from './plot'
 
-const props = defineProps<{ wealth: SummaryResponse; income: SummaryResponse | null; people: Person[] }>()
+const props = defineProps<{ summary: SummaryResponse; people: Person[] }>()
 const { theme, personColors } = useTheme()
-const scopes = { all: tr('allBalances'), asset: tr('assets'), liability: tr('debts'), 'cash-inflow': tr('income') }
+const scopes = { all: tr('allBalances'), asset: tr('assets'), liability: tr('debts') }
 const modes = { category: tr('categories'), item: tr('items'), person: tr('people') }
 const scope = ref<Scope>('all')
 const mode = ref<Grouping>('category')
 const selection = ref('')
 const list = ref<HTMLElement>()
-const isIncome = computed(() => scope.value === 'cash-inflow')
-const summary = computed(() => isIncome.value ? props.income : props.wealth)
-const groups = computed(() => summary.value ? balanceGroups(summary.value, props.people, scope.value, mode.value, personColors.value) : [])
+const groups = computed(() => balanceGroups(props.summary, props.people, scope.value, mode.value, personColors.value))
 const selected = computed(() => groups.value.find(row => row.id === selection.value) ?? groups.value[0])
-const latest = computed(() => summary.value?.months.slice(-1)[0])
-const previous = computed(() => summary.value?.months.slice(-2, -1)[0])
-const trend = computed(() => groupHistory(summary.value?.months ?? [], selected.value?.series ?? []))
+const latest = computed(() => props.summary.months.slice(-1)[0])
+const previous = computed(() => props.summary.months.slice(-2, -1)[0])
+const trend = computed(() => groupHistory(props.summary.months, selected.value?.series ?? []))
 const rows = computed(() => trend.value.months.map((month, i) => {
   const value = trend.value.values[i]
   return [formatMonth(month, 'short'), value === null ? tr('noEntry') : eurFmt.format(value)]
@@ -57,7 +55,7 @@ const options = computed((): ChartOptions<'line'> => {
     responsive: true, maintainAspectRatio: false, animation: false,
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      datalabels: { display: false }, legend: { display: false },
+      legend: { display: false },
       tooltip: {
         ...buildTooltipDefaults(t),
         callbacks: { title: monthTooltipTitle, label: ctx => ' ' + eurFmt.format(ctx.parsed.y ?? 0) },
@@ -76,11 +74,7 @@ const options = computed((): ChartOptions<'line'> => {
     <header>
       <div>
         <h2>{{ $t('exploreBalances') }}</h2>
-        <p v-if="summary && latest">
-          <template v-if="isIncome">{{ $t('incomeFrom') }} {{ formatMonth(summary.months[0], 'short') }} {{ $t('to') }} {{ formatMonth(latest, 'short') }}</template>
-          <template v-else>{{ $t('asOf') }} {{ formatMonth(latest, 'long') }}</template>
-          {{ $t('excludesFutureEntries') }}
-        </p>
+        <p v-if="latest">{{ $t('asOf') }} {{ formatMonth(latest, 'long') }} {{ $t('excludesFutureEntries') }}</p>
       </div>
       <div role="group" :aria-label="$t('groupBy')" class="explorer-options">
         <button v-for="(label, key) of modes" :key="key" type="button" :aria-pressed="mode === key" @click="mode = key">{{ label }}</button>
@@ -95,7 +89,7 @@ const options = computed((): ChartOptions<'line'> => {
           <button v-for="row of groups" :key="row.id" type="button" :aria-pressed="row.id === selected.id"
             :style="{ '--tint': row.color }" @click="selection = row.id">
             <span v-if="mode === 'person'" class="house-glyph"><UserRound aria-hidden="true" /></span>
-            <Glyph v-else :icon="mode === 'item' ? row.items[0].asset_icon ?? row.items[0].category_icon : row.items[0].category_icon" :name="row.name" :type="isIncome ? 'income' : row.items[0].category_type === 'liability' ? 'liability' : 'asset'" :color="row.color" :item-color="mode === 'item' ? row.items[0].asset_icon_color : undefined" />
+            <Glyph v-else :icon="mode === 'item' ? row.items[0].asset_icon ?? row.items[0].category_icon : row.items[0].category_icon" :name="row.name" :type="row.items[0].category_type === 'liability' ? 'liability' : 'asset'" :color="row.color" :item-color="mode === 'item' ? row.items[0].asset_icon_color : undefined" />
             <span class="explorer-caption">
               <span><strong>{{ row.name }}</strong><b>{{ eurFmt.format(row.total) }}</b></span>
               <small v-if="mode === 'item'">{{ row.items[0].person }} · {{ row.items[0].category_name }}</small>
@@ -113,13 +107,12 @@ const options = computed((): ChartOptions<'line'> => {
           <b>{{ eurFmt.format(selected.total) }}</b>
         </div>
         <div v-if="trend.months.length > 1" class="explorer-chart">
-          <Line :aria-label="selected.name + (isIncome ? ' ' + $t('monthlyIncome') : ' ' + $t('balanceHistoryLabel'))" :data="chart" :options="options" />
+          <Line :aria-label="selected.name + ' ' + $t('balanceHistoryLabel')" :data="chart" :options="options" />
         </div>
-        <ChartDataTable v-if="rows.length" :title="selected.name" :columns="[$t('month'), isIncome ? $t('income') : $t('balance')]" :rows="rows" />
+        <ChartDataTable v-if="rows.length" :title="selected.name" :columns="[$t('month'), $t('balance')]" :rows="rows" />
         <div class="explorer-titles">
           <span>{{ $t('itemsCount', selected.items.length) }}</span>
-          <span v-if="isIncome">{{ $t('totalInPeriod') }}</span>
-          <span v-else-if="previous">{{ $t('changeSince') }} {{ formatMonth(previous, 'short') }}</span>
+          <span v-if="previous">{{ $t('changeSince') }} {{ formatMonth(previous, 'short') }}</span>
         </div>
         <RouterLink v-for="item of selected.items" :key="item.asset_id" class="explorer-item"
           :to="{path:'/data-points', query:{asset:item.asset_id}}" :title="$t('historyFor') + ' ' + item.asset_name">
@@ -127,21 +120,21 @@ const options = computed((): ChartOptions<'line'> => {
           <span>
             <strong>{{ item.asset_name }}</strong>
             <small>{{ mode === 'person' ? item.category_name : item.person }}
-              <template v-if="!isIncome && item.observation_month">
+              <template v-if="item.observation_month">
                 · {{ item.observation_status === 'carried' ? $t('carriedFrom') : $t('recorded') }} {{ formatMonth(item.observation_month, 'short') }}
               </template>
             </small>
           </span>
           <span class="text-right">
             <b>{{ eurFmt.format(item.value) }}</b>
-            <small v-if="!isIncome && previous" :class="{gain: item.comparable && item.monthly_delta_abs > 0, loss: item.comparable && item.monthly_delta_abs < 0}">
+            <small v-if="previous" :class="{gain: item.comparable && item.monthly_delta_abs > 0, loss: item.comparable && item.monthly_delta_abs < 0}">
               {{ item.comparable ? formatSignedEur(item.monthly_delta_abs) : $t('noComparison') }}
             </small>
           </span>
           <History aria-hidden="true" />
         </RouterLink>
       </div>
-      <p v-else class="explorer-empty">{{ $t(({ all: 'noBalancesInPeriod', asset: 'noAssetsInPeriod', liability: 'noDebtsInPeriod', 'cash-inflow': 'noIncomeInPeriod' })[scope]) }}</p>
+      <p v-else class="explorer-empty">{{ $t(({ all: 'noBalancesInPeriod', asset: 'noAssetsInPeriod', liability: 'noDebtsInPeriod' })[scope]) }}</p>
     </div>
   </section>
 </template>

@@ -2,7 +2,6 @@
 import { Eye, EyeOff } from '@lucide/vue'
 import { useShowPlanned } from '../../composables/useShowPlanned'
 
-const props = defineProps<{ disabled?: boolean; descriptionId?: string; compact?: boolean }>()
 const { showPlanned } = useShowPlanned()
 </script>
 
@@ -10,16 +9,14 @@ const { showPlanned } = useShowPlanned()
   <button
     type="button"
     class="wt-visibility"
-    :aria-label="$t('futureEntries')"
+    :aria-label="$t('showPlanned')"
     :aria-pressed="showPlanned"
-    :disabled="props.disabled"
-    :aria-describedby="props.descriptionId"
     :title="$t('extendChartsWithRecordedFutureEntries')"
     @click="showPlanned = !showPlanned"
   >
     <Eye v-if="showPlanned" aria-hidden="true" />
     <EyeOff v-else aria-hidden="true" />
-    <span :class="{ 'visibility-label': compact }">{{ $t('futureEntries') }}</span>
-    <span v-if="compact" class="visibility-short">{{ $t('future') }}</span>
+    <span class="visibility-label">{{ $t('showPlanned') }}</span>
+    <span class="visibility-short">{{ $t('plannedLabel') }}</span>
   </button>
 </template>

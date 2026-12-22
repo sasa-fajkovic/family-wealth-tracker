@@ -4,7 +4,6 @@ import categoriesRouter from './routes/categories.js'
 import planningRouter from './routes/planning.js'
 import reviewRouter from './routes/review.js'
 import budgetRouter from './routes/budget.js'
-import expensesRouter from './routes/expenses.js'
 import assetsRouter from './routes/assets.js'
 import dataPointsRouter from './routes/dataPoints.js'
 import summaryRouter from './routes/summary.js'
@@ -30,7 +29,6 @@ api.route('/api/v1/projection-plan', planningRouter)
 api.route('/api/v1/review', reviewRouter)
 api.route('/api/v1/budget', budgetRouter)
 api.route('/api/v1/categories', categoriesRouter)
-api.route('/api/v1/expenses', expensesRouter)
 api.route('/api/v1/assets', assetsRouter)
 api.route('/api/v1/data-points', dataPointsRouter)
 api.route('/api/v1/summary', summaryRouter)

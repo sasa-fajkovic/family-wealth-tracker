@@ -1,60 +1,19 @@
-html[data-family] .sheet .toolbar { scroll-margin-top: var(--nav-height); }
-@container (min-width: 36rem) {
-  html[data-family=willow] .plan-cards .section-heading { display: flex; align-items: center; gap: 1.15rem; }
-  html[data-family=willow] .plan-cards .section-heading h2 { flex: 1; }
-  html[data-family=willow] .plan-cards .section-heading .head { display: flex; }
-}
-html[data-family] .sheet .plan-count {
-  background: color-mix(in srgb,var(--tint) 13%,var(--wt-surface));
-  padding: .18rem .58rem;
-  border-radius: 2rem;
-  display: inline-flex;
-  align-items: center;
-  font: 520 .77rem/1.35 var(--type);
-  color: var(--wt-text-muted);
-  letter-spacing: 0;
-  white-space: nowrap;
-}
-html[data-family] .plan-cards .plan-group .subtotal strong { display: flex; flex-wrap: wrap; align-items: baseline; gap: .12rem .65rem; }
-html[data-family] .plan-cards .plan-details { padding: .8rem; container-type: inline-size; }
-html[data-family] .plan-cards .plan-details-title { font-size: .95rem; line-height: 1.3; }
-html[data-family] .plan-cards .close-group { justify-content: center; margin-left: auto; width: 2rem; border-radius: 50%; }
-html[data-family] .plan-cards .close-group:hover { background: var(--wt-hover); }
-html[data-family] .plan-cards .plan-lines { gap: .6rem; grid-template-columns: repeat(auto-fit,minmax(min(21rem,100%),1fr)); }
-html[data-family] .plan-cards .panel .plan-lines .line {
-  display: grid;
-  grid-template-columns: auto minmax(0,1fr) 6.9rem auto auto;
-  grid-template-areas: "icon title money edit remove" "icon note money edit remove" "scope scope scope scope scope";
-  align-content: center;
-  padding: .5rem;
-  border: 0;
-  background: var(--paper);
-  border-radius: .95rem;
-  container-type: normal;
-}
-html[data-family] .plan-cards .panel .plan-lines .line:is(:hover,:focus-within) { background: color-mix(in srgb,var(--tint) 8%,var(--wt-surface)); }
-html[data-family] .plan-cards .plan-lines .line .house-glyph { grid-area: icon; width: 2.28rem; height: 2.28rem; margin-inline: .12rem .65rem; }
-html[data-family] .plan-cards .panel:not(.pockets) .line .label { display: contents; }
-html[data-family] .plan-cards .line .label small { text-align: left; }
-html[data-family] .plan-cards .plan-lines .line .plan-item { grid-area: title; align-self: end; font-size: .9rem; font-weight: 630; line-height: 1.35; }
-html[data-family] .plan-cards .plan-lines .line .label > small { grid-area: note; align-self: start; font-size: .78rem; line-height: 1.4; padding-right: .4rem; overflow-wrap: anywhere; }
-html[data-family] .plan-cards .panel .plan-lines .line .cell { grid-area: money; width: auto; margin: 0 .25rem 0 0; background: var(--wt-surface); border: 1px solid var(--wt-surface-border); }
-html[data-family] .plan-cards .panel .plan-lines .line .cell:is(:hover,.changed) { border-color: var(--wt-accent); background: var(--wt-selected); }
-html[data-family] .plan-cards .plan-lines .edit { grid-area: edit; }
-html[data-family] .plan-cards .plan-lines .remove { grid-area: remove; }
-html[data-family] .plan-cards .panel .plan-lines .line .scope { grid-area: scope; padding-right: 0; }
-html[data-family] .plan-cards .pockets .line { column-gap: .7rem; }
-@container (max-width: 27.99rem) {
-  html[data-family] .plan-cards .panel .plan-lines .line { grid-template-columns: 2.75rem minmax(0,1fr) 2.75rem 2.75rem; grid-template-areas: "icon title edit remove" "note note money money" "scope scope scope scope"; }
-  html[data-family] .plan-cards .panel .plan-lines .line .plan-item { align-self: center; }
-  html[data-family] .plan-cards .panel .plan-lines .line .label > small { align-self: center; padding-left: .35rem; }
-  html[data-family] .plan-cards .panel .plan-lines .line .cell { width: 6rem; justify-self: end; margin: 0; }
-  html[data-family] .plan-cards .panel .plan-lines .line .edit { width: 2.75rem; }
-}
-@container (max-width: 46.99rem) {
-  html[data-family] .plan-cards .plan-details { padding: .45rem; }
-}
-@media (max-width: 590px) {
-  html[data-family] .plan-cards .pockets .line { column-gap: .4rem; }
-  html[data-family] .plan-cards .pockets .house-glyph { display: none; }
-}
+.budget-form fieldset { display: grid; gap: .9rem; }
+.budget-form label { display: grid; gap: .35rem; min-width: 0; font-size: .875rem; font-weight: 600; }
+.budget-form :is(.wt-choice > span:first-child, .icon-field > span) { font-size: .83rem; color: var(--wt-control-text); }
+.budget-form .p-autocomplete-input::placeholder { color: var(--wt-text-muted); opacity: 1; }
+.budget-form p { font-size: .86rem; }
+.budget-form p[role=alert] { margin-top: .9rem; color: var(--wt-danger); font-weight: 550; }
+.form-hint { color: var(--wt-text-muted); }
+.name-pair { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: .7rem; }
+.form-pair { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); align-items: end; gap: .7rem; }
+.form-pair.even { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.use-all { justify-self: start; min-height: 2.75rem; padding-inline: .7rem; border-radius: 2rem; color: var(--wt-accent); font-size: .84rem; font-weight: 600; text-align: left; }
+.use-all:hover { background: var(--wt-selected); }
+.move-preview { display: grid; gap: .35rem; padding: .75rem .9rem; border-radius: var(--wt-radius); background: var(--paper); }
+.move-preview strong { font-weight: 650; font-size: .95rem; }
+.move-preview p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .8rem; color: var(--wt-text-muted); }
+.move-preview p b { color: var(--wt-text); font-weight: 650; }
+.move-preview p b.short { color: var(--wt-danger); }
+.move-preview svg { display: inline; vertical-align: -.12em; }
+.p-dialog-footer .form-remove { margin-right: auto; }

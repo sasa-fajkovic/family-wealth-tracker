@@ -1,49 +1,93 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { planRows, previousAmounts } from '../src/utils/budgetPlan.ts'
+import { costGroups, inputCents, leftState, lineAmount, lineEdit, pocketPlaces, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
 
-function payment(rule, month, cents = 100, changes = {}) {
-  const id = 'rule:' + rule + ':' + month
-  return { id, plan_id: id, month, source_id: rule, source: 'rule', scheduled_month: month, amount_cents: cents, ...changes }
+const month = {
+  month: '2026-11',
+  income: [{ asset_id: 'lantern', amount_cents: 300000 }],
+  costs: [
+    { id: 'c1', category_id: 'housing', category: 'Housing', color: '#3b7dd8', amount_cents: 40000 },
+    { id: 'c2', category_id: 'food', category: 'Food', color: '#0f8a6c', amount_cents: 62000 },
+    { id: 'c3', category_id: 'housing', category: 'Housing', color: '#3b7dd8', amount_cents: 9500 },
+  ],
+  pockets: [{ id: 'holidays', amount_cents: 30000, in_cents: 35000, out_cents: 2000, balance_cents: 83000 }],
+  wealth: [{ asset_id: 'etf', amount_cents: 60000 }],
+  totals: {
+    income_cents: 300000, costs_cents: 111500, pockets_cents: 30000, wealth_cents: 60000, moved_in_cents: 5000, moved_out_cents: 1000,
+    left_cents: 102500, spent_cents: 113500, kept_cents: 186500,
+  },
 }
 
-test('amounts follow recurring sources and pocket IDs even when names change, including zero', () => {
-  const before = {
-    occurrences: [
-      payment('a', '2026-12', 0, { label: 'Old name', source: 'override' }),
-      payment('b', '2026-12', 1250),
-      payment('c', '2026-12', 120, { scheduled_month: '2026-11' }),
-      payment('d', '2026-12', 150, { source: 'one-off' }),
-      payment('e', '2026-12'),
-    ],
-    pockets: [{ id: 'travel', target_cents: 0 }, { id: 'bills', target_cents: 500 }],
+test('amounts can be typed the way people write them', () => {
+  for (const [text, cents] of [
+    ['1200', 120000], ['1.200,50', 120050], ['1200.5', 120050], ['1200,5', 120050], ['1.200', 120000], ['1.234.567,89', 123456789],
+    [' 12 ', 1200], ['12,', 1200], ['0', 0], ['0,07', 7],
+  ]) assert.equal(inputCents(text), cents, text)
+})
+
+test('unclear amounts are refused instead of guessed', () => {
+  for (const text of ['', '-5', '1,234,567', '12.345,678', '1.20.30', '12,345', 'ten', '1e3', '99999999999999999']) {
+    assert.throws(() => inputCents(text), undefined, text)
   }
-  const rows = [
-    payment('a', '2027-01', 100, { label: 'New name' }),
-    payment('b', '2027-01'), payment('c', '2027-01'), payment('d', '2027-01'),
-    payment('e', '2027-01', 100, { scheduled_month: '2027-02' }),
-    payment('f', '2027-01', 100, { label: 'Old name' }),
+})
+
+test('while typing, an empty field counts as zero and an unfinished one keeps the last total', () => {
+  assert.equal(typedCents(''), 0)
+  assert.equal(typedCents('12,5'), 1250)
+  assert.equal(typedCents('12,5x'), undefined)
+})
+
+test('one changed line produces an edit for only that line', () => {
+  assert.deepEqual(lineEdit('income:lantern', 1), { income: [{ asset_id: 'lantern', amount_cents: 1 }] })
+  assert.deepEqual(lineEdit('cost:c1', 0), { costs: [{ id: 'c1', amount_cents: 0 }] })
+  assert.deepEqual(lineEdit('pocket:holidays', 2), { pockets: [{ pocket_id: 'holidays', amount_cents: 2 }] })
+  assert.deepEqual(lineEdit('wealth:etf', null), { wealth: [{ asset_id: 'etf', amount_cents: null }] })
+  assert.equal(lineAmount(month, 'pocket:holidays'), 30000)
+  assert.equal(lineAmount(month, 'cost:gone'), undefined)
+})
+
+test('unchanged amounts keep the totals of the server', () => {
+  assert.deepEqual(withAmounts(month, () => undefined), month)
+})
+
+test('typed amounts update the totals and the pocket balance before they are saved', () => {
+  const typed = { 'income:lantern': 310000, 'cost:c2': 0, 'pocket:holidays': 172500, 'wealth:etf': 70000 }
+  const { totals, pockets, costs } = withAmounts(month, key => typed[key])
+  assert.deepEqual(totals, {
+    income_cents: 310000, costs_cents: 49500, pockets_cents: 172500, wealth_cents: 70000, moved_in_cents: 5000, moved_out_cents: 1000,
+    left_cents: 22000, spent_cents: 51500, kept_cents: 258500,
+  })
+  assert.deepEqual(pockets[0], { id: 'holidays', amount_cents: 172500, in_cents: 177500, out_cents: 2000, balance_cents: 225500 })
+  assert.equal(costs[1].amount_cents, 0)
+  assert.equal(month.costs[1].amount_cents, 62000)
+})
+
+test('the left amount is over, open, done or not started', () => {
+  const state = (income_cents, left_cents, moved_in_cents = 0) => leftState({ income_cents, moved_in_cents, left_cents })
+  assert.equal(state(300000, -1), 'over')
+  assert.equal(state(300000, 1), 'rest')
+  assert.equal(state(300000, 0), 'done')
+  assert.equal(state(0, 0, 5000), 'done')
+  assert.equal(state(0, 0), 'none')
+})
+
+test('costs are grouped by category ID in the order of the month', () => {
+  assert.deepEqual(costGroups(month.costs).map(({ id, name, total, rows }) => [id, name, total, rows.map(row => row.id)]), [
+    ['housing', 'Housing', 49500, ['c1', 'c3']],
+    ['food', 'Food', 62000, ['c2']],
+  ])
+})
+
+test('pockets are grouped by where the money is kept, those without a place last', () => {
+  const pockets = [
+    { id: 'gifts', balance_cents: 17000 },
+    { id: 'holidays', kept_in: 'Savings account', balance_cents: 83000 },
+    { id: 'repairs', kept_in: 'Envelope', balance_cents: 30000 },
+    { id: 'gadgets', kept_in: 'Savings account', balance_cents: -1000 },
   ]
-  const amounts = previousAmounts(before, rows, [{ id: 'travel' }, { id: 'new' }])
-  assert.deepEqual([...amounts], [['rule:a:2027-01', 0], ['rule:b:2027-01', 1250], ['travel', 0]])
-})
-
-test('a receipt changes spendable income without becoming the next monthly expectation', () => {
-  for (const received of [0, 515000]) {
-    const link = { kind: 'income', expected_cents: 500000, received_cents: received }
-    const before = { occurrences: [payment('salary', '2027-01', received, { link })], pockets: [] }
-    const next = payment('salary', '2027-02', 500000)
-    assert.equal(previousAmounts(before, [next], []).get(next.id), 500000)
-  }
-})
-
-test('a change in the number of weekly payments compares like-for-like per payment', () => {
-  function weekly(month, count, amount) {
-    return { occurrences: Array.from({ length: count }, (_, i) => payment('class', month, amount, { id: 'class-' + i })), pockets: [] }
-  }
-  const before = weekly('2027-03', 5, 800)
-  const { rows, weeklyCounts } = planRows(weekly('2027-04', 4, 750))
-  assert.equal(rows.length, 1)
-  assert.equal(weeklyCounts.get(rows[0].id), 4)
-  assert.equal(previousAmounts(before, rows, []).get(rows[0].id), 800)
+  assert.deepEqual(pocketPlaces(pockets).map(({ name, total, rows }) => [name, total, rows.map(row => row.id)]), [
+    ['Envelope', 30000, ['repairs']],
+    ['Savings account', 82000, ['holidays', 'gadgets']],
+    ['', 17000, ['gifts']],
+  ])
 })

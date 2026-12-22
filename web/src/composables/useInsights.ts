@@ -8,12 +8,6 @@ import { useDataRefresh } from './useDataRefresh'
 import { useSharedFilters } from './useSharedFilters'
 import { useShowPlanned } from './useShowPlanned'
 
-interface Snapshot {
-  owner: string | null
-  summary: SummaryResponse
-  income: SummaryResponse | null
-}
-
 export function useInsights(view: 'wealth' | 'income') {
   const { range, person } = useSharedFilters()
   const { showPlanned } = useShowPlanned()
@@ -21,11 +15,10 @@ export function useInsights(view: 'wealth' | 'income') {
   const people = shallowRef<Person[]>([])
   const peopleError = ref<string | null>(null)
   const peopleLoading = ref(false)
-  const snapshot = shallowRef<Snapshot | null>(null)
+  const snapshot = shallowRef<{ owner: string | null; summary: SummaryResponse } | null>(null)
   const current = computed(() => snapshot.value?.owner === person.value ? snapshot.value : null)
   const timeline = computed(() => current.value?.summary ?? null)
   const recorded = computed(() => timeline.value ? recordedSummary(timeline.value) : null)
-  const income = computed(() => current.value?.income ?? null)
   const loading = ref(true)
   const error = ref<string | null>(null)
   let peopleRequest = 0
@@ -52,13 +45,9 @@ export function useInsights(view: 'wealth' | 'income') {
     const owner = person.value
     loading.value = true
     try {
-      const options = { range: range.value, person: owner ?? undefined }
-      const [summary, cash] = await Promise.all([
-        getSummary({ ...options, tracking: view === 'income', planned: showPlanned.value }),
-        view === 'wealth' ? getSummary({ ...options, tracking: true }) : null,
-      ])
+      const summary = await getSummary({ range: range.value, person: owner ?? undefined, tracking: view === 'income', planned: showPlanned.value })
       if (id !== summaryRequest) return
-      snapshot.value = { owner, summary, income: cash }
+      snapshot.value = { owner, summary }
       error.value = null
     } catch (err) {
       if (id !== summaryRequest) return
@@ -78,6 +67,6 @@ export function useInsights(view: 'wealth' | 'income') {
 
   return {
     person, people, peopleError, peopleLoading, loadPeople, showPlanned,
-    timeline, recorded, income, loading, error, reload,
+    timeline, recorded, loading, error, reload,
   }
 }

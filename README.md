@@ -7,22 +7,28 @@ WealthTrack tracks household balances and monthly budgets in a self-hosted app. 
 
 ## Preview
 
-These four screens show the fictional household in the [local demo walkthrough](#try-the-fictional-household).
+These six screens show the fictional household in the [local demo walkthrough](#try-the-fictional-household).
 
-| Home | Payment calendar |
+| Home | Budget plan |
 |---|---|
-| ![Fictional household home screen in light theme with this month's totals, next payments and net worth trend](docs/demo/home.png) | ![Fictional December payment calendar with the gym date moved to the 13th](docs/demo/payments.png) |
+| ![Fictional household home screen in light theme with this month's money in and out, net worth trend, costs, pockets and next payments](docs/demo/home.png) | ![December plan with income, costs, pockets and wealth lines and zero euros left to allocate](docs/demo/plan.png) |
 
-| Monthly budget | Projections by year |
+| Pockets | Ledger |
 |---|---|
-| ![December income, costs and a €300 allocation to the Holidays pocket](docs/demo/plan.png) | ![Year-by-year net worth projection with the selected year’s changes by category](docs/demo/outlook.png) |
+| ![Five pockets with their balances, grouped by where the money is kept](docs/demo/pockets.png) | ![December ledger listing every plan line and money move from and to](docs/demo/ledger.png) |
+
+| Payment calendar | Projections by year |
+|---|---|
+| ![December payment calendar with income, costs and debt payments, and a list of lines without a day](docs/demo/payments.png) | ![Year-by-year net worth projection with the selected year’s changes by category](docs/demo/outlook.png) |
 
 ## Features
 
 - 📊 Track net worth across categories (stocks, real estate, crypto, cash, liabilities, …)
 - 📈 Interactive charts — area, line, bar, and pie
 - 🔮 Projections page with configurable growth rates and milestones
-- 💸 Monthly income, costs and savings pockets that carry forward, plus a payment calendar
+- 💸 Monthly budget that gives every euro a purpose: costs, savings pockets, investments and debt payments
+- 📋 Copy the last month in one step, then change only what is different
+- 🔁 Move money between pockets, with a ledger and a payment calendar for every month
 - 🧾 [Statement API](docs/review-contract.md) for importing N26 and Trade Republic CSV files and matching payments
 - 🏠 Owner-specific planning scenarios for property, loans and contingent income
 - 🌙 Dark / light theme
@@ -74,11 +80,11 @@ The first visit asks you to create the account: a username and a password of at 
 
 Sessions last 30 days. After five failed attempts, sign-in is locked for one minute, doubling with each further failure up to 16 minutes. Restarting the container clears the lock.
 
-Change the password in **Admin › Account**. It needs the current password and signs out your other devices. If you forget it, run `wealthtrack-set-password` inside the container (`docker exec -it wealthtrack wealthtrack-set-password`). It sets a new username and password and signs out every session. API keys are kept in both cases.
+Change the password in **Household › Settings**. It needs the current password and signs out your other devices. If you forget it, run `wealthtrack-set-password` inside the container (`docker exec -it wealthtrack wealthtrack-set-password`). It sets a new username and password and signs out every session. API keys are kept in both cases.
 
 ### API keys
 
-Scripts and automations use API keys instead of the password. Create one per client in **Admin › Account**. The key is shown once; WealthTrack stores only its SHA-256 hash. Send it in the `Authorization` header:
+Scripts and automations use API keys instead of the password. Create one per client in **Household › Settings**. The key is shown once; WealthTrack stores only its SHA-256 hash. Send it in the `Authorization` header:
 
 ```bash
 curl -H "Authorization: Bearer wt_…" http://localhost:8080/api/v1/summary
@@ -86,25 +92,25 @@ curl -H "Authorization: Bearer wt_…" http://localhost:8080/api/v1/summary
 
 Each key gets one of three kinds of access:
 
-- **Read only** keys may make `GET` and `HEAD` requests, and `POST /api/v1/projection-plan/preview`, which saves nothing.
+- **Read only** keys may make `GET` and `HEAD` requests except full exports and personal details, and `POST /api/v1/projection-plan/preview`, which saves nothing.
 - **Custom** keys can read and also change the areas, or groups, you tick. A custom key with every group ticked still cannot import, call a route the table leaves out or use a group added later.
 - **Full access** keys may call every `/api/v1` route except the account routes. Only they can replace the database or the data points by import.
 
 | Group | REST routes | MCP tools |
 |---|---|---|
-| Read (every key) | `GET` and `HEAD`, `POST /api/v1/projection-plan/preview` | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources`, `get_planning_scenario`, `preview_planning_scenario` |
+| Read (every key) | `GET` and `HEAD` except the routes in the last row, `POST /api/v1/projection-plan/preview` | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources`, `get_planning_scenario`, `preview_planning_scenario` |
 | Balances | `POST /api/v1/data-points`, `POST /api/v1/data-points/batch`, `PUT` and `DELETE /api/v1/data-points/:id` | `record_balances`, `update_balance`, `delete_balance` |
 | Setup | `POST`, `PUT` and `DELETE` on `/api/v1/persons`; `POST`, `PUT`, `PATCH` and `DELETE` on `/api/v1/categories` and `/api/v1/assets`. Deleting an asset with `force`, which deletes its balances too, also needs Balances. | `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset` (with `delete_balances` only when the key also has Balances) |
-| Budget | `PUT /api/v1/budget`, `POST /api/v1/budget/month-action` | `edit_budget`, `save_budget_plan` |
+| Budget | `PATCH /api/v1/budget/months/:month`, `POST` on its `/copy` and `/clear`; `POST`, `PATCH` and `DELETE` on `/api/v1/budget/pockets`; `POST`, `PUT` and `DELETE` on `/api/v1/budget/movements`. Includes the income of the month. | `update_budget_month`, `copy_budget_month`, `clear_budget_month`, `save_pocket`, `delete_pocket`, `add_money_move`, `update_money_move`, `delete_money_move` |
 | Review | `POST /api/v1/review/edit`, `POST /api/v1/review/statements/preview`, `POST /api/v1/review/statements/apply` | `edit_review` |
 | Planning | `PUT /api/v1/projection-plan` | `save_planning_scenario` |
-| Full access only | `POST /api/v1/import/database`, `POST /api/v1/import/datapoints`, `POST /api/v1/import/household` | None |
+| Full access only | `GET /api/v1/persons/:id`, `GET /api/v1/export/database`, `GET /api/v1/export/household`, `POST /api/v1/import/database`, `POST /api/v1/import/datapoints`, `POST /api/v1/import/household` | None |
 
 - Any other request that is not a `GET` or `HEAD` needs full access.
 - Keys created before groups existed keep their access: read keys stay read only and read and write keys become full access.
 - `auth.json` stores full access as `scope: "write"` and every other key as `scope: "read"` with a `groups` list. A version without groups reads custom keys as read only, and drops their groups when it saves the file, so after a rollback and upgrade they stay read only until you replace them.
 - No key can open pages, change the password or manage keys. An unknown or revoked key gets `401`. A request outside its access gets `403` with `{ "error": …, "required": [<group>, …] }`, listing the missing groups, or `full` for full-access routes.
-- **Admin › Account** shows when each key was last used, to the hour. Revoking a key takes effect immediately.
+- **Household › Settings** shows when each key was last used, to the hour. Revoking a key takes effect immediately.
 
 ### Agents (MCP)
 
@@ -118,10 +124,10 @@ codex mcp add wealthtrack --url http://localhost:8080/mcp --bearer-token-env-var
 
 `claude mcp add` stores the expanded key in its config; Codex reads the variable at start-up.
 
-- An agent sees only the tools its key's groups allow, listed in the table under [API keys](#api-keys): 12 for a read-only key and 28 for a full-access key. The server instructions name what the key can and cannot change, so the agent can ask for more access instead of calling a tool it lacks.
-- Some REST routes have no MCP tool: statement import (Review group), database export (any key) and database or data point import (full access).
+- An agent sees only the tools its key's groups allow, listed in the table under [API keys](#api-keys): 12 for a read-only key and 34 for a full-access key. The server instructions name what the key can and cannot change, so the agent can ask for more access instead of calling a tool it lacks.
+- Some REST routes have no MCP tool: statement import (Review group), pocket history and CSV export (any key), and full export and import (full access).
 - Writes go through the same validation, snapshots and audit log as the app. Audit entries name the key and whether it came through MCP or the REST API.
-- Revisioned tools (`edit_budget`, `save_budget_plan`, `edit_review`, `save_planning_scenario`) refuse a stale revision. The agent rereads and retries.
+- Revisioned tools (`copy_budget_month`, `clear_budget_month`, `edit_review`, `save_planning_scenario`) refuse a stale revision, and so does `update_budget_month` when it gets one. The agent rereads and retries.
 - Each key may make 120 tool calls a minute; set `MCP_TOOL_CALLS_PER_MINUTE` to change that.
 - The endpoint refuses requests from web pages: any request with an `Origin` header gets `403` unless that exact origin is listed in `MCP_ALLOWED_ORIGINS`. Listed origins also get CORS headers, so a browser client such as the MCP Inspector can connect. Command-line agents send no `Origin`.
 
@@ -149,9 +155,11 @@ docker run -d --name wealthtrack-demo \
 
 Open [the demo on localhost](http://127.0.0.1:8081) and create an account for the demo. Use the month printed by the initializer. All names, balances, transactions and documents in this household are invented.
 
-1. In **Budget › Plan**, edit **Cloudstep gym** (€32). Under **Applies to**, select **This month only**. Change **Day** from 12 to 13 and save. **Calendar** shows the new date. Next month the gym payment returns to the 12th at €35 and the salary increases to €3,320.
-2. Return to the demo month in **Plan**. Select **New pocket**, name it **Holidays** and save a monthly amount of €300. Choose **Add rest**, keep **This month only** selected and choose **Save changes**. The pocket gets €3,296 this month and returns to €300 next month.
-3. Open **Insights → Projections → How this works → What if?**. The scenario starts with balances from the preceding month. Switch **View owner** between **Whole household**, **Clover** and **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent in months +1 through +4. The rent links to its budget rule. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available on **Home**.
+1. In **Budget › Plan**, change **Groceries** from €620 to €600 and press Enter. **Left to allocate** shows €20. Open the menu of **Holiday** and choose **Add the rest**, and it is back to zero.
+2. Edit **Cloudstep gym**, change **Day** from 12 to 13 and save. **Calendar** shows the new date.
+3. Go to the next month in **Plan**. It is empty, so choose **Copy** with the name of the demo month. All lines are there with your changes, and €45 is left because the school trip was a move, and moves are not copied. The month after that is already filled: the gym costs €35 and Lantern Works pays €3,320.
+4. In **Budget › Pockets** of the demo month, choose **Spent** next to **Holiday** and enter €150. The balance goes down, **Ledger** lists the move and the plan stays the same.
+5. Open **Wealth › Projections › How this works › What if?**. The scenario starts with balances from the preceding month. Switch **View owner** between **Whole household**, **Clover** and **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent of €300 in months +1 through +4. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available on **Home**.
 
 The generated `samples` directory contains fictional N26 and Trade Republic statements for the [statement API](docs/review-contract.md).
 
@@ -197,15 +205,16 @@ Open [http://localhost:5173](http://localhost:5173) and create the account for t
 
 ### Start a household
 
-WealthTrack uses the Willow interface on desktop and mobile. Choose light or dark mode from the top bar or **Household → Settings**.
+WealthTrack uses the Willow interface on desktop and mobile. Choose light or dark mode from the top bar or **Household › Settings**.
 
-1. Create your account when you first open the app. Under **Household → People**, choose **Add person** for each member.
+1. Create your account when you first open the app. Under **Household › People**, choose **Add person** for each member.
 2. Add accounts, income sources or debts under **Household**. You can add a category or person while filling out the form.
-3. Choose a month under **Budget**. Enter income, costs and pockets. Changes to recurring amounts carry forward unless you select **This month only**.
-4. To [copy or clear one month](docs/budget-contract.md#copy-or-clear-one-month), choose the month first. **Copy from month** lets you select categories and individual items from a previous month.
-5. Under **Balances**, record amounts and review history. **Insights** shows wealth, income and projections.
+3. Choose a month under **Budget › Plan**. Enter your income and give every euro a purpose: a cost, a pocket, an investment or a debt payment. Amounts are saved when you leave the field.
+4. Start the next month with **Copy** and change what is different. Every month has its own amounts, so earlier months stay as they are. See [copy or clear one month](docs/budget-contract.md#copy-or-clear-one-month).
+5. Under **Budget › Pockets**, see what you have set aside, move money and record what you spent. **Ledger** lists the whole month.
+6. Under **Wealth**, update balances, review history and open projections.
 
-Press **⌘ K** or **Ctrl K** for quick entry. In **Budget**, press **⌘ S** or **Ctrl S** to save changes.
+Press **⌘ K** or **Ctrl K** for quick entry. In **Wealth › Update balances**, press **⌘ S** or **Ctrl S** to save changes.
 
 ### Verify changes locally
 
@@ -266,12 +275,14 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 
 | File | Description |
 |---|---|
-| `database.yaml` | People, assets, categories, budget rules, review ledger and planning scenarios |
+| `database.yaml` | People, assets, categories, monthly budgets, pockets, money moves, review ledger and planning scenarios |
 | `datapoints.csv` | Granular data point entries |
 | `auth.json` | Sign-in username, password hash, session key and API key hashes (mode 600) |
 | `logs/` | Audit log of mutations |
 | `snapshots/` | Prior file versions retained before writes |
 | `database.yaml.transaction.json` | Temporary durable journal for paired YAML/CSV updates; recovered before serving requests |
+
+A budget from an earlier version is [converted at startup](docs/budget-contract.md#older-data). Back up the data directory before you upgrade.
 
 ## Environment variables
 
@@ -300,7 +311,7 @@ categories:
     name: Stocks
     projected_yearly_growth: 0.08    # decimal, e.g. 0.08 = 8% / yr
     color: '#6366f1'
-    type: asset                      # 'asset' | 'cash-inflow' | 'liability'
+    type: asset                      # 'asset' | 'liability' | 'cash-inflow' | 'expense'
     include_in_current_wealth: true
     include_in_projections: true
 persons:
@@ -360,7 +371,7 @@ Assets inherit each setting when its override is missing or `null`; explicit
 
 Current-wealth inclusion classifies all recorded months, so changing it also
 recalculates historical wealth charts, allocation and period changes. Inventory,
-Balances › Update and Balances › History remain accessible. The wealth chart's
+Wealth › Update balances and Wealth › History remain accessible. The wealth chart's
 planned timeline follows current-wealth membership too.
 
 Projection-only assets ignore every past and current-month estimate. Their
@@ -403,7 +414,7 @@ Balances carry forward until the next recorded observation. Income does not:
 missing months contribute no recorded income. The interface distinguishes missing
 observations from explicitly entered zeroes. Income averages use observed months,
 including recorded zero and negative amounts, and exclude future planned months.
-Monthly completion covers items visible in the selected month, including income;
+Monthly completion covers the assets and debts visible in the selected month;
 visibility windows do not remove historical balances from net worth.
 
 Imports must pass validation before application. Preview shows counts and

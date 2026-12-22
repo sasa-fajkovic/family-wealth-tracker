@@ -76,11 +76,3 @@ export function paths(forecasts: Forecasts, categories: Category[], hidden: Set<
 }
 
 export type ForecastPath = ReturnType<typeof paths>[number]
-
-export function firstMonthAt(plan: Snapshot, goal: number) {
-  if (plan.bridge && plan.current !== null && plan.current >= goal) return plan.asOf
-  return plan.months.find((_, i) => {
-    const value = plan.values[i]
-    return value !== null && value >= goal
-  })
-}

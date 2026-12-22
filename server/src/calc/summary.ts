@@ -218,10 +218,10 @@ export function observationCoverage(assets: Asset[], categories: Category[], poi
   const flows = new Set(categories.filter(category => category.type === 'cash-inflow').map(category => category.id))
   const coverage = { observed: 0, carried: 0, missing: 0, total: 0 }
   for (const asset of assets) {
-    if (!isActiveItem(asset, month)) continue
+    if (flows.has(asset.category_id) || !isActiveItem(asset, month)) continue
     const last = observations.latest(asset.id, month)
     if (last?.year_month === month) coverage.observed++
-    else if (last && !flows.has(asset.category_id)) coverage.carried++
+    else if (last) coverage.carried++
     else coverage.missing++
     coverage.total++
   }

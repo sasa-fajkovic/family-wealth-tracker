@@ -3,16 +3,12 @@ import { computed } from 'vue'
 import { Check, ChevronRight } from '@lucide/vue'
 import type { IncomeGrouping, IncomeRow } from '../utils/income'
 import { formatEur } from '../utils/format'
+import { formatShare } from '../utils/formatters'
 
 const props = defineProps<{ rows: IncomeRow[]; grouping: IncomeGrouping }>()
 defineEmits<{ select: [id: string]; reset: [] }>()
 const individual = computed(() => props.grouping !== 'person')
 const canReset = computed(() => individual.value && props.rows.some(row => row.disabled))
-function percentage(value: number | null) {
-  if (value === null) return '—'
-  if (value > 0 && value < 0.1) return '<0.1%'
-  return value.toFixed(1) + '%'
-}
 </script>
 
 <template>
@@ -33,7 +29,7 @@ function percentage(value: number | null) {
       </span>
       <span class="source-label">{{ row.name }}</span>
       <strong>{{ formatEur(row.total) }}</strong>
-      <span class="source-percent">{{ row.total === null ? $t('futureOnly') : percentage(row.share) }}</span>
+      <span class="source-percent">{{ row.total === null ? $t('futureOnly') : row.share === null ? '—' : formatShare(row.share / 100) }}</span>
       <span aria-hidden="true" class="source-meter">
         <i :style="{ width: Math.min(100, Math.max(0, row.share ?? 0)) + '%' }" />
       </span>

@@ -29,8 +29,8 @@ const dirty = computed(() => !!draft.value && saved.value !== JSON.stringify(dra
 const stale = computed(() => !!result.value && calculated.value !== JSON.stringify([subject.value, draft.value]))
 const owner = (): Owner | undefined => subject.value === 'all' ? undefined : subject.value === 'pool' ? null : subject.value.slice(2)
 const ownerName = (id: Owner) => config.value?.persons.find(p => p.id === id)?.name ?? tr('householdPool')
-const rentOptions = computed(() => config.value?.sources.filter(source => source.income_rule) ?? [])
-const missingRent = computed(() => draft.value?.property.rent_rule_id && !rentOptions.value.some(s => s.key === 'rule:' + draft.value?.property.rent_rule_id))
+const rentOptions = computed(() => config.value?.sources.filter(source => source.income) ?? [])
+const missingRent = computed(() => draft.value?.property.rent_asset_id && !rentOptions.value.some(s => s.key === 'income:' + draft.value?.property.rent_asset_id))
 function failed(e: unknown) {
   error.value = e instanceof Error ? e.message : tr('unableToLoadTheScenario')
   conflict.value = e instanceof ApiError && e.status === 409
@@ -113,7 +113,7 @@ const viewOptions = computed(() => [
 ])
 const rentSources = computed(() => [
   { value: null, label: tr('scenarioMonthlyAmount') },
-  ...rentOptions.value.map(s => ({ value: s.key.slice(5), label: s.label })),
+  ...rentOptions.value.map(s => ({ value: s.key.slice('income:'.length), label: s.label })),
 ])
 
 provide('choicesLocked', computed(() => busy.value))
@@ -156,10 +156,10 @@ provide('choicesLocked', computed(() => busy.value))
               <p v-if="!config.cash_options.length" class="hint">{{ $t('noEligibleAssetAccounts') }}</p>
             </details>
             <details><summary>{{ $t('budgetAndOwnership') }}</summary>
-              <label class="check"><input v-model="draft.include_budget" type="checkbox">{{ $t('includePlannedBudgetOccurrences') }}</label>
+              <label class="check"><input v-model="draft.include_budget" type="checkbox">{{ $t('includeTheMonthlyPlan') }}</label>
               <p class="hint">{{ $t('unassignedItemsBelongToTheHouseholdPoolEach') }}</p>
               <ChoiceField v-for="source in config.sources" :key="source.key" class="plan-field mt-2"
-                :label="source.label + ' ownership'" :options="sourceOwners"
+                :label="$t('ownershipOf', { name: source.label })" :options="sourceOwners"
                 :model-value="draft.excluded_budget_sources.includes(source.key) ? ':omit' : draft.budget_owners.find(o => o.source === source.key)?.owner_id ?? ''"
                 @update:model-value="setBudgetOwner(source.key, $event)" />
             </details>
@@ -179,11 +179,11 @@ provide('choicesLocked', computed(() => busy.value))
                 <label class="plan-field">{{ $t('loanInterestYear') }}<input v-model.number="draft.property.loan_interest_pct" type="number" min="0" max="100" step="0.01"></label>
                 <EuroField id="loan-principal" v-model="draft.property.monthly_principal_cents" :label="$t('monthlyPrincipal')" />
                 <label class="plan-field">{{ $t('firstRentMonth') }}<input type="month" :value="draft.property.rent_month" @input="draft.property.rent_month = dateValue($event)"></label>
-                <EuroField v-if="!draft.property.rent_rule_id" id="rental-income" v-model="draft.property.monthly_rent_cents" :label="$t('monthlyRent')" />
+                <EuroField v-if="!draft.property.rent_asset_id" id="rental-income" v-model="draft.property.monthly_rent_cents" :label="$t('monthlyRent')" />
               </div>
-              <ChoiceField class="plan-field mt-3" :label="$t('rentSource')" v-model="draft.property.rent_rule_id"
-                :options="rentSources" :placeholder="missingRent ? $t('unavailableLinkedIncomeRule') : undefined" />
-              <p class="hint">{{ $t('aLinkedIncomeRuleRunsOnlyWhileThis') }}</p>
+              <ChoiceField class="plan-field mt-3" :label="$t('rentSource')" v-model="draft.property.rent_asset_id"
+                :options="rentSources" :placeholder="missingRent ? $t('linkedIncomeUnavailable') : undefined" />
+              <p class="hint">{{ $t('linkedIncomeHelp') }}</p>
             </details>
             <details><summary>{{ $t('contingentVSOP') }}</summary>
               <label class="check"><input v-model="draft.vsop.enabled" type="checkbox">{{ $t('includeHypotheticalPayout') }}</label>

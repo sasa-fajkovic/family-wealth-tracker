@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test'
 import { choose } from './choose'
+import { expect, test } from './household-fixture'
 
 test('home links to missing entries for the current month', async ({ page, request }) => {
   const suffix = Date.now()
@@ -51,13 +51,13 @@ test('projection rate sensitivity labels explain assumptions and retain API scen
 
 test('tablet navigation and page layouts fit in both themes', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
-  for (const path of ['/', '/budget', '/analytics', '/income', '/projections', '/monthly-update', '/data-points', '/admin']) {
+  for (const path of ['/', '/budget', '/pockets', '/ledger', '/calendar', '/income', '/analytics', '/projections', '/monthly-update', '/data-points', '/admin']) {
     await page.goto(path)
     for (let i = 0; i < 2; i++) {
       const nav = page.getByRole('navigation', { name: 'Primary' })
       await expect(nav).toHaveCount(1)
-      await expect(nav.getByRole('link')).toHaveCount(5)
-      await expect(nav.getByRole('link', { name: 'Manage', exact: true })).toBeInViewport()
+      await expect(nav.getByRole('link')).toHaveCount(4)
+      await expect(nav.getByRole('link', { name: 'Household', exact: true })).toBeInViewport()
       await expect(nav.locator('[aria-current]')).toHaveCount(1)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(768)
       await page.getByRole('button', { name: /Switch to (light|dark) mode/ }).click()

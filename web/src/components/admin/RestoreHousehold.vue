@@ -20,13 +20,11 @@ const backup = ref('')
 const error = ref('')
 const rows = [
   [tr('people'), 'people'], [tr('categories'), 'categories'], [tr('householdItems'), 'accounts'],
-  [tr('balanceIncomeEntries'), 'entries'], [tr('budgetItems'), 'budget_items'],
-  [tr('pockets'), 'pockets'], [tr('pocketMovements'), 'movements'],
+  [tr('balanceIncomeEntries'), 'entries'], [tr('budgetLines'), 'budget_items'],
+  [tr('pockets'), 'pockets'], [tr('moves'), 'movements'],
 ] as const
 
 const otherChanges = {
-  budget_categories: tr('budgetCategories'),
-  origins: tr('planSources'),
   scenario: tr('whatIfPlan'),
   activity: tr('recordedActivity'),
 }
@@ -81,7 +79,7 @@ onMounted(inspect)
   <Dialog visible modal :draggable="false" :closable="!applying" :close-on-escape="!applying" :dismissable-mask="!applying"
     :style="{ width: '100%', maxWidth: '34rem' }" :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     :header="backup ? $t('householdRestored') : $t('reviewBackup')" @update:visible="v => !v && !applying && emit('close')">
-    <div class="restore-content">
+    <div v-return-focus class="restore-content">
       <div v-if="backup" class="file-summary done" role="status">
         <CircleCheck aria-hidden="true" />
         <div>{{ $t('plansPeopleAndBalancesWereRestoredTogetherA') }}<strong>{{ backup }}</strong></div>

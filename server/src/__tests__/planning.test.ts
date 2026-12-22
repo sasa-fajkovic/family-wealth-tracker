@@ -37,7 +37,7 @@ test('scenario defaults, retries, stale saves, preview, export and restore keep 
   plan.vsop = { owner_id: 'a', enabled: true, month: '2020-04', payout_cents: 50000 }
   const input = { revision: initial.revision, plan }
   assert.equal((await request('POST', '/plan/preview', { plan, owner_id: 'missing' })).status, 400)
-  const unavailable = { ...plan, property: { ...plan.property, rent_rule_id: 'gone' } }
+  const unavailable = { ...plan, property: { ...plan.property, rent_asset_id: 'gone' } }
   assert.equal((await request('POST', '/plan/preview', { plan: unavailable })).status, 400)
   assert.equal((await request('PUT', '/plan', { ...input, plan: unavailable })).status, 400)
   const invalidBackup = stringify({ ...legacy, planning: unavailable })

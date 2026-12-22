@@ -20,7 +20,7 @@ app.route('/', auth.authRoutes)
 app.get('/api/v1/assets', c => c.json([]))
 app.post('/api/v1/assets', c => c.json({ created: true }, 201))
 app.delete('/api/v1/assets/:id', c => c.json({ id: c.req.param('id'), force: c.req.query('force') ?? null }))
-app.put('/api/v1/budget', c => c.json({ saved: true }))
+app.patch('/api/v1/budget/months/:month', c => c.json({ saved: true }))
 app.post('/api/v1/data-points/batch', c => c.json({ saved: [] }))
 app.post('/api/v1/projection-plan/preview', c => c.json({ preview: true }))
 app.post('/api/v1/import/database', c => c.json({ ok: true }))
@@ -146,6 +146,14 @@ describe('with a configured sign-in', () => {
     assert.equal((await app.request(`${BASE}/`, { headers: { Cookie: session } })).status, 200)
     const login = await app.request(`${BASE}/login?next=/admin`, { headers: { Cookie: session } })
     assert.equal(login.headers.get('location'), '/admin')
+  })
+
+  test('says that the last change was not saved when the session ended while saving', async () => {
+    const page = async (query: string, language: string) => (await app.request(`${BASE}/login?next=%2Fbudget${query}`, { headers: { Cookie: `willow-language=${language}` } })).text()
+    assert.match(await page('&unsaved=1', 'en'), /role="alert">Your last change was not saved\./)
+    assert.match(await page('&unsaved=1', 'de'), /role="alert">Deine letzte Änderung wurde nicht gespeichert\./)
+    assert.match(await page('&unsaved=1', 'hr'), /role="alert">Tvoja zadnja promjena nije spremljena\./)
+    assert.doesNotMatch(await page('', 'en'), /role="alert"/)
   })
 
   test('marks the cookie Secure behind an HTTPS proxy', async () => {
@@ -306,7 +314,7 @@ describe('API keys', () => {
     const { key } = await createKey('Balances only', ['balances'])
     assert.equal((await app.request(`${BASE}/api/v1/assets`, { headers: bearer(key) })).status, 200)
     assert.equal((await json('/api/v1/data-points/batch', 'POST', { items: [] }, bearer(key))).status, 200)
-    const budget = await json('/api/v1/budget', 'PUT', {}, bearer(key))
+    const budget = await json('/api/v1/budget/months/2024-06', 'PATCH', {}, bearer(key))
     assert.equal(budget.status, 403)
     assert.deepEqual(await budget.json(), { error: 'This API key does not have the Budget permission', required: ['budget'] })
     assert.equal((await app.request(`${BASE}/api/v1/assets`, { method: 'POST', headers: bearer(key) })).status, 403)
@@ -338,8 +346,8 @@ describe('API keys', () => {
   test('checks the permission of the path the router sees', async () => {
     const budget = (await createKey('Budget path', ['budget'])).key
     const read = (await createKey('Read path', 'read')).key
-    assert.equal((await json('/api/v1/budget', 'PUT', {}, bearer(budget))).status, 200)
-    const trailing = await json('/api/v1/budget/', 'PUT', {}, bearer(budget))
+    assert.equal((await json('/api/v1/budget/months/2024-06', 'PATCH', {}, bearer(budget))).status, 200)
+    const trailing = await json('/api/v1/budget/months/2024-06/', 'PATCH', {}, bearer(budget))
     assert.equal(trailing.status, 403)
     assert.deepEqual((await trailing.json() as { required: string[] }).required, ['full'])
     const dotted = await app.request(`${BASE}/api/v1/data-points/%2e%2e/%2e%2e/import/database`, { method: 'POST', headers: bearer(budget) })

@@ -3,27 +3,23 @@ import { computed, ref } from 'vue'
 import { ArrowRight } from '@lucide/vue'
 import { budgetMoney } from '../../utils/budget'
 import { allocationLabel, type Flow } from '../flow'
+import type { PlanPart } from '../plan'
 import Ring from '../Ring.vue'
 
-const props = defineProps<{
-  sources: Flow[]
-  destinations: Flow[]
-  total: number
-  left: number
-  incomplete: boolean
-}>()
-const emit = defineEmits<{ select: [item: Flow] }>()
+const props = defineProps<{ sources: Flow[]; destinations: Flow[]; left: number }>()
+const emit = defineEmits<{ select: [part: PlanPart] }>()
 const active = ref<string>()
-const income = computed(() => props.total + Math.min(props.left, 0))
+const total = computed(() => props.sources.reduce((sum, row) => sum + row.value, 0))
+const income = computed(() => total.value + Math.min(props.left, 0))
 const allocated = computed(() => allocationLabel(income.value, income.value - props.left))
 const height = computed(() => Math.max(4, props.sources.length, props.destinations.length) * 40)
-const flows = computed(() => height.value <= 320 && props.total > 0 && !props.incomplete)
+const flows = computed(() => height.value <= 320 && total.value > 0)
 const sides = computed(() => [props.sources, props.destinations])
 const slices = computed(() => props.destinations.map(item =>
-  item.target === 'all' ? { ...item, color: 'var(--wt-surface-border)' } : item))
+  item.id === 'left' ? { ...item, color: 'var(--wt-surface-border)' } : item))
 const hovered = computed(() => props.destinations.find(r => r.id === active.value))
 function follow(id: string) {
-  const target = props.destinations.find(r => r.id === id)
+  const target = [...props.sources, ...props.destinations].find(r => r.id === id)?.target
   if (target) emit('select', target)
 }
 function ribbon(from: number, to: number, startWidth: number, endWidth: number) {
@@ -38,7 +34,7 @@ function branches(rows: Flow[], side: number) {
   const gap = 2
   let cursor = mid - (52 + gap * (rows.filter(r => r.value).length - 1)) / 2
   return rows.map((row, i) => {
-    const thickness = props.total ? row.value / props.total * 52 : 0
+    const thickness = total.value ? row.value / total.value * 52 : 0
     const outer = mid + (i + .5 - rows.length / 2) * 40
     const inner = cursor + thickness / 2
     if (thickness) cursor += thickness + gap
@@ -52,36 +48,33 @@ const strands = computed(() => sides.value.map(branches))
 
 <template>
   <div class="distribution" :class="{ flows }" :style="{ '--span': height / 16 + 'rem' }">
-    <p v-if="incomplete" role="status">{{ $t('checkTheHighlightedAmountsToSeeTheBreakdown') }}</p>
-    <template v-else>
-      <section v-for="(rows, side) in sides" :key="side" :class="side ? 'outgoing' : 'incoming'" :aria-label="side ? $t('costsAndPockets') : $t('incomeSources')">
-        <h3>{{ side ? $t('expensesPockets') : $t('incomeSources') }} <span v-if="side && income" :class="{ warning: left < 0 }">{{ allocated }} {{ $t('allocated') }}</span></h3>
-        <div class="parts" aria-hidden="true">
-          <i v-for="row in rows" :key="row.id" :class="{ faint: active && active !== row.id }"
-            :style="{ background: row.color, flexGrow: row.value }" @pointerenter="active = row.id" @pointerleave="active = undefined" />
-        </div>
-        <div class="rows">
-          <p v-if="!rows.length">{{ $t('noIncomeYet') }}</p>
-          <button v-for="row in rows" :key="row.id" type="button" class="flow-row" :title="row.label"
-            :class="{ selected: active === row.id, warning: row.id === 'gap' }" :style="{ '--color': row.color }"
-            @focus="active = row.id" @blur="active = undefined" @pointerenter="active = row.id" @pointerleave="active = undefined"
-            @click="emit('select', row)">
-            <i aria-hidden="true" /><span>{{ row.label }}</span><b>{{ budgetMoney(row.value) }}</b>
-          </button>
-        </div>
-      </section>
-      <div v-if="flows" class="bridge">
-        <svg v-for="(paths, side) in strands" :key="side" :viewBox="'0 0 180 ' + height" preserveAspectRatio="none" aria-hidden="true">
-          <path v-for="path in paths" :key="path.id" :d="path.path" :fill="path.color" :stroke="path.color" :class="{ faint: active && active !== path.id && paths.some(r => r.id === active) }"
-            @pointerenter="active = path.id" @pointerleave="active = undefined" @click="emit('select', path)" />
-        </svg>
-        <Ring :slices="slices" :active="hovered?.id" interactive :width="11" @preview="active = $event" @select="follow">
-          <strong :class="{ warning: left < 0 }">{{ allocated }}</strong>
-          <span>{{ income ? $t('allocatedLabel') : $t('noIncome') }}</span>
-        </Ring>
+    <section v-for="(rows, side) in sides" :key="side" :class="side ? 'outgoing' : 'incoming'" :aria-label="side ? $t('costsPocketsWealth') : $t('incomeSources')">
+      <h3>{{ side ? $t('costsPocketsWealth') : $t('incomeSources') }} <span v-if="side && income" :class="{ warning: left < 0 }">{{ allocated }} {{ $t('allocated') }}</span></h3>
+      <div class="parts" aria-hidden="true">
+        <i v-for="row in rows" :key="row.id" :class="{ faint: active && active !== row.id }"
+          :style="{ background: row.color, flexGrow: row.value }" @pointerenter="active = row.id" @pointerleave="active = undefined" />
       </div>
-      <ArrowRight v-else class="direction" aria-hidden="true" />
-    </template>
+      <div class="rows">
+        <p v-if="!rows.length">{{ $t('noIncomeYet') }}</p>
+        <component :is="row.target ? 'button' : 'div'" v-for="row in rows" :key="row.id" :type="row.target && 'button'" class="flow-row" :title="row.label"
+          :class="{ selected: active === row.id, warning: row.id === 'gap' }" :style="{ '--color': row.color }"
+          @focus="active = row.id" @blur="active = undefined" @pointerenter="active = row.id" @pointerleave="active = undefined"
+          @click="follow(row.id)">
+          <i aria-hidden="true" /><span>{{ row.label }}</span><b>{{ budgetMoney(row.value) }}</b>
+        </component>
+      </div>
+    </section>
+    <div v-if="flows" class="bridge">
+      <svg v-for="(paths, side) in strands" :key="side" :viewBox="'0 0 180 ' + height" preserveAspectRatio="none" aria-hidden="true">
+        <path v-for="path in paths" :key="path.id" :d="path.path" :fill="path.color" :stroke="path.color" :class="{ faint: active && active !== path.id && paths.some(r => r.id === active) }"
+          @pointerenter="active = path.id" @pointerleave="active = undefined" @click="follow(path.id)" />
+      </svg>
+      <Ring :slices="slices" :active="hovered?.id" interactive :width="11" @preview="active = $event" @select="follow">
+        <strong :class="{ warning: left < 0 }">{{ allocated }}</strong>
+        <span>{{ income ? $t('allocatedLabel') : $t('noIncome') }}</span>
+      </Ring>
+    </div>
+    <ArrowRight v-else class="direction" aria-hidden="true" />
   </div>
 </template>
 
@@ -94,7 +87,6 @@ const strands = computed(() => sides.value.map(branches))
   font-size: .865rem;
   font-weight: 540;
 }
-.distribution > p { grid-column: 1/-1; }
 .distribution p { font-weight: 450; color: var(--wt-text-muted); }
 h3 { font-weight: 620; font-size: .85rem; display: flex; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
 h3 span { color: var(--wt-text-muted); font-weight: 510; }
@@ -115,7 +107,6 @@ h3 span { color: var(--wt-text-muted); font-weight: 510; }
   padding: .3rem .46rem;
   min-height: 2.15rem;
   text-align: left;
-  cursor: pointer;
   overflow-wrap: anywhere;
 }
 .flow-row i { width: .62rem; height: .62rem; border-radius: 100%; background: var(--color); }

@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test'
 import { choose } from './choose'
+import { expect, test } from './household-fixture'
 
 test('admin creates and edits people, categories and assets without server-owned fields', async ({ page }) => {
   const suffix = String(Date.now())

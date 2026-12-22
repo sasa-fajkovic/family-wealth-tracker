@@ -1,13 +1,13 @@
-import { budgetMonth } from './budget.js'
 import { payments } from './ledger.js'
-import type { Budget } from '../models/budget.js'
+import { plannedRows, type Plan } from './plannedRows.js'
+import type { Database } from '../models/index.js'
 import type { Ledger } from '../models/review.js'
 
-export function monthReview(plan: Budget, ledger: Ledger, month: string) {
-  const planned = budgetMonth(plan, month)
+export function monthReview(plan: Plan, ledger: Ledger, month: string) {
+  const planned = plan(month)
   const all = payments(ledger)
   const byOccurrence = new Map(all.filter(p => p.occurrence_id).map(p => [p.occurrence_id, p]))
-  const occurrences = planned.occurrences.map(row => {
+  const occurrences = planned.map(row => {
     const actual = byOccurrence.get(row.id) ?? null
     const control = ledger.categories.find(c => c.month === month && c.category === row.category)
     const covered_by_category = row.bucket === 'flexible' && !!control?.covered_occurrence_ids?.includes(row.id) &&
@@ -16,7 +16,7 @@ export function monthReview(plan: Budget, ledger: Ledger, month: string) {
   })
   const actuals = all.filter(p => p.date.startsWith(month))
   const sources = ledger.sources.filter(s => !s.date || s.date.startsWith(month))
-  const flexible = planned.occurrences.filter(p => p.bucket === 'flexible')
+  const flexible = planned.filter(p => p.bucket === 'flexible')
   const details = actuals.filter(p => p.bucket === 'flexible')
   const controls = ledger.categories.filter(c => c.month === month)
   const names = new Set([...flexible, ...details, ...controls].map(p => p.category))
@@ -44,14 +44,17 @@ export function monthReview(plan: Budget, ledger: Ledger, month: string) {
   const remaining_cents = !unresolved_sources && !unresolved_occurrences && !unresolved_categories && confirmed.income_cents !== null &&
     confirmed.fixed_cents !== null && confirmed.flexible_cents !== null
     ? confirmed.income_cents - confirmed.fixed_cents - confirmed.flexible_cents : null
+  const expected = (bucket: 'income' | 'fixed' | 'flexible') => planned.reduce((total, row) => row.bucket === bucket ? total + row.amount_cents : total, 0)
+  const totals = { income_cents: expected('income'), fixed_cents: expected('fixed'), flexible_cents: expected('flexible') }
   const accounts = new Map(ledger.imports.map(b => [b.account_id, { account_id: b.account_id, owner_id: b.owner_id,
     provider: b.provider, scope: b.provider === 'tr' ? 'partial' : 'activity-export' }]))
   return { month, occurrences, categories, actuals, sources, coverage: { cash_balance_status: 'unknown', accounts: [...accounts.values()] },
-    totals: { planned: planned.totals, confirmed: { ...confirmed, remaining_cents } }, unresolved_sources, unresolved_occurrences, unresolved_categories }
+    totals: { planned: { ...totals, remaining_cents: totals.income_cents - totals.fixed_cents - totals.flexible_cents }, confirmed: { ...confirmed, remaining_cents } }, unresolved_sources, unresolved_occurrences, unresolved_categories }
 }
 
-export function validateReviewVariances(plan: Budget, ledger: Ledger) {
+export function validateReviewVariances(db: Database, ledger: Ledger) {
   if (!ledger.sources.some(s => s.decision.kind === 'refund')) return
+  const plan = plannedRows(db, [])
   const byMonth = new Map<string, Map<string, number>>()
   for (const payment of payments(ledger)) {
     if (payment.bucket !== 'flexible') continue
@@ -64,7 +67,7 @@ export function validateReviewVariances(plan: Budget, ledger: Ledger) {
     const credits = [...categories].filter(([category, amount]) => amount < 0 &&
       !ledger.categories.some(c => c.month === month && c.category === category && c.mode === 'total'))
     if (!credits.length) continue
-    const rows = budgetMonth(plan, month).occurrences
+    const rows = plan(month)
     for (const [category, amount] of credits) {
       const expected = rows.reduce((sum, r) => sum + (r.bucket === 'flexible' && r.category === category ? r.amount_cents : 0), 0)
       if (!Number.isSafeInteger(amount - expected)) throw new RangeError('Category variance exceeds safe integer cents')

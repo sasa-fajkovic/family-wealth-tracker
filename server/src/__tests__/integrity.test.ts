@@ -249,7 +249,7 @@ test('YAML import validates complete record shapes and existing liability values
   assert.deepEqual(await bytes(), before)
 })
 
-test('monthly coverage includes visible income and all persons only when unfiltered', async () => {
+test('monthly coverage counts visible assets and debts, never income, and all persons only when unfiltered', async () => {
   const db = seed()
   db.assets.push(
     { ...db.assets[0], id: 'income-job', category_id: 'income', name: 'Income' },
@@ -258,10 +258,10 @@ test('monthly coverage includes visible income and all persons only when unfilte
   )
   await reset(db, [point('current', 'account', month, 0), point('income', 'income-job', month, -5)])
   const result = await (await app.request('/api/v1/summary')).json() as { monthly_coverage: unknown; coverage: { total: number } }
-  assert.deepEqual(result.monthly_coverage, { observed: 2, carried: 0, missing: 1, total: 3 })
+  assert.deepEqual(result.monthly_coverage, { observed: 1, carried: 0, missing: 1, total: 2 })
   assert.equal(result.coverage.total, 4)
   const filtered = await (await app.request('/api/v1/summary?person=alice')).json() as { monthly_coverage: unknown }
-  assert.deepEqual(filtered.monthly_coverage, { observed: 2, carried: 0, missing: 0, total: 2 })
+  assert.deepEqual(filtered.monthly_coverage, { observed: 1, carried: 0, missing: 0, total: 1 })
 })
 
 test('invalid projection scenario rate yields 400 with files unchanged', async () => {

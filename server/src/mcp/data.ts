@@ -110,12 +110,12 @@ export function listAssets(db: Database, points: DataPoint[], currentMonth: stri
     .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id, 'en'))
 }
 
-export function balanceChecklist(db: Database, points: DataPoint[], month: string, filter: { person_id?: string; category_type?: Category['type'] } = {}) {
+export function balanceChecklist(db: Database, points: DataPoint[], month: string, filter: { person_id?: string; category_type?: 'asset' | 'liability' } = {}) {
   const grouped = pointsByAsset(points)
-  const categories = new Map(db.categories.map(category => [category.id, category]))
+  const categories = new Map(db.categories.filter(category => category.type === 'asset' || category.type === 'liability').map(category => [category.id, category]))
   const persons = new Map(db.persons.map(person => [person.id, person]))
   const rows = db.assets
-    .filter(asset => acceptsMonthlyEntry(asset, month))
+    .filter(asset => categories.has(asset.category_id) && acceptsMonthlyEntry(asset, month))
     .filter(asset => !filter.person_id || asset.person_id === filter.person_id)
     .filter(asset => !filter.category_type || categories.get(asset.category_id)?.type === filter.category_type)
     .map(asset => {
@@ -123,8 +123,7 @@ export function balanceChecklist(db: Database, points: DataPoint[], month: strin
       const assetPoints = grouped.get(asset.id) ?? []
       const recorded = inMonth(assetPoints, month)
       const previous = latestBefore(assetPoints, month)
-      const carries = category?.type !== 'cash-inflow' && category?.type !== 'expense'
-      const status = recorded ? 'recorded' : carries && previous ? 'carried' : 'missing'
+      const status = recorded ? 'recorded' : previous ? 'carried' : 'missing'
       return {
         asset_id: asset.id,
         asset_name: asset.name,

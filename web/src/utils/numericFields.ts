@@ -1,5 +1,6 @@
 import { tr } from '../i18n'
 import { parseAmount } from './format'
+import { pastedAmount, plainAmount } from './typedAmount'
 
 function numericField(target: EventTarget | null) {
   if (!(target instanceof HTMLInputElement) || target.closest('.p-inputnumber')) return
@@ -7,12 +8,9 @@ function numericField(target: EventTarget | null) {
 }
 
 function allowed(input: HTMLInputElement, text: string) {
-  const minus = input.min === '' || Number(input.min) < 0
   if (input.inputMode === 'numeric') return /^\d*$/.test(text)
-  if (input.inputMode === 'decimal' && /^[-−]?\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(text)) {
-    return minus || !/^[-−]/.test(text)
-  }
-  return (minus ? /^[-−]?\d*(?:[.,]\d*)?$/ : /^\d*(?:[.,]\d*)?$/).test(text)
+  if (input.min !== '' && Number(input.min) >= 0 && /^[-−]/.test(text)) return false
+  return (input.type === 'number' ? /^[-−]?\d*(?:[.,]\d*)?$/ : /^[-−]?[\d.,+]*$/).test(text)
 }
 
 export function installNumericFields(root: Document) {
@@ -27,13 +25,19 @@ export function installNumericFields(root: Document) {
     const field = numericField(event.target)
     if (!field || !event.clipboardData) return
     const text = event.clipboardData.getData('text')
-    if (!allowed(field, text)) event.preventDefault()
+    const plain = field.type === 'number' ? text : pastedAmount(text)
+    if (plain === text && allowed(field, text)) return
+    event.preventDefault()
+    if (plain === text || !allowed(field, plain)) return
+    field.setRangeText(plain, field.selectionStart!, field.selectionEnd!, 'end')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
   }, true)
   root.addEventListener('input', event => {
     const field = numericField(event.target)
     if (!field || field.type === 'number') return
     if (!allowed(field, field.value)) field.value = ''
-    if (field.value.includes(',')) field.value = field.value.replace(/\./g, '')
+    const plain = plainAmount(field.value)
+    if (plain !== field.value) field.value = plain
     field.setCustomValidity(Number.isNaN(parseAmount(field.value)) ? tr('invalidMoney') : '')
   }, true)
 }

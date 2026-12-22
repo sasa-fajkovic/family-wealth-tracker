@@ -1,56 +1,52 @@
 <script setup lang="ts">
-import { tr } from '../../i18n'
-import { computed, ref, useId, watch } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { Ellipsis } from '@lucide/vue'
 import Menu from 'primevue/menu'
-import type { MenuItem } from 'primevue/menuitem'
-import type { BudgetOccurrence } from '../../types/budget'
 
-const props = defineProps<{ category?: string; row?: BudgetOccurrence; disabled: boolean }>()
-const emit = defineEmits<{ icon: [row?: BudgetOccurrence]; edit: [row: BudgetOccurrence, opener: HTMLElement]; remove: [row: BudgetOccurrence]; category: [kind: 'rename' | 'remove'] }>()
+export interface LineAction {
+  label: string
+  icon: string
+  danger?: boolean
+  disabled?: boolean
+  run: (opener: HTMLElement) => void
+}
+const props = defineProps<{ name: string; actions: LineAction[] }>()
 const trigger = ref<HTMLButtonElement>()
 const menu = ref<InstanceType<typeof Menu>>()
 const id = useId()
 const open = ref(false)
 
-function action(label: string, icon: string, run: (opener: HTMLElement) => void): MenuItem {
-  return {
-    label, icon: 'pi pi-' + icon, class: icon === 'trash' ? 'destructive' : undefined,
-    command() {
-      if (!trigger.value || props.disabled) return
-      trigger.value.focus({ preventScroll: true })
-      run(trigger.value)
-    },
-  }
-}
-const options = computed(() => {
-  const { row, category } = props
-  const items: MenuItem[] = []
-  if (row) {
-    items.push(action(tr('editItem'), 'pencil', opener => emit('edit', row, opener)))
-    items.push(action(tr('changeItemIcon'), 'image', () => emit('icon', row)))
-    items.push(action(tr('removeItemLabel'), 'trash', () => emit('remove', row)))
-  }
-  if (category) {
-    if (row) items.push({ separator: true })
-    items.push(action(tr('renameCategory'), 'pen-to-square', () => emit('category', 'rename')))
-    items.push(action(tr('changeCategoryIcon'), 'image', () => emit('icon')))
-    items.push(action(tr('removeCategoryLabel'), 'trash', () => emit('category', 'remove')))
-  }
-  return items
-})
-watch(() => props.disabled, disabled => { if (disabled) menu.value?.hide() })
+const items = computed(() => props.actions.map(({ label, icon, danger, disabled, run }) => ({
+  label, disabled, icon: 'pi pi-' + icon, class: danger ? 'destructive' : undefined,
+  command() {
+    trigger.value!.focus({ preventScroll: true })
+    run(trigger.value!)
+  },
+})))
 </script>
 
 <template>
-  <button ref="trigger" class="more" type="button" :data-budget-opener="row && 'more-' + row.id" :disabled="disabled" aria-haspopup="menu" :aria-controls="id" :aria-expanded="open"
-    :aria-label="$t('moreOptionsFor') + ' ' + (category ?? row?.label)" :title="$t('moreOptions')" @click="menu?.toggle($event)">
+  <button ref="trigger" class="more" type="button" aria-haspopup="menu" :aria-controls="id" :aria-expanded="open"
+    :aria-label="$t('moreOptionsFor') + ' ' + name" :title="$t('moreOptions')" @click="menu?.toggle($event)">
     <Ellipsis :size="19" aria-hidden="true" />
   </button>
-  <Menu ref="menu" :id="id" class="willow-actions" popup :model="options" @show="open = true" @hide="open = false" />
+  <Menu ref="menu" :id="id" class="willow-actions" popup :model="items" @show="open = true" @hide="open = false" />
 </template>
 
 <style>
+.more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  color: var(--wt-text-muted);
+}
+.more:is(:hover, [aria-expanded=true]) { color: var(--wt-accent); background: var(--wt-selected); }
+@media (pointer: coarse) {
+  .more { width: 2.75rem; height: 2.75rem; }
+}
 html[data-family=willow] .willow-actions {
   --p-menu-background: var(--wt-surface);
   --p-menu-border-color: var(--wt-surface-border);

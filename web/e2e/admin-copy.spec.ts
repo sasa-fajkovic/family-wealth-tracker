@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
+import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -47,14 +48,15 @@ test('admin distinguishes annual debt assumptions, unused income rates, and mont
   await dialog.getByRole('button', { name: 'Notes, dates and settings' }).click()
   await expect(dialog.getByRole('spinbutton', { name: /Annual projection rate/ })).toHaveCount(0)
   await expect(dialog.getByText(/a negative rate assumes it shrinks annually/)).toHaveCount(0)
-  await expect(dialog.getByText(/These dates only control which months show this item in Balances › Update/)).toBeVisible()
+  await expect(dialog.getByText(/These dates only control which months show this item in Wealth › Update balances/)).toBeVisible()
   await dialog.getByText('Advanced', { exact: true }).click()
   await expect(dialog.getByText(/Current wealth inclusion also applies to historical wealth totals/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.getByRole('link', { name: /^Income / }).click()
   await page.getByRole('button', { name: 'Open ' + salary.name, exact: true }).click()
-  await dialog.getByRole('button', { name: 'Notes and dates' }).click()
-  await expect(dialog.getByText(/Income is tracked separately/)).toBeVisible()
+  await expect(dialog.getByLabel('Notes (optional)')).toBeVisible()
+  await expect(dialog.getByLabel(/^Monthly entry/)).toHaveCount(0)
+  await expect(dialog.getByRole('radio')).toHaveCount(0)
   await expect(dialog.getByRole('spinbutton', { name: /Annual projection rate/ })).toHaveCount(0)
   const stored = (await (await request.get('/api/v1/categories')).json()).find((item: { id: string }) => item.id === income.id)
   expect(stored.projected_yearly_growth).toBe(0.08)

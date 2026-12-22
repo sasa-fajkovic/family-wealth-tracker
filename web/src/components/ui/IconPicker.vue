@@ -13,25 +13,17 @@ import { itemSwatches } from '../../utils/palette'
 const props = defineProps<{
   kind: 'item' | 'category'
   name: string
-  section: 'income' | 'costs' | 'asset' | 'liability'
-  household?: boolean
+  section: 'income' | 'costs' | 'pocket' | 'asset' | 'liability'
+  colored?: boolean
   fallback?: IconId | null
   automaticName?: string
   icon?: IconId
   color: string
   itemColor?: string
-  once?: boolean
-  saving?: boolean
-  problem?: string
-  conflict?: boolean
 }>()
 const emit = defineEmits<{ choose: [icon?: IconId]; color: [value?: string]; close: [] }>()
-const scope = computed(() => {
-  if (props.household) return props.kind === 'category' ? tr('householdCategory')
-    : { income: tr('incomeSourceLabel'), asset: tr('asset'), liability: tr('debt'), costs: tr('expense') }[props.section]
-  return props.once ? tr('oneOffItem') : props.kind === 'category' ? tr('categoryInAllMonths') : tr('itemInAllMonths')
-})
-const colored = computed(() => props.household && props.kind === 'item')
+const scope = computed(() => props.kind === 'category' ? tr('category')
+  : { income: tr('incomeSourceLabel'), pocket: tr('pocket'), asset: tr('asset'), liability: tr('debt'), costs: tr('cost') }[props.section])
 const picked = computed(() => props.itemColor?.toLowerCase())
 const customColor = computed(() => !!picked.value && !itemSwatches.some(swatch => swatch.value === picked.value))
 const customLabel = computed(() => tr('customColor') + (customColor.value ? ' ' + picked.value : ''))
@@ -44,7 +36,6 @@ const hex = computed({
 const search = ref('')
 const input = ref<HTMLInputElement>()
 const results = ref<HTMLElement>()
-const locked = computed(() => props.saving || props.conflict)
 const query = computed(() => search.value.trim().toLowerCase())
 const groups = computed(() => {
   if (!query.value) return iconGroups
@@ -62,7 +53,6 @@ const autofocus = window.matchMedia('(pointer: fine)').matches
 watch(query, () => results.value?.scrollTo(0, 0))
 
 function choose(icon?: IconId) {
-  if (locked.value) return
   if (icon === props.icon) emit('close')
   else emit('choose', icon)
 }
@@ -88,11 +78,11 @@ function move(event: KeyboardEvent) {
 </script>
 
 <template>
-  <Dialog visible modal :header="$t('chooseAnIcon')" :dismissable-mask="!saving" :draggable="false" :closable="!saving" :close-on-escape="false"
-    @keydown.esc.stop="!$event.isComposing && !saving && emit('close')"
+  <Dialog visible modal :header="$t('chooseAnIcon')" dismissable-mask :draggable="false" :close-on-escape="false"
+    @keydown.esc.stop="!$event.isComposing && emit('close')"
     :style="{ width: '37rem', maxWidth: '95vw' }" :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     @update:visible="emit('close')">
-    <div class="icon-picker">
+    <div v-return-focus class="icon-picker">
       <div class="target">
         <Glyph :icon="icon ?? fallback" :name="automaticName ?? name" :color="color" :item-color="itemColor" :type="section" />
         <div>
@@ -117,23 +107,19 @@ function move(event: KeyboardEvent) {
         <div class="search">
           <Search :size="17" aria-hidden="true" />
           <input ref="input" v-model="search" :aria-label="$t('searchIcons')" :placeholder="$t('searchIcons')" :autofocus="autofocus"
-            autocomplete="off" :disabled="locked" @keydown.down="move" @keydown.enter.prevent="count === 1 && choose(groups[0].options[0].id)">
-          <button v-if="search" type="button" :aria-label="$t('clearSearch')" :disabled="locked" @click="clear"><X :size="16" /></button>
+            autocomplete="off" @keydown.down="move" @keydown.enter.prevent="count === 1 && choose(groups[0].options[0].id)">
+          <button v-if="search" type="button" :aria-label="$t('clearSearch')" @click="clear"><X :size="16" /></button>
         </div>
-        <button type="button" class="automatic" :aria-pressed="!icon" :disabled="locked" :title="fallback ? (household ? $t('useTheTypeIcon') : $t('useTheCategoryIcon')) : $t('chooseAutomaticallyFromTheName')" @click="choose()">
+        <button type="button" class="automatic" :aria-pressed="!icon" :title="fallback ? $t('useTheCategoryIcon') : $t('chooseAutomaticallyFromTheName')" @click="choose()">
           <Glyph :name="automaticName ?? name" :icon="fallback" :type="section" :color="color" :item-color="itemColor" /> {{ $t('automatic') }}
         </button>
       </div>
-      <p v-if="problem" role="alert" class="error">{{ problem }}
-        <button v-if="conflict" type="button" @click="emit('close')">{{ $t('reloadBudget') }}</button>
-      </p>
       <span class="sr-only" aria-live="polite">{{ $t('iconsCount', count) }}</span>
       <div ref="results" class="results" @keydown="move">
         <section v-for="group in groups" :key="group.group">
           <h3>{{ group.group }}</h3>
           <div class="options">
-            <button v-for="option in group.options" :key="option.id" type="button" :aria-pressed="icon === option.id"
-              :disabled="locked" @click="choose(option.id)">
+            <button v-for="option in group.options" :key="option.id" type="button" :aria-pressed="icon === option.id" @click="choose(option.id)">
               <component :is="option.symbol" :size="22" aria-hidden="true" />
               {{ option.label }}
               <Check v-if="icon === option.id" class="check" :size="13" aria-hidden="true" />
@@ -182,8 +168,7 @@ function move(event: KeyboardEvent) {
 .icon-picker button:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: 1px; }
 .check { position: absolute; top: .3rem; right: .3rem; stroke-width: 3; }
 .empty { padding-top: 2rem; color: var(--wt-text-muted); text-align: center; }
-.error { color: var(--wt-danger); }
-.empty button, .error button { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .2em; }
+.empty button { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .2em; }
 @media (max-width: 540px) {
   .options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tools { gap: .4rem; }

@@ -1,5 +1,6 @@
 import { choose } from './choose'
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
+import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -28,7 +29,7 @@ test('setup failures persist through chart reloads and recover independently', a
     ['/', 'Try again', 'Could not load wealth history.'],
     ['/income', 'Retry people and items', 'Person filter and income drilldown unavailable'],
     ['/analytics', 'Retry person filter', 'Person filter unavailable'],
-    ['/data-points', 'Retry item names', 'Could not load item names and filters'],
+    ['/data-points', 'Retry', 'Could not load data'],
   ]) {
     const unblock = await block(page, path === '/' ? 'summary?*' : 'persons', path === '/income' ? 500 : 0)
     await page.goto(path)
@@ -115,7 +116,7 @@ test('income totals, source shares and the timeline include signed amounts', asy
   await expect(deduction).toHaveAttribute('aria-pressed', 'true')
   await deduction.click()
   await expect(page.getByText('No sources selected')).toBeVisible()
-  await page.getByRole('button', { name: 'Show all sources', exact: true }).click()
+  await page.locator('.income-disabled').getByRole('button', { name: 'Show all' }).click()
   await expect(total).toContainText('800,00')
   await expect(pay).toHaveAttribute('aria-pressed', 'true')
   await expect(deduction).toHaveAttribute('aria-pressed', 'true')

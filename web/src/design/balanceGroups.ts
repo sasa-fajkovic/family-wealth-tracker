@@ -2,7 +2,7 @@ import type { Person, SummaryResponse } from '../types'
 
 type History = SummaryResponse['asset_series'][number]
 type Item = SummaryResponse['asset_breakdown'][number]
-export type Scope = 'all' | Exclude<History['category_type'], 'expense'>
+export type Scope = 'all' | 'asset' | 'liability'
 export type Grouping = 'category' | 'item' | 'person'
 
 const defaultColors = ['#07846c', '#825bce', '#dc5d57', '#387adc', '#be8119', '#c7498d']

@@ -130,10 +130,8 @@
 
 .wt-chart-card { padding: clamp(.85rem, 1.4vw, 1.25rem); }
 .wt-chart-plot { height: 280px; min-width: 0; position: relative; }
-.wt-chart-plot.large { height: 300px; }
 @media (min-width: 640px) {
   .income-chart-plot { height: 420px; }
-  .projection-chart-plot { height: 440px; }
 }
 
 .p-button, .wt-link-button {
@@ -183,12 +181,6 @@
 .p-inputtext:focus:enabled, .p-select.p-focus { border-color: var(--wt-accent); }
 
 /* Recently-added DataPoint rows (< 10 min old) — subtle amber left border + faint tint */
-.wt-admin-table .p-datatable-tbody > tr.row-recent > td {
-  background-color: rgba(245, 158, 11, 0.07) !important;
-}
-.wt-admin-table .p-datatable-tbody > tr.row-recent > td:first-child {
-  box-shadow: inset 3px 0 0 rgba(245, 158, 11, 0.75);
-}
 
 .wt-soft-select {
   display: inline-flex;
@@ -350,23 +342,6 @@
 /* ── Navigation safe areas ───────────────────────────────────────────────── */
 
 /* .wt-nav — applied to <nav> so the bar respects device notches. */
-.wt-nav {
-  padding-left: max(var(--wt-gutter), env(safe-area-inset-left), calc((100% - var(--wt-page-max)) / 2));
-  padding-right: max(var(--wt-gutter), env(safe-area-inset-right), calc((100% - var(--wt-page-max)) / 2));
-}
-
-.wt-page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.wt-page-heading {
-  min-width: 0;
-}
 
 .wt-page-title {
   margin: 0;
@@ -375,24 +350,6 @@
   font-weight: 700;
   line-height: 2.75rem;
   letter-spacing: -0.025em;
-}
-
-.wt-page-description {
-  max-width: 48rem;
-  margin: 0;
-  color: var(--wt-text-muted);
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-
-.wt-page-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 2.75rem;
 }
 
 /* ── Touch targets ───────────────────────────────────────────────────────── */
@@ -439,40 +396,6 @@
 }
 .wt-control-strip.wt-fade-start.wt-fade-end {
   mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
-}
-
-.wt-metrics {
-  display: grid;
-  gap: 1px;
-  background: var(--wt-surface-border);
-  border-block: 1px solid var(--wt-surface-border);
-}
-.wt-metric-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: .25rem;
-  min-width: 0;
-  padding: .85rem 1rem;
-  background: var(--wt-surface);
-}
-.wt-metric-label { color: var(--wt-text-muted); font-size: .8125rem; font-weight: 500; line-height: 1.25rem; }
-.wt-metric-value {
-  max-width: 100%;
-  color: var(--wt-text);
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -.02em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.wt-metric-note { color: var(--wt-text-muted); font-size: .8125rem; line-height: 1.25rem; overflow-wrap: anywhere; }
-.wt-tone-positive { color: var(--wt-positive); }
-.wt-tone-negative { color: var(--wt-danger); }
-@media (max-width: 379px) {
-  .wt-metric-card { padding-inline: .75rem; }
-  .wt-metric-value { font-size: 1.125rem; }
 }
 
 .wt-visibility {
@@ -590,23 +513,6 @@
 
 /* Finance inputs are typed from the keyboard; browser stepper arrows add visual
    noise and can accidentally change values while scrolling. */
-.wt-number-input {
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
-
-.wt-number-input::-webkit-outer-spin-button,
-.wt-number-input::-webkit-inner-spin-button {
-  appearance: none;
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.wt-month-value-input {
-  text-align: right;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
 
 .wt-admin-table {
   overflow: hidden;
@@ -669,17 +575,9 @@
 .wt-admin-table .p-datatable-tbody > tr > td:first-child { padding-left: 1rem !important; }
 .wt-admin-table .p-datatable-thead > tr > th:last-child,
 .wt-admin-table .p-datatable-tbody > tr > td:last-child { padding-right: .5rem !important; }
-.wt-admin-table .wt-col-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.wt-admin-table th.wt-col-num .p-datatable-column-header-content { justify-content: flex-end; }
 
 .wt-admin-name { font-weight: 600; overflow-wrap: anywhere; }
 .wt-admin-meta { color: var(--wt-text-muted); font-size: .8125rem; overflow-wrap: anywhere; }
-.wt-admin-status { color: var(--wt-text); font-weight: 500; }
-.wt-admin-muted { color: var(--wt-text-muted); }
-.wt-admin-dot { display: inline-block; flex: none; width: .5rem; height: .5rem; border-radius: 50%; }
-.wt-admin-note { max-width: 16rem; color: var(--wt-text-muted); }
-.wt-admin-note summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.wt-admin-note p { margin-top: .25rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .wt-admin-actions { display: flex; justify-content: flex-end; gap: .125rem; }
 .wt-admin-actions .p-button.p-button-text { color: var(--wt-control-text); }
 .wt-admin-actions .p-button.p-button-text:not(:disabled):hover { color: var(--wt-accent); background: var(--wt-selected); }
@@ -732,14 +630,10 @@
   .wt-stack-table .wt-cell-actions > div { gap: .25rem; }
   .wt-stack-table .wt-cell-actions .p-button { width: 44px; min-height: 44px; }
   .wt-stack-table .p-datatable-empty-message > td { flex: 1 1 100%; }
-  .wt-stack-table .wt-hide-stacked, .wt-stack-table td:has(> .wt-hide-stacked:only-child) { display: none !important; }
   .wt-admin-table.wt-stack-table .p-datatable-tbody > tr { gap: .25rem .5rem; padding: .75rem .5rem .75rem 1rem; }
   .wt-admin-table.wt-stack-table .p-datatable-tbody > tr:last-child { border-bottom: 0; }
   .wt-admin-table.wt-stack-table .p-datatable-tbody > tr > td { padding: 0 !important; color: var(--wt-text-muted); }
   .wt-admin-table.wt-stack-table .p-datatable-tbody > tr > td.wt-cell-main { color: var(--wt-text); }
-  .wt-admin-table.wt-stack-table .p-datatable-tbody > tr > td.wt-cell-meta { margin-right: .5rem; }
-  .wt-admin-table.wt-stack-table .wt-col-num { text-align: left; }
-  .wt-admin-table.wt-stack-table .wt-admin-note { max-width: 100%; }
 }
 
 .wt-choice {

@@ -29,7 +29,15 @@ const saveError = ref<string | null>(null)
 const removing = ref<Person>()
 const { notifyReferenceDataChanged } = useDataRefresh()
 const assets = inventory.items
-const categoryColors = computed(() => new Map(inventory.categories.value.map(c => [c.id, c.color])))
+const categories = computed(() => new Map(inventory.categories.value.map(c => [c.id, c])))
+function itemLink(item: Asset, monthly: boolean) {
+  if (categories.value.get(item.category_id)?.type === 'cash-inflow') {
+    return { path: '/admin', query: { view: 'income', month: props.month, person: item.person_id, category: item.category_id } }
+  }
+  return monthly
+    ? { path: '/monthly-update', query: { asset: item.id, month: props.month } }
+    : { path: '/data-points', query: { asset: item.id } }
+}
 const members = computed(() => {
   const groups = new Map<string, Asset[]>()
   for (const asset of assets.value) {
@@ -41,7 +49,7 @@ const members = computed(() => {
   return rows.value.map(person => {
     const items = groups.get(person.id) ?? []
     const active = items.filter(item => isActiveItem(item, month))
-    const monthly = active.filter(item => inventory.balances.value.get(item.id)?.active)
+    const monthly = active.filter(item => inventory.balances.value.get(item.id)?.active && categories.value.get(item.category_id)?.type !== 'cash-inflow')
     const entered = monthly.filter(item => inventory.balances.value.get(item.id)?.value != null).length
     return { person, active, items, monthly, entered, missing: monthly.length - entered }
   }).sort((a,b) => a.person.name.localeCompare(b.person.name))
@@ -110,7 +118,7 @@ defineExpose({ openCreate })
         </RouterLink>
         <div class="member-list">
           <template v-for="item in active.slice(0,4)" :key="item.id">
-            <RouterLink :to="monthly.includes(item) ? {path:'/monthly-update',query:{asset:item.id,month:props.month}} : {path:'/data-points',query:{asset:item.id}}" :style="{ '--chip': categoryColors.get(item.category_id) }">
+            <RouterLink :to="itemLink(item, monthly.includes(item))" :style="{ '--chip': categories.get(item.category_id)?.color }">
               <i aria-hidden="true"></i>{{ item.name }}
             </RouterLink>
           </template>
@@ -119,7 +127,7 @@ defineExpose({ openCreate })
         </div>
         <footer>
           <ActionLink :to="{path:'/admin',query:{view:'assets',person:person.id,month:props.month,add:'1'}}">{{ $t('addAsset') }}</ActionLink>
-          <RouterLink v-if="active.length" :to="{path:'/monthly-update',query:{person:person.id,month:props.month}}">{{ $t('balances') }} <ArrowRight /></RouterLink>
+          <RouterLink v-if="monthly.length" :to="{path:'/monthly-update',query:{person:person.id,month:props.month}}">{{ $t('balances') }} <ArrowRight /></RouterLink>
         </footer>
       </article>
     </div>

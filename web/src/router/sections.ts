@@ -1,17 +1,15 @@
 import { tr } from '../i18n'
-import type { LocationQuery, RouteLocationRaw } from 'vue-router'
-import { isMonth } from '../utils/budget'
 
 export interface SectionTab {
   label: string
   path: string
+  anyMonth?: boolean
 }
 
 export interface Section {
   label: string
   path: string
   tabs: SectionTab[]
-  keepsMonth?: boolean
 }
 
 export const sections: Section[] = [
@@ -19,26 +17,21 @@ export const sections: Section[] = [
   {
     label: tr('budget'),
     path: '/budget',
-    keepsMonth: true,
     tabs: [
       { label: tr('plan'), path: '/budget' },
+      { label: tr('pockets'), path: '/pockets' },
+      { label: tr('ledger'), path: '/ledger' },
       { label: tr('calendar'), path: '/calendar' },
+      { label: tr('income'), path: '/income', anyMonth: true },
     ],
   },
   {
-    label: tr('balances'),
-    path: '/monthly-update',
-    tabs: [
-      { label: tr('updateLabel'), path: '/monthly-update' },
-      { label: tr('history'), path: '/data-points' },
-    ],
-  },
-  {
-    label: tr('insights'),
+    label: tr('wealth'),
     path: '/analytics',
     tabs: [
-      { label: tr('wealth'), path: '/analytics' },
-      { label: tr('income'), path: '/income' },
+      { label: tr('overview'), path: '/analytics' },
+      { label: tr('updateBalances'), path: '/monthly-update' },
+      { label: tr('history'), path: '/data-points' },
       { label: tr('projections'), path: '/projections' },
     ],
   },
@@ -47,10 +40,6 @@ export const sections: Section[] = [
 
 export function sectionOf(path: string) {
   return sections.find(section => section.path === path || section.tabs.some(tab => tab.path === path))
-}
-
-export function sectionTarget(section: Section, path: string, query: LocationQuery): RouteLocationRaw {
-  return section.keepsMonth && isMonth(query.month) ? { path, query: { month: query.month } } : path
 }
 
 export function pageTitle(path: string) {

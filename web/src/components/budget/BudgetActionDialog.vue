@@ -1,60 +1,55 @@
 <script setup lang="ts">
-import { tr } from '../../i18n'
-import { computed, onMounted, ref, shallowRef } from 'vue'
-import Dialog from 'primevue/dialog'
+import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import Button from 'primevue/button'
-import { getBudgetSnapshot } from '../../api/client'
-import { useBudgetSave } from '../../composables/useBudgetSheet'
-import { refreshBudget } from '../../composables/useBudgetMonth'
+import Dialog from 'primevue/dialog'
+import { getHouseholdMonth } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
-import type { BudgetSave, BudgetSnapshot } from '../../types/budget'
-import { budgetTarget } from '../../utils/budgetPlan'
-import { monthGroups } from '../../utils/budgetCategories'
-import BudgetEditor from './BudgetEditor.vue'
-import CategoryEditor from './CategoryEditor.vue'
-import MonthActions from './MonthActions.vue'
-import PocketEditor from './PocketEditor.vue'
+import { openBudgetMonth } from '../../composables/useBudgetMonth'
+import { tr } from '../../i18n'
+import type { HouseholdMonth } from '../../types'
+import type { BudgetMonth } from '../../types/budget'
+import CopyDialog from './CopyDialog.vue'
+import CostDialog from './CostDialog.vue'
+import IncomeDialog from './IncomeDialog.vue'
+import MoveDialog from './MoveDialog.vue'
+import PocketDialog from './PocketDialog.vue'
+import WealthDialog from './WealthDialog.vue'
 
 const props = defineProps<{ action: BudgetAction }>()
 const emit = defineEmits<{ close: [] }>()
-const { month, add, asset, expense, item, copy } = props.action
-const snapshot = shallowRef<BudgetSnapshot>()
+const { month, form, id } = props.action
+const forms = { copy: CopyDialog, cost: CostDialog, income: IncomeDialog, move: MoveDialog, pocket: PocketDialog, wealth: WealthDialog }
+const ready = shallowRef<{ data: BudgetMonth; household: HouseholdMonth }>()
 const error = ref('')
-const section = add === 'income-category' ? 'income' : 'costs'
-const names = computed(() => snapshot.value ? monthGroups(snapshot.value.state.budget, snapshot.value.month, section).map(([name]) => name) : [])
-const { saving, problem, conflict, submit } = useBudgetSave(() => emit('close'))
-const save = (next: BudgetSave) => submit(() => next)
-const target = computed(() => snapshot.value && budgetTarget(snapshot.value.month, add, item, asset, expense))
+const slow = ref(false)
+
+function missing(data: BudgetMonth) {
+  if (!id) return false
+  if (form === 'cost') return !data.costs.some(row => row.id === id)
+  if (form === 'pocket') return !data.pockets.some(row => row.id === id)
+  return form === 'move' && !data.ledger.some(line => line.source === 'move' && line.id === id)
+}
 
 async function load() {
   error.value = ''
   try {
-    const data = await getBudgetSnapshot(month)
-    if (data.month.month !== month) throw new Error(tr('theServerReturnedADifferentMonth'))
-    if (item && !data.month.occurrences.some(row => row.id === item)) throw new Error(tr('thisItemIsNoLongerInTheBudget'))
-    snapshot.value = data
+    const [data, household] = await Promise.all([openBudgetMonth(month), getHouseholdMonth(month)])
+    if (missing(data)) throw new Error(tr('thisItemIsNoLongerInTheBudget'))
+    ready.value = { data, household }
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')
   }
 }
-function reload() {
-  emit('close')
-  refreshBudget()
-}
+const timer = setTimeout(() => { slow.value = true }, 300)
 onMounted(load)
+onUnmounted(() => clearTimeout(timer))
 </script>
 
 <template>
-  <Dialog v-if="!snapshot" visible modal :header="$t('budget')" @update:visible="emit('close')">
+  <component :is="forms[form]" v-if="ready" :action="action" :data="ready.data" :household="ready.household" @close="emit('close')" />
+  <Dialog v-else-if="error || slow" visible modal :draggable="false" :header="$t('budget')" @update:visible="emit('close')">
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else role="status">{{ $t('loadingBudget') }}</p>
     <Button v-if="error" :label="$t('retry')" @click="load" />
   </Dialog>
-  <MonthActions v-else-if="copy" copy-only :copy-from="copy" :data="snapshot.month" :state="snapshot.state"
-    :disabled="false" @close="emit('close')" @reload="reload" />
-  <BudgetEditor v-else-if="target" :target="target" :state="snapshot.state" @close="emit('close')" @reload="reload" />
-  <PocketEditor v-else-if="add === 'pocket'" :state="snapshot.state" :month="month"
-    :saving="saving" :error="problem" :conflict="conflict" @close="emit('close')" @save="save" @reload="reload" />
-  <CategoryEditor v-else :action="{ kind: 'add', section }" :month="month" :state="snapshot.state" :visible-names="names"
-    :saving="saving" :conflict="conflict" :problem="problem" @close="emit('close')" @save="save" @reload="reload" />
 </template>

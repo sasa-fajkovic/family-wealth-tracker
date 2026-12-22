@@ -1,191 +1,201 @@
-import type { BudgetMonthAction, IncomeReceipt, BudgetSave, MonthActionMode } from '../../../contracts/budget.js'
 import { randomUUID } from 'node:crypto'
-import { bodyLimit } from 'hono/body-limit'
-import { MAX_YAML_BYTES } from '../storage/yaml.js'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { applyMonthAction, InvalidMonthSelection } from '../calc/budgetActions.js'
-import type { BudgetSnapshot } from '../../../contracts/budget.js'
-import type { Database } from '../models/index.js'
-import { validateBudgetLinks, ValidationError } from '../models/validation.js'
-import { linkBudgetItems } from '../calc/expenseItems.js'
-import { budgetLinks } from '../calc/budgetLinks.js'
-import { budgetState as state } from '../calc/budgetState.js'
-import { budgetMonth, monthPlan, monthPayments } from '../calc/budget.js'
-import { budgetOverview, recentPlan } from '../calc/budgetOverview.js'
-import { budgetSchema, emptyBudget } from '../models/budget.js'
-import type { Budget } from '../models/budget.js'
-import { idSchema, monthSchema } from '../models/fields.js'
-import { mutateDataPoints, mutateDb, readDb, readDbAndDataPoints } from '../storage/index.js'
+import type { MonthCopy, MonthEdit, Movement, Pocket, PocketInput, PocketPatch } from '../../../contracts/budget.js'
+import { budgetMonth, budgetOverview, finalBalances, pocketHistory, readBudget } from '../calc/budget.js'
+import { checkMove, clearMonth, copyMonth, patchMonth, withBudget, type Household } from '../calc/budgetEdit.js'
+import { budgetState } from '../calc/budgetState.js'
+import { uniqueId } from '../calc/categories.js'
+import { centsSchema, dateSchema, daySchema, emptyBudget, keptInSchema, movementInput } from '../models/budget.js'
+import { colorSchema, displayName, iconSchema, idSchema, monthSchema } from '../models/fields.js'
+import { ValidationError } from '../models/validation.js'
+import { mutateDb, mutateDbAndDataPoints, readDbAndDataPoints } from '../storage/index.js'
+import { toSlug } from '../util/slug.js'
+import { validationException } from '../util/validationException.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
-const save = z.object({
-  revision: z.string().regex(/^[0-9a-f]{64}$/), budget: budgetSchema,
-  delete_rule_id: idSchema.optional(), delete_pocket_id: idSchema.optional(),
-}).strict() satisfies z.ZodType<BudgetSave>
+const revision = z.string().regex(/^[0-9a-f]{64}$/)
+const monthParam = zValidator('param', z.object({ month: monthSchema }), hook)
+const idParam = zValidator('param', z.object({ id: idSchema }), hook)
+const amount = centsSchema.nullable()
+const day = daySchema.nullable().optional()
 
-const actionFields = {
-  mode: z.enum(['preview', 'apply']), revision: save.shape.revision,
-  month: monthSchema.refine(month => month < '9999-12', 'Choose an earlier month'),
+export const monthEdit = z.object({
+  revision: revision.optional(),
+  income: z.array(z.object({ asset_id: idSchema, amount_cents: amount, day }).strict()).optional(),
+  costs: z.array(z.object({
+    id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
+    amount_cents: amount.optional(), day, icon: iconSchema.nullable().optional(), property_id: idSchema.nullable().optional(),
+  }).strict()).optional(),
+  pockets: z.array(z.object({ pocket_id: idSchema, amount_cents: amount }).strict()).optional(),
+  wealth: z.array(z.object({ asset_id: idSchema, amount_cents: amount.optional(), day }).strict()).optional(),
+}).strict() satisfies z.ZodType<MonthEdit>
+export const monthCopy = z.object({ revision, from: monthSchema }).strict() satisfies z.ZodType<MonthCopy>
+export const pocketInput = z.object({
+  name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(), kept_in: keptInSchema.optional(),
+  starting: z.object({ date: dateSchema, amount_cents: centsSchema }).strict().optional(),
+}).strict() satisfies z.ZodType<PocketInput>
+export const pocketPatch = z.object({
+  name: displayName.optional(), icon: iconSchema.nullable().optional(), icon_color: colorSchema.nullable().optional(),
+  kept_in: keptInSchema.nullable().optional(), archived: z.boolean().optional(),
+}).strict() satisfies z.ZodType<PocketPatch>
+
+type Audit = { action: string; meta: Record<string, unknown> }
+
+function checkRevision(expected: string | undefined, { db, points }: Household) {
+  if (expected && expected !== budgetState(db, points).revision) {
+    throw new HTTPException(409, { message: 'Budget changed. Reload before saving.' })
+  }
 }
-const monthAction = z.discriminatedUnion('kind', [
-  z.object({ ...actionFields, kind: z.literal('clear') }).strict(),
-  z.object({ ...actionFields, kind: z.literal('copy'), from: monthSchema, carry: z.boolean(), selected: z.array(z.string().min(1)).min(1).optional() }).strict(),
-]).refine(action => action.kind !== 'copy' || action.from < action.month, 'Choose a previous month') satisfies z.ZodType<BudgetMonthAction & { mode: MonthActionMode }>
 
-function checkLinks(db: Database, budget: Budget) {
-  const archived = new Set(db.assets.filter(asset => asset.archived).map(asset => asset.id))
-  for (const rule of budget.rules) {
-    if (!rule.asset_id || !archived.has(rule.asset_id)) continue
-    const old = db.budget?.rules.find(r => r.id === rule.id && r.asset_id === rule.asset_id)
-    if (!old?.end_from || !rule.end_from || rule.end_from > old.end_from) {
-      throw new HTTPException(400, { message: 'Restore this income source before adding it to the budget.' })
-    }
-  }
-  try {
-    validateBudgetLinks({ ...db, budget })
-  } catch (error) {
-    if (error instanceof ValidationError) throw new HTTPException(400, { message: error.issues[0].message })
-    throw error
-  }
+async function saveMonth(month: string, income: boolean, change: (household: Household) => Household, audit: Audit) {
+  let result!: Household
+  if (income) {
+    await mutateDbAndDataPoints((db, points) => result = change({ db, points }), audit).catch(error => {
+      if (error instanceof ValidationError) throw validationException(error, 'Cannot save this month')
+      throw error
+    })
+  } else await mutateDb((db, points) => (result = change({ db, points: [...points] })).db, audit)
+  return budgetMonth(readBudget(result.db, result.points), month)
 }
 
 router.get('/', async c => {
-  const db = await readDb()
-  return c.json(state(db.budget))
-})
-
-router.put('/', bodyLimit({ maxSize: MAX_YAML_BYTES }), zValidator('json', save, hook), async c => {
-  const { revision, budget, delete_pocket_id, delete_rule_id } = c.req.valid('json')
-  let next = state(budget)
-  await mutateDb(db => {
-    const current = state(db.budget)
-    if (next.revision === current.revision) return
-    if (revision !== current.revision) throw new HTTPException(409, { message: 'Budget changed. Reload before saving.' })
-    if (delete_rule_id) {
-      const rules = current.budget.rules.filter(rule => rule.id !== delete_rule_id)
-      if (delete_pocket_id || rules.length === current.budget.rules.length || state({ ...current.budget, rules }).revision !== next.revision) {
-        throw new HTTPException(400, { message: 'Remove only the recurring rule selected for deletion.' })
-      }
-      return { ...db, budget }
-    }
-    checkLinks(db, budget)
-    const pockets = new Map(budget.pockets?.map(pocket => [pocket.id, pocket]))
-    if (delete_pocket_id && (pockets.has(delete_pocket_id) || !current.budget.pockets?.some(p => p.id === delete_pocket_id))) {
-      throw new HTTPException(400, { message: 'Remove only the pocket selected for deletion.' })
-    }
-    for (const previous of current.budget.pockets ?? []) {
-      const pocket = pockets.get(previous.id)
-      if (!pocket) {
-        if (previous.id !== delete_pocket_id) throw new HTTPException(400, { message: 'Confirm which pocket to delete.' })
-        if (previous.movements.length) throw new HTTPException(400, { message: 'Archive a pocket with recorded movements instead.' })
-        continue
-      }
-      const months = new Set(pocket.targets.map(target => target.month))
-      if (previous.targets.some(target => !months.has(target.month))) {
-        throw new HTTPException(400, { message: 'Retain existing pocket target months.' })
-      }
-    }
-    const rules = new Map(budget.rules.map(rule => [rule.id, rule]))
-    for (const previous of current.budget.rules) {
-      const rule = rules.get(previous.id)
-      if (rule && rule.first_date !== previous.first_date) {
-        throw new HTTPException(400, { message: 'Retain the first weekly payment date. End this rule and add a new one to change weekdays.' })
-      }
-      if (!rule || rule.frequency !== previous.frequency || rule.revisions[0].effective_from !== previous.revisions[0].effective_from) {
-        throw new HTTPException(400, { message: 'Retain the rule id, starting month and frequency. Use end_from to end a rule.' })
-      }
-      const effectiveMonths = new Set(rule.revisions.map(r => r.effective_from))
-      if (previous.revisions.some(r => !effectiveMonths.has(r.effective_from))) {
-        throw new HTTPException(400, { message: 'Retain existing effective months when editing a rule' })
-      }
-    }
-    const updated = linkBudgetItems(db, budget)
-    next = state(updated.budget)
-    return updated
-  }, { action: 'budget.update', meta: { rules: budget.rules.length, one_offs: budget.one_offs.length, pockets: budget.pockets?.length ?? 0, delete_pocket_id, delete_rule_id } })
-  return c.json(next)
-})
-
-router.post('/month-action', zValidator('json', monthAction, hook), async c => {
-  const action = c.req.valid('json')
-  const transform = (db: Database) => {
-    const current = state(db.budget)
-    if (action.revision !== current.revision) throw new HTTPException(409, { message: 'Budget changed. Reload before saving.' })
-    if (action.kind === 'copy' && action.mode === 'apply') {
-      const source = monthPlan(current.budget, action.from)
-      if (!source.occurrences.length && !source.pockets.length) {
-        throw new HTTPException(400, { message: 'This month has no entries to copy. Choose another month.' })
-      }
-    }
-    try {
-      const result = applyMonthAction(current.budget, action)
-      checkLinks(db, result)
-      return result
-    } catch (error) {
-      if (error instanceof InvalidMonthSelection) throw new HTTPException(400, { message: error.message })
-      if (error instanceof z.ZodError) throw new HTTPException(400, { message: error.issues[0].message })
-      throw error
-    }
-  }
-  if (action.mode === 'preview') {
-    const { db, dataPoints } = await readDbAndDataPoints()
-    return c.json(budgetMonth(transform(db), action.month, budgetLinks(db, dataPoints)))
-  }
-  let result: ReturnType<typeof budgetMonth>
-  await mutateDb((db, points) => {
-    const budget = transform(db)
-    result = budgetMonth(budget, action.month, budgetLinks(db, points))
-    return linkBudgetItems(db, budget)
-  }, { action: 'budget.' + action.kind, meta: { month: action.month,
-    ...(action.kind === 'copy' && { from: action.from, carry: action.carry }) } })
-  return c.json(result!)
-})
-
-router.get('/months/:month', zValidator('param', z.object({ month: monthSchema }), hook), async c => {
   const { db, dataPoints } = await readDbAndDataPoints()
-  const resolve = budgetLinks(db, dataPoints)
-  const budget = budgetSchema.parse(db.budget ?? emptyBudget())
-  const requested = c.req.valid('param').month
-  if (c.req.query('include') === 'overview') return c.json(budgetOverview(budget, requested, resolve))
-  const month = budgetMonth(budget, requested, resolve)
-  if (c.req.query('include') !== 'state') return c.json(month)
-  const snapshot: BudgetSnapshot = { state: state(budget), month }
-  if (!month.occurrences.length && !month.pockets.length) snapshot.copy_from = recentPlan(budget, requested)
-  return c.json(snapshot)
+  return c.json(budgetState(db, dataPoints))
 })
 
-const receipt = z.object({
-  revision: save.shape.revision, rule_id: idSchema, month: monthSchema,
-  amount_cents: z.int().refine(cents => Math.round(cents / 100 * 100) === cents, 'Enter a smaller amount.'),
-  previous: z.object({ id: z.string().min(1), updated_at: z.string().datetime({ offset: true }) }).strict().nullable(),
-}).strict() satisfies z.ZodType<IncomeReceipt>
+router.get('/overview', zValidator('query', z.object({ month: monthSchema }), hook), async c => {
+  const { db, dataPoints } = await readDbAndDataPoints()
+  return c.json(budgetOverview(readBudget(db, dataPoints), c.req.valid('query').month))
+})
 
-router.post('/receipt', zValidator('json', receipt, hook), async c => {
-  const { revision, rule_id, month, amount_cents, previous } = c.req.valid('json')
-  await mutateDataPoints((points, db) => {
-    const current = state(db.budget)
-    if (revision !== current.revision) throw new HTTPException(409, { message: 'Budget changed. Reload before recording income.' })
-    const rule = current.budget.rules.find(rule => rule.id === rule_id)
-    const asset = db.assets.find(asset => asset.id === rule?.asset_id)
-    const row = monthPayments(current.budget, month).find(row => row.source !== 'one-off' && row.source_id === rule_id)
-    if (!asset || asset.archived || row?.bucket !== 'income') {
-      throw new HTTPException(400, { message: 'Choose a linked, active income source for this month.' })
-    }
-    const matches = points.filter(p => p.asset_id === asset.id && p.year_month === month)
-    const existing = matches[0]
-    if (matches.length > 1 || previous?.id !== existing?.id || previous?.updated_at !== existing?.updated_at) {
-      throw new HTTPException(409, { message: 'Income changed in Balances. Reload before recording a new amount.' })
-    }
-    const value = amount_cents / 100
-    const now = new Date().toISOString()
-    if (existing) return points.map(p => p === existing ? { ...p, value, updated_at: now } : p)
-    return [...points, { id: randomUUID(), asset_id: asset.id, year_month: month, value, created_at: now, updated_at: now }]
-  }, { action: 'budget.receipt', meta: { rule_id, month } })
+router.get('/months/:month', monthParam, async c => {
+  const { db, dataPoints } = await readDbAndDataPoints()
+  return c.json(budgetMonth(readBudget(db, dataPoints), c.req.valid('param').month))
+})
+
+router.patch('/months/:month', monthParam, zValidator('json', monthEdit, hook), async c => {
+  const { month } = c.req.valid('param')
+  const { revision: expected, ...edit } = c.req.valid('json')
+  const lines = Object.fromEntries(Object.entries(edit).map(([key, rows]) => [key, rows.length]))
+  return c.json(await saveMonth(month, !!edit.income?.length, household => {
+    checkRevision(expected, household)
+    return patchMonth(household, month, edit)
+  }, { action: 'budget.edit', meta: { month, ...lines } }))
+})
+
+router.post('/months/:month/copy', monthParam, zValidator('json', monthCopy, hook), async c => {
+  const { month } = c.req.valid('param')
+  const { revision: expected, from } = c.req.valid('json')
+  return c.json(await saveMonth(month, true, household => {
+    checkRevision(expected, household)
+    return copyMonth(household, month, from)
+  }, { action: 'budget.copy', meta: { month, from } }))
+})
+
+router.post('/months/:month/clear', monthParam, zValidator('json', monthCopy.pick({ revision: true }), hook), async c => {
+  const { month } = c.req.valid('param')
+  return c.json(await saveMonth(month, false, household => {
+    checkRevision(c.req.valid('json').revision, household)
+    return { ...household, db: clearMonth(household.db, month) }
+  }, { action: 'budget.clear', meta: { month } }))
+})
+
+async function saveMove(move: Movement, existing: boolean) {
+  await mutateDb(db => {
+    checkMove(db, move)
+    return withBudget(db, ({ movements }) => {
+      if (existing && !movements.some(m => m.id === move.id)) throw new HTTPException(404, { message: 'Move not found' })
+      return { movements: existing ? movements.map(m => m.id === move.id ? move : m) : [...movements, move] }
+    })
+  }, { action: existing ? 'budget.move.update' : 'budget.move.create', meta: { id: move.id } })
+  return move
+}
+
+const moveBody = zValidator('json', movementInput, hook)
+
+router.post('/movements', moveBody, async c => c.json(await saveMove({ id: randomUUID(), ...c.req.valid('json') }, false), 201))
+
+router.put('/movements/:id', idParam, moveBody, async c =>
+  c.json(await saveMove({ id: c.req.valid('param').id, ...c.req.valid('json') }, true)))
+
+router.delete('/movements/:id', idParam, async c => {
+  const { id } = c.req.valid('param')
+  await mutateDb(db => withBudget(db, ({ movements }) => {
+    if (!movements.some(m => m.id === id)) throw new HTTPException(404, { message: 'Move not found' })
+    return { movements: movements.filter(m => m.id !== id) }
+  }), { action: 'budget.move.delete', meta: { id } })
   return c.json({ success: true })
+})
+
+function checkName(pockets: Pocket[], { id, name }: Pocket) {
+  if (pockets.some(p => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) {
+    throw new HTTPException(409, { message: 'A pocket with this name already exists.' })
+  }
+}
+
+function pocketOf(pockets: Pocket[], id: string) {
+  const pocket = pockets.find(p => p.id === id)
+  if (!pocket) throw new HTTPException(404, { message: 'Pocket not found' })
+  return pocket
+}
+
+router.post('/pockets', zValidator('json', pocketInput, hook), async c => {
+  const { starting, ...fields } = c.req.valid('json')
+  let pocket!: Pocket
+  await mutateDb(db => withBudget(db, ({ pockets, movements }) => {
+    pocket = { id: uniqueId(toSlug(fields.name).replace(/^-+/, '') || 'pocket', new Set(pockets.map(p => p.id))), ...fields }
+    checkName(pockets, pocket)
+    const saved: Movement[] = starting?.amount_cents
+      ? [{ id: randomUUID(), date: starting.date, from: { kind: 'existing' }, to: { kind: 'pocket', id: pocket.id }, amount_cents: starting.amount_cents, note: '' }] : []
+    return { pockets: [...pockets, pocket], movements: [...movements, ...saved] }
+  }), { action: 'budget.pocket.create', meta: { name: fields.name } })
+  return c.json(pocket, 201)
+})
+
+router.patch('/pockets/:id', idParam, zValidator('json', pocketPatch, hook), async c => {
+  const { id } = c.req.valid('param')
+  const patch = c.req.valid('json')
+  let pocket!: Pocket
+  await mutateDb(db => {
+    const budget = db.budget ?? emptyBudget()
+    const current = pocketOf(budget.pockets, id)
+    if (patch.archived && !current.archived && finalBalances(budget).get(id)) {
+      throw new HTTPException(400, { message: 'Move the money out of this pocket first.' })
+    }
+    const fields = Object.entries({ ...current, ...patch }).filter(([, value]) => value !== null && value !== false)
+    pocket = Object.fromEntries(fields) as unknown as Pocket
+    checkName(budget.pockets, pocket)
+    return withBudget(db, ({ pockets }) => ({ pockets: pockets.map(p => p.id === id ? pocket : p) }))
+  }, { action: 'budget.pocket.update', meta: { id, fields: Object.keys(patch) } })
+  return c.json(pocket)
+})
+
+router.delete('/pockets/:id', idParam, async c => {
+  const { id } = c.req.valid('param')
+  await mutateDb(db => withBudget(db, ({ pockets, months, movements }) => {
+    pocketOf(pockets, id)
+    const lines = Object.values(months).flatMap(entries => entries.pockets.filter(line => line.pocket_id === id))
+    if (lines.some(line => line.amount_cents) || movements.some(({ from, to }) => [from, to].some(end => end.kind === 'pocket' && end.id === id))) {
+      throw new HTTPException(409, { message: 'Archive this pocket instead. It has budget history.' })
+    }
+    return {
+      pockets: pockets.filter(p => p.id !== id),
+      months: Object.fromEntries(Object.entries(months).map(([month, entries]) =>
+        [month, { ...entries, pockets: entries.pockets.filter(line => line.pocket_id !== id) }])),
+    }
+  }), { action: 'budget.pocket.delete', meta: { id } })
+  return c.json({ success: true })
+})
+
+router.get('/pockets/:id/history', idParam, async c => {
+  const { db, dataPoints } = await readDbAndDataPoints()
+  const history = pocketHistory(readBudget(db, dataPoints), c.req.valid('param').id)
+  if (!history) throw new HTTPException(404, { message: 'Pocket not found' })
+  return c.json(history)
 })
 
 export default router

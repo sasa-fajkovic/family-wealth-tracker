@@ -1,17 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { CategoryComparison } from '../../utils/wealthComparisons'
-import { eurFmt, pctFmt } from '../../utils/formatters'
+import { eurFmt, formatShare } from '../../utils/formatters'
 import ChartCard from '../ui/ChartCard.vue'
 import ChartDataTable from '../ChartDataTable.vue'
 
 const props = defineProps<{ rows: CategoryComparison[] }>()
 const ordered = computed(() => props.rows.filter(row => row.magnitude > 0).sort((a, b) => b.magnitude - a.magnitude))
-const table = computed(() => ordered.value.map(row => [row.category_name, eurFmt.format(row.value), percent(row.share)]))
-
-function percent(share: number) {
-  return share > 0 && share < .0005 ? '<0,1 %' : pctFmt.format(share)
-}
+const table = computed(() => ordered.value.map(row => [row.category_name, eurFmt.format(row.value), formatShare(row.share)]))
 </script>
 
 <template>
@@ -27,7 +23,7 @@ function percent(share: number) {
               <i aria-hidden="true" />{{ row.category_name }}<small v-if="row.category_type === 'liability'">{{ $t('debt') }}</small>
             </div>
             <strong>{{ eurFmt.format(row.value) }}</strong>
-            <span>{{ percent(row.share) }}</span>
+            <span>{{ formatShare(row.share) }}</span>
             <div class="meter" aria-hidden="true"><div :style="{ width: row.share * 100 + '%' }" /></div>
           </div>
         </div>

@@ -27,13 +27,19 @@ const { bootstrapDatabase } = await import('../bootstrap.js')
 const { validateDatabase } = await import('../models/validation.js')
 
 const month = '2024-04'
-const occurrence = 'one-off:fare'
-const budget: Budget = { rules: [], one_offs: [
-  { id: 'fare', bucket: 'flexible', category: 'Travel', label: 'Fare', amount_cents: 1000, timing: { month } },
-  { id: 'pay', bucket: 'income', category: 'Work', label: 'Pay', amount_cents: 80000, timing: { month } },
-] }
-const db = { categories: [], assets: [], persons: [{ id: 'red', name: 'Red' }, { id: 'blue', name: 'Blue' }], budget }
-const csvHeader = 'id,asset_id,year_month,value,notes,created_at,updated_at\n'
+const occurrence = 'cost:fare:2024-04'
+const pay = 'income:pay:2024-04'
+const budget: Budget = { version: 2, pockets: [], movements: [], months: {
+  [month]: { costs: [{ id: 'fare', category_id: 'travel', name: 'Fare', amount_cents: 1000 }], pockets: [], wealth: [] },
+} }
+const category = (id: string, name: string, type: string) => ({ id, name, type, color: '#387adc', projected_yearly_growth: 0 })
+const db = {
+  categories: [category('travel', 'Travel', 'expense'), category('food', 'Food', 'expense'), category('work', 'Work', 'cash-inflow'), category('loans', 'Loans', 'liability')],
+  assets: [['pay', 'work'], ['car-loan', 'loans']].map(([id, category_id]) =>
+    ({ id, name: id, category_id, person_id: 'red', projected_yearly_growth: null, created_at: '2024-01-01T00:00:00Z' })),
+  persons: [{ id: 'red', name: 'Red' }, { id: 'blue', name: 'Blue' }], budget,
+}
+const recorded = 'id,asset_id,year_month,value,notes,created_at,updated_at\npay-april,pay,2024-04,800,,2024-04-01T00:00:00Z,2024-04-01T00:00:00Z\n'
 const n26 = 'Booking Date,Value Date,Partner Name,Partner Iban,Type,Payment Reference,Account Name,Amount (EUR),Original Amount,Original Currency,Exchange Rate'
 const tr = 'datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,transaction_id,counterparty_name,counterparty_iban,payment_reference,mcc_code'
 const nrow = (amount: string, label = 'Metro', type = 'Card', day = '01') =>
@@ -42,7 +48,8 @@ const trow = (id: string, amount: string, type = 'Card payment', currency = 'EUR
   ['2024-04-04T22:30:01Z', '2024-04-04', 'Trading', '', type, '', 'Item', '', '', '', amount, '1.23', '0.20', currency, '', '', '', '', id, 'Metro', '', 'ticket', ''].join(',')
 const file = (rows: string[], provider: 'n26' | 'tr' = 'n26', account_id = provider + '-red', owner_id = 'red'): Upload =>
   ({ provider, account_id, owner_id, csv: '\uFEFF' + [provider === 'n26' ? n26 : tr, ...rows].join('\r\n') + '\r\n' })
-const post = (url: string, body: unknown) => app.request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+const send = (method: string, url: string, body: unknown) => app.request(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+const post = (url: string, body: unknown) => send('POST', url, body)
 const state = async () => await (await app.request('/r')).json() as { revision: string; ledger: Ledger }
 const report = async () => await (await app.request('/r/months/' + month)).json() as ReturnType<typeof monthReview>
 const edit = async (change: Change, revision?: string) => post('/r/edit', { revision: revision ?? (await state()).revision, change })
@@ -62,7 +69,7 @@ async function imported(input: Upload, choices: Apply['choices']) {
 
 beforeEach(async () => {
   await writeFile(yaml, stringify(db))
-  await writeFile(csv, csvHeader)
+  await writeFile(csv, recorded)
 })
 after(() => rm(root, { recursive: true, force: true }))
 
@@ -112,7 +119,7 @@ test('N26 quoted records, repeated identical legitimate charges, overlap, correc
   const overlap = file([ticket, ticket, ticket, nrow('800.00', 'Employer', 'Transfer')])
   const o = await preview(overlap)
   assert.deepEqual(o.rows.map(r => r.status), ['ambiguous', 'ambiguous', 'new', 'new'])
-  await imported(overlap, [accept(2), accept(3), accept(4), accept(5, { kind: 'occurrence', occurrence_id: 'one-off:pay', plan_month: month })])
+  await imported(overlap, [accept(2), accept(3), accept(4), accept(5, { kind: 'occurrence', occurrence_id: pay, plan_month: month })])
   assert.equal((await state()).ledger.sources.length, 4)
   assert.equal((await state()).ledger.sources[1].decision.kind, 'expense')
   assert.equal((await report()).totals.confirmed.income_cents, 80000)
@@ -190,7 +197,7 @@ test('preview is side effect free, conflicting concurrent imports serialize, bac
   assert.equal((await replace(exported)).status, 200)
   await bootstrapDatabase()
   assert.deepEqual((await state()).ledger, saved.ledger)
-  assert.equal(await readFile(csv, 'utf8'), csvHeader)
+  assert.equal(await readFile(csv, 'utf8'), recorded)
   assert.equal((await post('/r/statements/preview', { ...first, csv: n26 + '\n"unfinished' })).status, 400)
 })
 
@@ -207,12 +214,12 @@ test('statement can replace a keyed item exactly once and revert to its earlier 
 test('plan edit invalidates preview even when ledger is unchanged', async () => {
   const input = file([nrow('-10')])
   const p = await preview(input)
-  const old = await (await app.request('/b')).json() as { revision: string; budget: Budget }
-  old.budget.one_offs[0].amount_cents = 1500
-  const saved = await app.request('/b', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(old) })
-  assert.equal(saved.status, 200)
-  const res = await post('/r/statements/apply', { ...input, revision: p.revision, fingerprint: p.fingerprint, choices: [accept(2)] })
-  assert.equal(res.status, 409)
+  const apply = (revision: string) => post('/r/statements/apply', { ...input, revision, fingerprint: p.fingerprint, choices: [accept(2)] })
+  assert.equal((await send('PATCH', '/b/months/' + month, { costs: [{ id: 'fare', amount_cents: 1500 }] })).status, 200)
+  assert.equal((await apply(p.revision)).status, 409)
+  const { revision } = await preview(input)
+  assert.equal((await send('PATCH', '/b/months/' + month, { income: [{ asset_id: 'pay', amount_cents: 90000 }] })).status, 200)
+  assert.equal((await apply(revision)).status, 409)
   assert.equal((await state()).ledger.sources.length, 0)
 })
 
@@ -236,19 +243,15 @@ test('earlier credit cannot refund a later debit and signed category variance re
   const [debit, early, later] = (await state()).ledger.sources
   assert.equal((await edit({ kind: 'classify', source_id: early.id, decision: { kind: 'refund', original_id: debit.id } })).status, 400)
   assert.equal((await edit({ kind: 'classify', source_id: later.id, decision: { kind: 'refund', original_id: debit.id } })).status, 200)
-  const plan = await (await app.request('/b')).json() as { revision: string; budget: Budget }
-  plan.budget = { rules: [], one_offs: [{ id: 'food', label: 'Food', category: 'Food', bucket: 'flexible', amount_cents: Number.MAX_SAFE_INTEGER, timing: { month: May } }] }
   const bytes = await readFile(yaml, 'utf8')
-  const res = await app.request('/b', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(plan) })
+  const res = await send('PATCH', '/b/months/' + May, { costs: [{ name: 'Food', category_id: 'food', amount_cents: Number.MAX_SAFE_INTEGER }] })
   assert.equal(res.status, 400)
   assert.equal(await readFile(yaml, 'utf8'), bytes)
 })
 
 test('completed itemization covers only selected estimates and records a deliberate empty zero', async () => {
-  const opening = await (await app.request('/b')).json() as { revision: string; budget: Budget }
-  opening.budget.one_offs.push({ id: 'due', label: 'Due', category: 'Travel', bucket: 'flexible', amount_cents: 500, timing: { month } })
-  await app.request('/b', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(opening) })
-  await edit({ kind: 'occurrence', occurrence_id: 'one-off:pay', plan_month: month, amount_cents: 10000, date: month + '-04' })
+  await send('PATCH', '/b/months/' + month, { costs: [{ id: 'due', name: 'Due', category_id: 'travel', amount_cents: 500 }] })
+  await edit({ kind: 'occurrence', occurrence_id: pay, plan_month: month, amount_cents: 10000, date: month + '-04' })
   await edit({ kind: 'item', id: 'bill', label: 'Bill', category: 'Subscription', bucket: 'fixed', amount_cents: 1000, date: month + '-04' })
   const close: Change = { kind: 'category', category: 'Travel', month, mode: 'items', total_cents: null, complete: true, covered_occurrence_ids: [occurrence] }
   await edit(close)
@@ -258,7 +261,7 @@ test('completed itemization covers only selected estimates and records a deliber
   assert.equal(r.unresolved_occurrences, 1)
   assert.ok(r.occurrences.find(p => p.id === occurrence)?.covered_by_category)
   assert.equal(r.totals.confirmed.remaining_cents, null)
-  await edit({ kind: 'occurrence', occurrence_id: 'one-off:due', plan_month: month, amount_cents: 500, date: month + '-05' })
+  await edit({ kind: 'occurrence', occurrence_id: 'cost:due:2024-04', plan_month: month, amount_cents: 500, date: month + '-05' })
   r = await report()
   assert.equal(r.unresolved_occurrences, 0)
   assert.equal(r.totals.confirmed.remaining_cents, 8500)
@@ -279,4 +282,19 @@ test('retries of identical manual and category edits preserve independent later 
   await edit(category)
   await edit({ ...category, category: 'Food' })
   assert.equal((await edit(category, initial.revision)).status, 200)
+})
+
+test('review rows come from the month: income, undated and dated costs, debt payments', async () => {
+  await send('PATCH', '/b/months/' + month, {
+    costs: [{ id: 'internet', name: 'Internet', category_id: 'food', amount_cents: 4500, day: 31 }], wealth: [{ asset_id: 'car-loan', amount_cents: 20000, day: 5 }],
+  })
+  const rows = (await report()).occurrences.map(({ id, bucket, category, amount_cents, date }) => ({ id, bucket, category, amount_cents, date }))
+  assert.deepEqual(rows, [
+    { id: pay, bucket: 'income', category: 'Work', amount_cents: 80000, date: null },
+    { id: occurrence, bucket: 'flexible', category: 'Travel', amount_cents: 1000, date: null },
+    { id: 'cost:internet:2024-04', bucket: 'fixed', category: 'Food', amount_cents: 4500, date: '2024-04-30' },
+    { id: 'wealth:car-loan:2024-04', bucket: 'fixed', category: 'Loans', amount_cents: 20000, date: '2024-04-05' },
+  ])
+  assert.deepEqual((await report()).totals.planned, { income_cents: 80000, fixed_cents: 24500, flexible_cents: 1000, remaining_cents: 54500 })
+  assert.equal((await edit({ kind: 'occurrence', occurrence_id: 'cost:fare:2024-05', plan_month: '2024-05', amount_cents: 1, date: month + '-02' })).status, 400)
 })

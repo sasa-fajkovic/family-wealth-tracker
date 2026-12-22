@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
-import { computed, inject, ref } from 'vue'
+import { computed, inject, ref, shallowRef } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Select from 'primevue/select'
-import { ApiError, deleteCategory, deletePerson } from '../../api/client'
+import { ApiError, deleteCategory, deletePerson, getBudgetState } from '../../api/client'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { inventoryKey } from '../../design/inventory'
 import NewReference from '../../design/NewReference.vue'
+import { formatDay } from '../../utils/format'
 import type { Category, Person } from '../../types'
+import type { Budget } from '../../types/budget'
 
 const props = defineProps<{ target: Category | Person }>()
 const emit = defineEmits<{ close: [] }>()
@@ -19,7 +21,15 @@ const { notifyReferenceDataChanged } = useDataRefresh()
 const { id, name } = props.target
 const kind = 'type' in props.target ? props.target.type : undefined
 const noun = kind ? tr('categoryNoun') : tr('personNoun')
-const linked = computed(() => kind === 'expense' ? inventory.expenses.value.filter(item => item.category_id === id)
+const budget = shallowRef<Budget>()
+const costs = computed(() => {
+  if (!budget.value) return []
+  const { months, movements } = budget.value
+  const lines = Object.values(months).flatMap(month => month.costs).filter(cost => cost.category_id === id)
+  const spent = movements.filter(({ to }) => to.kind === 'spent' && to.category_id === id)
+  return [...new Map(lines.map(({ id, name }) => [id, { id, name }])).values(), ...spent.map(({ id, note, date }) => ({ id, name: note || formatDay(date) }))]
+})
+const linked = computed(() => kind === 'expense' ? costs.value
   : inventory.items.value.filter(item => (kind ? item.category_id : item.person_id) === id))
 const options = computed(() => kind
   ? inventory.categories.value.filter(item => item.id !== id && item.type === kind)
@@ -29,7 +39,18 @@ const destination = computed(() => options.value.find(item => item.id === select
 const creating = ref(false)
 const saving = ref(false)
 const error = ref('')
-const ready = computed(() => !saving.value && !creating.value && !inventory.reading.value && (!linked.value.length || !!destination.value))
+const loading = computed(() => kind === 'expense' && !budget.value)
+const ready = computed(() => !saving.value && !creating.value && !loading.value && !inventory.reading.value && (!linked.value.length || !!destination.value))
+
+async function loadBudget() {
+  if (kind !== 'expense') return
+  try {
+    budget.value = (await getBudgetState()).budget
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : tr('couldNotLoadTheBudget')
+  }
+}
+void loadBudget()
 
 async function remove() {
   if (!ready.value) return
@@ -52,6 +73,7 @@ async function remove() {
     if (!result.ok) {
       error.value = tr('theLinkedItemsChangedReviewThemAgain')
       inventory.refresh()
+      void loadBudget()
       return
     }
     notifyReferenceDataChanged()
@@ -67,17 +89,18 @@ async function remove() {
 <template>
   <Dialog visible modal :header="$t('delete') + name + '”?'" :draggable="false" :closable="!saving" :close-on-escape="!saving"
     :style="{ width: 'min(30rem, calc(100vw - 2rem))' }" @update:visible="emit('close')">
-    <div class="grid gap-3 text-sm">
+    <div v-return-focus class="grid gap-3 text-sm">
       <template v-if="linked.length">
-        <p>{{ $t('chooseAnother') }} {{ noun }} {{ $t('for') }} {{ linked.length === 1 ? $t('thisItem') : $t('theseItems', { count: linked.length }) }}. Their history will stay intact.</p>
+        <p>{{ $t(kind ? 'chooseReplacementCategory' : 'chooseReplacementPerson', { items: linked.length === 1 ? $t('thisItem') : $t('theseItems', { count: linked.length }) }) }}</p>
         <ul class="max-h-32 overflow-y-auto list-disc pl-5">
           <li v-for="item of linked" :key="item.id">{{ item.name }}</li>
         </ul>
         <Select v-model="selected" :options="options" option-label="name" option-value="id" class="w-full"
-          :aria-label="$t('moveTo') + ' ' + noun" :placeholder="$t('chooseA') + ' ' + noun" :disabled="saving || creating" />
+          :aria-label="$t(kind ? 'moveToCategory' : 'moveToPerson')" :placeholder="$t(kind ? 'chooseACategory' : 'chooseAPerson')" :disabled="saving || creating" />
         <NewReference v-if="kind" :kind="kind" :colors="inventory.categories.value.map(c => c.color)" @created="selected = $event" @editing="creating = $event" />
       </template>
-      <p v-else>{{ $t('this') }} {{ noun }} {{ $t('hasNoLinkedItemsContinueToReviewThe') }}</p>
+      <p v-else-if="loading && !error" role="status">{{ $t('loadingLabel') }}</p>
+      <p v-else-if="!loading">{{ $t(kind ? 'categoryHasNoItems' : 'personHasNoItems') }}</p>
       <p v-if="error" role="alert" class="text-red-600">{{ error }}</p>
     </div>
     <template #footer>

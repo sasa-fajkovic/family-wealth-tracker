@@ -1,6 +1,8 @@
 import { choose } from './choose'
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
+import { monthFromNow, willowHousehold } from './budget-household'
 import { formatMonth } from '../src/utils/format'
+import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -168,7 +170,9 @@ test('category defaults and asset overrides control current wealth and planned p
 })
 
 
-test('unavailable projection milestones are not shown as zero', async ({ page }) => {
+test('unavailable projection milestones are not shown as zero', async ({ page, request }) => {
+  const { fund } = await willowHousehold(request)
+  await create(request, 'data-points', { asset_id: fund, year_month: monthFromNow(0), value: 1000 })
   await page.route('**/api/v1/projections?*', async route => {
     const response = await route.fetch()
     const json = await response.json()

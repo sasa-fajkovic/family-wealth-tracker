@@ -218,16 +218,16 @@ void load()
       <form v-if="editingPassword" class="flex flex-col gap-3" @submit.prevent="submitPassword">
         <input type="text" name="username" autocomplete="username" :value="username" hidden readonly />
         <div>
-          <label for="current-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('currentPassword') }}</label>
+          <label for="current-password" class="mb-1 block">{{ $t('currentPassword') }}</label>
           <InputText id="current-password" v-model="currentPassword" type="password" autocomplete="current-password" class="w-full" required />
         </div>
         <div>
-          <label for="new-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('newPassword') }}</label>
+          <label for="new-password" class="mb-1 block">{{ $t('newPassword') }}</label>
           <InputText id="new-password" v-model="newPassword" type="password" autocomplete="new-password" class="w-full" required />
           <p class="text-xs text-gray-500 dark:text-zinc-400 mt-1">{{ $t('atLeast') }} {{ MIN_PASSWORD_LENGTH }} {{ $t('characters') }}</p>
         </div>
         <div>
-          <label for="repeat-password" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('repeatNewPassword') }}</label>
+          <label for="repeat-password" class="mb-1 block">{{ $t('repeatNewPassword') }}</label>
           <InputText id="repeat-password" v-model="repeatPassword" type="password" autocomplete="new-password" class="w-full" required />
         </div>
         <p v-if="passwordError" role="alert" class="text-xs text-red-600">{{ passwordError }}</p>
@@ -305,7 +305,7 @@ void load()
     >
       <template v-if="createdKey">
         <Message severity="warn" class="w-full mb-3">{{ $t('copyThisKeyNowItWillNotBe') }}</Message>
-        <label for="created-key" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('apiKey') }}</label>
+        <label for="created-key" class="mb-1 block">{{ $t('apiKey') }}</label>
         <div class="flex gap-2 mb-3">
           <input id="created-key" :value="createdKey" readonly class="wt-field w-full font-mono text-xs" @focus="($event.target as HTMLInputElement).select()" />
           <Button :label="copied ? $t('copied') : $t('copy')" :icon="copied ? 'pi pi-check' : 'pi pi-copy'" severity="secondary" size="small" @click="copyKey" />
@@ -317,15 +317,15 @@ void load()
       </template>
       <form v-else id="create-key-form" class="flex flex-col gap-3" @submit.prevent="submitKey">
         <div>
-          <label for="key-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('name') }}</label>
+          <label for="key-name" class="mb-1 block">{{ $t('name') }}</label>
           <InputText id="key-name" v-model="keyName" class="w-full" maxlength="64" :placeholder="$t('eGHomeAssistant')" autofocus />
         </div>
         <div>
-          <label id="key-access-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('access') }}</label>
+          <label id="key-access-label" class="mb-1 block">{{ $t('access') }}</label>
           <Select v-model="keyAccess" :options="accessOptions" option-label="label" option-value="value" class="w-full" aria-labelledby="key-access-label" />
         </div>
         <fieldset v-if="keyAccess === 'custom'" class="flex flex-col gap-2">
-          <legend class="text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('canAlsoChange') }}</legend>
+          <legend class="mb-1">{{ $t('canAlsoChange') }}</legend>
           <p class="text-xs text-gray-500 dark:text-zinc-400">{{ $t('everyKeyCanReadEverythingDatabaseImportsNeed') }}</p>
           <div v-for="group in groupOptions" :key="group.value" class="flex items-start gap-2">
             <Checkbox v-model="keyGroups" :value="group.value" :input-id="`key-group-${group.value}`" class="mt-0.5" />

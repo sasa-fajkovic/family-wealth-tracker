@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { tr } from '../../i18n'
+import { locale, tr } from '../../i18n'
 import { categoryNames, categoryOptions } from './householdCategories'
 import ActionLink from '../ui/ActionLink.vue'
 import { ref, computed, inject } from 'vue'
 import { Pencil, Plus, Search, Trash2 } from '@lucide/vue'
 import { inventoryKey } from '../../design/inventory'
 import { createCategory, updateCategory, ApiError } from '../../api/client'
-import type { Expense, Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
-import ExpenseDialog from './ExpenseDialog.vue'
+import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import CategoryModal from './CategoryModal.vue'
 import Glyph from '../../design/Glyph.vue'
 import Button from 'primevue/button'
@@ -15,19 +14,22 @@ import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
 import DeleteReference from './DeleteReference.vue'
 import Select from 'primevue/select'
+import { useMonthPlan } from '../../composables/useBudgetMonth'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import EmptyState from '../ui/EmptyState.vue'
+import { formatMonth } from '../../utils/format'
 
 type ModalState = { mode: 'create' } | { mode: 'edit'; item: Category }
 
 const inventory = inject(inventoryKey)!
 const rows = inventory.categories
-const items = computed(() => [...inventory.items.value, ...inventory.expenses.value])
+const { month } = inventory
+const { plan } = useMonthPlan(month)
 const query = ref('')
-const views = { expense: 'expenses', asset: 'assets', liability: 'debts', 'cash-inflow': 'income' }
+const views = { asset: 'assets', liability: 'debts', 'cash-inflow': 'income' }
 const byCategory = computed(() => {
-  const groups = new Map<string, Expense[]>()
-  for (const item of items.value) {
+  const groups = new Map<string, { id: string; name: string; category_id: string }[]>()
+  for (const item of [...inventory.items.value, ...plan.value?.costs ?? []]) {
     const group = groups.get(item.category_id) ?? []
     group.push(item)
     groups.set(item.category_id, group)
@@ -35,10 +37,25 @@ const byCategory = computed(() => {
   return groups
 })
 const { loading, error } = inventory
+function groupLink(row: Category) {
+  return row.type === 'expense'
+    ? { path: '/budget', query: { month: month.value, focus: row.id } }
+    : { path: '/admin', query: { view: views[row.type], month: month.value, category: row.id } }
+}
+function addLink(row: Category) {
+  return row.type === 'expense'
+    ? { path: '/budget', query: { month: month.value, add: 'cost', category: row.id } }
+    : { path: '/admin', query: { view: views[row.type], month: month.value, category: row.id, add: '1' } }
+}
+function itemLink(row: Category, id: string) {
+  if (row.type === 'cash-inflow') return groupLink(row)
+  return row.type === 'expense'
+    ? { path: '/budget', query: { month: month.value, item: 'cost:' + id } }
+    : { path: '/data-points', query: { asset: id } }
+}
 const modal = ref<ModalState | null>(null)
 const saving = ref(false)
 const saveError = ref<string | null>(null)
-const expenseCategory = ref<string>()
 const removing = ref<Category>()
 const { notifyReferenceDataChanged } = useDataRefresh()
 
@@ -93,7 +110,6 @@ defineExpose({ openCreate })
         option-value="value"
         :placeholder="$t('allTypes')"
         show-clear
-        class="w-40"
       />
     </div>
 
@@ -116,34 +132,28 @@ defineExpose({ openCreate })
           <Glyph :name="row.name" :type="row.type === 'cash-inflow' ? 'income' : row.type === 'expense' ? 'costs' : row.type" :icon="row.icon" :color="row.color" />
           <div>
             <h2>{{ row.name }}</h2>
-            <p>{{ categoryNames[row.type] }}<template v-if="row.type === 'asset' || row.type === 'liability'"> · {{ +(row.projected_yearly_growth * 100).toFixed(2) }}{{ $t('annualProjection') }}</template></p>
+            <p>{{ categoryNames[row.type] }}<template v-if="row.type === 'asset' || row.type === 'liability'"> · {{ (row.projected_yearly_growth * 100).toLocaleString(locale, { maximumFractionDigits: 2 }) }}{{ $t('annualProjection') }}</template></p>
           </div>
           <button type="button" :title="$t('editCategory')" :aria-label="$t('editCategory') + ' ' + row.name" @click="saveError = null; modal = { mode: 'edit', item: row }"><Pencil /></button>
           <button type="button" :title="$t('deleteCategory')" :aria-label="$t('deleteCategory') + ' ' + row.name" class="remove" @click="removing = row"><Trash2 /></button>
         </header>
         <div class="member-list">
           <template v-for="item in byCategory.get(row.id)?.slice(0,4)" :key="item.id">
-            <RouterLink v-if="row.type === 'expense'" :to="{path:'/admin',query:{view:'expenses', month:inventory.month.value, category:row.id}}">
+            <ActionLink :to="itemLink(row, item.id)" :title="row.type === 'asset' || row.type === 'liability' ? $t('historyFor') + ' ' + item.name : undefined">
               <i aria-hidden="true"></i>{{ item.name }}
-            </RouterLink>
-            <RouterLink v-else :to="{path:'/data-points',query:{asset:item.id}}" :title="$t('historyFor') + ' ' + item.name">
-              <i aria-hidden="true"></i>{{ item.name }}
-            </RouterLink>
+            </ActionLink>
           </template>
           <span v-if="(byCategory.get(row.id)?.length ?? 0) > 4">+{{ byCategory.get(row.id)!.length - 4 }}</span>
-          <p v-if="!byCategory.has(row.id)">{{ $t('noItemsYet') }}</p>
+          <p v-if="!byCategory.has(row.id)">{{ row.type === 'expense' ? $t('noCostsInMonth', { month: formatMonth(month) }) : $t('noItemsYet') }}</p>
         </div>
         <footer>
-          <button v-if="row.type === 'expense'" type="button" class="inline-new" :aria-label="$t('addItemTo') + ' ' + row.name" @click="expenseCategory = row.id"><Plus />{{ $t('addItem') }}</button>
-          <ActionLink v-else :to="{path:'/admin',query:{ view:views[row.type], month:inventory.month.value, category:row.id, add:'1' }}" :aria-label="$t('addItemTo') + ' ' + row.name"><Plus />{{ $t('addItem') }}</ActionLink>
-          <RouterLink v-if="byCategory.has(row.id)" :to="{path:'/admin',query:{ view:views[row.type], month:inventory.month.value, category:row.id }}">{{ $t('viewItems') }}{{ byCategory.get(row.id)?.length }})</RouterLink>
+          <ActionLink :to="addLink(row)" :aria-label="$t('addItemTo') + ' ' + row.name"><Plus />{{ $t('addItem') }}</ActionLink>
+          <RouterLink v-if="byCategory.has(row.id)" :to="groupLink(row)">{{ $t('viewItems') }}{{ byCategory.get(row.id)?.length }})</RouterLink>
         </footer>
       </article>
       <p v-if="!filteredRows.length">{{ $t('noMatchingCategories') }} <button class="copy-amount" type="button" @click="query = ''; typeFilter = null">{{ $t('clearFilters') }}</button></p>
     </div>
 
-
-    <ExpenseDialog v-if="expenseCategory" :category="expenseCategory" @close="expenseCategory = undefined" />
     <DeleteReference v-if="removing" :target="removing" @close="removing = undefined" />
 
     <CategoryModal

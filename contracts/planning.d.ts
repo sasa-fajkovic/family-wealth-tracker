@@ -16,7 +16,7 @@ export interface PropertyScenario {
   monthly_principal_cents: number
   rent_month: string | null
   monthly_rent_cents: number
-  rent_rule_id: string | null
+  rent_asset_id: string | null
 }
 export interface ScenarioPlan {
   as_of: string
@@ -38,7 +38,7 @@ export interface PlanState {
   persons: Person[]
   current_month: string
   cash_options: { id: string; label: string; owner_id: string }[]
-  sources: { key: string; label: string; income_rule: boolean }[]
+  sources: { key: string; label: string; income: boolean }[]
 }
 export interface Balances {
   funding_gap_cents: number

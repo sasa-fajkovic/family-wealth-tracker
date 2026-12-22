@@ -50,11 +50,10 @@ const kind = defineModel<MonthlyRow['categoryType'] | null>('kind', { required: 
 const asset = defineModel<string>('asset', { required: true })
 const missing = defineModel<boolean>('missing', { required: true })
 const search = defineModel<string>('search', { required: true })
-const applied = computed(() => [person.value, category.value, null].filter(Boolean).length)
+const applied = computed(() => [person.value, category.value].filter(Boolean).length)
 const options: { value: MonthlyRow['categoryType']; label: string }[] = [
   { value: 'asset', label: tr('assets') },
   { value: 'liability', label: tr('debts') },
-  { value: 'cash-inflow', label: tr('income') },
 ]
 const colors = computed(() => new Map(props.categories.map(c => [c.id, c.color])))
 const groupBy = ref<'categoryType'|'personName'|'categoryName'|'none'>('categoryType')
@@ -73,7 +72,7 @@ const groups = computed(() => {
     const type = rows[0].categoryType
     const name = by === 'none' ? tr('allItems') : by === 'categoryType' ? options.find(o => o.value === type)!.label : rows[0][by]
     if (by === 'categoryType') rows.sort((a, b) => order.compare(a.categoryName,b.categoryName))
-    const tone = type === 'asset' ? 'main' : type === 'liability' ? 'out' : 'in'
+    const tone = type === 'asset' ? 'main' : 'out'
     const color = by === 'categoryName' ? colors.value.get(rows[0].categoryId)
       : by === 'categoryType' ? 'var(--chart-' + tone + ')' : 'var(--chart-fund)'
     const entries = rows.filter(filled)
@@ -98,7 +97,7 @@ const ready = computed(() => props.rows.filter(filled).length)
 const canSave = computed(() => !!props.changes && !props.failed && !props.busy && !props.saving)
 const addPath = computed(() => {
   const type = kind.value ?? props.categories.find(cat => cat.id === category.value)?.type
-  const view = type === 'liability' ? 'debts' : type === 'cash-inflow' ? 'income' : 'assets'
+  const view = type === 'liability' ? 'debts' : 'assets'
   return { path: '/admin', query: { view, month: props.month, add: '1', category: category.value || undefined, person: person.value || undefined } }
 })
 function keys(event: KeyboardEvent) {
@@ -110,7 +109,7 @@ function keys(event: KeyboardEvent) {
 }
 function next(event: KeyboardEvent) {
   if (event.isComposing || !(event.target instanceof HTMLInputElement)) return
-  if (!['ArrowDown', 'ArrowUp', tr('enter')].includes(event.key)) return
+  if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return
   event.preventDefault()
   const cells = Array.from(document.querySelectorAll<HTMLInputElement>('.entry-cell input:enabled'))
   const next = cells[cells.indexOf(event.target) + (event.shiftKey || event.key === 'ArrowUp' ? -1 : 1)]
@@ -127,14 +126,12 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
 <template>
   <div class="entry-book">
     <header class="house-title">
-      <div>
-        <h1 class="wt-page-title">{{ $t('balances') }}</h1>
-        <p v-if="planned">{{ planned ? $t('futureAmountsArePlansTheyWonTChange') : $t('tapAPreviousAmountToReuseIt') }}</p>
-      </div>
+      <h1 class="wt-page-title">{{ $t('wealth') }}</h1>
       <SectionTabs />
       <ActionLink class="wt-link-button wt-link-button-secondary" :to="addPath"><Plus />{{ $t('addItem') }}</ActionLink>
       <MonthPicker :month="month" :label="$t('month')" @select="emit('month',$event)" />
     </header>
+    <p v-if="planned" class="entry-planned">{{ $t('futureAmountsArePlansTheyWonTChange') }}</p>
     <div class="balance-kinds" role="group" :aria-label="$t('filterByType')">
       <button type="button" :aria-pressed="!kind" @click="kind = null">{{ $t('all') }}</button>
       <button v-for="option in options" :key="option.value" type="button" :aria-pressed="kind === option.value"
@@ -153,11 +150,11 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
       </div>
       <button v-if="asset" type="button" class="entry-chip" :aria-label="$t('removeItemFilterFor') + ' ' + assetName" @click="asset = ''">{{ assetName }}<X /></button>
       <label><input v-model="missing" type="checkbox" />{{ $t('missingOnly') }}</label>
-      <Button :disabled="!copyCount || saving || busy || failed" outlined severity="secondary" @click="emit('copy')"><Copy />{{ $t('fillEmpty') }}{{ filtered ? ' shown' : '' }} ({{ copyCount }})</Button>
+      <Button :disabled="!copyCount || saving || busy || failed" outlined severity="secondary" @click="emit('copy')"><Copy />{{ filtered ? $t('fillEmptyShown') : $t('fillEmpty') }} ({{ copyCount }})</Button>
     </div>
     <Message v-if="error" severity="error">{{ error }} <button v-if="failed" @click="emit('retry')">{{ $t('retry') }}</button></Message>
     <Message v-if="summary" :severity="summary.failed ? 'warn' : 'success'" role="status">
-      {{ summary.created + summary.updated }} {{ $t('savedFor') }} {{ formatMonth(month) }}<template v-if="summary.failed">. Check {{ summary.failed }} {{ $t('highlightedAmounts') }}</template>
+      {{ summary.created + summary.updated }} {{ $t('savedFor') }} {{ formatMonth(month) }}<template v-if="summary.failed">. {{ $t('checkHighlightedAmounts', { count: summary.failed }) }}</template>
     </Message>
     <Skeleton v-if="busy && !failed" height="9rem" />
     <div v-else-if="!rows.length && !failed" class="inventory-empty wt-card">
@@ -177,7 +174,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
         </header>
         <article v-for="(row,i) in group.rows" :key="row.assetId" :class="{changed: row.inputValue !== row.existingValue, invalid:row.rowError}" class="entry-row" :style="{ '--tint': colors.get(row.categoryId) }">
           <div class="entry-item">
-            <Glyph :icon="row.icon" :index="i" :color="colors.get(row.categoryId)" :item-color="row.iconColor" :name="row.assetName + ' ' + row.categoryName" :type="row.categoryType === 'cash-inflow' ? 'income' : row.categoryType" />
+            <Glyph :icon="row.icon" :index="i" :color="colors.get(row.categoryId)" :item-color="row.iconColor" :name="row.assetName + ' ' + row.categoryName" :type="row.categoryType" />
             <div><b>{{ row.assetName }}</b><p>{{ row.personName }}<template v-if="groupBy !== 'categoryName'"> · {{ row.categoryName }}</template></p></div>
           </div>
           <BalanceTrace :name="row.assetName" :color="colors.get(row.categoryId)" :months="historyMonths" :values="row.history" />
@@ -189,7 +186,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
           </div>
           <div class="entry-cell">
             <div v-if="filled(row)" class="balance-amount" aria-hidden="true">{{ displayBalance(row) }}</div>
-            <input class="wt-field" type="text" inputmode="decimal" :aria-label="row.assetName + ' amount'" :aria-invalid="!!row.rowError || Number.isNaN(row.inputValue)" :disabled="saving" :value="row.inputText" :placeholder="$t('empty')" :class="{ unfilled: !row.inputText }" autocomplete="off" @keydown="next" @focus="($event.target as HTMLInputElement).select()" @input="emit('input',row,($event.target as HTMLInputElement).value)" />
+            <input class="wt-field" type="text" inputmode="decimal" :aria-label="$t('namedAmount', { name: row.assetName })" :aria-invalid="!!row.rowError || Number.isNaN(row.inputValue)" :disabled="saving" :value="row.inputText" :placeholder="$t('empty')" :class="{ unfilled: !row.inputText }" autocomplete="off" @keydown="next" @focus="($event.target as HTMLInputElement).select()" @input="emit('input',row,($event.target as HTMLInputElement).value)" />
             <span>€</span>
             <small v-if="row.categoryType === 'liability'">{{ $t('savedAsADebt') }}</small>
             <small v-if="row.inputValue !== row.existingValue && hasBigChange(row)" class="entry-check">{{ $t('over10Change') }}</small>

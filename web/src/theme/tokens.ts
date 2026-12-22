@@ -7,33 +7,9 @@ export interface ChartTokens {
   tooltipBody: string
   tooltipBorder: string
   totalLine: string
-  scatterAsset: string
   scatterLiability: string
   scatterInflow: string
 }
-
-export const wealthColors = {
-  assets: {
-    indigo: '#6366f1',
-    blue: '#3b82f6',
-    emerald: '#10b981',
-  },
-  cashInflow: {
-    green: '#22c55e',
-    teal: '#14b8a6',
-  },
-  liabilities: {
-    rose: '#f43f5e',
-    red: '#ef4444',
-    orange: '#f97316',
-  },
-  neutral: {
-    total: {
-      light: '#111827',
-      dark: '#f4f4f5',
-    },
-  },
-} as const
 
 export function getChartTokens(dark: boolean): ChartTokens {
   const root = typeof document === 'undefined' ? null : document.documentElement
@@ -50,7 +26,6 @@ export function getChartTokens(dark: boolean): ChartTokens {
       tooltipBody: token('wt-text'),
       tooltipBorder: token('wt-text-muted') + '45',
       totalLine: accent,
-      scatterAsset: token('chart-blue'),
       scatterLiability: token('chart-out'),
       scatterInflow: token('chart-in'),
     }
@@ -65,7 +40,6 @@ export function getChartTokens(dark: boolean): ChartTokens {
         tooltipBody: '#a1a1aa',
         tooltipBorder: '#3f3f46',
         totalLine: '#f4f4f5',
-        scatterAsset: '#60a5fa',
         scatterLiability: '#fb7185',
         scatterInflow: '#4ade80',
       }
@@ -78,7 +52,6 @@ export function getChartTokens(dark: boolean): ChartTokens {
         tooltipBody: '#6b7280',
         tooltipBorder: '#e5e7eb',
         totalLine: '#111827',
-        scatterAsset: '#3b82f6',
         scatterLiability: '#f43f5e',
         scatterInflow: '#22c55e',
       }

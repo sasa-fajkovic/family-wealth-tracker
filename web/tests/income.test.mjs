@@ -38,8 +38,8 @@ test('income groups use identifiers and preserve signed entries and missing mont
 test('source filters affect the chart and totals without dropping disabled sources', () => {
   const view = incomeHistory(snapshot, people, 'a', new Set(['c', 'd']))
   assert.deepEqual(view.chart.totals, [10.1, null, 0, null, 50])
-  assert.deepEqual(view.rows.map(row => [row.categoryId, row.share, row.disabled]), [
-    ['category-b', 100, false], ['category-c', null, true], ['category-d', null, true],
+  assert.deepEqual(view.rows.map(row => [row.id, row.share, row.disabled]), [
+    ['b', 100, false], ['c', null, true], ['d', null, true],
   ])
   assert.equal(view.recorded, 2)
   assert.equal(view.future, 1)

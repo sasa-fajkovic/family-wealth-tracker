@@ -1,11 +1,12 @@
-import { expect, test } from '@playwright/test'
+import type { Locator } from '@playwright/test'
+import { expect, test } from './household-fixture'
 
 test('monthly period controls remain aligned and usable across viewport sizes and themes', async ({ page }) => {
   await page.goto('/monthly-update?month=2026-05')
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     for (let theme = 0; theme < 2; theme++) {
-      const fits = async (button: import('@playwright/test').Locator) => {
+      const fits = async (button: Locator) => {
         await expect(button).toBeVisible()
         await expect.poll(async () => (await button.boundingBox())!.height).toBe(44)
         const box = await button.boundingBox()

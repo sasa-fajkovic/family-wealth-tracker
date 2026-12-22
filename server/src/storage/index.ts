@@ -10,6 +10,9 @@ import type { Database, DataPoint } from '../models/index.js'
 import { auditLog } from '../audit/index.js'
 import { encodeDataPoints, decodeDataPoints } from './csv.js'
 import { validateDatabase, validatePoints } from '../models/validation.js'
+import { withRecordedDays } from '../calc/budgetState.js'
+import { deriveMonthBounds } from '../util/monthBounds.js'
+import { upgradeHousehold } from './upgradeBudget.js'
 
 // STOR-04: configurable via DATA_FILE env var, default is /data/database.yaml
 export const DB_PATH = process.env.DATA_FILE ?? '/data/database.yaml'
@@ -149,6 +152,12 @@ export async function readDataPoints(): Promise<DataPoint[]> {
   return dbMutex.runExclusive(async () => { await recoverPendingTransaction(); return _readCsv() })
 }
 
+export async function saveDataPoints(db: Database, points: DataPoint[], previous?: DataPoint[]): Promise<void> {
+  const budget = db.budget && withRecordedDays(db.budget, points, previous)
+  if (budget === db.budget) return _writeCsv(points)
+  await _writePair(validateDatabase({ ...db, budget }), points)
+}
+
 // Apply a pure mutation to the CSV data points under the mutex.
 export async function mutateDataPoints(
   fn: (points: DataPoint[], db: Database) => DataPoint[],
@@ -161,7 +170,7 @@ export async function mutateDataPoints(
     const updated = fn(points, db)
     try { validatePoints(updated, db, true) }
     catch (error) { throw validationException(error, 'Invalid state') }
-    await _writeCsv(updated)
+    await saveDataPoints(db, updated, points)
     if (audit) await auditLog(audit.action, typeof audit.meta === 'function' ? audit.meta() : audit.meta)
   })
 }
@@ -223,8 +232,8 @@ export async function recoverPendingTransaction(): Promise<void> {
     !(payload.before?.csv === null || typeof payload.before?.csv === 'string') || transactionHash(payload) !== hash) {
     throw new Error('Invalid pending database transaction; manual recovery required')
   }
-  const db = validateDatabase(parse(payload.after.yaml))
-  validatePoints(decodeDataPoints(payload.after.csv), db, true)
+  const pending = upgradeHousehold(parse(payload.after.yaml), decodeDataPoints(payload.after.csv), deriveMonthBounds([]).currentMonth)
+  validatePoints(pending.points, validateDatabase(pending.db), true)
   const currentYaml = await readOptional(DB_PATH)
   const currentCsv = await readOptional(CSV_PATH)
   if (![payload.before.yaml, payload.after.yaml].includes(currentYaml) || ![payload.before.csv, payload.after.csv].includes(currentCsv)) {

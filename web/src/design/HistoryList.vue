@@ -17,7 +17,7 @@ type Row = DataPoint & {
   personName: string
   categoryName: string
   categoryColor?: string
-  kind: Category['type']
+  kind: 'asset' | 'liability'
   valueFormatted: string
   addedAt: string
   monthLabel: string
@@ -64,18 +64,18 @@ async function submit() {
       <div class="wt-card">
         <article v-for="(row, i) of group.rows" :key="row.id" class="history-entry" :title="$t('addedLabel') + ' ' + row.addedAt">
           <div class="history-item">
-            <Glyph :icon="row.icon" :index="i" :color="row.categoryColor" :item-color="row.iconColor" :name="row.assetName + ' ' + row.categoryName" :type="row.kind === 'cash-inflow' ? 'income' : row.kind === 'expense' ? 'costs' : row.kind" />
+            <Glyph :icon="row.icon" :index="i" :color="row.categoryColor" :item-color="row.iconColor" :name="row.assetName + ' ' + row.categoryName" :type="row.kind" />
             <div><b>{{ row.assetName }}</b><p>{{ row.categoryName }} · {{ row.personName }}</p><small v-if="row.notes">{{ row.notes }}</small></div>
           </div>
-          <button type="button" class="inventory-value" :aria-label="$t('editAmountFor') + ' ' + row.assetName + ' in ' + row.monthLabel" @click="edit(row)">
+          <button type="button" class="inventory-value" :aria-label="$t('editAmountFor') + ' ' + row.assetName + ', ' + row.monthLabel" @click="edit(row)">
             <b :class="{ 'is-debt': row.value < 0 }">{{ row.valueFormatted }}</b><Pencil />
           </button>
-          <button type="button" class="remove" :title="$t('deleteEntry')" :aria-label="$t('deleteRecordedEntryFor') + ' ' + row.assetName + ' in ' + row.monthLabel" @click="$emit('remove',row.id)"><Trash2 /></button>
+          <button type="button" class="remove" :title="$t('deleteEntry')" :aria-label="$t('deleteRecordedEntryFor') + ' ' + row.assetName + ', ' + row.monthLabel" @click="$emit('remove',row.id)"><Trash2 /></button>
         </article>
       </div>
     </section>
     <Dialog v-if="editing" visible :closable="!saving" :dismissable-mask="!saving" @update:visible="editing = undefined" modal :header="editing.assetName" :draggable="false" :style="{width:'25rem'}">
-      <form class="amount-popup" id="edit-record" @submit.prevent="submit">
+      <form id="edit-record" v-return-focus class="amount-popup" @submit.prevent="submit">
         <label for="record-amount">{{ formatMonth(editing.year_month) }} · {{ editing.personName }}</label>
         <input id="record-amount" v-model="text" autofocus class="wt-field" type="text" inputmode="decimal" @focus="($event.target as HTMLInputElement).select()" />
         <p v-if="editing.kind === 'liability'">{{ $t('debtIsSavedAsANegativeBalance') }}</p>

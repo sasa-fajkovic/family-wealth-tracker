@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './household-fixture'
 import { choose } from './choose'
 
 test('required controls retain their selected option when clicked again', async ({ page, request }) => {

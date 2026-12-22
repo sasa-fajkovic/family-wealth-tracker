@@ -15,19 +15,6 @@ export interface Category {
   include_in_projections?: boolean
 }
 
-export interface Expense {
-  id: string
-  name: string
-  category_id: string
-  icon?: IconId | null
-  icon_color?: string | null
-}
-
-export interface HouseholdExpense extends Expense {
-  linked: boolean
-  payments: { id: string; amount_cents: number }[]
-}
-
 export interface AccountReference {
   kind: 'iban' | 'trading' | 'depot'
   institution?: string
@@ -74,13 +61,7 @@ export interface AssetDetails extends Asset {
   effective_include_in_projections?: boolean
 }
 
-export type HouseholdPlan =
-  | { status: 'scheduled'; id: string; amount_cents: number }
-  | { status: 'upcoming'; month: string }
-  | { status: 'skipped' }
-
 export interface MonthlyBalance {
-  plan?: HouseholdPlan
   span?: { months: string[]; values: (number | null)[] }
   asset_id: string
   active: boolean
@@ -98,7 +79,6 @@ export interface BalanceEntry extends MonthlyBalance {
 }
 
 export interface HouseholdMonth {
-  expenses?: HouseholdExpense[]
   property_expenses?: { id: string; property_id: string; label: string; amount_cents: number }[]
   month: string
   history_months: string[]
@@ -112,6 +92,6 @@ export interface BalanceMonth {
   month: string
   history_months: string[]
   persons: Person[]
-  categories: (Pick<Category, 'id' | 'name' | 'color' | 'icon'> & { type: Exclude<Category['type'], 'expense'> })[]
+  categories: (Pick<Category, 'id' | 'name' | 'color' | 'icon'> & { type: 'asset' | 'liability' })[]
   entries: BalanceEntry[]
 }

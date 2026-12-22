@@ -1,35 +1,30 @@
 <script setup lang="ts">
-import { tr } from '../i18n'
 import { computed } from 'vue'
 import { ArrowDownRight, ArrowUpRight } from '@lucide/vue'
-import type { ChartType } from '../composables/useChartType'
-import type { IncomeHistory, IncomePoint } from '../utils/income'
+import type { IncomeHistory } from '../utils/income'
 import { formatEur, formatMonth } from '../utils/format'
 import ChartCard from '../components/ui/ChartCard.vue'
 import InsightHighlights from './InsightHighlights.vue'
-import WealthChart from '../components/WealthChart.vue'
+import IncomeChart from '../components/IncomeChart.vue'
 import IncomeSources from '../components/IncomeSources.vue'
 
 const props = defineProps<{
   history: IncomeHistory
   period: string | null
-  chartType: ChartType
   future: boolean
+  planLink: (month: string) => string
 }>()
-defineEmits<{ select: [id: string]; reset: []; 'point-click': [point: IncomePoint] }>()
+defineEmits<{ select: [id: string]; reset: []; open: [month: string] }>()
 const change = computed(() => {
   const { latest, previous } = props.history
   return latest === null || previous === null ? null : Math.round((latest - previous) * 100) / 100
 })
 const current = computed(() => formatMonth(props.history.chart.current_month, 'short'))
-const title = computed(() => props.chartType === 'pie'
-  ? tr('incomeIn') + ' ' + current.value
-  : props.chartType === 'trend' ? tr('monthlyIncomeLabel') : tr('monthlyIncomeBy') + ' ' + (props.history.grouping === 'type' ? 'category' : props.history.grouping))
 </script>
 
 <template>
   <div class="income-panel">
-    <ChartCard :title="title">
+    <ChartCard :title="$t('monthlyIncomeLabel')">
       <template #actions>
         <span class="period-label">{{ period }}</span>
       </template>
@@ -40,8 +35,8 @@ const title = computed(() => props.chartType === 'pie'
           { label: current, amount: history.latest },
         ]" />
         <div v-if="history.noneSelected" class="income-disabled">
-          <span>{{ $t('no') }} {{ history.grouping }}{{ $t('sSelected') }}</span>
-          <button type="button" class="wt-link-button wt-link-button-secondary" @click="$emit('reset')">{{ $t('showAll') }} {{ history.grouping }}s</button>
+          <span>{{ $t(history.grouping === 'type' ? 'noCategoriesSelected' : 'noSourcesSelected') }}</span>
+          <button type="button" class="wt-link-button wt-link-button-secondary" @click="$emit('reset')">{{ $t('showAll') }}</button>
         </div>
         <template v-else>
           <div class="income-context">
@@ -51,8 +46,8 @@ const title = computed(() => props.chartType === 'pie'
               {{ change === 0 ? $t('unchanged') : (change > 0 ? '+' : '') + formatEur(change) }} {{ $t('vsLastMonth') }}
             </span>
           </div>
-          <WealthChart :data="history.chart" :chart-type="chartType" @point-click="$emit('point-click', $event)" />
-          <p v-if="future && chartType !== 'pie'" class="income-future" role="status">
+          <IncomeChart :data="history.chart" :plan-link="planLink" @open="$emit('open', $event)" />
+          <p v-if="future" class="income-future" role="status">
             <template v-if="history.future">{{ $t(history.future === 1 ? 'futureOne' : 'futureMany', { count: history.future }) }}</template>
             <template v-else>{{ $t(history.grouping === 'type' ? 'noFutureByCategory' : 'noFutureBySource') }}</template>
           </p>

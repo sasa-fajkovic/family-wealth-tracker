@@ -82,7 +82,7 @@ for (const current of [false, true]) for (const projected of [false, true]) {
     assert.equal(wealth.gross_assets, current ? 100 : 0)
     assert.equal(wealth.asset_breakdown.some(asset => asset.asset_id === 'account'), current)
     assert.equal(wealth.category_breakdown.find(category => category.category_id === 'stock')?.value, current ? 100 : 0)
-    assert.equal(wealth.monthly_coverage.total, 3)
+    assert.equal(wealth.monthly_coverage.total, 2)
     assert.equal((await get<unknown[]>('assets')).length, 3)
     assert.equal((await get<unknown[]>('data-points')).length, 4)
     const result = await projections()

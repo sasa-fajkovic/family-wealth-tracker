@@ -196,7 +196,7 @@ authRoutes.get('/login', async c => {
   const next = safeNext(c.req.query('next'))
   if (await hasSession(c)) return c.redirect(next, 303)
   const credentials = await loadCredentials()
-  return c.html(loginPage({ language: getCookie(c, 'willow-language'), mode: credentials ? 'sign-in' : 'setup', next }))
+  return c.html(loginPage({ language: getCookie(c, 'willow-language'), mode: credentials ? 'sign-in' : 'setup', next, message: c.req.query('unsaved') ? 'unsaved' : undefined }))
 })
 
 authRoutes.post('/login', formLimit, async c => {

@@ -18,7 +18,7 @@
 .history-month h2 small { display: block; font-size: .79rem; color: var(--wt-accent); margin-top: .3rem; }
 .history-entry { display: grid; grid-template-columns: minmax(0,1fr) minmax(12rem,.65fr) minmax(8rem,auto) 2.25rem; gap: .75rem; align-items: center; border-top: 1px solid var(--wt-surface-border); padding: .8rem 1rem; overflow-wrap: anywhere; }
 .history-entry:first-child { border: none; }
-.history-entry :is(p, .history-added, small) { color: var(--wt-text-muted); margin: 0; font-size: .8rem; }
+.history-entry :is(p, small) { color: var(--wt-text-muted); margin: 0; font-size: .8rem; }
 .history-entry .remove { display: grid; place-items: center; min-height: 2.25rem; border-radius: var(--wt-radius); color: var(--wt-text-muted); }
 .history-entry .remove:hover { color: var(--wt-danger); background: var(--wt-danger-bg); }
 .history-entry .inventory-value { display: inline-flex; align-items: center; gap: .6rem; }
@@ -28,7 +28,6 @@
 [data-design=willow] .history-month h2 { color: var(--wt-accent); border-left: 3px solid currentColor; padding: 0 0 0 .8rem; margin-top: .9rem; }
 @media (max-width: 965px) {
   .history-month { grid-template-columns: minmax(0,1fr); gap: .45rem; }
-  .history-added { display: none; }
   .history-entry { grid-template-columns: minmax(0,1fr) auto 2.25rem; }
 }
 @media (max-width: 620px) {
@@ -38,13 +37,11 @@
 }
 
 .entry-book { display: grid; gap: min(var(--panel-gap),.85rem); min-width: 0; }
-.entry-book > :is(.house-title, .entry-tools), html[data-design] .entry-heading .wt-section-tabs { margin: 0; }
-.entry-heading, .entry-progress, .entry-progress > div, .entry-save { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
-.entry-heading { justify-content: space-between; }
-.entry-heading .wt-link-button { display: inline-flex; gap: .35rem; align-items: center; font-size: .88rem; padding: .5rem .85rem; }
+.entry-book > :is(.house-title, .entry-tools) { margin: 0; }
+.entry-progress, .entry-progress > div, .entry-save { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; }
 .entry-progress, .entry-save { padding: .8rem 1.15rem; font-size: .85rem; color: var(--wt-control-text); }
 .entry-progress > div { margin-right: auto; }
-.entry-progress b, .entry-save span { color: var(--wt-text); font-weight: 650; }
+.entry-progress b, .entry-save > span { color: var(--wt-text); font-weight: 650; }
 .entry-progress progress { display: block; width: clamp(4rem,10vw,8rem); height: .45rem; border: 0; background: var(--wt-surface-border); overflow: hidden; border-radius: .5rem; accent-color: var(--chart-main); }
 .entry-progress progress::-webkit-progress-bar { background-color: var(--wt-surface-border); }
 .entry-progress progress::-webkit-progress-value { background: var(--chart-main); border-radius: .45rem; }
@@ -52,10 +49,8 @@
 .entry-progress .copy-amount { margin: 0; }
 .entry-chip { background: var(--wt-selected); color: var(--wt-accent); display: inline-flex; align-items: center; text-align: left; gap: .35rem; font-weight: 600; padding: .45rem .63rem; border-radius: var(--wt-radius); }
 .entry-groups { display: grid; gap: var(--panel-gap); }
-.entry-group, .entry-book > * { min-width: 0; }
-.entry-group > header, .entry-row { display: grid; grid-template-columns: minmax(0,1.3fr) auto minmax(10rem, .73fr) minmax(8rem,.55fr) 4.65rem; gap: .8rem; align-items: center; padding: .68rem 1.2rem; }
-.entry-group > header { color: var(--wt-text-muted); font-weight: 600; text-align: right; font-size: .8rem; padding-block: 1rem; }
-.entry-group > header h2 { font-size: 1.13rem; color: var(--wt-text); text-align: left; font-family: var(--type); font-weight: var(--display-weight); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.entry-book > * { min-width: 0; }
+.entry-row { display: grid; grid-template-columns: minmax(0,1.3fr) auto minmax(10rem, .73fr) minmax(8rem,.55fr) 4.65rem; gap: .8rem; align-items: center; padding: .68rem 1.2rem; }
 .entry-row { border-top: 1px solid var(--wt-surface-border); align-items: center; font-variant-numeric: tabular-nums; }
 .entry-row:last-child { border-radius: 0 0 var(--card-radius) var(--card-radius); }
 .entry-row:is(:hover,:focus-within) { background: var(--wt-hover); }
@@ -73,7 +68,7 @@
 .entry-cell { position: relative; }
 .entry-cell small.entry-check { color: var(--wt-control-text); font-weight: 600; }
 .entry-cell input.wt-field { scroll-margin-block: 8rem 11rem; width: 100%; text-align: right; font-size: .95rem; font-weight: 600; font-family: var(--type); padding-right: 1.85rem; height: 2.6rem; }
-.entry-cell > span { position: absolute; top: .6rem; color: var(--wt-text-muted); right: .75rem; font-size: .88rem; pointer-events: none; }
+.entry-cell > span { position: absolute; top: 0; line-height: 2.75rem; color: var(--wt-text-muted); right: .75rem; font-size: .88rem; pointer-events: none; }
 .entry-cell small { text-align: right; margin-top: .18rem; }
 .entry-actions { display: flex; align-items: center; justify-content: end; gap: .15rem; }
 .entry-actions > svg { color: var(--wt-positive); margin-right: .4rem; }
@@ -86,9 +81,7 @@
   .entry-save.wt-card.has-edits { bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 770px) {
-  .entry-group > header, .entry-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: .55rem; padding: .8rem .85rem; }
-  .entry-group > header h2 { grid-column: span 2; }
-  .entry-group > header > span { display: none; }
+  .entry-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: .55rem; padding: .8rem .85rem; }
   .entry-row .entry-cell { grid-column: 2 / 4; grid-row: 2; }
   .entry-actions { grid-column: 3; grid-row: 1; }
   .entry-item { grid-column: span 2; }
@@ -114,10 +107,6 @@
 @media (min-width: 966px) {
   [data-design=willow] .history-month h2 { position: sticky; top: calc(var(--nav-height) + 1.1rem); }
 }
-
-[data-design=willow] .entry-group header { background: color-mix(in srgb,var(--tint) 7%,var(--wt-surface)); border-radius: var(--card-radius) var(--card-radius) 0 0; }
-[data-design=willow] .entry-group header h2 { display: flex; gap: .55rem; align-items: center; }
-[data-design=willow] .entry-group header h2::before { content: ''; width: .3rem; height: 1.12rem; border-radius: 2rem; background: var(--tint); flex: none; }
 .entry-group-label { display: contents; }
 .entry-cell input.unfilled:not(:focus) { border-style: dashed; background: color-mix(in srgb,var(--wt-surface) 70%,var(--wt-hover)); }
 .entry-cell input::placeholder { font-size: .85rem; font-weight: 500; color: var(--wt-text-muted); opacity: 1; }
@@ -127,41 +116,30 @@
 [data-design=willow] .entry-progress { background: var(--wt-surface); }
 [data-design=willow] .entry-progress > div { flex: 1 1 16rem; }
 [data-design=willow] .entry-progress progress { flex: 1; min-width: 2rem; height: .58rem; }
-
-[data-design=willow] .entry-history-label { text-align: center; }
 @media (min-width: 771px) {
-  [data-design=willow] :is(.entry-group > header, .entry-row) { grid-template-columns: minmax(0,1fr) minmax(6.7rem,.32fr) minmax(9.2rem,.45fr) minmax(9rem,.5fr) 4.65rem; }
+  [data-design=willow] :is( .entry-row) { grid-template-columns: minmax(0,1fr) minmax(6.7rem,.32fr) minmax(9.2rem,.45fr) minmax(9rem,.5fr) 4.65rem; }
   [data-design=willow] .entry-item { grid-column: auto; }
 }
 @media (min-width: 771px) and (max-width: 1030px) {
-  [data-design=willow] :is(.entry-group > header, .entry-row) { gap: .45rem; padding-inline: .75rem; }
+  [data-design=willow] :is( .entry-row) { gap: .45rem; padding-inline: .75rem; }
   [data-design=willow] .entry-previous button { padding-inline: .15rem; }
 }
 @media (max-width: 770px) {
   [data-design=willow] .entry-group-label { grid-column: 1/-1; justify-content: space-between; }
-  [data-design=willow] .entry-group > header { padding-block: .58rem; }
-  [data-design=willow] .entry-group .balance-trace { display: none; }
   .entry-book { gap: .68rem; }
-  .entry-book .house-title { gap: .5rem; }
-  .entry-heading { gap: .45rem; }
-  .entry-heading .wt-section-tabs a { padding-inline: .72rem; }
-  .entry-heading .wt-link-button { padding-inline: .64rem; }
   .entry-book .house-title .wt-month-picker { flex: 1 1 18rem; }
   .entry-book .house-title :is(.wt-period-group,.wt-month-trigger) { flex: 1; }
   .entry-book .house-title .wt-month-trigger { min-width: 0; }
   .entry-book .house-title .wt-period-current { flex: none; }
   .entry-progress, .entry-progress > div { gap: .5rem; }
   .entry-progress .p-button { font-size: .84rem; padding-inline: .6rem; }
-  .entry-group .entry-actions { flex-shrink: 0; }
 }
 @media (max-width: 380px) {
-  .entry-heading .wt-section-tabs a, .entry-heading .wt-link-button { padding-inline: .5rem; font-size: .83rem; }
-  .entry-group .entry-row { padding-inline: .65rem; }
   .entry-cell input.wt-field { font-variant-numeric: normal; }
   .entry-progress, .entry-progress .p-button { font-size: .8rem; }
   .entry-progress .p-button { padding-inline: .45rem; gap: .25rem; }
   .entry-progress .p-button svg { display: none; }
   .entry-cell input.wt-field { padding-left: .3rem; padding-right: 1.3rem; }
   .entry-cell > span { right: .45rem; }
-  .entry-save.has-edits span { flex: 1 1 7rem; }
+  .entry-save.has-edits > span { flex: 1 1 7rem; }
 }

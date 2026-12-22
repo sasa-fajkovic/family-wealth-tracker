@@ -36,7 +36,7 @@ const rowsMonth = ref(selectedMonth.value)
 
 const filterPersonId = ref<string | null>(null)
 const filterCategoryId = ref<string | null>(null)
-const filterType = ref<'asset' | 'cash-inflow' | 'liability' | null>(null)
+const filterType = ref<MonthlyRow['categoryType'] | null>(null)
 const filterMissingOnly = ref(false)
 const assetFilter = ref('')
 const search = ref('')
@@ -164,7 +164,7 @@ function applyQuery() {
   const queryMissing = readQueryString('missing')
   filterMissingOnly.value = queryMissing === '1'
   const queryType = readQueryString('type')
-  if (queryType === 'asset' || queryType === 'cash-inflow' || queryType === 'liability') {
+  if (queryType === 'asset' || queryType === 'liability') {
     filterType.value = queryType
   }
 

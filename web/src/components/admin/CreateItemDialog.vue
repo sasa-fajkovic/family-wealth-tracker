@@ -10,26 +10,24 @@ import { useDataRefresh } from '../../composables/useDataRefresh'
 import { refreshBudget } from '../../composables/useBudgetMonth'
 import type { ItemAction } from '../../composables/useActionDialog'
 import type { CreateAssetPayload, UpdateAssetPayload } from '../../types'
-import type { MonthlyLink } from '../../types/budget'
 
 const props = defineProps<{ action: ItemAction }>()
 const emit = defineEmits<{ close: [] }>()
 const inventory = inject(inventoryKey, null) ?? provideInventory(toRef(props.action, 'month'))
 const { items, people, categories, loading, error } = inventory
 const filtered = computed(() => categories.value.filter(c => c.type === props.action.kind))
-const label = { asset: 'asset', liability: 'debt', 'cash-inflow': tr('incomeSource') }[props.action.kind]
-const { notifyReferenceDataChanged, notifyDataPointsChanged } = useDataRefresh()
+const title = tr(({ asset: 'createAsset', liability: 'createDebt', 'cash-inflow': 'addIncomeSource' } as const)[props.action.kind])
+const { notifyReferenceDataChanged } = useDataRefresh()
 const saving = ref(false)
 const saveError = ref<string | null>(null)
 const partial = ref<{ id: string; month: string; amount: number } | null>(null)
 
-async function save(payload: CreateAssetPayload | UpdateAssetPayload, balance?: { amount: number; month: string }, plan?: MonthlyLink) {
+async function save(payload: CreateAssetPayload | UpdateAssetPayload, balance?: { amount: number; month: string }) {
   if (saving.value) return
   saving.value = true
   saveError.value = null
   try {
-    const item = await createAsset(payload as CreateAssetPayload, plan)
-    if (plan?.initial_value !== undefined) notifyDataPointsChanged()
+    const item = await createAsset(payload as CreateAssetPayload)
     if (balance) {
       try {
         await saveAmount(item.id, balance.month, balance.amount)
@@ -72,12 +70,12 @@ async function retryBalance() {
       <Button :label="$t('retryAmount')" :loading="saving" @click="retryBalance" />
     </template>
   </Dialog>
-  <Dialog v-else-if="error || loading" visible modal :header="$t('add') + ' ' + label" @update:visible="emit('close')">
+  <Dialog v-else-if="error || loading" visible modal :header="title" @update:visible="emit('close')">
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else role="status">{{ $t('loadingHousehold') }}</p>
     <Button v-if="error" :label="$t('retry')" @click="inventory.refresh" />
   </Dialog>
-  <AssetModal v-else mode="create" :kind="action.kind" :entity-label="label"
+  <AssetModal v-else mode="create" :kind="action.kind"
     :preferred-person="action.person" :preferred-category="action.category" :preferred-month="action.month"
     :categories="filtered" :persons="people" :items="items" :all-categories="categories"
     :saving="saving" :save-error="saveError" :on-save="save" :on-cancel="() => emit('close')" />

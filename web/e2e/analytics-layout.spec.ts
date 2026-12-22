@@ -1,6 +1,7 @@
 import { choose } from './choose'
-import { test, expect, type APIRequestContext } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -49,8 +50,8 @@ test('analytics drilldown and advanced charts use available space at desktop and
     expect(drillBox!.width).toBeGreaterThanOrEqual(Math.min(width - 70, 1280))
     const grid = page.getByTestId('analytics-explore-grid')
     const choices = grid.getByRole('group', { name: 'Compare finances' })
-    await expect(choices.getByRole('button')).toHaveCount(6)
-    for (const name of ['Categories', 'Net worth', 'Income', 'Period change', 'Monthly change', 'Balances']) {
+    await expect(choices.getByRole('button')).toHaveCount(5)
+    for (const name of ['Categories', 'Net worth', 'Period change', 'Monthly change', 'Balances']) {
       const control = choices.getByRole('button', { name, exact: true })
       await control.click()
       await expect(control).toHaveAttribute('aria-pressed', 'true')

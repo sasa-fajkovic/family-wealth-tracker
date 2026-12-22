@@ -1,8 +1,5 @@
 import { digest } from '../util/digest.js'
-import { budgetMonth } from './budget.js'
-import { emptyBudget } from '../models/budget.js'
-import type { Budget } from '../models/budget.js'
-import type { Database } from '../models/index.js'
+import type { Plan } from './plannedRows.js'
 import type { Change, Decision, Ledger, Match, Source, Target } from '../models/review.js'
 
 export function allocations(source: Source) {
@@ -14,13 +11,13 @@ export function allocations(source: Source) {
   return []
 }
 
-function matchPlan(plan: Budget, target: Extract<Target, { kind: 'occurrence' }>): Match {
-  const row = budgetMonth(plan, target.plan_month).occurrences.find(row => row.id === target.occurrence_id)
+function matchPlan(plan: Plan, target: Extract<Target, { kind: 'occurrence' }>): Match {
+  const row = plan(target.plan_month).find(row => row.id === target.occurrence_id)
   if (!row) throw new RangeError('Planned occurrence is absent from the selected month')
   return { occurrence_id: row.id, plan_month: row.month, label: row.label, category: row.category, bucket: row.bucket }
 }
 
-export function assignDecision(ledger: Ledger, source: Source, decision: Decision, plan: Budget) {
+export function assignDecision(ledger: Ledger, source: Source, decision: Decision, plan: Plan) {
   const previous = source.decision
   const priorParts = allocations(source)
   const nextParts = allocations({ ...source, decision })
@@ -47,8 +44,7 @@ export function assignDecision(ledger: Ledger, source: Source, decision: Decisio
   }
 }
 
-export function editLedger(ledger: Ledger, change: Change, db: Database) {
-  const plan = db.budget ?? emptyBudget()
+export function editLedger(ledger: Ledger, change: Change, plan: Plan) {
   if (change.kind === 'classify') {
     const source = ledger.sources.find(s => s.id === change.source_id)
     if (!source) throw new RangeError('Unknown source')
@@ -60,7 +56,7 @@ export function editLedger(ledger: Ledger, change: Change, db: Database) {
     const { kind: _kind, ...record } = change
     const index = ledger.categories.findIndex(c => c.month === change.month && c.category === change.category)
     const previous = ledger.categories[index]?.covered_occurrence_ids ?? []
-    const eligible = budgetMonth(plan, change.month).occurrences.filter(row => row.bucket === 'flexible' && row.category === change.category)
+    const eligible = plan(change.month).filter(row => row.bucket === 'flexible' && row.category === change.category)
     if (record.covered_occurrence_ids?.some(id => !previous.includes(id) && !eligible.some(row => row.id === id))) {
       throw new RangeError('Choose covered occurrences from this flexible category and month')
     }

@@ -5,13 +5,16 @@ import { computed, inject } from 'vue'
 import Dialog from 'primevue/dialog'
 import type { Asset } from '../types'
 import { formatMonth } from '../utils/format'
-import { budgetMoney } from '../utils/budget'
+import { budgetMoney, signedMoney } from '../utils/budget'
+import { useMonthPlan } from '../composables/useBudgetMonth'
 import { inventoryKey } from './inventory'
 
 const props = defineProps<{ property: Asset }>()
 defineEmits<{ close: [] }>()
 const { items, categories, month, balances, propertyExpenses } = inject(inventoryKey)!
+const { plan, error } = useMonthPlan(month)
 const linked = computed(() => items.value.filter(item => item.property_id === props.property.id))
+const linkedIds = computed(() => new Set(linked.value.map(item => item.id)))
 const debtTypes = computed(() => new Set(categories.value.filter(type => type.type === 'liability').map(type => type.id)))
 
 function latest(item: Asset) {
@@ -30,24 +33,17 @@ const equity = computed(() => debts.value.reduce<number | null>((value, debt) =>
   value == null || debt.cents == null ? null : value - Math.abs(debt.cents), valuation.value.cents))
 
 const payments = computed(() => {
-  const rows = linked.value.flatMap(item => {
-    const point = balances.value.get(item.id)
-    const plan = point?.plan?.status === 'scheduled' ? point.plan : undefined
-    const debt = debtTypes.value.has(item.category_id)
-    const received = !debt && point?.value != null
-    if (!received && !plan) return []
-    return [{
-      key: item.id, name: item.name, label: received ? tr('receivedLabel') : debt ? tr('loanPayment') : tr('expectedLabel'),
-      cents: received ? Math.round(point.value! * 100) : (debt ? -1 : 1) * plan!.amount_cents,
-      to: plan ? { path: '/budget', query: { month: month.value, item: plan.id } } : { path: '/data-points', query: { asset: item.id } },
-    }]
-  })
-  for (const expense of propertyExpenses.value) {
-    if (expense.property_id !== props.property.id) continue
-    rows.push({ key: 'expense:' + expense.id, name: expense.label, label: tr('expense'), cents: -expense.amount_cents,
-      to: { path: '/budget', query: { month: month.value, item: expense.id } } })
-  }
-  return rows
+  if (!plan.value) return []
+  const { income, wealth } = plan.value
+  const row = (key: string, name: string, label: string, cents: number) => ({ key, name, label, cents, to: { path: '/budget', query: { month: month.value, item: key } } })
+  return [
+    ...income.filter(line => linkedIds.value.has(line.asset_id) && line.amount_cents)
+      .map(line => row('income:' + line.asset_id, line.name, tr('income'), line.amount_cents)),
+    ...wealth.filter(line => linkedIds.value.has(line.asset_id) && line.amount_cents)
+      .map(line => row('wealth:' + line.asset_id, line.name, tr('loanPayment'), -line.amount_cents)),
+    ...propertyExpenses.value.filter(line => line.property_id === props.property.id && line.amount_cents)
+      .map(line => row('cost:' + line.id, line.label, tr('cost'), -line.amount_cents)),
+  ]
 })
 const net = computed(() => payments.value.reduce((sum, row) => sum + row.cents, 0))
 </script>
@@ -55,7 +51,7 @@ const net = computed(() => payments.value.reduce((sum, row) => sum + row.cents, 
 <template>
   <Dialog visible modal dismissable-mask :draggable="false" :header="property.name" :style="{ width: 'min(28rem, 94vw)' }"
     @update:visible="!$event && $emit('close')">
-    <section>
+    <section v-return-focus>
       <h3>{{ $t('latestBalancesThrough') }} {{ formatMonth(month) }}</h3>
       <RouterLink v-for="row in [valuation, ...debts]" :key="row.id" :to="{ path: '/data-points', query: { asset: row.id } }">
         <span>{{ row.id === property.id ? $t('propertyValue') : row.name }}<small>{{ row.month ? formatMonth(row.month) : $t('noBalanceYet') }}</small></span>
@@ -65,11 +61,12 @@ const net = computed(() => payments.value.reduce((sum, row) => sum + row.cents, 
     </section>
     <section>
       <h3>{{ $t('budgetFor') }} {{ formatMonth(month) }}</h3>
+      <p v-if="error" role="alert">{{ error }}</p>
       <ActionLink v-for="row in payments" :key="row.key" :to="row.to">
-        <span>{{ row.name }}<small>{{ row.label }}</small></span><b>{{ budgetMoney(row.cents) }}</b>
+        <span>{{ row.name }}<small>{{ row.label }}</small></span><b>{{ signedMoney(row.cents) }}</b>
       </ActionLink>
-      <strong v-if="payments.length">{{ $t('netCashFlow') }} <b>{{ budgetMoney(net) }}</b></strong>
-      <p v-else>{{ $t('noPaymentsThisMonthLinkIncomeAndLoans') }}</p>
+      <strong v-if="payments.length">{{ $t('netCashFlow') }} <b>{{ signedMoney(net) }}</b></strong>
+      <p v-else-if="plan">{{ $t('noPaymentsThisMonthLinkIncomeAndLoans') }}</p>
     </section>
   </Dialog>
 </template>

@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test'
 import { choose } from './choose'
+import { expect, test } from './household-fixture'
 
 test('home ignores an older summary returned after changing month twice', async ({ page }) => {
   let release = () => {}

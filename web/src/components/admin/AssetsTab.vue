@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { ref, computed, inject } from 'vue'
-import { currentMonth, linkedCutoff, monthName, shiftMonth } from '../../utils/budget'
 import { householdMonth } from '../../design/month'
 import { useRoute } from 'vue-router'
 import { inventoryKey } from '../../design/inventory'
 import Inventory from '../../design/Inventory.vue'
-import { updateAsset, getBudgetState, setIncomeArchived, getDataPointsPage, deleteAsset, ApiError } from '../../api/client'
+import { updateAsset, setIncomeArchived, countDataPoints, deleteAsset, ApiError } from '../../api/client'
 import type { Asset, CreateAssetPayload, UpdateAssetPayload } from '../../types/index'
 import CreateItemDialog from './CreateItemDialog.vue'
 import { refreshBudget } from '../../composables/useBudgetMonth'
@@ -58,34 +57,13 @@ const displayRows = computed(() =>
     }))
 )
 
-async function reviewBudgetEnd(item: Asset, closingMonth?: string) {
-  const { budget, revision } = await getBudgetState()
-  const through = closingMonth ?? currentMonth()
-  const end = shiftMonth(through, 1)
-  const affected = budget.rules.some(rule => rule.asset_id === item.id && linkedCutoff(rule, end))
-  if (!affected) return
-  const stop = closingMonth ? tr('close') : tr('archive')
-  const accepted = await confirmDanger({
-    title: `${stop} “${item.name}”?`,
-    review: tr('endBudgetDetails', { month: monthName(through) }),
-    message: tr('laterPaymentsWillStopYouLlNeedTo'),
-    action: stop + ' ' + tr('andEndSchedule'),
-  })
-  return accepted ? revision : false
-}
-
 async function handleSave(payload: CreateAssetPayload | UpdateAssetPayload) {
   if (saving.value) return
   saving.value = true
   saveError.value = null
   try {
     if (modal.value?.mode === 'edit') {
-      const item = modal.value.item
-      const update = payload as UpdateAssetPayload
-      const revision = props.categoryType !== 'asset' && update.closed_at && update.closed_at !== item.closed_at
-        ? await reviewBudgetEnd(item, update.closed_at) : undefined
-      if (revision === false) return
-      await updateAsset(item.id, update, revision)
+      await updateAsset(modal.value.item.id, payload as UpdateAssetPayload)
     }
     modal.value = null
     notifyReferenceDataChanged()
@@ -106,9 +84,7 @@ async function toggleArchive(item: Asset) {
   archiveError.value = ''
   archiving.value = true
   try {
-    const revision = item.archived ? undefined : await reviewBudgetEnd(item)
-    if (revision === false) return
-    await setIncomeArchived(item.id, !item.archived, revision)
+    await setIncomeArchived(item.id, !item.archived)
     refreshBudget()
     notifyReferenceDataChanged()
   } catch (e) {
@@ -123,30 +99,25 @@ async function handleDeleteClick(row: Asset) {
   deleting.value = true
   deleteError.value = ''
   try {
-    const [{ total }, budget] = await Promise.all([
-      getDataPointsPage({ asset_id: row.id, limit: 1 }),
-      props.categoryType === 'asset' ? undefined : getBudgetState(),
-    ])
-    const linked = budget?.budget.rules.filter(rule => rule.asset_id === row.id).length ?? 0
-    const rules = linked ? ' ' + tr(linked === 1 ? 'linkedRule' : 'linkedRules', { count: linked }) : ''
+    const total = await countDataPoints(row.id)
     const noun = props.categoryType === 'cash-inflow' ? tr('incomeSource') : props.categoryType === 'liability' ? tr('debtNoun') : tr('assetNoun')
     const history = total === 1 ? tr('1RecordedEntry') : tr('historyEntries', { total })
     const alternative = props.categoryType === 'cash-inflow' && !row.archived ? ' ' + tr('youCanArchiveItToKeepItsHistory') : ''
     if (!await confirmDanger({
       title: tr('deleteNamed', { name: row.name }),
-      review: tr('reviewHistory', { noun, history, rules, alternative }),
-      message: total || linked ? tr('deleteWithHistory', { noun, history, rules }) : tr('deleteReferenceMessage', { noun, move: '' }),
+      review: tr('reviewHistory', { noun, history, alternative }),
+      message: total ? tr('deleteWithHistory', { noun, history }) : tr('deleteReferenceMessage', { noun, move: '' }),
       action: tr('deletePermanently'),
     })) return
-    const result = await deleteAsset(row.id, total, linked ? budget?.revision : undefined)
+    const result = await deleteAsset(row.id, total)
     if (!result.ok) {
-      deleteError.value = tr('theRecordedEntriesOrLinkedBudgetChangedReview')
+      deleteError.value = tr('theRecordedEntriesChangedReview')
       inventory.refresh()
       return
     }
     notifyReferenceDataChanged()
     if (total) notifyDataPointsChanged()
-    if (linked) refreshBudget()
+    refreshBudget()
   } catch (e) {
     deleteError.value = e instanceof ApiError ? e.message : tr('couldNotRemoveThisItem')
   } finally {
@@ -195,7 +166,6 @@ defineExpose({ openCreate })
       v-else-if="modal"
       :mode="modal.mode"
       :item="editItem"
-      :entity-label="(categoryType === 'liability' ? 'debt' : categoryType === 'cash-inflow' ? $t('incomeSource') : 'asset')"
       :kind="categoryType"
       :preferred-month="householdMonth(route.query.month)"
       :categories="filteredCategories"

@@ -17,16 +17,12 @@ import type { MonthlyBalance } from '../../utils/wealthComparisons'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Legend, LineController, BarController)
 
-const props = defineProps<{ rows: MonthlyBalance[]; today: number; view: 'debt' | 'net' | 'income' }>()
+const props = defineProps<{ rows: MonthlyBalance[]; today: number; view: 'debt' | 'net' }>()
 const { theme } = useTheme()
 const tokens = computed(() => getChartTokens(theme.value === 'dark'))
 const hasDebt = computed(() => props.rows.some(month => month.debts !== null))
 
 const heading = computed(() => {
-  if (props.view === 'income') return {
-    title: tr('incomeAndNetWorthChange'), table: tr('incomeAndNetWorthChangeLabel'),
-    subtitle: tr('netWorthCanAlsoChangeWhenPricesMove'),
-  }
   if (props.view === 'net') return {
     title: tr('beforeAndAfterDebt'),
     table: tr('netWorthComparison'), subtitle: tr('subtractWhatYouOweFromYourAssetsTo'),
@@ -67,10 +63,6 @@ const chart = computed((): ChartData<'bar' | 'line', Values> => {
     if (hasDebt.value) datasets.push(bars(tr('debts'), rows.map(row => row.debts), red))
     return { labels, datasets }
   }
-  if (view === 'income') return {
-    labels,
-    datasets: [bars(tr('netWorthChange'), rows.map(row => row.change), blue), line(tr('income'), rows.map(row => row.income), green)],
-  }
   return {
     labels,
     datasets: [bars(tr('netWorthLabel'), rows.map(row => row.net), blue),
@@ -93,7 +85,6 @@ const options = computed((): ChartOptions => {
         ...buildTooltipDefaults(t),
         callbacks: { title: monthTooltipTitle, label: ctx => `${ctx.dataset.label}: ${formatEur(ctx.parsed.y)}` },
       },
-      datalabels: { display: false },
       plannedMarker: { index: props.today, dark: theme.value === 'dark' },
     },
     scales: {
@@ -113,7 +104,7 @@ const options = computed((): ChartOptions => {
 <template>
   <ChartCard :title="heading.title" :subtitle="heading.subtitle">
     <div class="wt-chart-plot">
-      <Chart type="bar" :aria-label="heading.title + ' chart'" :data="chart" :options="options" />
+      <Chart type="bar" :aria-label="heading.title" :data="chart" :options="options" />
     </div>
     <ChartDataTable :title="heading.table" :columns="[$t('month'), ...chart.datasets.map(dataset => dataset.label ?? '')]" :rows="table" />
   </ChartCard>

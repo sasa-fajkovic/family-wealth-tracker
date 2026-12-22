@@ -95,7 +95,6 @@ const trendOptions = computed((): ChartOptions<'line'> => {
           label: (ctx: TooltipItem<'line'>) => ` ${eurFmt.format((ctx.parsed as { y: number }).y)}`,
         },
       },
-      datalabels: { display: false },
       plannedMarker: { index: today.value, dark: theme.value === 'dark' },
     },
     scales: {

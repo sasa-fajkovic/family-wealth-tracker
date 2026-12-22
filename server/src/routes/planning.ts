@@ -5,7 +5,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { simulate } from '../calc/planning.js'
 import { resolveInclusion } from '../calc/inclusion.js'
-import { emptyBudget } from '../models/budget.js'
+import { isActiveItem } from '../shared/household.js'
 import { defaultPlanning, planningSchema, validatePlanningOwners, validateRentSource } from '../models/planning.js'
 import { idSchema } from '../models/fields.js'
 import type { Database } from '../models/index.js'
@@ -23,18 +23,38 @@ function check(plan: Planning, db: Database) {
   validateRentSource(plan, db)
   if (plan.as_of > deriveMonthBounds([]).currentMonth) throw new RangeError('Opening month must be current or earlier')
 }
+
+function budgetSources(db: Database, plan: Planning): PlanState['sources'] {
+  const months = Object.entries(db.budget?.months ?? {}).sort(([a], [b]) => a.localeCompare(b))
+  const base = months.filter(([month]) => month <= plan.as_of).at(-1)?.[0] ?? ''
+  const kinds = new Map(db.categories.map(category => [category.id, category.type]))
+  const sources = new Map<string, PlanState['sources'][number] & { current: boolean }>()
+  for (const item of db.assets) {
+    if (kinds.get(item.category_id) === 'cash-inflow') {
+      sources.set('income:' + item.id, { key: 'income:' + item.id, label: item.name, income: true, current: isActiveItem(item, plan.as_of) })
+    }
+  }
+  const debts = new Map(db.assets.filter(item => kinds.get(item.category_id) === 'liability').map(item => [item.id, item.name]))
+  for (const [month, { costs, wealth }] of months) {
+    for (const [key, label] of [...costs.map(line => ['cost:' + line.id, line.name]), ...wealth.map(line => ['wealth:' + line.asset_id, debts.get(line.asset_id)])]) {
+      if (key && label) sources.set(key, { key, label, income: false, current: month >= base })
+    }
+  }
+  const chosen = new Set([...plan.excluded_budget_sources, ...plan.budget_owners.map(entry => entry.source), 'income:' + plan.property.rent_asset_id])
+  return [...sources.values()].flatMap(({ current, ...source }) => current || chosen.has(source.key) ? [source] : [])
+}
+
 router.get('/', async c => {
   const db = await readDb()
   const current_month = deriveMonthBounds([]).currentMonth
-  const budget = db.budget ?? emptyBudget()
-  return c.json({ revision: digest(db.planning ?? null), plan: db.planning ?? defaultPlanning(current_month), current_month,
+  const plan = db.planning ?? defaultPlanning(current_month)
+  return c.json({ revision: digest(db.planning ?? null), plan, current_month,
     persons: db.persons.map(({ id, name }) => ({ id, name })),
     cash_options: db.assets.filter(a => {
       const cat = db.categories.find(c => c.id === a.category_id)
       return cat?.type === 'asset' && resolveInclusion(a, cat).effective_include_in_current_wealth
     }).map(a => ({ id: a.id, label: a.name, owner_id: a.person_id })),
-    sources: [...budget.rules.map(r => ({ key: 'rule:' + r.id, label: r.revisions[r.revisions.length - 1].label,
-      income_rule: r.revisions.some(r => r.bucket === 'income') })), ...budget.one_offs.map(o => ({ key: 'one-off:' + o.id, label: o.label, income_rule: false }))],
+    sources: budgetSources(db, plan),
   } satisfies PlanState)
 })
 router.post('/preview', zValidator('json', preview, hook), async c => {

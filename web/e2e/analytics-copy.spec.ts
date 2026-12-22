@@ -1,5 +1,6 @@
 import { choose } from './choose'
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
+import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -18,7 +19,7 @@ function monthLabel(offset: number) {
   return new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(date(offset))
 }
 
-test('analytics names calendar-month value changes and selected-period income explicitly', async ({ page, request }) => {
+test('analytics names calendar-month value changes explicitly and leaves income out', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Label person ${suffix}` })
   const wealth = await create(request, 'categories', { name: `Label property ${suffix}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
@@ -53,14 +54,10 @@ test('analytics names calendar-month value changes and selected-period income ex
     await page.setViewportSize({ width, height: 844 })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
-  await page.getByLabel('Show balances for').getByRole('button', { name: 'Income', exact: true }).click()
-  await expect(page.getByText(`Income from ${monthLabel(-11)} to ${monthLabel(0)}`)).toBeVisible()
-  const incomeRow = detail.getByText(salary.name, { exact: true }).locator('../..')
-  await expect(incomeRow).toContainText('300,00')
-  await expect(detail).toContainText('Total in period')
-  await expect(incomeRow).not.toContainText('Change since')
+  await expect(page.getByLabel('Show balances for').getByRole('button')).toHaveText(['All balances', 'Assets', 'Debts'])
+  await expect(detail.getByText(salary.name)).toHaveCount(0)
   const personal = (await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()).monthly_coverage
-  expect(personal).toEqual({ observed: 3, carried: 1, missing: 0, total: 4 })
+  expect(personal).toEqual({ observed: 2, carried: 1, missing: 0, total: 3 })
   const household = (await (await request.get('/api/v1/summary?range=1y')).json()).monthly_coverage
   await page.goto('/')
   await expect(page.getByRole('button', { name: person.name, exact: true })).toHaveCount(0)

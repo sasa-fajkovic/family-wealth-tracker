@@ -4,8 +4,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Dialog from 'primevue/dialog'
 import {
-  Banknote, CalendarDays, ChartNoAxesCombined, CirclePlus, House, Landmark, LogOut,
-  Menu, Moon, PiggyBank, Plus, ReceiptText, Sun, Tags, Users, Wallet,
+  ArrowLeftRight, Banknote, CalendarDays, ChartNoAxesCombined, CreditCard, House, Landmark, LogOut,
+  Menu, Moon, PiggyBank, Plus, ReceiptText, Sun, Users, Wallet,
 } from '@lucide/vue'
 import { useTheme } from '../composables/useTheme'
 import { sectionOf } from '../router/sections'
@@ -14,7 +14,7 @@ import Mark from './Mark.vue'
 import { useActionDialog } from '../composables/useActionDialog'
 import { useMonthLink } from './month'
 
-const { open, blocked } = useActionDialog()
+const { open } = useActionDialog()
 const quickAdd = ref<HTMLButtonElement>()
 const route = useRoute()
 const router = useRouter()
@@ -27,22 +27,19 @@ const { month } = usePlanningMonth()
 const primary = [
   { path: '/', label: tr('home'), icon: House },
   { path: '/budget', label: tr('budget'), icon: Wallet },
-  { path: '/monthly-update', label: tr('balances'), icon: Landmark },
-  { path: '/analytics', label: tr('insights'), icon: ChartNoAxesCombined },
+  { path: '/analytics', label: tr('wealth'), icon: ChartNoAxesCombined },
   { path: '/admin', label: tr('household'), icon: Users },
 ]
 const destination = useMonthLink(true)
 const tasks = computed(() => [
-  { label: tr('income'), detail: tr('addToTheMonthlyPlan'), icon: Banknote, path: '/budget?month=' + month.value + '&add=income' },
-  { label: tr('expense'), detail: tr('billsAndEverydaySpending'), icon: ReceiptText, path: '/budget?month=' + month.value + '&add=cost' },
+  { label: tr('income'), detail: tr('moneyComingIn'), icon: Banknote, path: '/budget?month=' + month.value + '&add=income' },
+  { label: tr('cost'), detail: tr('billsAndEverydaySpending'), icon: ReceiptText, path: '/budget?month=' + month.value + '&add=cost' },
   { label: tr('pocket'), detail: tr('setMoneyAside'), icon: PiggyBank, path: '/budget?month=' + month.value + '&add=pocket' },
-  { label: tr('oneOffItem'), detail: tr('justThisMonth'), icon: CirclePlus, path: '/budget?month=' + month.value + '&add=once' },
-  { label: tr('expenseCategory'), detail: tr('groupBillsAndExpenses'), icon: Tags, path: '/budget?month=' + month.value + '&add=category' },
-  { label: tr('incomeCategory'), detail: tr('groupPlannedIncome'), icon: Tags, path: '/budget?month=' + month.value + '&add=income-category' },
+  { label: tr('moveMoney'), detail: tr('betweenPocketsOrSpentFromOne'), icon: ArrowLeftRight, path: '/budget?month=' + month.value + '&add=move' },
   { label: tr('updateBalances'), detail: tr('enterMonthlyAmounts'), icon: CalendarDays, path: '/monthly-update?month=' + month.value },
   { label: tr('asset'), detail: tr('accountHomeOrInvestment'), icon: Landmark, path: '/admin?view=assets&add=1' },
-  { label: tr('debt'), detail: tr('loanCreditCardAndMonthlyPayment'), icon: ReceiptText, path: '/admin?view=debts&add=1' },
-  { label: tr('incomeSourceLabel'), detail: tr('setMonthlyIncomeOrRecordAPayment'), icon: Wallet, path: '/admin?view=income&add=1' },
+  { label: tr('debt'), detail: tr('loanOrCreditCard'), icon: CreditCard, path: '/admin?view=debts&add=1' },
+  { label: tr('incomeSourceLabel'), detail: tr('salaryRentOrSupport'), icon: Wallet, path: '/admin?view=income&add=1' },
 ])
 function go(path: string) {
   dialog.value = undefined
@@ -50,7 +47,6 @@ function go(path: string) {
   if (!open(to, quickAdd.value)) void router.push(to)
 }
 function command(event: KeyboardEvent) {
-  if (blocked.value) return
   if ((!event.metaKey && !event.ctrlKey) || event.key.toLowerCase() !== 'k') return
   if (document.querySelector('[aria-modal="true"]') && !dialog.value) return
   event.preventDefault()
@@ -64,7 +60,7 @@ onUnmounted(() => window.removeEventListener('keydown', command))
 <template>
   <header class="house-nav">
     <RouterLink class="house-brand" :to="destination('/')" :aria-label="$t('wealthtrackHome')"><Mark /><span>{{ $t('wealthtrack') }}</span></RouterLink>
-    <button ref="quickAdd" class="house-add" :disabled="blocked" :aria-label="$t('quickAdd')" :title="blocked ? $t('finishEditingYourBudgetFirst') : $t('quickAddKOrCtrlK')" @click="dialog = 'new'">
+    <button ref="quickAdd" class="house-add" :aria-label="$t('quickAdd')" :title="$t('quickAddKOrCtrlK')" @click="dialog = 'new'">
       <Plus /><span>{{ $t('add') }}</span>
     </button>
     <nav :aria-label="$t('primary')">
@@ -83,7 +79,7 @@ onUnmounted(() => window.removeEventListener('keydown', command))
   <nav class="house-dock" :aria-label="$t('primary')">
     <RouterLink v-for="link in primary" :key="link.path" :to="destination(link.path)" custom v-slot="{ href, navigate }">
       <a :href="href" :aria-current="section?.path === link.path ? 'page' : undefined" @click="navigate">
-        <component :is="link.icon" aria-hidden="true" />{{ link.label === 'Household' ? $t('manage') : link.label }}
+        <component :is="link.icon" aria-hidden="true" />{{ link.label }}
       </a>
     </RouterLink>
   </nav>

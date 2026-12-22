@@ -7,7 +7,7 @@ import SectionTabs from '../components/ui/SectionTabs.vue'
 <template>
   <PageShell>
     <header class="house-title history-title">
-      <h1 class="wt-page-title">{{ $t('balances') }}</h1>
+      <h1 class="wt-page-title">{{ $t('wealth') }}</h1>
       <SectionTabs />
     </header>
     <DataPointsTab />

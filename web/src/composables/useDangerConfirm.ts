@@ -6,6 +6,7 @@ export interface DangerPrompt {
   review?: string
   message: string
   action: string
+  settled?: () => boolean
 }
 
 type Question = DangerPrompt & { resolve: (accepted: boolean) => void }
@@ -20,6 +21,7 @@ function createConfirmation() {
     current?.resolve(accepted)
   }
   watch(() => route.fullPath, () => answer(false))
+  watch(() => question.value?.settled?.(), settled => { if (settled) answer(true) })
   return { question, answer }
 }
 
