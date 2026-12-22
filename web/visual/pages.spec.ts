@@ -49,7 +49,7 @@ const dialogs: Record<string, View> = {
   'clear-month': ['/budget', menu('February 2024', 'Clear month')],
   'remove-income': ['/budget', menu('Lantern Works', 'Remove')],
   'quick-add': ['/', button('Quick add')],
-  'choose-month': ['/budget', click('[data-month-trigger]')],
+  'choose-month': ['/budget', click('.months [aria-haspopup]')],
   asset: ['/admin?view=assets&add=1'],
   category: ['/admin?view=categories&add=1'],
   person: ['/admin?view=people&add=1'],
