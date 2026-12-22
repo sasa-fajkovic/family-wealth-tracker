@@ -23,11 +23,9 @@ import BudgetFlow from '../design/BudgetFlow.vue'
 import { costLine, incomeLine, planParts, pocketLine, wealthLine, type PlanLine, type PlanPart } from '../design/plan'
 import { pocketColors } from '../design/planColors'
 import { tr } from '../i18n'
-import type { RepeatRow } from '../types/budget'
 import { budgetMoney, monthName } from '../utils/budget'
 import { costGroups, sumCents } from '../utils/budgetAmounts'
 import { moveBetweenAmounts } from '../utils/budgetInput'
-import { repeatMonth } from '../utils/repeats'
 
 const searchable = 15
 const route = useRoute()
@@ -44,8 +42,8 @@ const query = ref('')
 const planned = computed(() => !!view.value && !isEmptyMonth(view.value))
 const started = computed(() => !!view.value && (planned.value || view.value.income.length > 0 || view.value.ledger.length > 0))
 const pocketColor = computed(() => pocketColors(view.value?.pockets ?? []))
-const income = computed(() => view.value?.income.map(row => incomeLine(row, view.value!.month)) ?? [])
-const pockets = computed(() => view.value?.pockets.map(row => pocketLine(row, pocketColor.value(row))) ?? [])
+const income = computed(() => view.value?.income.map(incomeLine) ?? [])
+const pockets = computed(() => view.value?.pockets.map(row => pocketLine(row, pocketColor.value(row), view.value!.month)) ?? [])
 const wealth = computed(() => view.value?.wealth.map(wealthLine) ?? [])
 const costs = computed(() => {
   const text = query.value.trim().toLowerCase()
@@ -61,7 +59,8 @@ const groups = computed(() => {
 })
 
 const forms = { income: 'income', costs: 'cost', pockets: 'pocket', wealth: 'wealth' } as const
-function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: string }, opener: HTMLElement) {
+const parts = { income: 'income', cost: 'costs', pocket: 'pockets', wealth: 'wealth' } as const
+function openForm(request: Omit<BudgetAction, 'kind' | 'month'>, opener: HTMLElement) {
   show({ kind: 'budget', month: month.value, ...request }, opener)
 }
 function add(part: PlanPart, opener: HTMLElement, category?: string) {
@@ -70,15 +69,14 @@ function add(part: PlanPart, opener: HTMLElement, category?: string) {
 function edit(line: PlanLine, opener: HTMLElement) {
   if (!failed.has(line.key)) openForm({ form: line.kind, id: line.id }, opener)
 }
-function editLater(form: 'income' | 'cost', { id, next }: RepeatRow, opener: HTMLElement) {
-  openForm({ form, id, month: repeatMonth(data.value!, next) }, opener)
-}
 async function remove(line: PlanLine) {
-  const scope = await removal({ name: line.name, month: month.value, listed: true, income: line.kind === 'income', repeats: line.repeats })
+  const scope = await removal({ name: line.name, month: month.value, listed: true, income: line.kind === 'income', repeats: line.repeats, earlier: line.earlier })
   if (!scope) return
-  await edits.remove(line.key, line.name, line.restore, scope)
+  await edits.remove(line.key, line.name, scope, line.restore)
   await nextTick()
-  if (document.activeElement === document.body) bar.value?.focusUndo()
+  if (document.activeElement !== document.body) return
+  if (undo.value) bar.value?.focusUndo()
+  else focusHeading(parts[line.kind])
 }
 function actions(line: PlanLine): LineAction[] {
   const change = { label: tr(line.kind === 'pocket' ? 'editPocket' : 'edit'), icon: 'pencil', disabled: failed.has(line.key), run: (opener: HTMLElement) => edit(line, opener) }
@@ -108,10 +106,12 @@ async function clear() {
   }
 }
 
+function focusHeading(part: PlanPart) {
+  document.querySelector<HTMLElement>(`#plan-${part} h2`)?.focus({ preventScroll: true })
+}
 function jump(part: PlanPart) {
-  const section = document.getElementById('plan-' + part)
-  section?.scrollIntoView({ block: 'start' })
-  section?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+  document.getElementById('plan-' + part)?.scrollIntoView({ block: 'start' })
+  focusHeading(part)
 }
 function reveal(target: string) {
   const part = planParts.find(name => name === target)
@@ -154,7 +154,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
               <PlanRow v-for="line in income" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" @edit="edit(line, $event)" />
             </ul>
             <p v-else>{{ $t('noIncomeYet') }}</p>
-            <LaterList v-if="planned" part="income" :rows="view.later.income" @edit="(row, opener) => editLater('income', row, opener)" />
+            <LaterList v-if="planned" part="income" :rows="view.later.income" @edit="(row, opener) => openForm({ form: 'income', id: row.id }, opener)" />
           </PlanSection>
           <template v-if="planned">
             <PlanSection part="costs" :title="$t('costs')" :total="view.totals.costs_cents" :add-label="$t('addCost')" @add="add('costs', $event)">
@@ -169,11 +169,11 @@ watch(month, () => { query.value = ''; clearError.value = '' })
                   </button>
                 </h3>
                 <ul>
-                  <PlanRow v-for="line in group.rows.map(row => costLine(row, view!.month))" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" @edit="edit(line, $event)" />
+                  <PlanRow v-for="line in group.rows.map(costLine)" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" @edit="edit(line, $event)" />
                 </ul>
               </div>
               <p v-if="!costs.length" role="status">{{ view.costs.length ? $t('noCostMatches') : $t('noCostsYet') }}</p>
-              <LaterList part="costs" :rows="view.later.costs" @edit="(row, opener) => editLater('cost', row, opener)" />
+              <LaterList part="costs" :rows="view.later.costs" @edit="(row, opener) => openForm({ form: 'cost', id: row.id }, opener)" />
             </PlanSection>
             <PlanSection part="pockets" :title="$t('pockets')" :total="view.totals.pockets_cents" :add-label="$t('addPocket')" @add="add('pockets', $event)">
               <ul v-if="pockets.length">

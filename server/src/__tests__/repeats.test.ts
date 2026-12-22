@@ -117,6 +117,27 @@ test('copies bring a repeating bill and income only when they are due', async ()
   assert.equal((await readPoints()).filter(p => p.asset_id === 'bonus').length, 1)
 })
 
+test('the first line by hand in an awaited month also records the income that is due', async () => {
+  await planned()
+  const [, balances] = await files()
+  const saved = await edited(2, { costs: [{ name: 'Birthday gift', category_id: 'home', amount_cents: 3000, repeat: { every: 0 } }] })
+  assert.deepEqual([saved.filled, saved.costs.map(row => row.name), saved.income.map(row => [row.asset_id, row.amount_cents, row.day])], [true, ['Birthday gift'], [['bonus', 90000, 20]]])
+  assert.deepEqual((await readPoints()).filter(p => p.asset_id === 'bonus').map(p => [p.year_month, p.value]), [[at(2), 900]])
+  assert.notEqual((await files())[1], balances)
+  assert.deepEqual((await edited(3, { pockets: [{ pocket_id: 'bills', amount_cents: 1 }] })).costs.map(row => row.id), ['insurance'])
+})
+
+test('a monthly share changes the pocket together with the bill', async () => {
+  await planned()
+  await copy(1, 0)
+  const fee: CostEdit = { name: 'Broadcast fee', category_id: 'home', amount_cents: 5508, pocket_id: 'bills', repeat: { every: 3, first: at(2) }, share_cents: 1836 }
+  assert.equal((await edited(0, { costs: [fee] })).pockets[0].amount_cents, 3351 + 1836)
+  assert.equal((await month(1)).pockets[0].amount_cents, 3351 + 1836)
+  for (const share_cents of [0, -1, 1.5]) await refused(patch(0, { costs: [{ ...fee, share_cents }] }), 400, /expected/)
+  await refused(patch(0, { costs: [{ id: 'rent', pocket_id: 'bills', share_cents: 1 }] }), 400, /A monthly share needs a pocket/)
+  await refused(patch(0, { costs: [{ ...fee, pocket_id: undefined }] }), 400, /A monthly share needs a pocket/)
+})
+
 test('one month or every later month can be removed', async () => {
   await planned()
   await copy(3, 0)
@@ -185,6 +206,14 @@ test('"What if?" offers repeating bills and income as sources', async () => {
   const { sources } = await ok<PlanState>(get('/projection-plan'))
   assert.deepEqual(sources.map(({ key, label, income }) => [key, label, income]).sort(), [
     ['cost:insurance', 'Car insurance', false], ['cost:rent', 'Rent', false], ['income:bonus', 'Lantern bonus', true], ['income:lantern', 'Lantern Works', true]])
+})
+
+test('"What if?" keeps the monthly costs when its opening month has only income with a day', async () => {
+  const { revision, plan } = await ok<PlanState>(get('/projection-plan'))
+  await ok(send('PUT', '/projection-plan', { revision, plan: { ...plan, as_of: at(0) } }))
+  await edited(-1, { costs: [rent] })
+  await edited(0, { income: [{ asset_id: 'lantern', amount_cents: 300000, day: 25 }] })
+  assert.deepEqual((await ok<PlanState>(get('/projection-plan'))).sources.filter(row => !row.income).map(row => row.key), ['cost:rent'])
 })
 
 test('a household file keeps repeating items and refuses broken ones', async () => {

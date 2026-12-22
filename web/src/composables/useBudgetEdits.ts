@@ -87,13 +87,13 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     for (const key of [...failed.keys()]) void save(key)
   }
 
-  async function remove(key: LineKey, name: string, edit: MonthEdit, scope: { later?: true }) {
+  async function remove(key: LineKey, name: string, scope: { later?: true }, edit?: MonthEdit) {
     cancel(key)
     undo.value = undefined
     problem.value = undefined
     const reason = await send(lineEdit(key, null, scope))
-    if (reason) problem.value = { text: reason, again: () => remove(key, name, edit, scope) }
-    else undo.value = { key, name, edit }
+    if (reason) problem.value = { text: reason, again: () => remove(key, name, scope, edit) }
+    else if (edit) undo.value = { key, name, edit }
   }
 
   async function restore() {

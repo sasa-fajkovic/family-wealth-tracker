@@ -1,23 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import type {
-  CostEdit, CostLine, IncomeEdit, IncomeRepeat, MonthEdit, MovementInput, PocketEdit, RepeatEdit, Repeats, WealthEdit, WealthLine,
+  CostEdit, CostLine, CostRepeat, IncomeEdit, IncomeRepeat, MonthEdit, MovementInput, PocketEdit, RepeatEdit, Repeats, WealthEdit, WealthLine,
 } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 import { emptyBudget, type Budget, type Pocket } from '../models/budget.js'
 import { acceptsMonthlyEntry } from '../shared/household.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { toSlug } from '../util/slug.js'
-import { entriesOf, readBudget } from './budgetData.js'
+import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { filledMonths, plannedMonths } from './budgetState.js'
 import { findOrAddCategory, uniqueId } from './categories.js'
 import { pocketBalances } from './pockets.js'
-import { carriedMonth, isAwaited, isDue } from './repeats.js'
+import { carriedMonth, hasBegun, isAwaited, isDue } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
 export interface Household {
   db: Database
   points: DataPoint[]
 }
+type ScheduledLine = CostLine & { first?: string; since?: string }
 interface Draft extends Household {
   budget: Budget
   repeats: Repeats
@@ -94,17 +95,29 @@ function checkFirst({ every, first }: RepeatEdit, month: string) {
   if (every > 1 && (!first || first < month || first > last)) throw new RangeError(`Choose the next due month from ${month} to ${last}.`)
 }
 
+function newPoint(asset_id: string, year_month: string, amount_cents: number): DataPoint {
+  const now = new Date().toISOString()
+  return { id: randomUUID(), asset_id, year_month, value: amount_cents / 100, created_at: now, updated_at: now }
+}
+
 function isSameSchedule(repeat: { every: number; first?: string } | undefined, { every, first = '' }: RepeatEdit) {
   return every > 1 && repeat?.every === every && isDue(repeat, first)
+}
+
+function sinceMonth(repeat: { since?: string } | undefined, month: string, monthlyBefore: boolean) {
+  if (!repeat) return monthlyBefore ? month : undefined
+  return repeat.since && [repeat.since, month].sort()[0]
 }
 
 function editIncome(draft: Draft, { asset_id, amount_cents, day, repeat: schedule, later: stop }: IncomeEdit) {
   const { db, budget, repeats, month, later, current } = draft
   const source = db.assets.find(a => a.id === asset_id)
   if (!source || kindOf(db, source) !== 'cash-inflow') throw new RangeError('Choose an income source.')
-  const repeat = repeats.income.find(row => row.asset_id === asset_id)
+  const saved = repeats.income.find(row => row.asset_id === asset_id)
   const recorded = draft.points.filter(p => p.asset_id === asset_id).map(p => p.year_month)
   const here = recorded.filter(key => key === month).length
+  const repeat = saved && here && !hasBegun(saved, month) ? undefined : saved
+  const since = sinceMonth(saved, month, recorded.some(key => key < month))
   const ahead = recorded.filter(key => key > month)
   const clear = (key: string) => {
     draft.points = draft.points.filter(p => p.asset_id !== asset_id || p.year_month !== key)
@@ -114,19 +127,19 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, repeat: schedul
     clear(month)
     if (!stop) return
     ahead.filter(key => key > current).forEach(clear)
-    remove(repeats.income, repeat)
+    remove(repeats.income, saved)
     return
   }
   checkOpen(source, month)
   if (source.archived && !here) throw new RangeError('Restore this archived income source before adding entries.')
   if (here > 1) throw new RangeError('Two amounts exist for this income source and month. Delete one of them first.')
+  if (schedule) checkFirst(schedule, month)
   const usualDay = day === undefined ? repeat?.day ?? entriesIn(budget, month).income_days?.[asset_id] : day
   const record = (key: string) => {
-    const now = new Date().toISOString()
-    const value = amount_cents / 100
     const known = recorded.includes(key)
-    draft.points = known ? draft.points.map(p => p.asset_id === asset_id && p.year_month === key ? { ...p, value, updated_at: now } : p)
-      : [...draft.points, { id: randomUUID(), asset_id, year_month: key, value, created_at: now, updated_at: now }]
+    const point = newPoint(asset_id, key, amount_cents)
+    draft.points = known ? draft.points.map(p => p.asset_id === asset_id && p.year_month === key ? { ...p, value: point.value, updated_at: point.updated_at } : p)
+      : [...draft.points, point]
     change(entriesIn(budget, key).income_days ??= {}, { [asset_id]: known ? day : usualDay })
   }
   if (!schedule || (isSameSchedule(repeat, schedule) && (!here || schedule.first === month))) {
@@ -135,21 +148,20 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, repeat: schedul
     if (repeat?.every && !(due && ahead.length)) change(repeat, { amount_cents, day })
     return
   }
-  checkFirst(schedule, month)
   const { every, first } = schedule
   if (every === 0 || every === 1) {
     record(month)
-    if (every) remove(repeats.income, repeat)
-    else put(repeats.income, repeat, { asset_id, every: 0 })
+    if (every) remove(repeats.income, saved)
+    else put(repeats.income, saved, change<IncomeRepeat>({ asset_id, every: 0 }, { since }))
     return
   }
-  const next = change<IncomeRepeat>({ asset_id, every, first, amount_cents }, { day: usualDay })
+  const next = change<IncomeRepeat>({ asset_id, every, first, amount_cents }, { since, day: usualDay })
   for (const key of new Set([month, ...later, ...ahead])) {
     if (!isDue(next, key)) {
       if (key === month || key > current) clear(key)
     } else if (key === month || (!recorded.includes(key) && acceptsMonthlyEntry(source, key))) record(key)
   }
-  put(repeats.income, repeat, next)
+  put(repeats.income, saved, next)
 }
 
 function editCost(draft: Draft, edit: CostEdit) {
@@ -157,11 +169,12 @@ function editCost(draft: Draft, edit: CostEdit) {
   const { id, name, amount_cents, category, category_id, day, icon, property_id, pocket_id, pocket, repeat: schedule, later: stop } = edit
   const lineIn = (key: string) => budget.months[key]?.costs.find(line => line.id === id)
   const line = lineIn(month)
-  const repeat = repeats.costs.find(row => row.id === id)
+  const saved = repeats.costs.find(row => row.id === id)
+  const repeat = saved && line && !hasBegun(saved, month) ? undefined : saved
   if (amount_cents === null) {
     if (!id) throw new RangeError('Choose the cost to remove.')
     for (const key of stop ? [month, ...later] : [month]) remove(entriesIn(budget, key).costs, lineIn(key))
-    if (stop) remove(repeats.costs, repeat)
+    if (stop) remove(repeats.costs, saved)
     return
   }
   if (!line && !repeat && (!name || amount_cents === undefined || !(category_id ?? category))) {
@@ -173,16 +186,19 @@ function editCost(draft: Draft, edit: CostEdit) {
   const values = { name, category_id: group, amount_cents, day, icon, property_id, pocket_id: from?.id ?? pocket_id }
   const created = { id: id ?? randomUUID(), name: name!, category_id: group!, amount_cents: amount_cents! }
   const continued = later.some(lineIn)
+  const returns = !line && schedule?.first === month && !isAwaited(draft, month)
+  if (schedule) checkFirst(schedule, month)
   if (line) change<CostLine>(line, values)
-  if (!schedule || (isSameSchedule(repeat, schedule) && (line ? schedule.first === month : schedule.first !== month || isAwaited(draft, month)))) {
-    if (!line && !repeat) entriesIn(budget, month).costs.push(change<CostLine>(created, values))
-    if (repeat && !(line && continued)) change<CostLine>(repeat, values)
-    return
+  if (!schedule || (isSameSchedule(repeat, schedule) && (line ? schedule.first === month : continued || !returns))) {
+    if (!line && (!repeat || returns)) {
+      entriesIn(budget, month).costs.push(change<ScheduledLine>({ ...repeat ?? created }, { ...values, first: null, since: null }))
+    }
+    if (repeat && !(continued && (line || returns))) change<CostLine>(repeat, values)
+    return created.id
   }
-  checkFirst(schedule, month)
   const { every, first } = schedule
   const latest = continued ? repeat ?? line : line ?? repeat
-  const next = change<CostLine & { first?: string }>({ ...latest ?? created }, { ...values, every: every === 1 ? null : every, first: null })
+  const next = change<ScheduledLine>({ ...latest ?? created }, { ...values, every: every === 1 ? null : every, first: null, since: null })
   const expected = every > 1 && !!repeat && isAwaited(draft, month)
   for (const key of [month, ...later]) {
     const { costs } = entriesIn(budget, key)
@@ -191,8 +207,26 @@ function editCost(draft: Draft, edit: CostEdit) {
     else if (current) change(current, { every: next.every ?? null })
     else if (key !== month || !expected) costs.push({ ...next })
   }
-  if (every && every !== 1) put(repeats.costs, repeat, { ...next, every, first: first! })
-  else remove(repeats.costs, repeat)
+  if (every && every !== 1) {
+    const monthlyBefore = Object.keys(budget.months).some(key => key < month && budget.months[key].costs.some(row => row.id === id && row.every === undefined))
+    put(repeats.costs, saved, change<CostRepeat>({ ...next, every, first: first! }, { since: sinceMonth(saved, month, monthlyBefore) }))
+  } else remove(repeats.costs, saved)
+  return created.id
+}
+
+function addShare({ budget, repeats, month, later }: Draft, id: string | undefined, share: number) {
+  const repeat = repeats.costs.find(row => row.id === id)
+  const { pocket_id, amount_cents } = entriesIn(budget, month).costs.find(row => row.id === id) ?? repeat ?? {}
+  if (!repeat || !pocket_id) throw new RangeError('A monthly share needs a pocket and a repeat of 2 months or more.')
+  change(repeat, { pocket_id, amount_cents })
+  for (const key of [month, ...later]) {
+    const { costs, pockets } = entriesIn(budget, key)
+    const bill = costs.find(row => row.id === id)
+    if (bill) change(bill, { pocket_id, amount_cents })
+    const line = pockets.find(row => row.pocket_id === pocket_id)
+    if (line) line.amount_cents += share
+    else pockets.push({ pocket_id, amount_cents: share })
+  }
 }
 
 function editPocket({ budget, month }: Draft, { pocket_id, pocket, amount_cents }: PocketEdit) {
@@ -215,6 +249,24 @@ function editWealth({ db, budget, month }: Draft, { asset_id, amount_cents, day 
   change(line, { amount_cents, day })
 }
 
+function missingIncome(points: DataPoint[], month: string, income: ReadonlyMap<string, number>) {
+  const recorded = new Set(points.filter(p => p.year_month === month).map(p => p.asset_id))
+  return [...income].filter(([id]) => !recorded.has(id)).map(([id, amount]) => newPoint(id, month, amount))
+}
+
+function addDueItems(draft: Draft, data: BudgetData, edit: Required<Pick<MonthEdit, 'income' | 'costs'>>) {
+  const { budget, month } = draft
+  const { entries, income } = carriedMonth({ ...data, budget }, month, '')
+  const here = entriesIn(budget, month)
+  const known = new Set([...here.costs, ...edit.costs.filter(row => row.amount_cents === null)].map(row => row.id))
+  const removed = new Set(edit.income.filter(row => row.amount_cents === null).map(row => row.asset_id))
+  here.costs.push(...entries.costs.filter(line => !known.has(line.id)))
+  const added = missingIncome(draft.points, month, income).filter(point => !removed.has(point.asset_id))
+  if (!added.length) return
+  draft.points = [...draft.points, ...added]
+  change(here.income_days ??= {}, Object.fromEntries(added.map(({ asset_id }) => [asset_id, entries.income_days?.[asset_id]])))
+}
+
 export function patchMonth(
   { db, points }: Household, month: string, { income = [], costs = [], pockets = [], wealth = [] }: MonthEdit,
   current = deriveMonthBounds([]).currentMonth,
@@ -224,9 +276,11 @@ export function patchMonth(
   const filled = plannedMonths(budget.months)
   const draft: Draft = { db: { ...db, categories: [...db.categories] }, points, budget, repeats, month, filled, later: filled.filter(key => key > month), current }
   for (const edit of income) editIncome(draft, edit)
-  for (const edit of costs) editCost(draft, edit)
+  const ids = costs.map(edit => editCost(draft, edit))
   for (const edit of pockets) editPocket(draft, edit)
+  for (const [i, { share_cents }] of costs.entries()) if (share_cents) addShare(draft, ids[i], share_cents)
   for (const edit of wealth) editWealth(draft, edit)
+  if (isAwaited(draft, month) && plannedMonths(budget.months).includes(month)) addDueItems(draft, readBudget(db, points, current), { income, costs })
   return { db: withBudget(draft.db, () => budget), points: draft.points }
 }
 
@@ -235,13 +289,10 @@ export function copyMonth({ db, points }: Household, month: string, from: string
   const data = readBudget(db, points)
   if (!data.filled.includes(from)) throw new RangeError('This month has no entries to copy. Choose another month.')
   const { entries, income } = structuredClone(carriedMonth(data, month, from))
-  const recorded = data.income.get(month)
-  const now = new Date().toISOString()
   entries.income_days = { ...entriesOf(data, month).income_days, ...entries.income_days }
   return {
     db: withBudget(db, ({ months }) => ({ months: { ...months, [month]: { copied_from: from, ...entries } } })),
-    points: [...points, ...[...income].filter(([asset_id]) => !recorded?.has(asset_id)).map(([asset_id, amount]) =>
-      ({ id: randomUUID(), asset_id, year_month: month, value: amount / 100, created_at: now, updated_at: now }))],
+    points: [...points, ...missingIncome(points, month, income)],
   }
 }
 

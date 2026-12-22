@@ -289,7 +289,7 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 | `snapshots/` | Prior file versions retained before writes |
 | `database.yaml.transaction.json` | Temporary durable journal for paired YAML/CSV updates; recovered before serving requests |
 
-A budget from an earlier version is [converted at startup](docs/budget-contract.md#older-data). Back up the data directory before you upgrade.
+A budget from an earlier version is [converted at startup](docs/budget-contract.md#older-data). Back up the data directory before you upgrade. An earlier version does not start with converted data, repeating items or costs paid from a pocket, so going back needs that backup.
 
 ## Environment variables
 

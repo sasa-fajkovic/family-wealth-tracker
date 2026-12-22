@@ -16,11 +16,13 @@ export interface CostLine {
 export interface CostRepeat extends CostLine {
   every: Every
   first: string
+  since?: string
 }
 export interface IncomeRepeat {
   asset_id: string
   every: 0 | Every
   first?: string
+  since?: string
   amount_cents?: number
   day?: number
 }
@@ -101,18 +103,24 @@ export interface IncomeRow extends Dated, Compared {
   icon?: IconId
   icon_color?: string
   every?: 0 | Every
+  continued?: true
+  earlier?: string
 }
 export interface CostRow extends CostLine, Dated, Compared {
   category: string
   color: string
   category_icon?: IconId
   pocket?: string
+  continued?: true
+  earlier?: string
 }
 export interface RepeatRow {
   id: string
   name: string
   every: Every
   next: string
+  change_in: string
+  continued?: true
   day?: number
   amount_cents: number
   category_id: string
@@ -210,6 +218,7 @@ export interface CostEdit {
   repeat?: RepeatEdit
   pocket_id?: string | null
   pocket?: string
+  share_cents?: number
   later?: true
 }
 export interface PocketEdit {

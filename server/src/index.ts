@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { compress } from 'hono/compress'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
@@ -40,13 +40,15 @@ app.use('/assets/*', serveStatic({
   root: WEB_DIST,
   onFound: (_path, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable'),
 }))
-app.use('*', serveStatic({ root: WEB_DIST }))
+const alwaysCheck = (c: Context) => c.header('Cache-Control', 'no-cache')
+app.use('*', serveStatic({ root: WEB_DIST, onFound: (path, c) => { if (path.endsWith('.html')) alwaysCheck(c) } }))
 
 // STEP 4: SPA catch-all — MUST be last, MUST be app.get (not app.use)
 // app.use would serve index.html for POST/PUT/DELETE to unknown paths — incorrect behavior
 app.get('*', async (c) => {
   try {
     const html = await readFile(resolve(WEB_DIST, 'index.html'), 'utf-8')
+    alwaysCheck(c)
     return c.html(html)
   } catch {
     return c.json({ error: 'Not found' }, 404)

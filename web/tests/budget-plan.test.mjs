@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { costGroups, inputCents, leftState, lineAmount, lineEdit, pocketPlaces, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
+import { costGroups, inputCents, leftState, lineAmount, lineEdit, pocketPlaces, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
 
 const month = {
   month: '2026-11',
@@ -100,4 +100,11 @@ test('pockets are grouped by where the money is kept, those without a place last
     ['Savings account', 82000, ['holidays', 'gadgets']],
     ['', 17000, ['gifts']],
   ])
+})
+
+test('a short pocket says how much to add and by when', () => {
+  const short = { month: '2027-02', amount_cents: 6522 }
+  assert.equal(pocketWarning({ short }, '2026-12'), 'Add 65,22\u00a0€ by February 2027')
+  assert.equal(pocketWarning({ short }, '2027-02'), 'Add 65,22\u00a0€ now')
+  assert.equal(pocketWarning({}, '2027-02'), undefined)
 })

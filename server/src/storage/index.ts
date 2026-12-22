@@ -198,7 +198,8 @@ export async function mutateDbAndDataPoints(
     validateDatabase(result.db)
     validatePoints(result.points, result.db, true)
     if (beforeWrite) await beforeWrite(db, points)
-    await _writePair(result.db, result.points)
+    if (result.points === points) await _writeYaml(result.db)
+    else await _writePair(result.db, result.points)
     if (audit) await auditLog(audit.action, typeof audit.meta === 'function' ? audit.meta() : audit.meta)
   })
 }

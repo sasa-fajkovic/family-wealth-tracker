@@ -556,7 +556,7 @@ describe('MCP write tools', () => {
   })
 
   test('a key with the budget permission plans, copies and stops a repeating bill', async () => {
-    type Month = { revision: string; costs: { id: string; every?: number; pocket?: string }[]; later: { costs: { id: string; next: string }[] }; expected?: { item_id: string; repeats: boolean }[]; pockets: { id: string; needed_cents?: number }[] }
+    type Month = { revision: string; costs: { id: string; every?: number; pocket?: string }[]; later: { costs: { id: string; next: string }[] }; expected?: { item_id: string; repeats: boolean }[]; pockets: { id: string; amount_cents: number; needed_cents?: number }[] }
     const repeat = { every: 3, first: '2026-07' }
     const refusedKey = await app.request(`${BASE}/api/v1/budget/months/2026-05`, { method: 'PATCH',
       headers: { Authorization: `Bearer ${balancesKey.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ costs: [{ id: 'rent', repeat }] }) })
@@ -564,9 +564,9 @@ describe('MCP write tools', () => {
 
     const client = await connect((await credentials.createApiKey('agent-budget', ['budget']))!.key)
     const may = data<Month>(await call(client, 'update_budget_month', { month: '2026-05', costs: [
-      { id: 'garage', name: 'Garage', category: 'housing', amount_cents: 6000 }, { id: 'fee', name: 'Broadcast fee', category: 'housing', amount_cents: 5508, pocket: 'Bills', repeat },
+      { id: 'garage', name: 'Garage', category: 'housing', amount_cents: 6000 }, { id: 'fee', name: 'Broadcast fee', category: 'housing', amount_cents: 5508, pocket: 'Bills', repeat, share_cents: 1836 },
     ] }))
-    assert.deepEqual([may.costs.map(row => row.id), may.later.costs.map(row => [row.id, row.next]), may.pockets.find(row => row.id === 'bills')?.needed_cents], [['garage'], [['fee', '2026-07']], 1836])
+    assert.deepEqual([may.costs.map(row => row.id), may.later.costs.map(row => [row.id, row.next]), may.pockets.filter(row => row.id === 'bills').map(row => [row.amount_cents, row.needed_cents])], [['garage'], [['fee', '2026-07']], [[1836, 1836]]])
     const next = shiftMonth([NOW, '2026-12'].sort().at(-1)!, 1)
     const july = data<Month>(await call(client, 'copy_budget_month', { month: '2026-07', from: '2026-05', revision: may.revision }))
     assert.deepEqual(july.costs.map(row => [row.id, row.every, row.pocket]), [['garage', undefined, undefined], ['fee', 3, 'Bills']])
@@ -580,6 +580,9 @@ describe('MCP write tools', () => {
     assert.deepEqual(stopped.later.costs, [])
     assert.deepEqual((await storage.readDb()).budget!.months['2026-07'].costs.map(row => row.id), ['garage'])
     for (const month of ['2026-05', '2026-07']) data(await call(client, 'clear_budget_month', { month, revision: data<Month>(await call(client, 'get_budget_month', { month })).revision }))
+    const shared = Object.entries((await storage.readDb()).budget!.months).filter(([, { pockets }]) => pockets.some(line => line.pocket_id === 'bills'))
+    assert.ok(shared.length)
+    for (const [month] of shared) data(await call(client, 'update_budget_month', { month, pockets: [{ pocket_id: 'bills', amount_cents: null }] }))
     data(await call(client, 'delete_pocket', { id: 'bills' }))
   })
 

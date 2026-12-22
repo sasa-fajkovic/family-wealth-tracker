@@ -1,5 +1,6 @@
-import type { BudgetMonth, BudgetTotals, CostRow, MonthEdit } from '../types/budget'
+import type { BudgetMonth, BudgetTotals, CostRow, MonthEdit, PocketRow } from '../types/budget'
 import { tr } from '../i18n.ts'
+import { budgetMoney, monthName } from './budget.ts'
 
 export type LineKind = 'income' | 'cost' | 'pocket' | 'wealth'
 export type LineKey = `${LineKind}:${string}`
@@ -77,6 +78,12 @@ export function withAmounts(month: BudgetMonth, amounts: Amounts): BudgetMonth {
       spent_cents: spent, kept_cents: income_cents - spent,
     },
   }
+}
+
+export function pocketWarning({ short }: Pick<PocketRow, 'short'>, month: string) {
+  if (!short) return
+  const amount = budgetMoney(short.amount_cents)
+  return short.month === month ? tr('addNow', { amount }) : tr('addByMonth', { amount, month: monthName(short.month) })
 }
 
 export function costGroups<T extends { category_id: string; category: string; color: string; amount_cents: number }>(costs: T[]) {

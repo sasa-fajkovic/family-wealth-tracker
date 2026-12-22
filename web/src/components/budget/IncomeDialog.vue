@@ -25,12 +25,14 @@ const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: 
 defineEmits<{ close: [] }>()
 const { month } = props.data
 const listed = props.data.income.find(income => income.asset_id === props.action.id)
-const row = listed ? { ...listed, id: listed.asset_id } : props.data.later.income.find(income => income.id === props.action.id)
+const later = props.data.later.income
+const row = listed ? { ...listed, id: listed.asset_id } : later.find(income => income.id === props.action.id)
 const { notifyDataPointsChanged, notifyReferenceDataChanged } = useDataRefresh()
 const removal = useRemoval()
 const people = props.household.persons
 const categories = ref(props.household.categories.filter(category => category.type === 'cash-inflow'))
-const used = new Set(props.data.income.map(income => income.asset_id))
+const elsewhere = later.filter(({ change_in }) => change_in !== month)
+const used = new Set([...props.data.income.map(income => income.asset_id), ...elsewhere.map(({ id }) => id)])
 const sources = props.household.assets.filter(asset =>
   categories.value.some(category => category.id === asset.category_id) && !used.has(asset.id) && isActiveItem(asset, month))
 
@@ -42,7 +44,7 @@ const category = ref(categories.value.length === 1 ? categories.value[0].name : 
 const amount = ref('')
 const day = ref('')
 const schedule = ref<Schedule>({ every: 1, next: month })
-const known = computed(() => row ?? props.data.later.income.find(({ id }) => id === source.value))
+const known = computed(() => row ?? later.find(({ id }) => id === source.value))
 const before = computed<Schedule | undefined>(() => known.value && { every: known.value.every ?? 1, next: 'next' in known.value ? known.value.next : month })
 watch(known, item => {
   amount.value = item ? amountInput(item.amount_cents).replace('.', ',') : ''
@@ -92,7 +94,8 @@ async function save() {
 
 async function remove() {
   const { id, name } = row!
-  const scope = await removal({ name, month, listed: !!listed, income: true, repeats: before.value!.every > 1 })
+  const { every, next } = before.value!
+  const scope = await removal({ name, month: next, listed: !!listed, income: true, repeats: every > 1, earlier: listed?.earlier })
   return scope && send({ asset_id: id, amount_cents: null, ...scope })
 }
 </script>
@@ -103,7 +106,7 @@ async function remove() {
       <ChoiceField v-if="sources.length" v-model="source" :label="$t('incomeSourceLabel')" :options="sourceOptions" :placeholder="$t('chooseASource')" :disabled="!!created" required />
       <fieldset v-if="source === fresh" :disabled="!!created">
         <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" autofocus :placeholder="$t('incomeExample')"></label>
-        <div class="form-pair even">
+        <div class="form-pair">
           <ChoiceField v-if="people.length" v-model="person" :label="$t('person')" :options="people.map(item => ({ value: item.id, label: item.name }))" :placeholder="$t('chooseWhere')" required />
           <SuggestionField v-model="category" :label="$t('category')" :options="categories.map(item => item.name)" pattern=".*\S.*" required :placeholder="$t('incomeCategoryExample')" />
         </div>
@@ -114,6 +117,6 @@ async function remove() {
       <DayField v-model="day" />
     </div>
     <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :before="before" />
-    <p class="form-hint">{{ changedMonths(data, schedule, before) }}</p>
+    <p class="form-hint">{{ changedMonths(data, schedule, before, before?.next === month ? known : undefined, true) }}</p>
   </BudgetForm>
 </template>

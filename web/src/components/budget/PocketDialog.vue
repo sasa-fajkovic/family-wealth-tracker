@@ -12,6 +12,7 @@ import IconField from '../ui/IconField.vue'
 import SuggestionField from '../ui/SuggestionField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
+import UnfilledNote from './UnfilledNote.vue'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<{ action: BudgetAction; data: BudgetMonth }>()
@@ -65,6 +66,7 @@ const remove = pocket && (async () => await confirm({
     <template v-if="!pocket">
       <AmountField v-model="amount" :label="$t('alreadySavedOptional')" optional />
       <p class="form-hint">{{ $t('alreadySavedHint') }}</p>
+      <UnfilledNote :data="data" />
     </template>
   </BudgetForm>
 </template>

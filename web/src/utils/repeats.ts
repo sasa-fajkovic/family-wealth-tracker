@@ -1,5 +1,5 @@
 import { tr } from '../i18n.ts'
-import type { BudgetMonth, RepeatEdit } from '../types/budget'
+import type { BudgetMonth, CostRow, RepeatEdit } from '../types/budget'
 import { monthIndex, monthName, shiftMonth } from './budget.ts'
 
 export type Interval = RepeatEdit['every']
@@ -7,7 +7,8 @@ export interface Schedule {
   every: Interval
   next: string
 }
-type Months = Pick<BudgetMonth, 'month' | 'filled_months'>
+type Months = Pick<BudgetMonth, 'month' | 'filled' | 'filled_months'>
+type Reach = Pick<CostRow, 'continued' | 'earlier'>
 
 const names = {
   1: 'everyMonth', 2: 'every2Months', 3: 'every3Months', 6: 'every6Months', 12: 'everyYear', 24: 'every2Years', 0: 'justOnce',
@@ -34,17 +35,27 @@ export function repeatEdit({ every, next }: Schedule, before?: Schedule): Repeat
   return every > 1 ? { every, first: next } : { every }
 }
 
-export function repeatMonth({ month, filled_months }: Months, next: string) {
-  return filled_months.includes(next) ? next : month
+function monthlyChange({ month, filled, filled_months }: Months, income: boolean, before?: Schedule) {
+  const next = filled_months.find(key => key > month)
+  const alone = income && !filled
+  if (before && before.every > 1 && (next || alone)) return tr('keepsWithoutRepeating', { month: monthName(month), every: everyText(before.every) })
+  if (alone || next === shiftMonth(month, 1)) return tr('changesOnlyMonth', { month: monthName(month) })
+  if (next) return tr('changesMonthsBefore', { month: monthName(month), next: monthName(next) })
+  return tr(income ? 'changesMonthAndLaterAmounts' : 'changesMonthAndLater', { month: monthName(month) })
 }
 
-export function changedMonths({ month, filled_months }: Months, schedule: Schedule, before?: Schedule) {
+function repeatingChange({ month, filled_months }: Months, { every, next }: Schedule) {
+  const distances = filled_months.filter(key => key > month).map(key => monthIndex(key) - monthIndex(next))
+  const filled = distances.some(distance => distance >= 0 && distance % every === 0)
+  return tr(filled ? 'plannedAlsoInFilled' : 'plannedFor', { month: monthName(next), every: everyText(every) })
+}
+
+export function changedMonths(data: Months, schedule: Schedule, before?: Schedule, { continued, earlier }: Reach = {}, income = false) {
   const { every, next } = schedule
   const changed = !!repeatEdit(schedule, before)
-  const later = filled_months.filter(key => key > month)
-  if (every === 0 && changed && before) return tr('keepsOnlyInMonth', { month: monthName(month) })
-  if (every < 2) return tr('changesOnlyMonth', { month: monthName(month) })
-  if (changed) return tr(later.length ? 'plannedAlsoInFilled' : 'plannedFor', { month: monthName(next), every: everyText(every) })
-  const planned = filled_months.includes(month) && next === month && later.some(key => (monthIndex(key) - monthIndex(month)) % every === 0)
-  return tr(planned ? 'changesOnlyMonth' : 'changesMonthAndLater', { month: monthName(next) })
+  const text = every === 0 ? tr(changed && before ? 'keepsOnlyInMonth' : 'changesOnlyMonth', { month: monthName(data.month) })
+    : every === 1 ? monthlyChange(data, income, before)
+      : changed ? repeatingChange(data, schedule)
+        : tr(continued ? 'changesOnlyMonth' : 'changesMonthAndLater', { month: monthName(next) })
+  return earlier && (changed || !continued) ? `${text} ${tr('alsoChangesEarlier', { month: monthName(earlier) })}` : text
 }

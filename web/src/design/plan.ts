@@ -1,8 +1,8 @@
 import type { CostRow, ExpectedRow, IncomeRow, MonthEdit, PocketRow, WealthRow } from '../types/budget'
 import type { IconId } from '../types'
 import { tr } from '../i18n'
-import { budgetMoney, monthName } from '../utils/budget'
-import { lineKey, type LineKey, type LineKind } from '../utils/budgetAmounts'
+import { budgetMoney } from '../utils/budget'
+import { lineKey, pocketWarning, type LineKey, type LineKind } from '../utils/budgetAmounts'
 import { everyText } from '../utils/repeats'
 
 export const planParts = ['income', 'costs', 'pockets', 'wealth'] as const
@@ -24,41 +24,42 @@ export interface PlanLine {
   previous: number | null
   was?: 'lastSetAside'
   repeats?: boolean
+  earlier?: string
   expected?: boolean
-  restore: MonthEdit
+  restore?: MonthEdit
 }
 
-function repeating(every: CostRow['every'], month: string) {
-  return every === undefined ? undefined : { every, ...(every && { first: month }) }
+function once(every: CostRow['every']) {
+  return every === 0 ? { every } : undefined
 }
 
 function joined(...parts: (string | false | undefined)[]) {
   return parts.filter(Boolean).join(' · ')
 }
 
-export function incomeLine(row: IncomeRow, month: string): PlanLine {
-  const { asset_id, name, owner, icon, color, icon_color, date, day, amount_cents, previous_cents, every } = row
+export function incomeLine(row: IncomeRow): PlanLine {
+  const { asset_id, name, owner, icon, color, icon_color, date, day, amount_cents, previous_cents, every, earlier } = row
   return {
     key: lineKey('income', asset_id), kind: 'income', id: asset_id, name, detail: joined(owner, every !== undefined && everyText(every)), type: 'income', icon, color, itemColor: icon_color, date,
-    cents: amount_cents, previous: previous_cents, repeats: !!every, restore: { income: [{ asset_id, amount_cents, day, repeat: repeating(every, month) }] },
+    cents: amount_cents, previous: previous_cents, repeats: !!every, earlier, restore: every ? undefined : { income: [{ asset_id, amount_cents, day, repeat: once(every) }] },
   }
 }
 
-export function costLine(row: CostRow, month: string): PlanLine {
-  const { id, name, category_id, icon, category_icon, color, date, day, property_id, amount_cents, previous_cents, every, pocket_id, pocket } = row
+export function costLine(row: CostRow): PlanLine {
+  const { id, name, category_id, icon, category_icon, color, date, day, property_id, amount_cents, previous_cents, every, pocket_id, pocket, earlier } = row
   return {
     key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), every !== undefined && everyText(every)), type: 'costs', icon: icon ?? category_icon, color, date,
-    cents: amount_cents, previous: previous_cents, repeats: !!every,
-    restore: { costs: [{ id, name, category_id, amount_cents, day, icon, property_id, pocket_id, repeat: repeating(every, month) }] },
+    cents: amount_cents, previous: previous_cents, repeats: !!every, earlier,
+    restore: every ? undefined : { costs: [{ id, name, category_id, amount_cents, day, icon, property_id, pocket_id, repeat: once(every) }] },
   }
 }
 
-export function pocketLine(row: PocketRow, color: string): PlanLine {
-  const { id, name, icon, icon_color, amount_cents, previous_cents, balance_cents, needed_cents = 0, short } = row
+export function pocketLine(row: PocketRow, color: string, month: string): PlanLine {
+  const { id, name, icon, icon_color, amount_cents, previous_cents, balance_cents, needed_cents = 0 } = row
   return {
     key: lineKey('pocket', id), kind: 'pocket', id, name, type: 'pocket', icon, color, itemColor: icon_color, date: null,
     detail: joined(tr('balanceIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
-    warning: short && tr('shortIn', { amount: budgetMoney(short.amount_cents), month: monthName(short.month) }),
+    warning: pocketWarning(row, month),
     cents: amount_cents, previous: previous_cents, was: 'lastSetAside', restore: { pockets: [{ pocket_id: id, amount_cents }] },
   }
 }
@@ -76,6 +77,6 @@ const expectedTypes = { income: 'income', cost: 'costs', wealth: 'asset' } as co
 export function expectedLine({ kind, item_id, label, detail, icon, color, date, amount_cents, repeats }: ExpectedRow): PlanLine {
   return {
     key: lineKey(kind, item_id), kind, id: item_id, name: label, detail, type: expectedTypes[kind], icon, color, date,
-    cents: amount_cents, previous: null, repeats, expected: true, restore: {},
+    cents: amount_cents, previous: null, repeats, expected: true,
   }
 }

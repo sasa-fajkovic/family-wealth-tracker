@@ -7,11 +7,12 @@ import { budgetVersion } from '../../composables/useBudgetMonth'
 import BudgetActions from '../../design/family/BudgetActions.vue'
 import Glyph from '../../design/Glyph.vue'
 import { tr } from '../../i18n'
-import type { BudgetMonth, PocketBill, PocketHistory, PocketRow } from '../../types/budget'
+import type { BudgetMonth, PocketHistory, PocketRow } from '../../types/budget'
 import { budgetMoney, monthName, signedMoney } from '../../utils/budget'
+import { pocketWarning } from '../../utils/budgetAmounts'
 import { endLabel } from '../../utils/budgetMoves'
 import { formatDate, formatShortMonth } from '../../utils/format'
-import { everyText, repeatMonth } from '../../utils/repeats'
+import { everyText } from '../../utils/repeats'
 
 const props = defineProps<{ row: PocketRow; data: BudgetMonth; color: string }>()
 const shortHistory = 12
@@ -28,13 +29,11 @@ const changes = computed(() => {
   const amount = [in_cents, -out_cents].filter(Boolean).map(signedMoney).join(' · ')
   return [archived && tr('archived'), amount ? tr('amountThisMonth', { amount }) : tr('noChangeThisMonth')].filter(Boolean).join(' · ')
 })
+const warning = computed(() => pocketWarning(props.row, props.data.month))
 const actions = [{ label: tr('editPocket'), icon: 'pencil', run: (opener: HTMLElement) => openForm({ form: 'pocket', id: props.row.id }, opener) }]
 
 function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: string }, opener: EventTarget | null) {
   show({ kind: 'budget', month: props.data.month, ...request }, opener as HTMLElement)
-}
-function editBill({ id, every, next }: PocketBill, opener: EventTarget | null) {
-  openForm({ form: 'cost', id, month: every > 1 ? repeatMonth(props.data, next) : props.data.month }, opener)
 }
 function describe({ source, from, to, delta_cents, note }: PocketHistory['lines'][number]) {
   if (source === 'plan') return to.kind === 'cost' ? endLabel(to) : tr('setAsideInPlan')
@@ -59,7 +58,7 @@ watch([open, budgetVersion], ([opened]) => { if (opened) void load() })
     <div class="pocket-row">
       <button type="button" class="pocket-open" :aria-expanded="open" :aria-controls="id" :title="$t('showHistory')" @click="open = !open">
         <Glyph :name="row.name" :icon="row.icon" type="pocket" :color="color" :item-color="row.icon_color" />
-        <span><b>{{ row.name }}</b><small>{{ changes }}</small></span>
+        <span><b>{{ row.name }}</b><small>{{ changes }} <em v-if="warning" class="short">{{ warning }}</em></small></span>
         <ChevronDown aria-hidden="true" />
       </button>
       <strong :class="{ short: row.balance_cents < 0 }">{{ budgetMoney(row.balance_cents) }}</strong>
@@ -75,7 +74,7 @@ watch([open, budgetVersion], ([opened]) => { if (opened) void load() })
         <ul>
           <li v-for="bill in row.bills" :key="bill.id">
             <span>
-              <button type="button" :disabled="bill.every === 1 && !data.filled" :aria-label="$t('editName', { name: bill.name })" @click="editBill(bill, $event.currentTarget)">{{ bill.name }}</button>
+              <button type="button" :disabled="bill.every === 1 && !data.filled" :aria-label="$t('editName', { name: bill.name })" @click="openForm({ form: 'cost', id: bill.id }, $event.currentTarget)">{{ bill.name }}</button>
               <small>{{ everyText(bill.every) }}<template v-if="bill.every > 1">, {{ $t('nextIn', { month: monthName(bill.next) }) }}</template></small>
             </span>
             <span><b>{{ budgetMoney(bill.amount_cents) }}</b><small v-if="bill.every > 1">{{ $t('amountAMonth', { amount: budgetMoney(bill.share_cents) }) }}</small></span>
@@ -114,6 +113,8 @@ watch([open, budgetVersion], ([opened]) => { if (opened) void load() })
 .pocket-open span { display: grid; gap: .1rem; line-height: 1.3; }
 .pocket-open b { font-size: .95rem; font-weight: 620; overflow-wrap: anywhere; }
 .pocket-open small { color: var(--wt-text-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.pocket-open em { font-style: normal; }
+.pocket-open em::before { content: '· '; color: var(--wt-text-muted); }
 .pocket-open > svg { width: 1.05rem; height: 1.05rem; color: var(--wt-text-muted); transition: transform .15s; }
 .pocket-open[aria-expanded=true] > svg { transform: rotate(180deg); }
 .pocket-open:hover b { color: var(--wt-accent); }
@@ -149,6 +150,8 @@ td button:hover { color: var(--wt-accent); text-decoration-color: currentColor; 
 @media (max-width: 767px) {
   .pocket-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .1rem .6rem; padding-block: .6rem; }
   .pocket-row > strong { min-width: 0; }
+  .pocket-open em { display: block; }
+  .pocket-open em::before { content: none; }
   .pocket-actions { gap: .5rem; padding-left: 2.8rem; }
   .pocket-actions button { min-height: 2.6rem; }
   .pocket-row > :deep(.more) { justify-self: end; margin-right: -.6rem; }

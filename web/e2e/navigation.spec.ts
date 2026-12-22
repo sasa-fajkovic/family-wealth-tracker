@@ -84,3 +84,40 @@ for (const updated of [true, false]) {
     await expect(page).toHaveURL(/\/budget\?month=2026-12$/)
   })
 }
+
+for (const updated of [true, false]) {
+  test(updated ? 'an update reloads a page that can no longer open its forms' : 'an interrupted form download offers a manual retry', async ({ page }) => {
+    await page.goto('/budget?month=2026-12')
+    const add = page.getByRole('button', { name: 'Quick add' })
+    const entry = await page.locator('script[type="module"][src]').evaluate((script: HTMLScriptElement) => script.src)
+    const missing = { status: 200, contentType: 'text/html', body: '<!doctype html>' }
+    let replaced = false
+    await page.route(entry, async route => {
+      if (updated && route.request().method() === 'HEAD') {
+        replaced = true
+        await route.fulfill(missing)
+      } else await route.continue()
+    })
+    await page.route('**/assets/{BudgetActionDialog,CreateItemDialog}-*.js', route => replaced ? route.continue() : route.fulfill(missing))
+    const openForm = async (name: string) => {
+      await add.click()
+      await page.getByRole('dialog', { name: 'Quick add' }).getByRole('button', { name, exact: true }).click()
+    }
+    const reloaded = page.waitForEvent('load')
+    await openForm('Cost')
+    if (updated) await reloaded
+    else {
+      const retry = page.getByRole('link', { name: 'Reload and try again' })
+      await expect(retry).toHaveAttribute('href', '/budget?month=2026-12')
+      await openForm('Asset')
+      await expect(retry).toBeVisible()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      replaced = true
+      await retry.click()
+      await reloaded
+    }
+    await expect(page).toHaveURL(/\/budget\?month=2026-12$/)
+    await openForm('Cost')
+    await expect(page.getByRole('dialog', { name: 'Add cost' })).toBeVisible()
+  })
+}

@@ -1,6 +1,6 @@
 import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, writeFile, rm, access } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, writeFile, rm, access, stat } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -62,6 +62,13 @@ test('regular paired mutation persists consistent files and removes its durable 
   await mutateDbAndDataPoints(() => ({ db: nextDb, points: [] }))
   await assertPair(afterPair)
   await assert.rejects(access(TRANSACTION_PATH), { code: 'ENOENT' })
+})
+
+test('a change without new balances leaves their file alone', async () => {
+  const { ino } = await stat(csvPath)
+  await mutateDbAndDataPoints((_db, points) => ({ db: nextDb, points }))
+  assert.deepEqual([await readFile(yamlPath, 'utf8'), await readFile(csvPath, 'utf8')], [afterPair.yaml, before.csv])
+  assert.equal((await stat(csvPath)).ino, ino)
 })
 
 test('corrupt manifest checksum leaves both existing files and recovery evidence intact', async () => {

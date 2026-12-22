@@ -50,8 +50,9 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
 A line without `every` repeats every month. `every: 0` is just once. 2, 3, 6, 12 and 24 are the months between two payments, and the item then also has an entry in `repeats`. The `id` of a repeating cost is the `id` of its lines.
 
 - An item is due in a month when that month is `first` or a multiple of `every` months after it.
-- A repeating item appears in a month only as an explicit line, which a copy or a changed schedule writes. Until then the month shows it as expected.
+- A repeating item appears in a month only as an explicit line, which a copy, a changed schedule or the first line in an empty month writes. Until then the month shows it as expected.
 - A changed amount counts for its month and for later months that are not filled yet. The entry in `repeats` therefore follows an edit only when no later month has the line.
+- `since` is the month from which the repeat replaces an item that repeated every month before. Until then the item is still monthly, also in months that are not filled yet.
 - Income in `repeats` needs `first` and `amount_cents` unless `every` is 0, which only keeps a copy from repeating it.
 - `repeats` is removed when it is empty.
 
@@ -72,9 +73,12 @@ In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already 
 
 ### What comes next
 
-- `later` lists the repeating items without a line in the month. `next` is the first month from then on that has the line, or in which it is due and which is not filled.
+- `later` lists the repeating items without a line in the month. `next` is the first month from then on that has the line, or in which it is due and which is not filled. `change_in` is the month in which to edit the item, so that all months the change is meant for follow and no other month does.
+- `continued` marks a cost that also has a line in a later filled month, and income that also has an amount in a later month. An edit of such a row without `repeat` changes only its own month.
+- `earlier` on a cost or income of the month is the first month before it that is not filled and in which the repeat is due. A change of the repeat changes that month too.
 - `expected` is what a copy of the last filled month would bring. Only a month from the current one on has it, and only until it is filled. Income that is already recorded is left out. Without an earlier filled month it holds only the repeating items.
-- A pocket with monthly or repeating costs has `bills`, each with `share_cents`, the amount divided by `every` and rounded up. `needed_cents` is the sum of the shares. `short` is the first month within the next 24 in which the pocket would go below zero, and by how much. Months that are not filled count as copies of the last filled month.
+- A pocket with monthly or repeating costs has `bills`. `amount_cents` is the amount in the month `next`, with the line of that month when it is filled. `share_cents` is the amount of the repeat divided by `every` and rounded up. `needed_cents` is the sum of the shares.
+- `short` says what to add to such a pocket so that it covers all its bills. The balance is followed from the end of the month, or of the last filled month before when the month is not filled, through the next 24 months. Filled months count with their own lines and moves. Months that are not filled count with the bills that a copy brings and with `needed_cents`, or with the carried pocket line when that is larger. `month` is the first month below zero, which can be the shown month itself, and `amount_cents` is the largest amount below zero in all these months.
 - The scenario [What if?](planning-scenario.md) uses the same rules for months that are not filled. A cost paid from a pocket lowers the cash of the household too.
 
 ## API
@@ -102,9 +106,9 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
   "income": [{"asset_id": "lantern-works", "amount_cents": 320000, "day": 25}],
   "costs": [
     {"id": "rent", "amount_cents": 127000},
-    {"name": "Home insurance", "category": "Housing", "amount_cents": 40200, "pocket": "Bills", "repeat": {"every": 12, "first": "2024-06"}}
+    {"name": "Home insurance", "category": "Housing", "amount_cents": 40200, "pocket": "Bills", "repeat": {"every": 12, "first": "2024-06"}, "share_cents": 3350}
   ],
-  "pockets": [{"pocket_id": "holiday", "amount_cents": null}, {"pocket": "Bills", "amount_cents": 5186}],
+  "pockets": [{"pocket_id": "holiday", "amount_cents": null}],
   "wealth": [{"asset_id": "home-loan", "amount_cents": 65000}]
 }
 ```
@@ -116,16 +120,18 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 - Income and budget lines are saved together or not at all.
 - An amount after an item was closed returns 400.
 - A cost id that repeats but has no line in the month changes only the coming months. Income does the same in a month in which it is not due.
+- `share_cents` on a cost sets money aside for it: the amount is added to the line of its pocket in this month and in every later filled month, and the line is created where it is missing. Every later line of the cost gets the pocket and the amount of this month, so that the share fits all its payments. It must be positive, and the cost needs a pocket and a repeat of 2 months or more.
+- The first cost, pocket or wealth line in a month that is not filled, from the current month on, also brings the other repeating items that are due there, costs and income, as a copy would. Monthly lines come only with a copy.
 
-`repeat` changes how often a cost or an income repeats from that month on. Earlier months never change.
+`repeat` changes how often a cost or an income repeats from that month on. Earlier months stay as they are. The exception is an item that already repeats every 2 months or more: earlier months that are not filled follow its only entry in `repeats`.
 
 | `every` | Effect |
 | --- | --- |
-| 2, 3, 6, 12, 24 | `first` is required, from this month up to `every` − 1 months later. Later filled months get the line where it is due, keep its values where it exists and lose it where it is not due |
+| 2, 3, 6, 12, 24 | `first` is required, from this month up to `every` − 1 months later. Any other month returns 400. Later filled months get the line where it is due, keep its values where it exists and lose it where it is not due |
 | 1 | Every month again. Later lines stay |
 | 0 | Just once. Later lines are removed |
 
-Income changes in the same way, but later amounts up to the current month stay, and `every` 0 or 1 removes no amounts. A schedule that is already in place counts as an edit of the other fields. A new schedule for an existing cost does not fill a month that is still empty: the copy adds the line there.
+Income changes in the same way, but later amounts up to the current month stay, and `every` 0 or 1 removes no amounts. A schedule that is already in place counts as an edit of the other fields. When it brings a missing line back to a filled month and a later filled month has the line, only this month gets the values. A new schedule for an existing cost does not fill a month that is still empty: the copy adds the line there.
 
 `later: true` together with `amount_cents: null` stops the repeating and removes the line from this and all later months. Later income up to the current month stays.
 
@@ -147,7 +153,7 @@ Clear removes the costs, pocket lines, wealth lines and days. Income and moves s
 
 ## Older data
 
-A budget from an earlier version is converted at startup, or when a full household backup is restored. The code is in [`upgradeBudget.ts`](../server/src/storage/upgradeBudget.ts).
+A budget from an earlier version is converted at startup, or when a full household backup is restored. The code is in [`upgradeBudget.ts`](../server/src/storage/upgradeBudget.ts). An earlier version of the app does not start with a file that was converted or that has a repeating item or a cost paid from a pocket, so going back needs the backup made before the upgrade.
 
 - Every payment becomes a line in each month it was due. A weekly payment becomes one line with the sum of the month. Months more than ten years ahead are filled only when a payment, a change or a target names them.
 - Planned income becomes a data point only where none was recorded. Income without a household item gets a new income source.

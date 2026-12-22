@@ -4,7 +4,7 @@ import type {
 import { daysInMonth, type Movement } from '../models/budget.js'
 import { contentOf, entriesOf, lastFilled, pocketName, type BudgetData } from './budgetData.js'
 import { pocketRows } from './pockets.js'
-import { carriedMonth, isAwaited, laterRows } from './repeats.js'
+import { carriedMonth, costMonths, earlierMonth, hasBegun, incomeMonths, isAwaited, laterRows } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
 function dated(month: string, day?: number) {
@@ -14,25 +14,30 @@ function dated(month: string, day?: number) {
 
 function incomeRows(data: BudgetData, month: string, { entries, income } = contentOf(data, month)): IncomeRow[] {
   const days = new Map(Object.entries(entries.income_days ?? {}))
-  const repeats = new Map(data.budget.repeats?.income.map(repeat => [repeat.asset_id, repeat.every]))
+  const repeats = new Map(data.budget.repeats?.income.filter(repeat => hasBegun(repeat, month)).map(repeat => [repeat.asset_id, repeat]))
   const previous = data.income.get(adjacentMonth(month, -1) ?? '')
+  const continued = new Set([...data.income].flatMap(([key, amounts]) => key > month ? [...amounts.keys()] : []))
   return [...income].map(([asset_id, amount_cents]) => {
     const { asset, category, owner, style } = data.items.get(asset_id)!
+    const repeat = repeats.get(asset_id)
     return {
       asset_id, name: asset.name, owner_id: asset.person_id, owner, category_id: category.id, category: category.name, ...style,
       amount_cents, previous_cents: previous?.get(asset_id) ?? null, ...dated(month, days.get(asset_id)),
-      ...(repeats.has(asset_id) && { every: repeats.get(asset_id) }),
+      ...(repeat && { every: repeat.every }), ...(continued.has(asset_id) && { continued: true }), ...earlierMonth(data, repeat, month, incomeMonths(data, asset_id)),
     }
   })
 }
 
 function costRows(data: BudgetData, month: string, { entries } = contentOf(data, month)): CostRow[] {
   const previous = new Map(entriesOf(data, lastFilled(data, month) ?? '').costs.map(line => [line.id, line.amount_cents]))
+  const continued = new Set(data.filled.flatMap(key => key > month ? entriesOf(data, key).costs.map(line => line.id) : []))
+  const repeats = new Map(data.budget.repeats?.costs.map(repeat => [repeat.id, repeat]))
   return entries.costs.map(line => {
     const category = data.categories.get(line.category_id)!
     return {
       ...line, category: category.name, color: category.color, ...(category.icon && { category_icon: category.icon }),
       ...pocketName(data, line.pocket_id), previous_cents: previous.get(line.id) ?? null, ...dated(month, line.day),
+      ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
     }
   })
 }
@@ -119,7 +124,7 @@ export function budgetMonth(data: BudgetData, month: string): BudgetMonth {
   const later = laterRows(data, month)
   const rows = {
     income: incomeRows(data, month), costs: costRows(data, month),
-    pockets: pocketRows(data, month, new Map(later.costs.map(row => [row.id, row.next]))), wealth: wealthRows(data, month),
+    pockets: pocketRows(data, month, later.costs), wealth: wealthRows(data, month),
   }
   return {
     revision: data.revision, month, filled: data.filled.includes(month), ...(copied_from && { copied_from }), ...(copy_from && { copy_from }),

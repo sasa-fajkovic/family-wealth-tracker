@@ -36,7 +36,7 @@ export const monthEdit = z.object({
   costs: z.array(z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
     amount_cents: amount.optional(), day, icon: iconSchema.nullable().optional(), property_id: idSchema.nullable().optional(),
-    repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), later,
+    repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later,
   }).strict().refine(changesSchedule, wrongSchedule)).optional(),
   pockets: z.array(z.object({ pocket_id: idSchema.optional(), pocket: displayName.optional(), amount_cents: amount }).strict()).optional(),
   wealth: z.array(z.object({ asset_id: idSchema, amount_cents: amount.optional(), day }).strict()).optional(),
@@ -59,14 +59,12 @@ function checkRevision(expected: string | undefined, { db, points }: Household) 
   }
 }
 
-async function saveMonth(month: string, income: boolean, change: (household: Household) => Household, audit: Audit) {
+async function saveMonth(month: string, change: (household: Household) => Household, audit: Audit) {
   let result!: Household
-  if (income) {
-    await mutateDbAndDataPoints((db, points) => result = change({ db, points }), audit).catch(error => {
-      if (error instanceof ValidationError) throw validationException(error, 'Cannot save this month')
-      throw error
-    })
-  } else await mutateDb((db, points) => (result = change({ db, points: [...points] })).db, audit)
+  await mutateDbAndDataPoints((db, points) => result = change({ db, points }), audit).catch(error => {
+    if (error instanceof ValidationError) throw validationException(error, 'Invalid state')
+    throw error
+  })
   return budgetMonth(readBudget(result.db, result.points), month)
 }
 
@@ -89,7 +87,7 @@ router.patch('/months/:month', monthParam, zValidator('json', monthEdit, hook), 
   const { month } = c.req.valid('param')
   const { revision: expected, ...edit } = c.req.valid('json')
   const lines = Object.fromEntries(Object.entries(edit).map(([key, rows]) => [key, rows.length]))
-  return c.json(await saveMonth(month, !!edit.income?.length, household => {
+  return c.json(await saveMonth(month, household => {
     checkRevision(expected, household)
     return patchMonth(household, month, edit)
   }, { action: 'budget.edit', meta: { month, ...lines } }))
@@ -98,7 +96,7 @@ router.patch('/months/:month', monthParam, zValidator('json', monthEdit, hook), 
 router.post('/months/:month/copy', monthParam, zValidator('json', monthCopy, hook), async c => {
   const { month } = c.req.valid('param')
   const { revision: expected, from } = c.req.valid('json')
-  return c.json(await saveMonth(month, true, household => {
+  return c.json(await saveMonth(month, household => {
     checkRevision(expected, household)
     return copyMonth(household, month, from)
   }, { action: 'budget.copy', meta: { month, from } }))
@@ -106,7 +104,7 @@ router.post('/months/:month/copy', monthParam, zValidator('json', monthCopy, hoo
 
 router.post('/months/:month/clear', monthParam, zValidator('json', monthCopy.pick({ revision: true }), hook), async c => {
   const { month } = c.req.valid('param')
-  return c.json(await saveMonth(month, false, household => {
+  return c.json(await saveMonth(month, household => {
     checkRevision(c.req.valid('json').revision, household)
     return { ...household, db: clearMonth(household.db, month) }
   }, { action: 'budget.clear', meta: { month } }))

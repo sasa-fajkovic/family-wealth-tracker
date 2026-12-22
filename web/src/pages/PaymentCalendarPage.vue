@@ -20,9 +20,9 @@ const empty = computed(() => !!data.value && isEmptyMonth(data.value))
 const expected = computed(() => empty.value && data.value?.expected?.length ? data.value.expected : undefined)
 const lines = computed<PlanLine[]>(() => {
   if (!data.value) return []
-  const { month, income, costs, wealth } = data.value
+  const { income, costs, wealth } = data.value
   return [
-    ...income.map(row => incomeLine(row, month)), ...costs.map(row => costLine(row, month)), ...wealth.map(wealthLine),
+    ...income.map(incomeLine), ...costs.map(costLine), ...wealth.map(wealthLine),
     ...expected.value?.map(expectedLine) ?? [],
   ]
 })

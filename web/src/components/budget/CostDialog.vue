@@ -3,11 +3,11 @@ import { computed, ref } from 'vue'
 import { properties } from '../../../../server/src/shared/itemRoles'
 import { editBudgetMonth } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
-import { changeBudgetMonth, isEmptyMonth } from '../../composables/useBudgetMonth'
+import { changeBudgetMonth } from '../../composables/useBudgetMonth'
 import { useRemoval } from '../../composables/useRemoval'
 import { tr } from '../../i18n'
 import type { HouseholdMonth, IconId } from '../../types'
-import type { BudgetMonth, CostEdit, PocketEdit } from '../../types/budget'
+import type { BudgetMonth, CostEdit } from '../../types/budget'
 import { amountInput, budgetMoney, monthName } from '../../utils/budget'
 import { inputCents, typedCents } from '../../utils/budgetAmounts'
 import { changedMonths, repeatEdit, type Schedule } from '../../utils/repeats'
@@ -18,6 +18,7 @@ import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
 import DayField from './DayField.vue'
 import RepeatFields from './RepeatFields.vue'
+import UnfilledNote from './UnfilledNote.vue'
 
 const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: HouseholdMonth }>()
 defineEmits<{ close: [] }>()
@@ -48,20 +49,22 @@ const pocket = computed(() => pockets.find(({ name }) => name.toLowerCase() === 
 const share = computed(() => {
   const { every } = schedule.value
   const known = !pocketName.value || (row?.pocket_id && row.pocket_id === pocket.value?.id)
-  return known || every < 2 || isEmptyMonth(props.data) ? 0 : Math.ceil((typedCents(amount.value) ?? 0) / every)
+  const once = row?.continued && !repeatEdit(schedule.value, before)
+  return known || once || every < 2 || !props.data.filled ? 0 : Math.ceil((typedCents(amount.value) ?? 0) / every)
 })
 
-const send = (cost: CostEdit, pockets?: PocketEdit[]) => changeBudgetMonth(month, revision => editBudgetMonth(month, { revision, costs: [cost], pockets }))
+const send = (cost: CostEdit) => changeBudgetMonth(month, revision => editBudgetMonth(month, { revision, costs: [cost] }))
 function save() {
   const from = pocket.value ? { pocket_id: pocket.value.id } : pocketName.value ? { pocket: pocketName.value } : undefined
   return send({
     id: row?.id, name: name.value.trim(), amount_cents: inputCents(amount.value), day: Number(day.value) || null,
     icon: icon.value ?? null, property_id: property.value || null, repeat: repeatEdit(schedule.value, before), ...(from ?? { pocket_id: null }),
     ...(group.value ? { category_id: group.value.id } : { category: category.value.trim() }),
-  }, from && share.value && saving.value ? [{ ...from, amount_cents: (pocket.value?.amount_cents ?? 0) + share.value }] : undefined)
+    ...(share.value && saving.value && { share_cents: share.value }),
+  })
 }
 async function remove() {
-  const scope = await removal({ name: row!.name, month, listed: !!listed, repeats: before!.every > 1 })
+  const scope = await removal({ name: row!.name, month: before!.next, listed: !!listed, repeats: before!.every > 1, earlier: listed?.earlier })
   return scope && send({ id: row!.id, amount_cents: null, ...scope })
 }
 function selectDefault({ target }: Event) {
@@ -80,13 +83,14 @@ function selectDefault({ target }: Event) {
       <AmountField v-model="amount" :label="$t('amount')" />
       <DayField v-model="day" />
     </div>
-    <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :before="before" :always="!!planned && !data.filled" />
+    <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :before="before" />
     <SuggestionField v-model="paidFrom" :label="$t('paidFrom')" :options="[income, ...pockets.filter(({ archived }) => !archived).map(item => item.name)]" :placeholder="$t('chooseOrEnterAPocket')" @focusin="selectDefault" @click="selectDefault" />
     <label v-if="share" class="form-check">
       <input v-model="saving" type="checkbox">
       <span>{{ $t('putAMonthInto', { amount: budgetMoney(share), name: pocket?.name ?? pocketName }) }}<small>{{ $t('fromMonth', { month: monthName(month) }) }}</small></span>
     </label>
     <ChoiceField v-if="homes.length" v-model="property" :label="$t('linkedPropertyOptional')" :options="propertyOptions" />
-    <p class="form-hint">{{ changedMonths(data, schedule, before) }}</p>
+    <UnfilledNote v-if="!row" :data="data" />
+    <p class="form-hint">{{ changedMonths(data, schedule, before, listed) }}</p>
   </BudgetForm>
 </template>

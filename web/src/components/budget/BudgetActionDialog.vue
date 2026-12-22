@@ -23,9 +23,13 @@ const ready = shallowRef<{ data: BudgetMonth; household: HouseholdMonth }>()
 const error = ref('')
 const slow = ref(false)
 
+function planned({ later }: BudgetMonth) {
+  const rows = form === 'cost' ? later.costs : form === 'income' ? later.income : []
+  return rows.find(row => row.id === id)
+}
 function missing(data: BudgetMonth) {
   if (!id) return false
-  if (form === 'cost') return ![...data.costs, ...data.later.costs].some(row => row.id === id)
+  if (form === 'cost') return !planned(data) && !data.costs.some(row => row.id === id)
   if (form === 'pocket') return !data.pockets.some(row => row.id === id)
   return form === 'move' && !data.ledger.some(line => line.source === 'move' && line.id === id)
 }
@@ -33,8 +37,10 @@ function missing(data: BudgetMonth) {
 async function load() {
   error.value = ''
   try {
-    const [data, household] = await Promise.all([openBudgetMonth(month), getHouseholdMonth(month)])
-    if (missing(data)) throw new Error(tr('thisItemIsNoLongerInTheBudget'))
+    const shown = await openBudgetMonth(month)
+    if (missing(shown)) throw new Error(tr('thisItemIsNoLongerInTheBudget'))
+    const target = planned(shown)?.change_in ?? month
+    const [data, household] = await Promise.all([target === month ? shown : openBudgetMonth(target), getHouseholdMonth(target)])
     ready.value = { data, household }
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')
