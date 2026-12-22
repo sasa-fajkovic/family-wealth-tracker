@@ -127,7 +127,8 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, repeat: schedul
     clear(month)
     if (!stop) return
     ahead.filter(key => key > current).forEach(clear)
-    remove(repeats.income, saved)
+    if (saved && draft.points.some(p => p.asset_id === asset_id)) put(repeats.income, saved, change<IncomeRepeat>({ asset_id, every: 0 }, { since }))
+    else remove(repeats.income, saved)
     return
   }
   checkOpen(source, month)

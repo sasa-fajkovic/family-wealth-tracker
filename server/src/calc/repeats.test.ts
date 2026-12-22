@@ -206,6 +206,14 @@ test('one month or every later month can be removed and a removed line can come 
   assert.deepEqual(edit(plan, '2027-02', { costs: [{ id: 'fee', amount_cents: null, later: true }] }).db.budget?.repeats, undefined)
 })
 
+test('an older line of a bill that no longer repeats says so', () => {
+  const plan = schedule(household({ months: filled(['2026-12']) }), '2026-12', { every: 3, first: '2026-12' })
+  const line = (source: Household) => show(source, '2026-12').costs.find(row => row.id === 'fee')
+  assert.deepEqual([line(plan)?.every, line(plan)?.ended], [3, undefined])
+  const stopped = edit(plan, '2027-03', { costs: [{ id: 'fee', amount_cents: null, later: true }] })
+  assert.deepEqual([line(stopped)?.every, line(stopped)?.ended], [3, true])
+})
+
 test('a line that comes back to its month leaves the coming months alone', () => {
   let plan = schedule(household({ months: filled(['2026-12', '2027-01', '2027-04', '2027-07']) }), '2027-01', { every: 3, first: '2027-01' })
   plan = edit(plan, '2027-07', { costs: [{ id: 'fee', amount_cents: 6000 }] })
@@ -439,7 +447,10 @@ test('income repeats with its amounts and keeps what is already recorded', () =>
 
   assert.deepEqual(received(change(newest, '2027-07', { asset_id: 'bonus', amount_cents: 80000, repeat: { every: 3, first: '2027-08' } })), ['2027-01', '2027-02', '2027-04'])
   const stopped = change(newest, '2027-01', { asset_id: 'bonus', amount_cents: null, later: true })
-  assert.deepEqual([received(stopped), stopped.db.budget?.repeats], [['2027-02', '2027-04'], undefined])
+  assert.deepEqual([received(stopped), stopped.db.budget?.repeats?.income], [['2027-02', '2027-04'], [{ asset_id: 'bonus', every: 0 }]])
+  assert.deepEqual(received(copyMonth(stopped, '2027-05', '2027-04')), received(stopped))
+  const never = change(household({ months: filled(['2027-05']) }), '2027-06', { asset_id: 'bonus', amount_cents: 5000, repeat: { every: 12, first: '2027-09' } })
+  assert.equal(change(never, '2027-09', { asset_id: 'bonus', amount_cents: null, later: true }).db.budget?.repeats, undefined)
   const monthly = change(newest, '2027-07', { asset_id: 'bonus', amount_cents: 80000, repeat: { every: 1 } })
   assert.deepEqual([received(monthly), monthly.db.budget?.repeats, received(copyMonth(monthly, '2027-11', '2027-10')).at(-1)], [received(newest), undefined, '2027-11'])
   const once = change(newest, '2027-07', { asset_id: 'bonus', amount_cents: 80000, repeat: { every: 0 } })

@@ -37,7 +37,7 @@ function costRows(data: BudgetData, month: string, { entries } = contentOf(data,
     return {
       ...line, category: category.name, color: category.color, ...(category.icon && { category_icon: category.icon }),
       ...pocketName(data, line.pocket_id), previous_cents: previous.get(line.id) ?? null, ...dated(month, line.day),
-      ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
+      ...(line.every && !repeats.has(line.id) && { ended: true }), ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
     }
   })
 }

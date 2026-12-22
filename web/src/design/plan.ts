@@ -46,11 +46,12 @@ export function incomeLine(row: IncomeRow): PlanLine {
 }
 
 export function costLine(row: CostRow): PlanLine {
-  const { id, name, category_id, icon, category_icon, color, date, day, property_id, amount_cents, previous_cents, every, pocket_id, pocket, earlier } = row
+  const { id, name, category_id, icon, category_icon, color, date, day, property_id, amount_cents, previous_cents, every, ended, pocket_id, pocket, earlier } = row
+  const next = ended ? 0 : every
   return {
     key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), every !== undefined && everyText(every)), type: 'costs', icon: icon ?? category_icon, color, date,
-    cents: amount_cents, previous: previous_cents, repeats: !!every, earlier,
-    restore: every ? undefined : { costs: [{ id, name, category_id, amount_cents, day, icon, property_id, pocket_id, repeat: once(every) }] },
+    cents: amount_cents, previous: previous_cents, repeats: !!next, earlier,
+    restore: next ? undefined : { costs: [{ id, name, category_id, amount_cents, day, icon, property_id, pocket_id, repeat: once(next) }] },
   }
 }
 

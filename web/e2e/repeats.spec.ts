@@ -468,6 +468,23 @@ test('on a phone a yearly bill joins a pocket and opens from anywhere in its row
   await expect(bill).toHaveCount(0)
 })
 
+test('a bill that no longer repeats changes only its own month', async ({ page, request }) => {
+  const { housing } = await household(request)
+  const { costs } = await editMonth(request, '2031-01', { costs: [{ name: 'Broadcast fee', category_id: housing, amount_cents: 5508, repeat: { every: 3, first: '2031-01' } }] })
+  const id = costs.find(({ name }) => name === 'Broadcast fee')!.id
+  await editMonth(request, '2031-04', { costs: [{ id, amount_cents: null, later: true }] })
+  await page.goto('/budget?month=2031-01')
+  await expect(line(page, 'Broadcast fee')).toContainText('every 3 months')
+  await page.getByRole('button', { name: 'Edit Broadcast fee', exact: true }).click()
+  const form = dialog(page, 'Edit Broadcast fee')
+  await expect(field(form, 'Repeats')).toContainText('Just once')
+  await expect(form).toContainText('This only changes January 2031.')
+  await choose(field(form, 'Paid from'), 'Holidays')
+  await expect(form.getByRole('checkbox')).toHaveCount(0)
+  await save(form)
+  await expect(line(page, 'Broadcast fee')).toContainText('from Holidays')
+})
+
 test('a yearly income can stop and a pocket with bills stays open', async ({ page, request }) => {
   const { housing, support } = await household(request)
   await addFee(request, housing, '2031-02')
@@ -484,6 +501,11 @@ test('a yearly income can stop and a pocket with bills stays open', async ({ pag
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click()
   await confirmation(page).getByRole('button', { name: 'Stop repeating' }).click()
   await expect(later(page, 'income')).toHaveCount(0)
+
+  await editMonth(request, '2031-01', { income: [{ asset_id: support, amount_cents: 25000, repeat: { every: 12, first: '2031-01' } }] })
+  await editMonth(request, '2032-01', { income: [{ asset_id: support, amount_cents: null, later: true }] })
+  await copy(page, '2031-02')
+  await expect(line(page, 'Child support')).toHaveCount(0)
 
   await page.goto('/pockets?month=2031-01')
   await menu(page, 'Bills', 'Edit pocket')

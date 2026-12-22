@@ -111,6 +111,7 @@ export interface CostRow extends CostLine, Dated, Compared {
   color: string
   category_icon?: IconId
   pocket?: string
+  ended?: true
   continued?: true
   earlier?: string
 }
