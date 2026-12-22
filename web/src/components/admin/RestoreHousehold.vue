@@ -8,7 +8,7 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { ApiError, previewHousehold, restoreHousehold } from '../../api/client'
 import type { HouseholdContents, RestoreChange, RestorePreview } from '../../../../contracts/backup'
-import { formatDateTime, formatShortMonth } from '../../utils/format'
+import { formatDateTime, formatMonthRange } from '../../utils/format'
 
 const confirmDanger = useDangerConfirm()
 const props = defineProps<{ file: File }>()
@@ -37,8 +37,7 @@ function describe({ added, removed, updated }: RestoreChange) {
 
 function coverage(data: HouseholdContents) {
   if (!data.first_month || !data.last_month) return '—'
-  if (data.first_month === data.last_month) return formatShortMonth(data.first_month)
-  return [data.first_month, data.last_month].map(formatShortMonth).join(' – ')
+  return formatMonthRange(data.first_month, data.last_month)
 }
 
 async function inspect() {

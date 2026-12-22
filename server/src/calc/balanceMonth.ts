@@ -1,9 +1,9 @@
 import type { BalanceMonth, HouseholdMonth, HouseholdPlan, MonthlyBalance } from '../../../contracts/household.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
-import { acceptsMonthlyEntry } from '../shared/household.js'
+import { acceptsMonthlyEntry, isActiveItem } from '../shared/household.js'
 import { monthPayments } from './budget.js'
 import { ObservationIndex } from './observations.js'
-import { adjacentMonth } from './utils.js'
+import { adjacentMonth, monthRange } from './utils.js'
 
 function balanceWindow(points: readonly DataPoint[], month: string, previousMonths: number) {
   const index = new ObservationIndex(points)
@@ -25,7 +25,14 @@ function balanceWindow(points: readonly DataPoint[], month: string, previousMont
       history: months.map(key => recent.get(key) ?? null),
     }
   }
-  return { months, read }
+  function span(asset: Asset): MonthlyBalance['span'] {
+    const recorded = new Map(index.history(asset.id).filter(point => point.year_month <= month).map(point => [point.year_month, point.value]))
+    const keys = [...recorded.keys()]
+    if (!keys.length) return
+    const range = monthRange(keys[0], keys[keys.length - 1])
+    return { months: range, values: range.map(key => recorded.get(key) ?? null) }
+  }
+  return { months, read, span }
 }
 
 function householdPlans(db: Database, month: string, payments: ReturnType<typeof monthPayments>) {
@@ -48,7 +55,7 @@ function householdPlans(db: Database, month: string, payments: ReturnType<typeof
 }
 
 export function householdMonth(db: Database, points: readonly DataPoint[], month: string): HouseholdMonth {
-  const { months, read } = balanceWindow(points, month, 11)
+  const { months, read, span } = balanceWindow(points, month, 11)
   const payments = db.budget ? monthPayments(db.budget, month) : []
   const plans = householdPlans(db, month, payments)
   const rules = new Map(db.budget?.rules.map(r => [r.id, r.expense_id]))
@@ -78,7 +85,11 @@ export function householdMonth(db: Database, points: readonly DataPoint[], month
     persons: db.persons.map(({ id, name }) => ({ id, name })),
     categories: db.categories,
     assets: db.assets,
-    balances: db.assets.map(asset => ({ ...read(asset), plan: plans.get(asset.id) })),
+    balances: db.assets.map(asset => ({
+      ...read(asset),
+      plan: plans.get(asset.id),
+      span: isActiveItem(asset, month) ? undefined : span(asset),
+    })),
   }
 }
 

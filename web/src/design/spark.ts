@@ -4,7 +4,7 @@ export function sparkPoints(values: readonly (number | null)[]) {
   const min = Math.min(...valid)
   const span = max - min
   return values.map((value, i) => ({
-    x: 4 + 108 * i / Math.max(1, values.length - 1),
+    x: values.length > 1 ? 4 + 108 * i / (values.length - 1) : 112,
     y: value === null || !Number.isFinite(value) ? null : span ? 30 - (value - min) / span * 26 : 17,
   }))
 }
