@@ -10,7 +10,7 @@ test('visible page headings stay aligned with Your month across navigation', asy
     await page.evaluate(() => document.fonts.ready)
     const home = await title.boundingBox()
     for (const [link, heading] of [
-      ['Budget', 'Budget'], ['Balances', 'Balances'], ['Insights', 'Wealth'],
+      ['Budget', 'Budget'], ['Balances', 'Balances'], ['Insights', 'Insights'],
       [width < 950 ? 'Manage' : 'Household', 'Assets'], ['Home', 'Your month'],
     ]) {
       await nav.getByRole('link', { name: link, exact: true }).click()
