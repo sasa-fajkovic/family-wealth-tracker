@@ -9,16 +9,18 @@ const props = defineProps<{ part: 'income' | 'costs'; rows: RepeatRow[]; found?:
 defineEmits<{ edit: [row: RepeatRow, opener: HTMLElement] }>()
 const storage = 'wealthtrack-later-' + props.part
 const opened = ref(localStorage.getItem(storage) === 'true')
-function remember(event: Event) {
+function toggle(event: Event) {
+  const list = (event.currentTarget as HTMLElement).closest('details')!
+  list.open = !list.open
   if (props.found) return
-  opened.value = (event.currentTarget as HTMLDetailsElement).open
+  opened.value = list.open
   localStorage.setItem(storage, String(opened.value))
 }
 </script>
 
 <template>
-  <details v-if="rows.length" class="later-list" :open="opened || found" @toggle="remember">
-    <summary>{{ $t('comingLater', { count: rows.length }) }}</summary>
+  <details v-if="rows.length" class="later-list" :open="opened || found">
+    <summary @click.prevent="toggle">{{ $t('comingLater', { count: rows.length }) }}</summary>
     <ul>
       <li v-for="row in rows" :key="row.id" :data-line="lineKey(part === 'costs' ? 'cost' : part, row.id)">
         <span class="plan-name">
