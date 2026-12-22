@@ -95,7 +95,7 @@ function strip(record: Json, keys: string[]): Json {
 }
 
 function stripColors(rows: unknown): unknown {
-  return Array.isArray(rows) ? rows.map(row => strip(row as Json, ['color'])) : rows
+  return Array.isArray(rows) ? rows.map(row => strip(row as Json, ['color', 'asset_icon_color'])) : rows
 }
 
 function defined<T extends Json>(record: T): Partial<T> {

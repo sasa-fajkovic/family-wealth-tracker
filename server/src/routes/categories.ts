@@ -7,7 +7,7 @@ import { categoryId, changeBudgetCategory } from '../calc/expenseItems.js'
 import { itemRoles } from '../shared/itemRoles.js'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Category, Database } from '../models/index.js'
-import { iconSchema } from '../models/fields.js'
+import { colorSchema, iconSchema } from '../models/fields.js'
 import { toSlug } from '../util/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
@@ -18,7 +18,7 @@ const baseSchema = z.object({
   icon: iconSchema.nullable().optional(),
   name: displayName.refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
   projected_yearly_growth: growthSchema,
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must be a 6-digit hex color'),
+  color: colorSchema,
   type: z.enum(['asset', 'cash-inflow', 'liability', 'expense']),
   include_in_current_wealth: z.boolean().optional(),
   include_in_projections: z.boolean().optional(),

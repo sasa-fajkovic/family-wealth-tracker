@@ -71,7 +71,7 @@ async function remove(item: HouseholdExpense) {
   <div v-else-if="!error" class="house-members house-categories">
     <article v-for="{ item, category, amount } in rows" :key="item.id" class="wt-card member-card" :style="{ '--tint': category.color }">
       <header>
-        <Glyph type="costs" :name="item.name" :color="category.color" :icon="item.icon ?? category.icon" />
+        <Glyph type="costs" :name="item.name" :color="category.color" :item-color="item.icon_color" :icon="item.icon ?? category.icon" />
         <div><h2>{{ item.name }}</h2><p>{{ category.name }}</p></div>
         <button type="button" :aria-label="$t('editExpense') + ' ' + item.name" @click="dialog = { item }"><Pencil /></button>
         <button v-if="!item.linked" type="button" :aria-label="$t('deleteExpense') + ' ' + item.name" class="remove" @click="remove(item)"><Trash2 /></button>

@@ -25,7 +25,7 @@ await writeFile(DATA_FILE, stringify({
   ],
   persons: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }],
   assets: [
-    { id: 'index-fund', name: 'Index Fund', category_id: 'stocks', person_id: 'alice', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z', notes: 'broker', show_from: '2026-01' },
+    { id: 'index-fund', name: 'Index Fund', category_id: 'stocks', person_id: 'alice', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z', notes: 'broker', show_from: '2026-01', icon_color: '#f43f5e' },
     { id: 'savings', name: 'Savings', category_id: 'cash', person_id: 'bob', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z' },
     { id: 'home-loan', name: 'Home Loan', category_id: 'mortgage', person_id: 'bob', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z' },
     { id: 'alice-salary', name: 'Alice Salary', category_id: 'salary', person_id: 'alice', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z' },
@@ -386,6 +386,9 @@ describe('MCP read tools', () => {
     const detailed = data<{ categories: { color?: string }[]; assets: unknown[] }>(await call(client, 'get_financial_history', { detail: 'assets' }))
     assert.ok(detailed.categories.length > 0 && detailed.categories.every(row => row.color === undefined))
     assert.equal(detailed.assets.length, 3)
+    for (const [tool, args] of [['get_financial_history', { detail: 'assets' }], ['list_assets', {}], ['get_balance_checklist', { month: '2026-11' }], ['list_balances', {}], ['get_projection', {}]] as const) {
+      assert.ok(!JSON.stringify(data(await call(client, tool, args))).includes('icon_color'), tool)
+    }
     const income = data<Record<string, unknown> & { totals: number[] }>(await call(client, 'get_financial_history', { view: 'income', range: 'max' }))
     assert.ok(income.totals.includes(4000))
     assert.equal(income.period_total, income.totals.reduce((sum, value) => sum + value, 0))

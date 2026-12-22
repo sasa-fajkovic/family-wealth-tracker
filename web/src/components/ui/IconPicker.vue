@@ -2,10 +2,13 @@
 import { tr } from '../../i18n'
 import { computed, ref, watch } from 'vue'
 import { Check, Search, X } from '@lucide/vue'
+import Button from 'primevue/button'
+import ColorPicker from 'primevue/colorpicker'
 import Dialog from 'primevue/dialog'
 import Glyph from '../../design/Glyph.vue'
 import { iconCatalog, iconGroups } from '../../design/icons'
 import type { IconId } from '../../types'
+import { itemSwatches } from '../../utils/palette'
 
 const props = defineProps<{
   kind: 'item' | 'category'
@@ -16,16 +19,27 @@ const props = defineProps<{
   automaticName?: string
   icon?: IconId
   color: string
+  itemColor?: string
   once?: boolean
   saving?: boolean
   problem?: string
   conflict?: boolean
 }>()
-const emit = defineEmits<{ choose: [icon?: IconId]; close: [] }>()
+const emit = defineEmits<{ choose: [icon?: IconId]; color: [value?: string]; close: [] }>()
 const scope = computed(() => {
   if (props.household) return props.kind === 'category' ? tr('householdCategory')
     : { income: tr('incomeSourceLabel'), asset: tr('asset'), liability: tr('debt'), costs: tr('expense') }[props.section]
   return props.once ? tr('oneOffItem') : props.kind === 'category' ? tr('categoryInAllMonths') : tr('itemInAllMonths')
+})
+const colored = computed(() => props.household && props.kind === 'item')
+const picked = computed(() => props.itemColor?.toLowerCase())
+const customColor = computed(() => !!picked.value && !itemSwatches.some(swatch => swatch.value === picked.value))
+const customLabel = computed(() => tr('customColor') + (customColor.value ? ' ' + picked.value : ''))
+const mixing = ref(false)
+const dismissing = ref(false)
+const hex = computed({
+  get: () => (picked.value ?? itemSwatches[0].value).slice(1),
+  set: value => emit('color', '#' + value),
 })
 const search = ref('')
 const input = ref<HTMLInputElement>()
@@ -80,10 +94,23 @@ function move(event: KeyboardEvent) {
     @update:visible="emit('close')">
     <div class="icon-picker">
       <div class="target">
-        <Glyph :icon="icon ?? fallback" :name="automaticName ?? name" :color="color" :type="section" />
+        <Glyph :icon="icon ?? fallback" :name="automaticName ?? name" :color="color" :item-color="itemColor" :type="section" />
         <div>
           <strong>{{ name.trim() || (kind === 'category' ? $t('newCategory') : $t('newItem')) }}</strong>
           <p>{{ icon ? iconCatalog[icon].label : $t('automatic') }} · {{ scope }}</p>
+        </div>
+        <Button v-if="colored" class="done" size="small" :label="$t('done')" @click="emit('close')" />
+      </div>
+      <div v-if="colored" class="colors" role="group" :aria-label="$t('iconColor')">
+        <button type="button" class="inherit" :aria-pressed="!itemColor" @click="emit('color')">
+          <i :style="{ background: color }" />{{ $t('categoryColor') }}
+        </button>
+        <div class="house-swatches">
+          <button v-for="swatch in itemSwatches" :key="swatch.value" type="button" :aria-label="swatch.label" :title="swatch.label"
+            :aria-pressed="picked === swatch.value" :style="{ background: swatch.value }" @click="emit('color', swatch.value)" />
+          <ColorPicker v-model="hex" format="hex" class="mixer" :class="{ chosen: customColor }"
+            :pt="{ preview: { 'aria-label': customLabel, title: customLabel } }"
+            @show="mixing = true" @hide="mixing = false" @keydown.capture="dismissing = mixing" @keydown.esc="dismissing && $event.stopPropagation()" />
         </div>
       </div>
       <div class="tools">
@@ -94,7 +121,7 @@ function move(event: KeyboardEvent) {
           <button v-if="search" type="button" :aria-label="$t('clearSearch')" :disabled="locked" @click="clear"><X :size="16" /></button>
         </div>
         <button type="button" class="automatic" :aria-pressed="!icon" :disabled="locked" :title="fallback ? (household ? $t('useTheTypeIcon') : $t('useTheCategoryIcon')) : $t('chooseAutomaticallyFromTheName')" @click="choose()">
-          <Glyph :name="automaticName ?? name" :icon="fallback" :type="section" :color="color" /> {{ $t('automatic') }}
+          <Glyph :name="automaticName ?? name" :icon="fallback" :type="section" :color="color" :item-color="itemColor" /> {{ $t('automatic') }}
         </button>
       </div>
       <p v-if="problem" role="alert" class="error">{{ problem }}
@@ -125,6 +152,14 @@ function move(event: KeyboardEvent) {
 .target { overflow-wrap: anywhere; }
 .target strong { display: -webkit-box; line-clamp: 2; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 1rem; font-weight: 630; }
 .target p { color: var(--wt-text-muted); margin: .1rem 0 0; font-size: .82rem; }
+.done { flex: none; margin-left: auto; }
+.colors { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; }
+.colors .house-swatches { gap: .45rem; }
+.colors .house-swatches button, .mixer :deep(input) { width: 1.75rem; height: 1.75rem; min-height: 0; border-radius: 50%; }
+.mixer:not(.chosen) :deep(input) { background-image: conic-gradient(#ef4444, #fbbf24, #84cc16, #0ea5e9, #6366f1, #ec4899, #ef4444); }
+.mixer.chosen :deep(input) { outline: 2px solid var(--wt-text); outline-offset: 1px; }
+.inherit { display: inline-flex; align-items: center; gap: .45rem; min-height: 2rem; padding-inline: .65rem .8rem; border: 1px solid var(--wt-surface-border); border-radius: .85rem; font-weight: 600; }
+.inherit i { width: .8rem; height: .8rem; border-radius: 50%; }
 .search { flex: 1; min-width: 0; padding-inline: .75rem .4rem; border: 1px solid var(--wt-surface-border); background: var(--paper); color: var(--wt-text-muted); }
 .search:focus-within { border-color: var(--wt-accent); }
 .search input { padding: 0; border: 0; box-shadow: none; outline: none; width: 100%; min-width: 0; background: transparent; color: var(--wt-text); }
@@ -142,7 +177,7 @@ function move(event: KeyboardEvent) {
 .options button { display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; gap: .45rem; min-height: 4.35rem;
   border: 1px solid transparent; background: var(--paper); border-radius: .85rem; font-weight: 530; font-size: .76rem; line-height: 1.2; overflow-wrap: anywhere; }
 .options button > svg:first-child { color: var(--wt-accent); }
-.icon-picker button:enabled:hover { background-color: var(--wt-selected); color: var(--wt-accent); }
+.icon-picker button:not(.done):enabled:hover { background-color: var(--wt-selected); color: var(--wt-accent); }
 .icon-picker button[aria-pressed=true] { border-color: var(--wt-accent); background: var(--wt-selected); color: var(--wt-accent); }
 .icon-picker button:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: 1px; }
 .check { position: absolute; top: .3rem; right: .3rem; stroke-width: 3; }
