@@ -26,6 +26,7 @@ interface SummaryAsset extends SummaryCategory {
   asset_id: string
   asset_name: string
   asset_icon?: Asset['icon']
+  asset_icon_color?: Asset['icon_color']
   person_id: string
 }
 

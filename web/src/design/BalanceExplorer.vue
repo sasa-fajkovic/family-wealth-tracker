@@ -95,7 +95,7 @@ const options = computed((): ChartOptions<'line'> => {
           <button v-for="row of groups" :key="row.id" type="button" :aria-pressed="row.id === selected.id"
             :style="{ '--tint': row.color }" @click="selection = row.id">
             <span v-if="mode === 'person'" class="house-glyph"><UserRound aria-hidden="true" /></span>
-            <Glyph v-else :icon="mode === 'item' ? row.items[0].asset_icon ?? row.items[0].category_icon : row.items[0].category_icon" :name="row.name" :type="isIncome ? 'income' : row.items[0].category_type === 'liability' ? 'liability' : 'asset'" :color="row.color" />
+            <Glyph v-else :icon="mode === 'item' ? row.items[0].asset_icon ?? row.items[0].category_icon : row.items[0].category_icon" :name="row.name" :type="isIncome ? 'income' : row.items[0].category_type === 'liability' ? 'liability' : 'asset'" :color="row.color" :item-color="mode === 'item' ? row.items[0].asset_icon_color : undefined" />
             <span class="explorer-caption">
               <span><strong>{{ row.name }}</strong><b>{{ eurFmt.format(row.total) }}</b></span>
               <small v-if="mode === 'item'">{{ row.items[0].person }} · {{ row.items[0].category_name }}</small>

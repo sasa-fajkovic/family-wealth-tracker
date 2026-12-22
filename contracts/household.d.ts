@@ -20,6 +20,7 @@ export interface Expense {
   name: string
   category_id: string
   icon?: IconId | null
+  icon_color?: string | null
 }
 
 export interface HouseholdExpense extends Expense {
@@ -42,6 +43,7 @@ export interface Person {
 export interface Asset {
   property_id?: string | null
   icon?: IconId | null
+  icon_color?: string | null
   archived?: boolean
   id: string
   name: string
@@ -79,6 +81,7 @@ export type HouseholdPlan =
 
 export interface MonthlyBalance {
   plan?: HouseholdPlan
+  span?: { months: string[]; values: (number | null)[] }
   asset_id: string
   active: boolean
   value: number | null
@@ -88,6 +91,7 @@ export interface MonthlyBalance {
 
 export interface BalanceEntry extends MonthlyBalance {
   icon?: IconId | null
+  icon_color?: string | null
   name: string
   category_id: string
   person_id: string

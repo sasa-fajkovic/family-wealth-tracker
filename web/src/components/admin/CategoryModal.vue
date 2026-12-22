@@ -5,6 +5,7 @@ import { ref, computed, watch } from 'vue'
 import { itemRole, roleOptions, type ItemRole } from '../../../../server/src/shared/itemRoles'
 import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import { categoryOptions } from './householdCategories'
+import { palette } from '../../utils/palette'
 import IconField from '../ui/IconField.vue'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
@@ -30,17 +31,10 @@ const props = defineProps<{
   onCancel: () => void
 }>()
 
-const PALETTE = [
-  '#6366f1','#f43f5e','#10b981','#f59e0b','#3b82f6','#8b5cf6',
-  '#ec4899','#14b8a6','#f97316','#06b6d4','#84cc16','#a855f7',
-  '#22c55e','#ef4444','#0ea5e9','#d946ef','#fb923c','#4ade80',
-  '#60a5fa','#e879f9','#34d399','#fbbf24','#818cf8','#fb7185',
-]
-
 function pickUniqueColor(): string {
   const used = new Set((props.existingColors ?? []).map(c => c.toLowerCase()))
-  const available = PALETTE.filter(c => !used.has(c.toLowerCase()))
-  const pool = available.length > 0 ? available : PALETTE
+  const available = palette.filter(c => !used.has(c.toLowerCase()))
+  const pool = available.length > 0 ? available : palette
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
@@ -170,7 +164,7 @@ function handleSubmit() {
       <div class="flex items-center gap-3">
         <ColorPicker v-model="colorHex" format="hex" />
         <div class="house-swatches">
-          <button v-for="swatch in PALETTE.slice(0,8)" :key="swatch" type="button" :aria-label="$t('chooseColor') + ' ' + swatch" :aria-pressed="color === swatch" :style="{background:swatch}" @click="color = swatch" />
+          <button v-for="swatch in palette.slice(0,8)" :key="swatch" type="button" :aria-label="$t('chooseColor') + ' ' + swatch" :aria-pressed="color === swatch" :style="{background:swatch}" @click="color = swatch" />
         </div>
         <span class="text-sm font-medium text-gray-500 dark:text-zinc-400">{{ color }}</span>
       </div>

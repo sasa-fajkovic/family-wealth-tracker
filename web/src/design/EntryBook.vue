@@ -177,7 +177,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
         </header>
         <article v-for="(row,i) in group.rows" :key="row.assetId" :class="{changed: row.inputValue !== row.existingValue, invalid:row.rowError}" class="entry-row" :style="{ '--tint': colors.get(row.categoryId) }">
           <div class="entry-item">
-            <Glyph :icon="row.icon" :index="i" :color="colors.get(row.categoryId)" :name="row.assetName + ' ' + row.categoryName" :type="row.categoryType === 'cash-inflow' ? 'income' : row.categoryType" />
+            <Glyph :icon="row.icon" :index="i" :color="colors.get(row.categoryId)" :item-color="row.iconColor" :name="row.assetName + ' ' + row.categoryName" :type="row.categoryType === 'cash-inflow' ? 'income' : row.categoryType" />
             <div><b>{{ row.assetName }}</b><p>{{ row.personName }}<template v-if="groupBy !== 'categoryName'"> · {{ row.categoryName }}</template></p></div>
           </div>
           <BalanceTrace :name="row.assetName" :color="colors.get(row.categoryId)" :months="historyMonths" :values="row.history" />

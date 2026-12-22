@@ -30,6 +30,7 @@ import { useTheme } from '../composables/useTheme'
 import { usePhoneLayout } from '../composables/usePhoneLayout'
 import { legendLabels, monthTicks, monthTooltipTitle } from '../utils/chartAxes'
 import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
+import { relativeLuminance } from '../utils/color'
 import { eurFmt, moneyTick } from '../utils/formatters'
 import { formatEur, formatMonth } from '../utils/format'
 import { plannedBarColor, plannedSegment, todayIndex } from '../utils/plannedChart'
@@ -65,25 +66,6 @@ const labels = computed(() => props.data.months.map(m => m.slice(0, 7)))
 const today = computed(() => todayIndex(props.data))
 
 const showTotal = computed(() => visibleSeries.value.length > 1)
-function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
-  const normalized = hex.replace('#', '').slice(0, 6)
-  if (!/^[\da-f]{6}$/i.test(normalized)) return null
-  return {
-    r: Number.parseInt(normalized.slice(0, 2), 16),
-    g: Number.parseInt(normalized.slice(2, 4), 16),
-    b: Number.parseInt(normalized.slice(4, 6), 16),
-  }
-}
-
-function relativeLuminance(hex: string): number {
-  const rgb = hexToRgb(hex)
-  if (!rgb) return 0
-  const toLinear = (channel: number) => {
-    const value = channel / 255
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
-  }
-  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b)
-}
 
 function sliceColor(ctx: DatalabelsContext): string {
   const colors = ctx.dataset.backgroundColor

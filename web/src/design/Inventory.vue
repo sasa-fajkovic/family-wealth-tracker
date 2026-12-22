@@ -149,13 +149,13 @@ async function submit() {
       <section class="inventory-list" :class="{ 'is-closed': group.closed }" :aria-label="group.title || $t('itemListTitle', { noun })">
         <header class="inventory-head">
           <span>{{ $t('item') }}</span><span>{{ $t('owner') }}</span><span>{{ $t('category') }}</span>
-          <span class="inventory-chart">{{ $t('last12Months') }}</span>
+          <span class="inventory-chart">{{ $t(group.closed ? 'recordedPeriod' : 'last12Months') }}</span>
           <span class="inventory-value">{{ $t('lastRecorded') }}</span><span></span>
         </header>
         <article v-for="({ item, active, recorded, values, latest, color, icon, plan }, index) in group.items" :key="item.id" class="inventory-item"
           :style="{ '--tint': color }">
           <button type="button" class="inventory-name" :aria-label="$t('open') + ' ' + item.name" @click="$emit('edit', item)">
-            <Glyph :type="type" :icon="icon" :color="color" :index="index" :name="item.name + ' ' + item.categoryName" />
+            <Glyph :type="type" :icon="icon" :color="color" :item-color="item.icon_color" :index="index" :name="item.name + ' ' + item.categoryName" />
             <span><b>{{ item.name }}</b><small v-if="item.archived">{{ $t('archived') }}</small><small v-else-if="item.closed_at">{{ active ? $t('closesAfter') + ' ' : $t('closed') + ' ' }}{{ formatMonth(item.closed_at, 'short') }}</small>
               <small v-else-if="item.property_id">{{ homes.get(item.property_id)?.name }}</small>
               <small v-else-if="item.notes" :title="item.notes">{{ item.notes }}</small></span>
@@ -163,7 +163,7 @@ async function submit() {
           <span class="inventory-owner">{{ item.personName }}</span>
           <span class="inventory-group"><i :style="{ background: color }"></i>{{ item.categoryName }}</span>
           <div class="inventory-chart">
-            <BalanceTrace :name="item.name" :color="color" :months="months" :values="values" />
+            <BalanceTrace :name="item.name" :color="color" :months="months" :values="values" :span="balances.get(item.id)?.span" />
           </div>
           <component :is="item.archived ? 'div' : 'button'" class="inventory-value" :type="item.archived ? undefined : 'button'"
             :aria-label="item.archived ? undefined : $t('updateAmountFor') + ' ' + item.name" :disabled="!item.archived && (reading || !active)" @click="active && start(detail(item))">

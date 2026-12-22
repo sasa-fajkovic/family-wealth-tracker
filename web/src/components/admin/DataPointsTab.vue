@@ -73,6 +73,7 @@ const allRows = computed(() => rows.value.map(row => {
     ...row,
     assetName: asset?.name ?? row.asset_id,
     icon: asset?.icon ?? categoryMap.value[asset?.category_id ?? '']?.icon,
+    iconColor: asset?.icon_color,
     categoryId: asset?.category_id ?? null,
     kind: categoryMap.value[asset?.category_id ?? '']?.type ?? 'asset',
     categoryName: categoryMap.value[asset?.category_id ?? '']?.name ?? '—',

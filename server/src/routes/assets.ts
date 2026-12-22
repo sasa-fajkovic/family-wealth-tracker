@@ -14,7 +14,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb, mutateDbAndDataPoints } from '../storage/index.js'
 import type { Asset, Database } from '../models/index.js'
-import { iconSchema, idSchema } from '../models/fields.js'
+import { colorSchema, iconSchema, idSchema } from '../models/fields.js'
 import { toSlug } from '../util/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
@@ -28,6 +28,7 @@ const yearMonthInput = z.union([yearMonth, z.literal(''), z.null()]).optional()
 const baseSchema = z.object({
   property_id: idSchema.nullable().optional(),
   icon: iconSchema.nullable().optional(),
+  icon_color: colorSchema.nullable().optional(),
   archived: z.boolean().optional(),
   name: displayName.refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
   category_id: z.string().min(1, 'category_id is required'),

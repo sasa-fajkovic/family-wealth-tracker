@@ -6,6 +6,7 @@ export interface MonthlyRow {
   assetId: string
   assetName: string
   icon?: BalanceMonth['entries'][number]['icon']
+  iconColor?: string | null
   categoryId: string
   categoryName: string
   categoryType: 'asset' | 'cash-inflow' | 'liability'
@@ -40,6 +41,7 @@ export function monthlyRows(snapshot: BalanceMonth): MonthlyRow[] {
       assetId: entry.asset_id,
       assetName: entry.name,
       icon: entry.icon ?? category?.icon,
+      iconColor: entry.icon_color,
       categoryId: entry.category_id,
       categoryName: category?.name ?? entry.category_id,
       categoryType: category?.type ?? 'asset',

@@ -30,6 +30,7 @@ export interface UpdateCategoryPayload {
 export interface CreateAssetPayload {
   property_id?: string | null
   icon?: IconId | null
+  icon_color?: string | null
   include_in_current_wealth?: boolean | null
   include_in_projections?: boolean | null
   name: string
@@ -45,6 +46,7 @@ export interface UpdateAssetPayload {
   property_id?: string | null
   archived?: boolean
   icon?: IconId | null
+  icon_color?: string | null
   closed_at?: string | null
   include_in_current_wealth?: boolean | null
   include_in_projections?: boolean | null

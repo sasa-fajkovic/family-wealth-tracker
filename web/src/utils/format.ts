@@ -24,6 +24,10 @@ export function formatShortMonth(month: string | null | undefined) {
   return month ? formatMonth(month, 'short') : '—'
 }
 
+export function formatMonthRange(first: string, last: string) {
+  return first === last ? formatMonth(first, 'short') : `${formatMonth(first, 'short')} – ${formatMonth(last, 'short')}`
+}
+
 export function monthLabel(month: number, style: 'long' | 'short' = 'short') {
   return (style === 'long' ? LONG_MONTHS : SHORT_MONTHS)[month - 1]
 }
