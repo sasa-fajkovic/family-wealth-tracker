@@ -79,6 +79,7 @@ export type HouseholdPlan =
 
 export interface MonthlyBalance {
   plan?: HouseholdPlan
+  span?: { months: string[]; values: (number | null)[] }
   asset_id: string
   active: boolean
   value: number | null

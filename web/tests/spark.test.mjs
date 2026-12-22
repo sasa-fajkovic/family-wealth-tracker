@@ -18,3 +18,9 @@ test('empty months draw nothing and a constant balance stays level', () => {
   assert.deepEqual(sparkSegments(sparkPoints([null, null])), [])
   assert.deepEqual(sparkPoints([0, 0]), [{ x: 4, y: 17 }, { x: 112, y: 17 }])
 })
+
+test('a single month is one dot where the latest month goes', () => {
+  const [segment, ...rest] = sparkSegments(sparkPoints([-40]))
+  assert.deepEqual(rest, [])
+  assert.deepEqual(segment, { start: { x: 112, y: 17 }, end: { x: 112, y: 17 }, line: '112,17' })
+})

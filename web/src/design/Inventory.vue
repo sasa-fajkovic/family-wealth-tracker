@@ -149,7 +149,7 @@ async function submit() {
       <section class="inventory-list" :class="{ 'is-closed': group.closed }" :aria-label="group.title || $t('itemListTitle', { noun })">
         <header class="inventory-head">
           <span>{{ $t('item') }}</span><span>{{ $t('owner') }}</span><span>{{ $t('category') }}</span>
-          <span class="inventory-chart">{{ $t('last12Months') }}</span>
+          <span class="inventory-chart">{{ $t(group.closed ? 'recordedPeriod' : 'last12Months') }}</span>
           <span class="inventory-value">{{ $t('lastRecorded') }}</span><span></span>
         </header>
         <article v-for="({ item, active, recorded, values, latest, color, icon, plan }, index) in group.items" :key="item.id" class="inventory-item"
@@ -163,7 +163,7 @@ async function submit() {
           <span class="inventory-owner">{{ item.personName }}</span>
           <span class="inventory-group"><i :style="{ background: color }"></i>{{ item.categoryName }}</span>
           <div class="inventory-chart">
-            <BalanceTrace :name="item.name" :color="color" :months="months" :values="values" />
+            <BalanceTrace :name="item.name" :color="color" :months="months" :values="values" :span="balances.get(item.id)?.span" />
           </div>
           <component :is="item.archived ? 'div' : 'button'" class="inventory-value" :type="item.archived ? undefined : 'button'"
             :aria-label="item.archived ? undefined : $t('updateAmountFor') + ' ' + item.name" :disabled="!item.archived && (reading || !active)" @click="active && start(detail(item))">
