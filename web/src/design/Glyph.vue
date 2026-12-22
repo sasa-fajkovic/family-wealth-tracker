@@ -2,9 +2,10 @@
 import { computed } from 'vue'
 import { Baby, Banknote, BookOpen, BriefcaseBusiness, Bus, Car, ChartNoAxesCombined, Clapperboard, Coffee, CreditCard, Croissant, Droplets, Fuel, Gift, Hammer, Heart, HeartPulse, House, Landmark, LifeBuoy, Luggage, PawPrint, PiggyBank, ReceiptText, Scissors, Shirt, ShoppingBasket, Smartphone, Tag, Umbrella, Utensils, Wifi, Zap } from '@lucide/vue'
 import type { IconId } from '../types'
+import { readableInk } from '../utils/color'
 import { iconCatalog } from './icons'
 
-const props = defineProps<{ name: string; icon?: IconId | null; type?: 'income' | 'costs' | 'pocket' | 'asset' | 'liability'; index?: number; color?: string }>()
+const props = defineProps<{ name: string; icon?: IconId | null; type?: 'income' | 'costs' | 'pocket' | 'asset' | 'liability'; index?: number; color?: string; itemColor?: string | null }>()
 const types = { income: Banknote, costs: ReceiptText, pocket: PiggyBank, asset: Landmark, liability: CreditCard }
 const icons: [RegExp, typeof Tag][] = [
   [/stream|netflix|subscr|abo\b|entertain|media|cinema|movie|music|spotif|disney|youtube|hulu/i, Clapperboard],
@@ -40,12 +41,14 @@ const icons: [RegExp, typeof Tag][] = [
 const symbol = computed(() => props.icon ? iconCatalog[props.icon].symbol : icons.find(([pattern]) => pattern.test(props.name))?.[1] ?? (props.type ? types[props.type] : Tag))
 const colors = ['main','fund','out','blue','in','gold','pink']
 const tint = computed(() => 'var(--chart-' + colors[(props.index ?? 0) % colors.length] + ')')
+const ink = computed(() => props.itemColor ? readableInk(props.itemColor) : undefined)
 </script>
 
 <template>
-  <span class="house-glyph" :style="{ '--tint': color || tint }" aria-hidden="true"><component :is="symbol" /></span>
+  <span class="house-glyph" :class="{ 'item-color': itemColor }" :style="{ '--tint': itemColor || color || tint, '--ink': ink }" aria-hidden="true"><component :is="symbol" /></span>
 </template>
 
 <style>
 .house-glyph { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.45rem; height: 2.45rem; border-radius: calc(var(--wt-radius) + 1px); background: color-mix(in srgb, var(--tint) 14%, var(--wt-surface)); color: color-mix(in srgb, var(--tint) 56%, var(--wt-text)); }
+.house-glyph.item-color { background: var(--tint); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 50%, var(--wt-text)); }
 </style>

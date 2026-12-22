@@ -45,7 +45,7 @@ const slices = computed(() => rows.value.filter(s => !s.debt).map(s => ({ label:
           <template v-else-if="assets">{{ pctFmt.format(s.value! / assets) }} {{ $t('ofAssets') }}</template>
           <template v-if="s.change !== null"> · {{ signed(s.change) }} {{ $t('fromToday') }}</template>
         </div>
-        <Spark v-if="s.trend.every(v => v !== null)" :values="s.trend.filter(v => v !== null)" fade />
+        <Spark v-if="s.trend.length > 1 && s.trend.every(v => v !== null)" :values="s.trend.filter(v => v !== null)" fade />
       </article>
     </div>
     <p v-else class="fc-card">{{ $t('noBalancesForThisMonth') }}</p>

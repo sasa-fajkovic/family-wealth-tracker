@@ -21,6 +21,7 @@ const props = defineProps<{
   compact?: boolean
 }>()
 const model = defineModel<IconId>()
+const itemColor = defineModel<string>('itemColor')
 const open = ref(false)
 const locked = inject('choicesLocked', ref(false))
 const tint = computed(() => props.color ?? planColor(props.name, props.section))
@@ -36,12 +37,12 @@ function choose(icon?: IconId) {
   <div class="icon-field">
     <span v-if="!compact">{{ $t('icon') }}</span>
     <button type="button" aria-haspopup="dialog" :disabled="locked || disabled" :aria-label="label" :title="label" @click="open = true">
-      <Glyph :name="automaticName" :icon="model ?? fallback" :color="tint" :type="section" />
+      <Glyph :name="automaticName" :icon="model ?? fallback" :color="tint" :item-color="itemColor" :type="section" />
       <Pencil aria-hidden="true" class="pencil" :size="15" />
     </button>
     <IconPicker v-if="open" :kind="kind" :name="name" :section="section" :icon="model" :color="tint" :once="once"
-      :automatic-name="automaticName" :fallback="fallback" :household="household"
-      @choose="choose" @close="open = false" />
+      :automatic-name="automaticName" :fallback="fallback" :household="household" :item-color="itemColor"
+      @choose="choose" @color="itemColor = $event" @close="open = false" />
   </div>
 </template>
 

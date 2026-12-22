@@ -20,6 +20,7 @@ const categoryId = ref(props.item?.category_id ?? props.category ?? (categories.
 const selected = computed(() => categories.value.find(c => c.id === categoryId.value))
 const name = ref(props.item?.name ?? '')
 const icon = ref<IconId | undefined>(props.item?.icon ?? undefined)
+const iconColor = ref(props.item?.icon_color ?? undefined)
 const error = ref('')
 const creating = ref(false)
 const saving = ref(false)
@@ -27,8 +28,9 @@ const ready = computed(() => name.value.trim() && selected.value && !saving.valu
 async function save() {
   if (!ready.value || !selected.value) return
   saving.value = true
+  const colorChange = iconColor.value === (props.item?.icon_color ?? undefined) ? {} : { icon_color: iconColor.value ?? null }
   try {
-    await saveExpense({ name: name.value.trim(), category_id: selected.value.id, icon: icon.value ?? null }, props.item?.id)
+    await saveExpense({ name: name.value.trim(), category_id: selected.value.id, icon: icon.value ?? null, ...colorChange }, props.item?.id)
     notifyReferenceDataChanged()
     emit('close')
   } catch (e) {
@@ -45,7 +47,7 @@ async function save() {
     @update:visible="emit('close')">
     <fieldset class="wt-fields m-0 grid min-w-0 gap-4 border-0 p-0" :disabled="saving">
       <div class="flex items-end gap-3">
-        <IconField v-model="icon" kind="item" household :name="name" section="costs" :category="selected?.name"
+        <IconField v-model="icon" v-model:item-color="iconColor" kind="item" household :name="name" section="costs" :category="selected?.name"
           :color="selected?.color" :fallback="selected?.icon" />
         <label class="min-w-0 flex-1">{{ $t('name') }}
           <input v-model="name" class="wt-field w-full" type="text" autofocus required :placeholder="$t('netflix')" @keydown.enter.prevent="save">

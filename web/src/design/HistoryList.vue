@@ -13,6 +13,7 @@ import Glyph from './Glyph.vue'
 type Row = DataPoint & {
   assetName: string
   icon?: Category['icon']
+  iconColor?: string | null
   personName: string
   categoryName: string
   categoryColor?: string
@@ -63,7 +64,7 @@ async function submit() {
       <div class="wt-card">
         <article v-for="(row, i) of group.rows" :key="row.id" class="history-entry" :title="$t('addedLabel') + ' ' + row.addedAt">
           <div class="history-item">
-            <Glyph :icon="row.icon" :index="i" :color="row.categoryColor" :name="row.assetName + ' ' + row.categoryName" :type="row.kind === 'cash-inflow' ? 'income' : row.kind === 'expense' ? 'costs' : row.kind" />
+            <Glyph :icon="row.icon" :index="i" :color="row.categoryColor" :item-color="row.iconColor" :name="row.assetName + ' ' + row.categoryName" :type="row.kind === 'cash-inflow' ? 'income' : row.kind === 'expense' ? 'costs' : row.kind" />
             <div><b>{{ row.assetName }}</b><p>{{ row.categoryName }} · {{ row.personName }}</p><small v-if="row.notes">{{ row.notes }}</small></div>
           </div>
           <button type="button" class="inventory-value" :aria-label="$t('editAmountFor') + ' ' + row.assetName + ' in ' + row.monthLabel" @click="edit(row)">
