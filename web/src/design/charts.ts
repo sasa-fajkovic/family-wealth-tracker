@@ -1,11 +1,10 @@
 import {
-  BarController, BarElement, BubbleController, CategoryScale, Chart, DomPlatform, Filler, Legend, LinearScale, LineController, LineElement, PointElement,
-  ScatterController, Tooltip, type CartesianScaleOptions,
+  CategoryScale, Chart, DomPlatform, Filler, Legend, LinearScale, LineController, LineElement, PointElement, Tooltip, type CartesianScaleOptions,
 } from 'chart.js'
 import { plannedMarkerPlugin } from '../utils/plannedChart'
 import { drawCharts } from './drawCharts'
 
-export { Chart, Line } from 'vue-chartjs'
+export { Line } from 'vue-chartjs'
 
 const measure = DomPlatform.prototype.getMaximumSize
 
@@ -14,9 +13,7 @@ DomPlatform.prototype.getMaximumSize = function (canvas, width, height, aspectRa
   return { width: Math.floor(size.width), height: Math.floor(size.height) }
 }
 
-Chart.register(
-  BarController, BubbleController, LineController, ScatterController, BarElement, LineElement, PointElement, CategoryScale, LinearScale, Filler, Legend, Tooltip,
-)
+Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Filler, Legend, Tooltip)
 Chart.defaults.font.family = getComputedStyle(document.documentElement).getPropertyValue('--type').trim() || 'system-ui, sans-serif'
 Chart.defaults.font.weight = 500
 Chart.defaults.font.size = 12
@@ -25,7 +22,6 @@ Chart.defaults.plugins.legend.labels.pointStyle = 'circle'
 Chart.defaults.plugins.legend.labels.boxWidth = 8
 Chart.defaults.plugins.legend.labels.boxHeight = 8
 Chart.defaults.plugins.legend.labels.padding = 16
-Chart.defaults.elements.bar.borderRadius = 5
 Chart.defaults.elements.line.cubicInterpolationMode = 'monotone'
 Chart.defaults.elements.line.borderWidth = 2.5
 Chart.defaults.elements.point.radius = 1.8
@@ -40,7 +36,6 @@ Chart.defaults.plugins.tooltip.titleMarginBottom = 8
 Chart.defaults.plugins.tooltip.bodySpacing = 6
 Chart.defaults.elements.point.hitRadius = 9
 Chart.defaults.elements.point.hoverBorderWidth = 3
-Chart.defaults.elements.bar.borderSkipped = false
 const monthLimits = new WeakMap<Chart, number>()
 Chart.register({
   id: 'householdCharts',

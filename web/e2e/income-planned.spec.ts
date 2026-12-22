@@ -1,6 +1,6 @@
 import { choose } from './choose'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { chartSeries, chartValue, drawnCharts } from './drawn-charts'
+import { chartValue, drawnCharts } from './drawn-charts'
 import { expect, test } from './household-fixture'
 import { formatMonth } from '../src/utils/format'
 
@@ -227,11 +227,9 @@ test('analytics distinguishes unrecorded assets from recorded zero debt', async 
   await create(request, 'data-points', { asset_id: loan.id, year_month: month(0), value: 0 })
   await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  await page.getByText('Explore more', { exact: true }).click()
-  await page.getByRole('group', { name: 'Compare finances' }).getByRole('button', { name: 'Balances', exact: true }).click()
-  const balances = 'What you own and owe'
-  await expect(page.getByRole('img', { name: balances })).toBeVisible()
-  expect((await chartSeries(page, balances))?.series.map(({ label }) => label)).toEqual(['Assets', 'Debts'])
-  expect(await chartValue(page, balances, month(0), 0)).toBeNull()
-  expect(await chartValue(page, balances, month(0), 1)).toBe(0)
+  await expect(page.getByTestId('trend-assets').getByRole('img')).toHaveCount(0)
+  await expect(page.getByTestId('trend-assets')).toContainText('—')
+  await expect(page.getByTestId('trend-liabilities')).toContainText('0,00')
+  expect(await chartValue(page, 'Liabilities Trend chart', month(0))).toBe(0)
+  expect(await chartValue(page, 'Liabilities Trend chart', month(-1))).toBeNull()
 })

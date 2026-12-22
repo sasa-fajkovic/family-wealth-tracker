@@ -26,7 +26,7 @@ const items = computed(() => props.actions.map(({ label, icon, danger, disabled,
 </script>
 
 <template>
-  <button ref="trigger" class="more" type="button" aria-haspopup="menu" :aria-controls="id" :aria-expanded="open"
+  <button ref="trigger" class="line-menu" type="button" aria-haspopup="menu" :aria-controls="id" :aria-expanded="open"
     :aria-label="$t('moreOptionsFor') + ' ' + name" :title="$t('moreOptions')" @click="menu?.toggle($event)">
     <Ellipsis :size="19" aria-hidden="true" />
   </button>
@@ -34,7 +34,7 @@ const items = computed(() => props.actions.map(({ label, icon, danger, disabled,
 </template>
 
 <style>
-.more {
+.line-menu {
   display: grid;
   place-items: center;
   flex: none;
@@ -43,9 +43,9 @@ const items = computed(() => props.actions.map(({ label, icon, danger, disabled,
   border-radius: 50%;
   color: var(--wt-text-muted);
 }
-.more:is(:hover, [aria-expanded=true]) { color: var(--wt-accent); background: var(--wt-selected); }
+.line-menu:is(:hover, [aria-expanded=true]) { color: var(--wt-accent); background: var(--wt-selected); }
 @media (pointer: coarse) {
-  .more { width: 2.75rem; height: 2.75rem; }
+  .line-menu { width: 2.75rem; height: 2.75rem; }
 }
 html[data-family=willow] .willow-actions {
   --p-menu-background: var(--wt-surface);

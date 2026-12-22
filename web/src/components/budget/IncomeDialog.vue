@@ -11,9 +11,9 @@ import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, IncomeEdit } from '../../types/budget'
 import { amountInput } from '../../utils/budget'
-import { inputCents } from '../../utils/budgetAmounts'
+import { inputCents, lineKey } from '../../utils/budgetAmounts'
 import { palette } from '../../utils/palette'
-import { changedMonths, repeatEdit, type Schedule } from '../../utils/repeats'
+import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
 import ChoiceField from '../ui/ChoiceField.vue'
 import SuggestionField from '../ui/SuggestionField.vue'
 import AmountField from './AmountField.vue'
@@ -87,21 +87,26 @@ async function createSource() {
 async function save() {
   const amount_cents = inputCents(amount.value)
   if (!row && source.value === fresh && !created.value) await createSource()
-  return send({
-    asset_id: row?.id ?? (created.value || source.value), amount_cents, day: Number(day.value) || null, repeat: repeatEdit(schedule.value, before.value),
+  const asset_id = row?.id ?? (created.value || source.value)
+  await send({
+    asset_id, amount_cents, day: Number(day.value) || null, repeat: repeatEdit(schedule.value, before.value),
   })
+  return { key: lineKey('income', asset_id) }
 }
 
 async function remove() {
-  const { id, name } = row!
+  const { id, name, amount_cents } = row!
   const { every, next } = before.value!
-  const scope = await removal({ name, month: next, listed: !!listed, income: true, repeats: every > 1, earlier: listed?.earlier })
-  return scope && send({ asset_id: id, amount_cents: null, ...scope })
+  const removed = await removal({ name, month: next, listed: !!listed, income: true, every, earlier: listed?.earlier })
+  if (!removed) return false
+  const { note, ...scope } = removed
+  await send({ asset_id: id, amount_cents: scope.repeat ? amount_cents : null, ...scope })
+  return { note }
 }
 </script>
 
 <template>
-  <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addIncome')" :save="save" :remove="row && remove" @close="$emit('close')">
+  <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addIncome')" :save="save" :remove="row && remove" :remove-label="removeLabel(before)" @close="$emit('close')">
     <template v-if="!row">
       <ChoiceField v-if="sources.length" v-model="source" :label="$t('incomeSourceLabel')" :options="sourceOptions" :placeholder="$t('chooseASource')" :disabled="!!created" required />
       <fieldset v-if="source === fresh" :disabled="!!created">

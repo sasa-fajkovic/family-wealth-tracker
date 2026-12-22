@@ -5,6 +5,8 @@ import { householdMonth } from '../design/month'
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import { lineAmount, lineEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
+import type { PlanLine } from '../design/plan'
+import type { Removed } from './useRemoval'
 import { changeBudgetMonth, monthCopies, startedMonths } from './useBudgetMonth'
 import { useDangerConfirm } from './useDangerConfirm'
 
@@ -19,26 +21,28 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const running = ref(0)
   const problem = shallowRef<{ text: string; again: () => unknown }>()
   const saved = ref(false)
-  const undo = shallowRef<{ key: LineKey; name: string; edit: MonthEdit }>()
+  const note = ref('')
+  const undo = shallowRef<{ key: LineKey; edit: MonthEdit }>()
   const confirm = useDangerConfirm()
 
   const recorded = (key: LineKey) => waiting.get(key)?.amount ?? (data.value && lineAmount(data.value, key)) ?? 0
-  const invalid = (key: LineKey) => typed.has(key) && typedCents(typed.get(key)!) === undefined
-  const view = computed(() => data.value && withAmounts(data.value, key => {
-    const text = typed.get(key)
-    return (text === undefined ? undefined : typedCents(text)) ?? waiting.get(key)?.amount
-  }))
-  const unsaved = computed(() => waiting.size > 0 || [...typed].some(([key, text]) => typedCents(text) !== recorded(key)))
+  const written = (key: LineKey) => typed.get(key)?.trim() ?? ''
+  const invalid = (key: LineKey) => !!written(key) && typedCents(written(key)) === undefined
+  const view = computed(() => data.value && withAmounts(data.value, key => typedCents(written(key)) ?? waiting.get(key)?.amount))
+  const drafted = computed(() => [...typed.keys()].some(key => written(key) && typedCents(written(key)) !== recorded(key)))
+  const unsaved = computed(() => waiting.size > 0 || drafted.value)
   const error = computed(() => problem.value?.text ?? [...failed.values()].pop())
   const status = computed(() => {
     if (running.value) return 'saving'
     if (error.value) return 'error'
     if ([...typed.keys()].some(invalid)) return 'invalid'
+    if (drafted.value) return 'draft'
     return saved.value ? 'saved' : 'idle'
   })
 
   async function send(edit: MonthEdit) {
     const period = month.value
+    note.value = ''
     running.value++
     try {
       await changeBudgetMonth(period, revision => editBudgetMonth(period, { ...edit, revision }))
@@ -63,6 +67,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   }
 
   function setAmount(key: LineKey, amount: number) {
+    typed.delete(key)
     undo.value = undefined
     if (amount === recorded(key) && !failed.has(key)) return
     waiting.set(key, { amount })
@@ -70,10 +75,9 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   }
 
   function commit(key: LineKey) {
-    const text = typed.get(key)
-    const amount = text === undefined ? undefined : typedCents(text)
+    if (typed.has(key) && !written(key)) return cancel(key)
+    const amount = typedCents(written(key))
     if (amount === undefined) return
-    typed.delete(key)
     setAmount(key, amount)
   }
 
@@ -87,13 +91,24 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     for (const key of [...failed.keys()]) void save(key)
   }
 
-  async function remove(key: LineKey, name: string, scope: { later?: true }, edit?: MonthEdit) {
+  async function remove(line: PlanLine, removed: Removed) {
+    const { key, cents, restore } = line
+    const { note: done, ...scope } = removed
     cancel(key)
     undo.value = undefined
     problem.value = undefined
-    const reason = await send(lineEdit(key, null, scope))
-    if (reason) problem.value = { text: reason, again: () => remove(key, name, scope, edit) }
-    else if (edit) undo.value = { key, name, edit }
+    const reason = await send(lineEdit(key, scope.repeat ? cents : null, scope))
+    if (reason) problem.value = { text: reason, again: () => remove(line, removed) }
+    else {
+      note.value = done
+      if (restore && !scope.later) undo.value = { key, edit: restore }
+    }
+  }
+
+  function settle(message = '') {
+    saved.value = true
+    note.value = message
+    undo.value = undefined
   }
 
   async function restore() {
@@ -114,6 +129,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
       failed.delete(key)
     }
     problem.value = undefined
+    note.value = ''
     undo.value = undefined
   }
   watch(monthCopies, dropLines)
@@ -133,6 +149,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     failed.clear()
     problem.value = undefined
     saved.value = false
+    note.value = ''
     undo.value = undefined
     return true
   }
@@ -145,5 +162,5 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   onMounted(() => window.addEventListener('beforeunload', warn))
   onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
 
-  return { view, typed, waiting, failed, error, status, undo, invalid, commit, cancel, setAmount, retry, remove, restore, dropLines }
+  return { view, typed, waiting, failed, error, status, note, undo, invalid, commit, cancel, setAmount, retry, remove, restore, settle, dropLines }
 }

@@ -1,8 +1,6 @@
 import type { Scale } from 'chart.js'
 import { formatMonth } from './format'
 
-export const flatTicks = { maxRotation: 0, autoSkip: true, autoSkipPadding: 12 } as const
-
 const MONTH_LABEL = /^\d{4}-\d{2}(-\d{2})?$/
 
 function monthText(label: unknown, style: 'long' | 'short') {
@@ -11,7 +9,9 @@ function monthText(label: unknown, style: 'long' | 'short') {
 }
 
 export const monthTicks = {
-  ...flatTicks,
+  maxRotation: 0,
+  autoSkip: true,
+  autoSkipPadding: 12,
   callback(this: Scale, value: string | number) {
     return monthText(this.getLabelForValue(Number(value)), 'short')
   },

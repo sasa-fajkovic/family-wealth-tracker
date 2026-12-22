@@ -8,6 +8,7 @@ import Season from '../../design/family/Season.vue'
 import { tr } from '../../i18n'
 import type { BudgetMonth } from '../../types/budget'
 import { monthName } from '../../utils/budget'
+import { focusMonth } from '../../utils/budgetInput'
 
 const props = defineProps<{ data: BudgetMonth; expected?: boolean }>()
 const { show } = useActionDialog()
@@ -17,8 +18,8 @@ const others = computed(() => props.data.filled_months.some(month => month !== p
 
 function focusFirstAmount() {
   const amount = window.matchMedia('(pointer: fine)').matches && document.querySelector<HTMLElement>('.amount-cell input')
-  const target = amount || document.querySelector<HTMLElement>('[data-month-trigger]')
-  target?.focus()
+  if (amount) amount.focus()
+  else focusMonth()
 }
 async function copy(from: string) {
   copying.value = true

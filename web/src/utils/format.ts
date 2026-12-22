@@ -1,5 +1,6 @@
 import { locale } from '../i18n.ts'
 import { eurFmt } from './formatters.ts'
+import { amountCents } from './typedAmount.ts'
 
 function dateLabels(options: Intl.DateTimeFormatOptions, count: number) {
   const format = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
@@ -57,15 +58,7 @@ export function formatEur(value: number | null | undefined) {
 }
 
 export function parseAmount(text: string): number | null {
-  const raw = text.trim().replace(/^−/, '-')
-  if (!raw) return null
-  const plain = /^-?\d+(?:[.,]\d{1,2})?$/
-  const grouped = /^-?\d{1,3}(?:\.\d{3})+,\d{1,2}$/
-  const normalized = grouped.test(raw) ? raw.replace(/\./g, '') : raw
-  if (!plain.test(normalized)) return Number.NaN
-  const value = Number(normalized.replace(',', '.'))
-  const cents = Math.round(value * 100)
-  return Number.isSafeInteger(cents) && cents / 100 === value ? value : Number.NaN
+  return text.trim() ? amountCents(text) / 100 : null
 }
 
 export function amountText(value: number | null) {

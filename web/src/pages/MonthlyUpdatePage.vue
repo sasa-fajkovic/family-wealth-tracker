@@ -4,7 +4,7 @@ import { householdMonth } from '../design/month'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
-  ApiError, getBalanceMonth, batchUpsertDataPoints,
+  ApiError, getBalanceMonth, getSummary, batchUpsertDataPoints,
 } from '../api/client'
 import type { BatchUpsertResult } from '../api/client'
 import type { BalanceMonth } from '../types/index'
@@ -14,10 +14,11 @@ import Dialog from 'primevue/dialog'
 import { useDataRefresh } from '../composables/useDataRefresh'
 import PageShell from '../components/ui/PageShell.vue'
 import { amountText, parseAmount } from '../utils/format'
+import { hasObservation } from '../utils/observations'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-import { monthlyRows, canReuse, type MonthlyRow, type SaveSummary } from '../design/balances'
+import { monthlyRows, canReuse, type MonthlyRow, type NetWorth, type SaveSummary } from '../design/balances'
 import EntryBook from '../design/EntryBook.vue'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -49,6 +50,8 @@ const error = ref<string | null>(null)
 const saving = ref(false)
 const saveError = ref<string | null>(null)
 const saveSummary = ref<SaveSummary | null>(null)
+const netWorth = ref<NetWorth | null>(null)
+watch(saveSummary, () => { netWorth.value = null }, { flush: 'sync' })
 const { referenceDataVersion, dataPointsVersion, notifyDataPointsChanged } = useDataRefresh()
 function isValidYearMonth(value: string): boolean {
   return isMonth(value) && value >= '1900-01' && value <= '2100-12'
@@ -78,7 +81,7 @@ const hasFilters = computed(() =>
   !!(queryText.value || assetFilter.value || filterPersonId.value || filterCategoryId.value || filterType.value || filterMissingOnly.value)
 )
 
-const reusableRows = computed(() => (filteredRows.value).filter(canReuse))
+const reusableRows = computed(() => filteredRows.value.filter(row => canReuse(row, rowsMonth.value)))
 const itemsToSaveCount = computed(() => rows.value.filter(row => row.inputValue !== row.existingValue).length)
 
 const displayedMonth = computed(() => rowsMonth.value)
@@ -225,6 +228,20 @@ function hasBigChange(row: MonthlyRow): boolean {
   return ratio > 0.10
 }
 
+async function showNetWorth(month: string) {
+  const saved = saveSummary.value
+  try {
+    const summary = await getSummary({ range: '6m', asOf: month })
+    if (saved !== saveSummary.value) return
+    netWorth.value = {
+      total: summary.current_total,
+      change: hasObservation(summary, summary.months.length - 2) ? summary.monthly_delta_abs : null,
+    }
+  } catch {
+    netWorth.value = null
+  }
+}
+
 async function saveAll(): Promise<void> {
   if (saving.value || initLoading.value || loading.value || rowsMonth.value !== selectedMonth.value || error.value) return
   saveError.value = null
@@ -289,6 +306,7 @@ async function saveAll(): Promise<void> {
       }
     }
     notifyDataPointsChanged()
+    if (result.created + result.updated && !isPlannedMonth.value) void showNetWorth(selectedMonth.value)
   } catch (e) {
     saveError.value = e instanceof ApiError ? e.message : tr('unexpectedErrorDuringSave')
   } finally {
@@ -308,7 +326,7 @@ async function saveAll(): Promise<void> {
       v-model:search="search" v-model:person="filterPersonId" v-model:category="filterCategoryId"
       v-model:kind="filterType" v-model:missing="filterMissingOnly" v-model:asset="assetFilter"
       :people="persons" :categories="categories" :asset-name="selectedAsset" :history-months="historyMonths" :rows="filteredRows"
-      :month="selectedMonth" :planned="isPlannedMonth" :error="error || saveError" :summary="saveSummary"
+      :month="selectedMonth" :planned="isPlannedMonth" :error="error || saveError" :summary="saveSummary" :net-worth="netWorth"
       :filtered="hasFilters" :has-big-change="hasBigChange" :copy-count="reusableRows.length" :changes="itemsToSaveCount"
       :busy="loading || initLoading || rowsMonth !== selectedMonth" :saving="saving" :failed="!!error"
       @clear="clearFilters" @month="requestMonth" @copy="copyForward" @save="saveAll"

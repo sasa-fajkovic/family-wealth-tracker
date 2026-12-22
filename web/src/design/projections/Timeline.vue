@@ -48,7 +48,7 @@ const lines = computed(() => [{ name: props.title, color: props.path.color, valu
         <div v-for="row in changes" :key="row.id" class="fc-year-row">
           <span><i class="fc-dot" :style="{ background: row.color }" />{{ row.name }}</span>
           <small>{{ amount(row.before) }} → {{ amount(row.end) }}</small>
-          <strong :class="{ 'fc-loss': (row.change ?? 0) < 0 }">{{ signed(row.change) }}</strong>
+          <strong :class="{ 'fc-gained': (row.change ?? 0) > 0, 'fc-loss': (row.change ?? 0) < 0 }">{{ signed(row.change) }}</strong>
         </div>
       </article>
     </div>
@@ -68,7 +68,8 @@ const lines = computed(() => [{ name: props.title, color: props.path.color, valu
 .fc-year-row { display: grid; align-items: baseline; grid-template-columns: 1fr auto minmax(7rem, .6fr); font-size: .875rem; gap: .75rem; padding-block: .72rem; border-top: 1px solid var(--wt-surface-border); }
 .fc-year-row span { display: flex; align-items: center; gap: .45rem; }
 .fc-year-row small { color: var(--wt-text-muted); font-size: .78rem; }
-.fc-year-row strong { text-align: right; font-weight: 600; color: var(--wt-positive); }
+.fc-year-row strong { text-align: right; font-weight: 600; }
+.fc-year-row .fc-gained { color: var(--wt-positive); }
 @media (max-width: 930px) {
   .fc-year.fc-split { grid-template-columns: 1fr; }
   .fc-years { padding: .6rem; }

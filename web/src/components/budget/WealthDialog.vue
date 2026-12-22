@@ -4,10 +4,12 @@ import { isActiveItem } from '../../../../server/src/shared/household'
 import { editBudgetMonth } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { changeBudgetMonth } from '../../composables/useBudgetMonth'
+import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, WealthEdit } from '../../types/budget'
 import { amountInput } from '../../utils/budget'
-import { inputCents } from '../../utils/budgetAmounts'
+import { inputCents, lineKey } from '../../utils/budgetAmounts'
+import { itemNames } from '../../utils/itemNames'
 import ChoiceField from '../ui/ChoiceField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
@@ -20,9 +22,10 @@ const { month } = props.data
 const row = props.data.wealth.find(line => line.asset_id === props.action.id)
 const used = new Set(props.data.wealth.map(line => line.asset_id))
 const kinds = new Set(props.household.categories.filter(({ type }) => type === 'asset' || type === 'liability').map(({ id }) => id))
+const itemName = itemNames(props.household)
 const options = props.household.assets
   .filter(asset => kinds.has(asset.category_id) && !used.has(asset.id) && isActiveItem(asset, month))
-  .map(asset => ({ value: asset.id, label: asset.name }))
+  .map(asset => ({ value: asset.id, label: itemName(asset) }))
 
 const item = ref(options.some(({ value }) => value === props.action.id) ? props.action.id! : '')
 const amount = ref(row ? amountInput(row.amount_cents).replace('.', ',') : '')
@@ -30,8 +33,15 @@ const day = ref(String(row?.day ?? props.action.day ?? ''))
 const name = computed(() => row?.name ?? options.find(({ value }) => value === item.value)?.label)
 
 const send = (line: WealthEdit) => changeBudgetMonth(month, revision => editBudgetMonth(month, { revision, wealth: [line] }))
-const save = () => send({ asset_id: row?.asset_id ?? item.value, amount_cents: inputCents(amount.value), day: Number(day.value) || null })
-const remove = row && (() => send({ asset_id: row.asset_id, amount_cents: null }))
+async function save() {
+  const asset_id = row?.asset_id ?? item.value
+  await send({ asset_id, amount_cents: inputCents(amount.value), day: Number(day.value) || null })
+  return { key: lineKey('wealth', asset_id) }
+}
+const remove = row && (async () => {
+  await send({ asset_id: row.asset_id, amount_cents: null })
+  return { note: tr('nameRemoved', { name: row.name }) }
+})
 </script>
 
 <template>

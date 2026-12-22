@@ -47,7 +47,7 @@ const title = computed(() => hidden.value.size ? tr('selectedBalances') : tr('ne
         <Select v-model="years" :options="horizons" option-label="label" option-value="value" :aria-label="$t('yearsAhead')" />
         <Select v-model="scenario" :options="rateOptions" option-label="name" option-value="id" :aria-label="$t('growthRates')" />
         <button class="fc-control" :class="{ filtered: hidden.size }" :aria-expanded="showOptions" aria-controls="forecast-inclusion" @click="showOptions = !showOptions">
-          <Settings2 /><span class="fc-option-name">{{ hidden.size ? (options.length - hidden.size) + ' of ' + options.length : $t('allCategories') }}</span><ChevronDown />
+          <Settings2 /><span class="fc-option-name">{{ hidden.size ? $t('countOfTotal', { count: options.length - hidden.size, total: options.length }) : $t('allCategories') }}</span><ChevronDown />
         </button>
       </div>
     </div>

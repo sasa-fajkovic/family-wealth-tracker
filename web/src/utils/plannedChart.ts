@@ -1,5 +1,5 @@
 import { tr } from '../i18n'
-import type { ChartType, Plugin, ScriptableContext, ScriptableLineSegmentContext } from 'chart.js'
+import type { ChartType, Plugin, ScriptableLineSegmentContext } from 'chart.js'
 import type { SummaryResponse } from '../types/index'
 
 export interface PlannedMarkerOptions {
@@ -26,11 +26,6 @@ export function plannedSegment(today: number) {
   return {
     borderDash: (ctx: ScriptableLineSegmentContext) => (ctx.p1DataIndex > today ? [6, 4] : undefined),
   }
-}
-
-/** Scriptable bar colour: faded for planned months. */
-export function plannedBarColor(color: string, today: number, alpha = 'cc', plannedAlpha = '44') {
-  return (ctx: ScriptableContext<'bar'>) => color + (ctx.dataIndex > today ? plannedAlpha : alpha)
 }
 
 export const plannedMarkerPlugin: Plugin = {

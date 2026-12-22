@@ -1,5 +1,6 @@
 import type { Database, DataPoint } from '../models/index.js'
 import type { MonthEntries, Movement } from '../models/budget.js'
+import { sharesName } from '../shared/household.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { budgetState, plannedMonths } from './budgetState.js'
 import { ObservationIndex } from './observations.js'
@@ -52,6 +53,11 @@ export function contentOf(data: BudgetData, month: string): MonthContent {
 
 export function lastFilled({ filled }: BudgetData, before: string) {
   return filled.filter(month => month < before).at(-1)
+}
+
+export function itemOwner({ items }: BudgetData, id: string) {
+  const { asset, owner } = items.get(id)!
+  return sharesName([...items.values()].map(item => item.asset), asset) ? { owner } : undefined
 }
 
 export function pocketName({ budget }: BudgetData, id?: string) {

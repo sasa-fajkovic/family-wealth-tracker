@@ -24,6 +24,10 @@ export function everyText(every: Interval) {
   return label.charAt(0).toLocaleLowerCase() + label.slice(1)
 }
 
+export function removeLabel(schedule?: Schedule) {
+  return tr(schedule && schedule.every > 1 ? 'stopOrRemove' : 'remove')
+}
+
 export function dueMonths(month: string, every: Interval, before?: Schedule) {
   const months = Array.from({ length: every > 1 ? every : 0 }, (_, index) => shiftMonth(month, index))
   if (before && before.every === every && every > 1 && !months.includes(before.next)) months.push(before.next)

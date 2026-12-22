@@ -165,6 +165,7 @@ export interface LedgerEnd {
   kind: 'income' | 'available' | 'existing' | 'pocket' | 'wealth' | 'cost' | 'spent'
   id?: string
   label?: string
+  owner?: string
   category?: string
 }
 export interface LedgerLine {
@@ -184,8 +185,10 @@ export interface BudgetMonth {
   month: string
   filled: boolean
   copied_from?: string
+  uncopied_moves_cents?: number
   copy_from?: string
   filled_months: string[]
+  unbalanced_months: { month: string; left_cents: number }[]
   totals: BudgetTotals
   income: IncomeRow[]
   costs: CostRow[]

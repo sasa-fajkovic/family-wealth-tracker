@@ -2,6 +2,7 @@
 import { defineAsyncComponent, type Component } from 'vue'
 import { provideActionDialog } from './composables/useActionDialog'
 import DangerConfirm from './components/ui/DangerConfirm.vue'
+import SavedNote from './components/ui/SavedNote.vue'
 import { provideDangerConfirm } from './composables/useDangerConfirm'
 import HouseholdNav from './design/HouseholdNav.vue'
 import router, { failedPage, recoverLoad } from './router'
@@ -32,6 +33,7 @@ function dialog<T extends Component>(load: () => Promise<{ default: T }>) {
       {{ $t('couldnTLoadThatPage') }} <a :href="failedPage" class="font-medium underline">{{ $t('reloadAndTryAgain') }}</a>
     </p>
     <RouterView />
+    <SavedNote />
     <BudgetActionDialog v-if="action?.kind === 'budget'" :action="action" @close="close" />
     <CreateItemDialog v-else-if="action" :action="action" @close="close" />
     <DangerConfirm v-if="question" :question="question" @answer="answer" />

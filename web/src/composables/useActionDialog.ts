@@ -2,6 +2,7 @@ import { inject, nextTick, provide, shallowRef, watch, type InjectionKey } from 
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { householdMonth } from '../design/month'
 import type { Category } from '../types'
+import { focusMonth } from '../utils/budgetInput'
 
 const budgetForms = ['income', 'cost', 'wealth', 'pocket', 'move', 'copy'] as const
 export type BudgetForm = typeof budgetForms[number]
@@ -54,8 +55,8 @@ export function provideActionDialog() {
     const opener = trigger
     trigger = undefined
     void nextTick(() => {
-      const target = opener?.isConnected && opener !== document.body ? opener : document.querySelector<HTMLElement>('[data-month-trigger]')
-      target?.focus({ preventScroll: true })
+      if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true })
+      else focusMonth()
     })
   }
   watch(() => route.path, () => { action.value = undefined; trigger = undefined })

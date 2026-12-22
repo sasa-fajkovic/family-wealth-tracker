@@ -132,7 +132,7 @@ test('a monthly share changes the pocket together with the bill', async () => {
   await copy(1, 0)
   const fee: CostEdit = { name: 'Broadcast fee', category_id: 'home', amount_cents: 5508, pocket_id: 'bills', repeat: { every: 3, first: at(2) }, share_cents: 1836 }
   assert.equal((await edited(0, { costs: [fee] })).pockets[0].amount_cents, 3351 + 1836)
-  assert.equal((await month(1)).pockets[0].amount_cents, 3351 + 1836)
+  assert.equal((await month(1)).pockets[0].amount_cents, 3351)
   for (const share_cents of [0, -1, 1.5]) await refused(patch(0, { costs: [{ ...fee, share_cents }] }), 400, /expected/)
   await refused(patch(0, { costs: [{ id: 'rent', pocket_id: 'bills', share_cents: 1 }] }), 400, /A monthly share needs a pocket/)
   await refused(patch(0, { costs: [{ ...fee, pocket_id: undefined }] }), 400, /A monthly share needs a pocket/)

@@ -351,7 +351,7 @@ test.describe('Monthly Update page', () => {
     const input = page.getByRole('textbox', { name: `${assetName} amount` })
     await expect(input).toHaveValue('')
 
-    await page.getByRole('button', { name: /^Fill empty/ }).click()
+    await page.getByRole('button', { name: 'Copy January 2026 (1)' }).click()
 
     await expect(input).toHaveValue('42000')
   })
@@ -679,52 +679,6 @@ test.describe('Analytics page', () => {
     await expect(page.getByRole('button', { name: 'Net worth over time' })).toBeVisible()
   })
 
-  test('shows advanced chart sections with multi-category data', async ({ page, request }) => {
-    const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Radar Person') })
-    const catA = await createJson(request, '/api/v1/categories', {
-      name: uniqueName('Stocks'),
-      projected_yearly_growth: 0.08,
-      color: '#6366f1',
-      type: 'asset',
-    })
-    const catB = await createJson(request, '/api/v1/categories', {
-      name: uniqueName('Real Estate'),
-      projected_yearly_growth: 0.04,
-      color: '#10b981',
-      type: 'asset',
-    })
-    const assetA = await createJson(request, '/api/v1/assets', {
-      name: uniqueName('ETF Portfolio'),
-      category_id: catA.id,
-      projected_yearly_growth: null,
-      person_id: person.id,
-    })
-    const assetB = await createJson(request, '/api/v1/assets', {
-      name: uniqueName('Apartment'),
-      category_id: catB.id,
-      projected_yearly_growth: null,
-      person_id: person.id,
-    })
-    await createJson(request, '/api/v1/data-points', { asset_id: assetA.id, year_month: '2026-03', value: 50000 })
-    await createJson(request, '/api/v1/data-points', { asset_id: assetB.id, year_month: '2026-03', value: 120000 })
-
-    await page.goto('/analytics')
-    await page.waitForLoadState('networkidle')
-
-    await expect(page.getByText('Wealth composition', { exact: true })).toBeHidden()
-    await page.getByText('Explore more', { exact: true }).click()
-    await expect(page.getByText('Wealth composition', { exact: true })).toBeVisible()
-    const composition = page.getByTestId('analytics-explore-grid')
-    await expect(composition.getByText(catA.name, { exact: true })).toBeVisible()
-    await expect(composition.getByText(catB.name, { exact: true })).toBeVisible()
-    await expect(composition.getByText('Income', { exact: true })).toHaveCount(0)
-    const comparisons = page.getByRole('group', { name: 'Compare finances' })
-    await comparisons.getByRole('button', { name: 'Period change' }).click()
-    await expect(page.getByRole('img', { name: 'Balance changes by type' })).toBeVisible()
-    await comparisons.getByRole('button', { name: 'Monthly change' }).click()
-    await expect(page.getByRole('img', { name: 'Portfolio bubble map chart' })).toBeVisible()
-  })
-
   test('drills from category to individual assets', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Drill Person') })
     const category = await createJson(request, '/api/v1/categories', {
@@ -773,7 +727,7 @@ test.describe('Home this-month cards', () => {
     })
     await page.goto('/')
     const panel = page.getByRole('heading', { name: 'Money in & out' }).locator('../..')
-    for (const name of ['Income', 'Costs', 'Pockets', 'Wealth', 'Left to allocate']) {
+    for (const name of ['Income', 'Costs', 'Pockets', 'Invest & pay off', 'Left to allocate']) {
       await expect(panel.getByRole('link', { name: startsWith(name) })).toHaveAttribute('href', /^\/budget\?month=2027-01/)
     }
     await expect(panel.getByRole('link', { name: /^Income/ })).toContainText('1.500')
@@ -1047,7 +1001,7 @@ test('mobile monthly status and navigation expose state', async ({ page, request
   await expect(card.getByRole('textbox')).toHaveValue('')
   await card.getByRole('textbox').fill('42')
   await expect(card.getByRole('button', { name: `Undo ${asset.name}` })).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('1 unsaved change')
+  await expect(page.locator('.entry-save').getByRole('status')).toHaveText('1 unsaved change')
   const nav = page.getByRole('navigation', { name: 'Primary' })
   await expect(nav.getByRole('link', { name: 'Wealth', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).not.toHaveAttribute('aria-current', 'page')

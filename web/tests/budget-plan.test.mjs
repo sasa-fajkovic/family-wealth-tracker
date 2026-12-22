@@ -26,13 +26,13 @@ test('amounts can be typed the way people write them', () => {
 })
 
 test('unclear amounts are refused instead of guessed', () => {
-  for (const text of ['', '-5', '1,234,567', '12.345,678', '1.20.30', '12,345', 'ten', '1e3', '99999999999999999']) {
+  for (const text of ['', '-5', '900-5,10', '1,234,567', '12.345,678', '1.20.30', '12,345', 'ten', '1e3', '99999999999999999']) {
     assert.throws(() => inputCents(text), undefined, text)
   }
 })
 
 test('while typing, an empty field counts as zero and an unfinished one keeps the last total', () => {
-  assert.equal(typedCents(''), 0)
+  assert.equal(typedCents(''), undefined)
   assert.equal(typedCents('12,5'), 1250)
   assert.equal(typedCents('12,5x'), undefined)
 })
@@ -43,6 +43,7 @@ test('one changed line produces an edit for only that line', () => {
   assert.deepEqual(lineEdit('pocket:holidays', 2), { pockets: [{ pocket_id: 'holidays', amount_cents: 2 }] })
   assert.deepEqual(lineEdit('wealth:etf', null), { wealth: [{ asset_id: 'etf', amount_cents: null }] })
   assert.deepEqual(lineEdit('cost:c1', null, { later: true }), { costs: [{ id: 'c1', amount_cents: null, later: true }] })
+  assert.deepEqual(lineEdit('income:lantern', 5, { repeat: { every: 0 }, later: true }), { income: [{ asset_id: 'lantern', amount_cents: 5, repeat: { every: 0 }, later: true }] })
   assert.equal(lineAmount(month, 'pocket:holidays'), 30000)
   assert.equal(lineAmount(month, 'cost:gone'), undefined)
 })

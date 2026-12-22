@@ -1,6 +1,5 @@
 import { choose } from './choose'
 import type { APIRequestContext } from '@playwright/test'
-import { chartSeries } from './drawn-charts'
 import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -14,7 +13,7 @@ function month(offset: number) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 }
 
-test('bubble changes distinguish a missing prior observation from a recorded zero', async ({ page, request }) => {
+test('monthly changes distinguish a missing prior observation from a recorded zero', async ({ page, request }) => {
   const suffix = Date.now()
   const missingName = `Bubble missing ${suffix}`
   const person = await create(request, 'persons', { name: missingName })
@@ -39,21 +38,15 @@ test('bubble changes distinguish a missing prior observation from a recorded zer
   await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await page.getByRole('button', { name: '1Y', exact: true }).click()
-  await page.getByText('Explore more', { exact: true }).click()
-  await page.getByRole('button', { name: 'Monthly change', exact: true }).click()
-  const key = page.getByRole('group', { name: 'Highlight a category' })
+  await page.getByRole('button', { name: 'Explain monthly change' }).click()
+  const changes = page.getByRole('region', { name: 'What changed' })
   for (const [index, expected] of [[0, '+100,00'], [2, '+20,00'], [3, '+15,00']] as const) {
-    await expect(key.getByRole('button', { name: rows[index].name })).toContainText(expected)
+    await expect(changes.locator('details').filter({ hasText: rows[index].name })).toContainText(expected)
   }
-  await expect(key.getByRole('button', { name: missingName })).toHaveCount(0)
-  await expect.poll(async () => (await chartSeries(page, 'Portfolio bubble map chart'))?.series).toMatchObject([
-    { label: rows[0].name, data: [{ x: 100, y: 100 }] },
-    { label: rows[2].name, data: [{ x: 70, y: 20 }] },
-    { label: rows[3].name, data: [{ x: 25, y: 15 }] },
-  ])
+  await expect(changes).toContainText('1 item has a balance only at one of the two dates: +200,00')
 })
 
-test('bubble map explains unavailable monthly changes without inventing zeroes', async ({ page, request }) => {
+test('balances without an earlier month say so instead of inventing zeroes', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `New portfolio ${suffix}` })
   const names = [`First category ${suffix}`, `Second category ${suffix}`]
@@ -64,9 +57,6 @@ test('bubble map explains unavailable monthly changes without inventing zeroes',
   }
   await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  await page.getByText('Explore more', { exact: true }).click()
-  await expect(page.getByRole('group', { name: 'Compare finances' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Monthly change', exact: true })).toHaveCount(0)
   const explorer = page.getByRole('region', { name: 'Explore balances' })
   for (const name of names) {
     await explorer.getByRole('button', { name: new RegExp(name) }).click()

@@ -37,6 +37,8 @@ function toggle(event: Event) {
   popover.value?.toggle(event)
 }
 
+defineExpose({ toggle, open })
+
 async function shown() {
   open.value = true
   await nextTick()
