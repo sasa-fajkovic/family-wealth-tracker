@@ -44,32 +44,32 @@ async function remove() {
 <template>
   <RecurringRules v-if="deleting && rule" :rule="rule" :state="state" :month="row.scheduled_month"
     @close="deleting = false" @reload="emit('reload')" />
-  <Dialog v-else visible modal header="Remove item?" :dismissable-mask="!saving" :draggable="false" :closable="!saving" :close-on-escape="!saving"
+  <Dialog v-else visible modal :header="$t('removeItem')" :dismissable-mask="!saving" :draggable="false" :closable="!saving" :close-on-escape="!saving"
     :style="{ width: '28rem', maxWidth: '95vw' }" :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     @update:visible="emit('close')">
     <div class="grid gap-3 text-sm">
-      <p><strong>{{ row.label }}</strong> · {{ budgetMoney(row.amount_cents) }}{{ rule?.frequency === 'weekly' ? ' per week' : '' }} · {{ monthName(row.month) }}</p>
+      <p><strong>{{ row.label }}</strong> · {{ budgetMoney(row.amount_cents) }}{{ rule?.frequency === 'weekly' ? ' ' + $t('perWeek') : '' }} · {{ monthName(row.month) }}</p>
       <template v-if="rule">
-        <p v-if="moved">Originally scheduled for {{ scheduled }}.</p>
+        <p v-if="moved">{{ $t('originallyScheduledFor') }} {{ scheduled }}.</p>
         <fieldset :disabled="saving || conflict">
-          <legend class="sr-only">Remove recurring item</legend>
+          <legend class="sr-only">{{ $t('removeRecurringItem') }}</legend>
           <label><input v-model="scope" type="radio" name="remove" value="end">
-            <span>End from {{ scheduled }}<small>Keep earlier months and stop future payments.</small></span>
+            <span>{{ $t('endFrom') }} {{ scheduled }}<small>{{ $t('keepEarlierMonthsAndStopFuturePayments') }}</small></span>
           </label>
           <label><input v-model="scope" type="radio" name="remove" value="once">
-            <span>{{ rule.frequency === 'weekly' ? 'Skip all payments in ' + scheduled : 'Skip this occurrence' }}<small>Keep the rest of the schedule.</small></span>
+            <span>{{ rule.frequency === 'weekly' ? $t('skipAllPaymentsIn') + ' ' + scheduled : $t('skipThisOccurrence') }}<small>{{ $t('keepTheRestOfTheSchedule') }}</small></span>
           </label>
         </fieldset>
-        <Button label="Delete recurring rule" icon="pi pi-trash" severity="danger" text class="justify-self-start"
+        <Button :label="$t('deleteRecurringRule')" icon="pi pi-trash" severity="danger" text class="justify-self-start"
           :disabled="saving || conflict" @click="deleting = true" />
       </template>
-      <p v-else>This removes the one-off item from {{ monthName(row.month) }}.</p>
+      <p v-else>{{ $t('thisRemovesTheOneOffItemFrom') }} {{ monthName(row.month) }}.</p>
       <p v-if="problem" role="alert" class="danger">{{ problem }}</p>
     </div>
     <template #footer>
-      <Button label="Cancel" severity="secondary" outlined autofocus :disabled="saving" @click="emit('close')" />
-      <Button v-if="conflict" label="Reload budget" @click="emit('reload')" />
-      <Button v-else :label="!rule ? 'Remove item' : scope === 'end' ? 'End rule' : 'Skip item'" severity="danger" :disabled="saving" @click="remove" />
+      <Button :label="$t('cancel')" severity="secondary" outlined autofocus :disabled="saving" @click="emit('close')" />
+      <Button v-if="conflict" :label="$t('reloadBudget')" @click="emit('reload')" />
+      <Button v-else :label="!rule ? $t('removeItemLabel') : scope === 'end' ? $t('endRule') : $t('skipItem')" severity="danger" :disabled="saving" @click="remove" />
     </template>
   </Dialog>
 </template>

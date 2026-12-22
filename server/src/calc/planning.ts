@@ -1,7 +1,8 @@
-import type { Simulation, Owner } from '../../../contracts/planning.js'
+import type { Simulation, Owner, ScenarioEventKind } from '../../../contracts/planning.js'
 import type { Database, DataPoint } from '../models/index.js'
 import { emptyBudget } from '../models/budget.js'
 import type { Planning } from '../models/planning.js'
+import { budgetLinks } from './budgetLinks.js'
 import { monthPayments } from './budget.js'
 import { payments } from './ledger.js'
 import { resolveInclusion } from './inclusion.js'
@@ -46,6 +47,7 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
   }
   const asOf = p.as_of
   const observations = new ObservationIndex(points)
+  const resolve = budgetLinks(db, observations)
   const recorded: Simulation['recorded'] = []
   const stocks: { account: ReturnType<typeof balances>; key: 'recorded_assets_cents' | 'recorded_debt_cents'; value: number; rate: number }[] = []
   const schedules: { account: ReturnType<typeof balances>; value: number; points: DataPoint[]; next: number }[] = []
@@ -73,6 +75,7 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
   const opening = snapshot()
   const settled = new Set(db.review ? payments(db.review).filter(a => a.occurrence_id && a.date.slice(0, 7) <= asOf).map(a => a.occurrence_id) : [])
   const owners = new Map(p.budget_owners.map(s => [s.source, s.owner_id]))
+  const usedReceipts = new Set<string>()
   const excluded = new Set(p.excluded_budget_sources)
   const property = p.property
   const investmentRate = compoundMonthlyRate(p.investment_growth_pct / 100)
@@ -82,8 +85,8 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
   for (let i = 1; i <= p.years * 12; i++) {
     const month = shifted(asOf, i)
     const events: Simulation['months'][number]['events'] = []
-    const event = (label: string, owner: string | null, amount: number) => {
-      if (included(owner)) events.push({ label, owner_id: owner, amount_cents: amount })
+    const event = (label: string, owner: string | null, amount: number, kind?: ScenarioEventKind) => {
+      if (included(owner)) events.push({ kind, label, owner_id: owner, amount_cents: amount })
     }
     const income = new Map<string | null, number>()
     const addIncome = (owner: string | null, amount: number) => income.set(owner, cents((income.get(owner) ?? 0) + amount))
@@ -108,44 +111,45 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
       if (interest || repayment) {
         addIncome(property.owner_id, -interest - repayment)
         estate.loan_cents += repayment
-        event('Loan interest', property.owner_id, -interest)
-        event('Loan principal', property.owner_id, -repayment)
+        event('Loan interest', property.owner_id, -interest, 'scenarioLoanInterest')
+        event('Loan principal', property.owner_id, -repayment, 'scenarioLoanPrincipal')
       }
       if (month === property.loan_month) {
         estate.cash_cents += property.loan_cents
         estate.loan_cents -= property.loan_cents
-        event('Loan draw', property.owner_id, property.loan_cents)
+        event('Loan draw', property.owner_id, property.loan_cents, 'scenarioLoanDraw')
       }
       if (month === property.deposit_month) {
         estate.cash_cents -= property.deposit_cents
         estate.deposit_cents += property.deposit_cents
-        event('Purchase deposit', property.owner_id, -property.deposit_cents)
+        event('Purchase deposit', property.owner_id, -property.deposit_cents, 'scenarioPurchaseDeposit')
       }
       if (month === property.closing_month) {
         const remainder = property.price_cents - estate.deposit_cents
         estate.cash_cents -= remainder
         estate.deposit_cents = 0
         estate.property_cents += property.value_cents
-        event('Purchase closing', property.owner_id, -remainder)
+        event('Purchase closing', property.owner_id, -remainder, 'scenarioPurchaseClosing')
       }
       if (!property.rent_rule_id && property.rent_month && month >= property.rent_month) {
         addIncome(property.owner_id, property.monthly_rent_cents)
-        event('Expected rent', property.owner_id, property.monthly_rent_cents)
+        event('Expected rent', property.owner_id, property.monthly_rent_cents, 'scenarioExpectedRent')
       }
     }
-    if (p.include_budget || property.rent_rule_id) for (const row of monthPayments(budget, month)) {
+    if (p.include_budget || property.rent_rule_id) for (const row of monthPayments(budget, month, resolve)) {
       if (settled.has(row.id)) continue
       const key = row.source === 'one-off' ? row.id : 'rule:' + row.source_id
       const linked = property.rent_rule_id !== null && key === 'rule:' + property.rent_rule_id
       if (linked ? (!property.enabled || !property.rent_month || month < property.rent_month || row.bucket !== 'income') : !p.include_budget || excluded.has(key)) continue
-      const owner = linked ? property.owner_id : owners.get(key) ?? null
+      const owner = linked ? property.owner_id : owners.has(key) ? owners.get(key)! : row.link?.owner_id ?? null
+      if (row.link?.kind === 'income' && row.link.receipt) usedReceipts.add(row.link.receipt.id)
       const amount = row.bucket === 'income' ? row.amount_cents : -row.amount_cents
       addIncome(owner, amount)
       event(row.label, owner, amount)
     }
     if (p.vsop.enabled && month === p.vsop.month) {
       addIncome(p.vsop.owner_id, p.vsop.payout_cents)
-      event('Contingent VSOP payout', p.vsop.owner_id, p.vsop.payout_cents)
+      event('Contingent VSOP payout', p.vsop.owner_id, p.vsop.payout_cents, 'scenarioContingentVsopPayout')
     }
     let netFlow = 0
     for (const [owner, net] of income) {
@@ -162,14 +166,14 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
     for (const t of p.transfers.filter(t => t.month === month)) {
       states.get(t.from_owner)!.cash_cents -= t.amount_cents
       states.get(t.to_owner)![t.destination === 'cash' ? 'cash_cents' : 'investments_cents'] += t.amount_cents
-      event('Transfer out', t.from_owner, -t.amount_cents)
-      event('Transfer to ' + t.destination, t.to_owner, t.amount_cents)
+      event('Transfer out', t.from_owner, -t.amount_cents, 'scenarioTransferOut')
+      event('Transfer to ' + t.destination, t.to_owner, t.amount_cents, t.destination === 'cash' ? 'scenarioTransferToCash' : 'scenarioTransferToInvestments')
     }
     const closing = snapshot()
     months.push({ month, ...closing, expected_flow_cents: netFlow, events })
   }
   const followed = new Set(schedules.flatMap(debt => debt.points.map(point => point.asset_id)))
   const owned = new Set(db.assets.filter(a => included(a.person_id) && !followed.has(a.id)).map(a => a.id))
-  return { as_of: asOf, opening, recorded, months, ignored_future_points: points.filter(dp => dp.year_month > asOf && owned.has(dp.asset_id)).length,
+  return { as_of: asOf, opening, recorded, months, ignored_future_points: points.filter(dp => dp.year_month > asOf && owned.has(dp.asset_id) && !usedReceipts.has(dp.id)).length,
     missing_opening: recorded.filter(r => r.amount_cents === null).length }
 }

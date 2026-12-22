@@ -19,11 +19,16 @@ export const WRITE_ROUTES: Record<string, Requirement> = {
   'POST /api/v1/review/statements/apply': 'review',
   'PUT /api/v1/budget': 'budget',
   'POST /api/v1/budget/month-action': 'budget',
+  'POST /api/v1/budget/receipt': 'balances',
   'POST /api/v1/categories': 'setup',
   'PUT /api/v1/categories/:id': 'setup',
   'PATCH /api/v1/categories/:id': 'setup',
   'DELETE /api/v1/categories/:id': 'setup',
+  'POST /api/v1/expenses': 'setup',
+  'PUT /api/v1/expenses/:id': 'setup',
+  'DELETE /api/v1/expenses/:id': 'setup',
   'POST /api/v1/assets': 'setup',
+  'POST /api/v1/assets/with-budget': 'setup',
   'PUT /api/v1/assets/:id': 'setup',
   'PATCH /api/v1/assets/:id': 'setup',
   'DELETE /api/v1/assets/:id': 'setup',
@@ -52,11 +57,18 @@ const COMPILED = Object.entries(WRITE_ROUTES).map(([route, requirement]) => {
 const ASSET = /^\/api\/v1\/assets\/[^/]+$/
 
 export function requiredAccess(method: string, path: string, search = new URLSearchParams()): Requirement[] {
-  if (method === 'GET' || method === 'HEAD') return ['read']
+  if (method === 'GET' || method === 'HEAD') {
+    const privateData = path.startsWith('/api/v1/persons/') || /^\/api\/v1\/export\/(database|household)\/?$/.test(path)
+    return privateData ? ['full'] : ['read']
+  }
   const matches = new Set(COMPILED.filter(route => route.method === method && route.pattern.test(path)).map(route => route.requirement))
   if (matches.size !== 1) return ['full']
   const required = [...matches]
-  if (method === 'DELETE' && ASSET.test(path) && search.has('force')) required.push('balances')
+  if (method === 'POST' && path === '/api/v1/assets/with-budget') required.push('budget', 'balances')
+  if (ASSET.test(path)) {
+    if (method === 'DELETE' && search.has('force')) required.push('balances')
+    if (search.has('budget_revision')) required.push('budget')
+  }
   return required
 }
 

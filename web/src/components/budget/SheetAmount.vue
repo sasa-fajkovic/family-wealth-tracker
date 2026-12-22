@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { ref } from 'vue'
 import SelectButton from 'primevue/selectbutton'
 import { amountInput, budgetMoney } from '../../utils/budget'
@@ -8,7 +9,7 @@ const props = defineProps<{
   changed: boolean; recurring: boolean; savedMonthOnly: boolean
 }>()
 const monthOnly = defineModel<boolean>('monthOnly', { default: false })
-const scopes = [{ label: 'Carry forward', value: false }, { label: 'This month only', value: true }]
+const scopes = [{ label: tr('carryForward'), value: false }, { label: tr('thisMonthOnly'), value: true }]
 const emit = defineEmits<{ change: [value: string | undefined] }>()
 const focused = ref(false)
 let previousDraft: string | undefined
@@ -30,7 +31,7 @@ function cancel(event: KeyboardEvent) {
 
 <template>
   <SelectButton v-if="changed && recurring" v-model="monthOnly" :options="scopes" option-label="label" option-value="value"
-    :allow-empty="false" :disabled="disabled" :aria-label="'Apply amount for ' + label" class="scope wt-soft-select" />
+    :allow-empty="false" :disabled="disabled" :aria-label="$t('applyAmountFor') + ' ' + label" class="scope wt-soft-select" />
   <label class="cell" :class="{ changed, invalid }">
     <span v-if="!focused">{{ invalid ? draft : budgetMoney(cents) }}</span>
     <input :aria-label="label + ' (€)'" inputmode="decimal" :aria-invalid="invalid" :disabled="disabled"

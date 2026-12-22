@@ -38,7 +38,7 @@ function currentMonthKey(): string {
  */
 export function compoundMonthlyRate(annualRate: number): number {
   if (!Number.isFinite(annualRate) || annualRate < -1) throw new RangeError('Effective annual growth must be finite and at least -100%')
-  return Math.pow(1 + annualRate, 1 / 12) - 1
+  return Math.expm1(Math.log1p(annualRate) / 12)
 }
 
 // ── resolveGrowthRate ─────────────────────────────────────────────────────────

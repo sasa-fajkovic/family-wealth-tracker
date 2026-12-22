@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { computed, ref } from 'vue'
 import { ArrowRight, ChevronRight } from '@lucide/vue'
 import type { SummaryResponse } from '../types'
@@ -12,21 +13,21 @@ const visible = computed(() => expanded.value ? groups.value : groups.value.slic
 const largest = computed(() => Math.max(.01, ...groups.value.map(row => Math.abs(row.delta))))
 const month = (index: number) => formatMonth(props.timeline.months[index], 'short')
 function status(item: ItemChange) {
-  if (item.closed) return 'Closed ' + formatMonth(item.closed, 'short')
-  if (item.after === null) return 'No longer included'
-  if (item.before === null) return 'New in this period'
-  if (item.carriedFrom) return 'Carried from ' + formatMonth(item.carriedFrom, 'short')
+  if (item.closed) return tr('closed') + ' ' + formatMonth(item.closed, 'short')
+  if (item.after === null) return tr('noLongerIncluded')
+  if (item.before === null) return tr('newInThisPeriod')
+  if (item.carriedFrom) return tr('carriedFrom') + ' ' + formatMonth(item.carriedFrom, 'short')
   return ''
 }
 </script>
 
 <template>
-  <section class="changes" aria-label="What changed">
+  <section class="changes" :aria-label="$t('whatChanged')">
     <header>
-      <h3>What changed?</h3>
+      <h3>{{ $t('whatChangedLabel') }}</h3>
       <span>{{ month(start) }} <ArrowRight :size="14" aria-hidden="true" /> {{ month(end) }}</span>
     </header>
-    <div v-if="groups.length" class="entries" role="group" aria-label="Changes by category">
+    <div v-if="groups.length" class="entries" role="group" :aria-label="$t('changesByCategory')">
       <details v-for="group in visible" :key="group.id" :style="{ '--tint': group.color }">
         <summary :class="group.delta > 0 ? 'gain' : group.delta < 0 ? 'loss' : ''">
           <span class="caption"><ChevronRight aria-hidden="true" />{{ group.label }}</span>
@@ -44,10 +45,10 @@ function status(item: ItemChange) {
         </RouterLink>
       </details>
       <button v-if="groups.length > 4" type="button" class="more" :aria-expanded="expanded" @click="expanded = !expanded">
-        {{ expanded ? 'Show fewer' : 'Show all ' + groups.length + ' categories' }}
+        {{ expanded ? $t('showFewer') : $t('showAll') + ' ' + groups.length + ' categories' }}
       </button>
     </div>
-    <p v-else>No balances changed between these months.</p>
+    <p v-else>{{ $t('noBalancesChangedBetweenTheseMonths') }}</p>
     <footer>
       <span>{{ month(start) }}<strong>{{ formatEur(timeline.totals[start]) }}</strong></span>
       <ArrowRight :size="16" aria-hidden="true" />

@@ -1,8 +1,9 @@
+import { tr } from '../i18n'
 import { isActiveItem } from '../utils/household'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { getAssets, getBudgetOverview, getPersons, getSummary } from '../api/client'
 import { useDataRefresh } from '../composables/useDataRefresh'
-import { usePlanningMonth } from '../composables/useBudgetMonth'
+import { budgetVersion, usePlanningMonth } from '../composables/useBudgetMonth'
 import { budgetFigures } from '../utils/budgetPlan'
 import type { BudgetOverview } from '../types/budget'
 import type { Asset, Person, SummaryResponse } from '../types'
@@ -26,19 +27,19 @@ export function useHousehold(showMembers: boolean) {
   const retry = ref(0)
   const today = currentMonth() + '-' + String(new Date().getDate()).padStart(2, '0')
   const refresh = () => { retry.value++ }
-  watch([month, retry], async ([when], _, invalidate) => {
+  watch([month, retry, budgetVersion], async ([when], _, invalidate) => {
     let valid = true
     invalidate(() => { valid = false })
     budgetError.value = ''
     try {
       const result = await getBudgetOverview(when)
       if (!valid) return
-      if (result.month.month !== when) throw new Error('Unexpected month')
+      if (result.month.month !== when) throw new Error(tr('unexpectedMonth'))
       overview.value = result
     } catch {
       if (!valid) return
       overview.value = undefined
-      budgetError.value = 'Could not load the budget.'
+      budgetError.value = tr('couldNotLoadTheBudget')
     }
   }, { immediate: true })
   const pastMonth = computed(() => month.value < currentMonth() ? month.value : undefined)
@@ -52,7 +53,7 @@ export function useHousehold(showMembers: boolean) {
       if (valid) summary.value = result
     } catch {
       if (valid) {
-        wealthError.value = 'Could not load wealth history.'
+        wealthError.value = tr('couldNotLoadWealthHistory')
         summary.value = undefined
       }
     }
@@ -68,7 +69,7 @@ export function useHousehold(showMembers: boolean) {
         assets.value = items
       }
     } catch {
-      if (valid) familyError.value = 'Could not load household members.'
+      if (valid) familyError.value = tr('couldNotLoadHouseholdMembers')
     }
   }, { immediate: true })
   const errors = computed(() => [wealthError.value, budgetError.value, familyError.value].filter(Boolean))
@@ -98,9 +99,9 @@ export function useHousehold(showMembers: boolean) {
   const aside = computed(() => figures.value?.pockets ?? 0)
   const left = computed(() => figures.value?.left ?? 0)
   const slices = computed(() => [
-    { label: 'Costs', value: costs.value, color: 'var(--chart-out)' },
-    { label: 'Pockets', value: aside.value, color: 'var(--chart-fund)' },
-    { label: left.value < 0 ? 'Over budget' : 'To allocate', value: left.value, color: left.value < 0 ? 'var(--wt-danger)' : 'var(--chart-rest)' },
+    { label: tr('costs'), value: costs.value, color: 'var(--chart-out)' },
+    { label: tr('pockets'), value: aside.value, color: 'var(--chart-fund)' },
+    { label: left.value < 0 ? tr('overBudget') : tr('toAllocate'), value: left.value, color: left.value < 0 ? 'var(--wt-danger)' : 'var(--chart-rest)' },
   ])
   const categories = computed(() => (history.value[history.value.length - 1]?.categories ?? [])
     .map(row => ({ label: row.category, amount: row.amount_cents, icon: row.icon }))

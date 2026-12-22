@@ -29,6 +29,12 @@ describe('API key permissions', () => {
   test('maps request paths to the group that may make them', () => {
     assert.deepEqual(requiredAccess('GET', '/api/v1/import/database'), ['read'])
     assert.deepEqual(requiredAccess('HEAD', '/api/v1/summary'), ['read'])
+    for (const method of ['GET', 'HEAD']) {
+      for (const route of ['persons/member', 'export/database', 'export/household']) {
+        assert.deepEqual(requiredAccess(method, '/api/v1/' + route), ['full'])
+      }
+      assert.deepEqual(requiredAccess(method, '/api/v1/persons'), ['read'])
+    }
     assert.deepEqual(requiredAccess('POST', '/api/v1/projection-plan/preview'), ['read'])
     assert.deepEqual(requiredAccess('PUT', '/api/v1/projection-plan'), ['planning'])
     assert.deepEqual(requiredAccess('POST', '/api/v1/data-points/batch'), ['balances'])

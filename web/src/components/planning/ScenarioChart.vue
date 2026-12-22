@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, ref } from 'vue'
 import { ChartSpline, ChevronRight, Wallet } from '@lucide/vue'
 import ForecastChart from '../../design/projections/ForecastChart.vue'
@@ -8,8 +9,8 @@ import type { Simulation } from '../../types/planning'
 const props = defineProps<{ result: Simulation; index: number }>()
 const emit = defineEmits<{ select: [index: number] }>()
 const choices = [
-  { key: 'net_worth_cents', name: 'Net worth', icon: ChartSpline, color: 'var(--chart-main, var(--wt-action))' },
-  { key: 'cash_cents', name: 'Cash', icon: Wallet, color: 'var(--chart-in, var(--wt-positive))' },
+  { key: 'net_worth_cents', name: tr('netWorthLabel'), icon: ChartSpline, color: 'var(--chart-main, var(--wt-action))' },
+  { key: 'cash_cents', name: tr('cashLabel'), icon: Wallet, color: 'var(--chart-in, var(--wt-positive))' },
 ] as const
 const metric = ref<typeof choices[number]>(choices[0])
 const rows = computed(() => [props.result.opening, ...props.result.months])
@@ -35,7 +36,7 @@ function goToLow() {
 <template>
   <div class="wt-card simulation">
     <div class="projection-at-end">
-      <h3>Projected balances</h3>
+      <h3>{{ $t('projectedBalances') }}</h3>
       <span>{{ short(result.as_of) }} – {{ short(dates[dates.length - 1]) }}</span>
     </div>
     <div class="outcomes">
@@ -43,18 +44,18 @@ function goToLow() {
         :style="{ '--series': choice.color }" @click="metric = choice">
         <span><component :is="choice.icon" :size="16" />{{ choice.name }}</span>
         <strong>{{ money(end[choice.key]) }}</strong>
-        <small>in {{ short(dates[dates.length - 1]) }}</small>
+        <small>{{ $t('in') }} {{ short(dates[dates.length - 1]) }}</small>
       </button>
     </div>
     <ForecastChart :key="metric.key" :months="dates" :lines="series" :highlight="index"
-      :label="'Projected ' + metric.name.toLowerCase() + ' by month'" @select="emit('select', $event)" />
+      :label="$t('projected') + ' ' + metric.name.toLowerCase() + ' ' + $t('byMonth')" @select="emit('select', $event)" />
     <div class="landmarks">
       <button type="button" @click="emit('select', 0)">
-        <span>Recorded opening · {{ short(result.as_of) }}</span>
-        <strong>{{ hasOpening ? money(result.opening[metric.key]) : 'No recorded balance' }}<ChevronRight :size="15" /></strong>
+        <span>{{ $t('recordedOpening') }} {{ short(result.as_of) }}</span>
+        <strong>{{ hasOpening ? money(result.opening[metric.key]) : $t('noRecordedBalance') }}<ChevronRight :size="15" /></strong>
       </button>
       <button type="button" @click="goToLow">
-        <span>Lowest cash · {{ short(dates[lowest]) }}</span>
+        <span>{{ $t('lowestCash') }} {{ short(dates[lowest]) }}</span>
         <strong :class="{ shortfall: rows[lowest].cash_cents < 0 }">{{ money(rows[lowest].cash_cents) }}<ChevronRight :size="15" /></strong>
       </button>
     </div>

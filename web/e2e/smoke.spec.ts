@@ -641,7 +641,8 @@ test.describe('Analytics page', () => {
   test('renders analytics page with range controls', async ({ page }) => {
     await page.goto('/analytics')
     await expect(page).toHaveTitle(/Analytics|WealthTrack/)
-    await expect(page.getByRole('heading', { name: 'Wealth', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Insights', level: 1 })).toBeVisible()
+    await expect(page.locator('.insight-heading [aria-current="page"]')).toHaveText('Wealth')
     await expect(page.getByRole('button', { name: '1Y', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Max', exact: true })).toBeVisible()
   })
@@ -765,7 +766,7 @@ test.describe('Home this-month cards', () => {
     await expect(await request.put('/api/v1/budget', { data: state })).toBeOK()
     await page.goto('/')
     const panel = page.getByRole('heading', { name: 'Money in & out' }).locator('../..')
-    for (const name of ['Income', 'Costs', 'Pockets', 'Left to allocate']) {
+    for (const name of ['Income', 'Expenses', 'Pockets', 'Left to allocate']) {
       await expect(panel.getByRole('link', { name: startsWith(name) })).toHaveAttribute('href', /^\/budget\?month=2027-01/)
     }
     await expect(panel.getByRole('link', { name: /^Income/ })).toContainText('1.500')
@@ -794,10 +795,17 @@ test.describe('Home this-month cards', () => {
 })
 
 test.describe('Favicon', () => {
-  test('favicon.svg is served', async ({ page }) => {
-    const response = await page.request.get('/favicon.svg')
+  test('the tab uses a fresh icon URL with the same mark as the header', async ({ page }) => {
+    await page.goto('/')
+    const href = await page.locator('link[rel="icon"]').evaluate((link: HTMLLinkElement) => link.href)
+    expect(href).not.toBe(new URL('/favicon.svg', page.url()).href)
+    const response = await page.request.get(href)
     expect(response.status()).toBe(200)
     expect(response.headers()['content-type']).toContain('svg')
+    const mark = page.locator('.house-brand .house-mark')
+    const svg = await response.text()
+    expect(svg).toContain(`d="${await mark.locator('path').getAttribute('d')}"`)
+    expect(svg).toContain(`fill="${await mark.locator('circle').getAttribute('fill')}"`)
   })
 })
 
@@ -1025,7 +1033,7 @@ test('mobile monthly status and navigation expose state', async ({ page, request
 
 test('income average includes recorded zero and negative months and excludes planned months', async ({ page, request }) => {
   const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Observed income person') })
-  const category = await createJson(request, '/api/v1/categories', { name: uniqueName('Observed income category'), projected_yearly_growth: 0, color: '#14b8a6', type: 'cash-inflow' })
+  const category = await createJson(request, '/api/v1/categories', { name: uniqueName('Observed income type'), projected_yearly_growth: 0, color: '#14b8a6', type: 'cash-inflow' })
   const source = await createJson(request, '/api/v1/assets', { name: uniqueName('Negative income source'), category_id: category.id, projected_yearly_growth: null, person_id: person.id })
   const month = (offset: number) => {
     const today = new Date()

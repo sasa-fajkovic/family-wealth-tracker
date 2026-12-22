@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ChevronLeft, ChevronRight, ArrowUpRight } from '@lucide/vue'
 import { Line, type ChartComponentRef } from 'vue-chartjs'
@@ -57,7 +58,7 @@ const trendData = computed((): ChartData<'line'> => {
   return {
     labels: props.timeline.months,
     datasets: [{
-      label: 'Net Worth',
+      label: tr('netWorth'),
       data: values.value,
       borderColor: t.totalLine,
       backgroundColor: areaPaint(t.totalLine, '33'),
@@ -121,38 +122,38 @@ const trendOptions = computed((): ChartOptions<'line'> => {
 </script>
 
 <template>
-  <ChartCard title="Net worth over time" class="wealth-trend"
+  <ChartCard :title="$t('netWorthOverTime')" class="wealth-trend"
     :subtitle="undefined">
     <template v-if="current" #actions>
-      <span class="as-of">As of {{ formatMonth(current, 'short') }}</span>
+      <span class="as-of">{{ $t('asOf') }} {{ formatMonth(current, 'short') }}</span>
     </template>
     <InsightHighlights v-model="view" :items="[
-      { view: 'trend', label: 'Net worth', amount: values[today] ?? null },
-      { view: 'period', label: timeline.period_start_month ? 'Since ' + formatMonth(timeline.period_start_month, 'short') : 'Period change', amount: timeline.period_delta_available ? timeline.period_delta_abs : null, change: true },
-      { view: 'month', label: 'Monthly change', amount: monthlyChange, change: true },
+      { view: 'trend', label: $t('netWorthLabel'), amount: values[today] ?? null },
+      { view: 'period', label: timeline.period_start_month ? $t('since') + ' ' + formatMonth(timeline.period_start_month, 'short') : $t('periodChange'), amount: timeline.period_delta_available ? timeline.period_delta_abs : null, change: true },
+      { view: 'month', label: $t('monthlyChange'), amount: monthlyChange, change: true },
     ]" />
     <ChangeBreakdown v-if="changeStart >= 0" :key="view" :timeline="timeline" :start="changeStart" :end="today" />
     <div v-else class="wt-chart-plot">
-      <Line v-if="first >= 0" ref="chart" aria-label="Net worth trend chart" :data="trendData" :options="trendOptions" />
+      <Line v-if="first >= 0" ref="chart" :aria-label="$t('netWorthTrendChart')" :data="trendData" :options="trendOptions" />
       <div v-else class="inventory-empty">
-        <button type="button" class="wt-link-button" @click="emit('open', current)">Record balances</button>
+        <button type="button" class="wt-link-button" @click="emit('open', current)">{{ $t('recordBalances') }}</button>
       </div>
     </div>
-    <div v-if="changeStart < 0 && first >= 0 && month" class="inspect-controls" role="group" aria-label="Inspect a balance month"
+    <div v-if="changeStart < 0 && first >= 0 && month" class="inspect-controls" role="group" :aria-label="$t('inspectABalanceMonth')"
       @keydown.left.prevent="pick(selected - 1)" @keydown.right.prevent="pick(selected + 1)"
       @keydown.home.prevent="pick(firstObservation)" @keydown.end.prevent="pick(values.length - 1)">
       <div class="inspect-month">
-        <button type="button" aria-label="Previous balance month" :disabled="selected <= firstObservation" @click="pick(selected - 1)"><ChevronLeft /></button>
+        <button type="button" :aria-label="$t('previousBalanceMonth')" :disabled="selected <= firstObservation" @click="pick(selected - 1)"><ChevronLeft /></button>
         <span>{{ formatMonth(month, 'short') }}</span>
-        <button type="button" aria-label="Next balance month" :disabled="selected >= values.length - 1" @click="pick(selected + 1)"><ChevronRight /></button>
+        <button type="button" :aria-label="$t('nextBalanceMonth')" :disabled="selected >= values.length - 1" @click="pick(selected + 1)"><ChevronRight /></button>
       </div>
       <output>
         <span class="sr-only">{{ formatMonth(month) }}</span>
-        <span v-if="selected > today" class="future">Future</span>
-        {{ values[selected] == null ? 'No entries' : formatEur(values[selected]) }}
+        <span v-if="selected > today" class="future">{{ $t('future') }}</span>
+        {{ values[selected] == null ? $t('noEntries') : formatEur(values[selected]) }}
       </output>
-      <button type="button" class="open-month" :aria-label="'Open balances for ' + formatMonth(month)" @click="emit('open', month)">
-        Balances <ArrowUpRight />
+      <button type="button" class="open-month" :aria-label="$t('openBalancesFor') + ' ' + formatMonth(month)" @click="emit('open', month)">
+        {{ $t('balances') }} <ArrowUpRight />
       </button>
     </div>
   </ChartCard>

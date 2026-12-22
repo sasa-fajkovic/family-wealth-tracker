@@ -1,16 +1,25 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import type { BudgetOccurrence } from '../../types/budget'
 import { planColor } from '../../design/planColors'
+import { computed } from 'vue'
+import { budgetMoney } from '../../utils/budget'
 import { formatDay } from '../../utils/format'
 
-defineProps<{ row: BudgetOccurrence; expanded: boolean }>()
+const props = defineProps<{ row: BudgetOccurrence; expanded: boolean }>()
+const description = computed(() => {
+  const { link, bucket, amount_cents } = props.row
+  if (link?.kind === 'income') return (link.received_cents === null ? tr('expectedLabel') + ' ' : tr('receivedLabel') + ' ') + budgetMoney(amount_cents)
+  if (link?.kind === 'debt') return tr('debtPayment') + ' ' + budgetMoney(amount_cents)
+  return bucket === 'income' ? tr('income') : tr('expense')
+})
 defineEmits<{ edit: [event: Event] }>()
 </script>
 
 <template>
   <button type="button" class="calendar-payment" :class="{ 'calendar-income': row.bucket === 'income' }"
     :style="{ '--tint': row.bucket === 'income' ? 'var(--chart-in)' : planColor(row.category) }"
-    :title="[row.label, row.category, row.bucket === 'income' ? 'Income' : 'Cost'].join(' · ')" :aria-label="`${row.label} ${row.date ? formatDay(row.date, true) : 'Unscheduled'}, ${row.bucket === 'income' ? 'income' : 'cost'}`"
+    :title="[row.label, row.category, description].join(' · ')" :aria-label="`${row.label} ${row.date ? formatDay(row.date, true) : $t('unscheduledLabel')}, ${description.toLowerCase()}`"
     :data-occurrence-id="row.id" :data-budget-opener="row.id" @click="$emit('edit', $event)">
     <span :class="{ 'md:truncate': !expanded }">{{ row.label }}</span>
   </button>

@@ -83,9 +83,9 @@ watch(() => props.points, () => { focus.value = undefined })
 
 <template>
   <div v-if="chart" class="house-trend" :style="{ '--axis': chart.axis + 'ch' }">
-    <div ref="plot" class="trend-plot" role="slider" aria-label="Monthly net worth. Use arrows to explore, Enter to view balances." tabindex="0"
+    <div ref="plot" class="trend-plot" role="slider" :aria-label="$t('monthlyNetWorthUseArrowsToExploreEnter')" tabindex="0"
       :aria-valuemin="1" :aria-valuemax="points.length" :aria-valuenow="(focus ?? points.length - 1) + 1"
-      :aria-valuetext="formatMonth((selected ?? chart.last)!.month) + ' ' + ((selected ?? chart.last)!.value === null ? 'No data' : formatEur((selected ?? chart.last)!.value!))"
+      :aria-valuetext="formatMonth((selected ?? chart.last)!.month) + ' ' + ((selected ?? chart.last)!.value === null ? $t('noData') : formatEur((selected ?? chart.last)!.value!))"
       @pointermove="hover" @pointerdown="hover" @pointerleave="focus = undefined" @focus="focus ??= points.length-1" @blur="focus = undefined"
       @keydown.left.prevent="move(-1)" @keydown.right.prevent="move(1)" @keydown.up.prevent="move(1)" @keydown.down.prevent="move(-1)"
       @keydown.home.prevent="focus = 0" @keydown.end.prevent="focus = points.length - 1" @keydown.enter="open" @click="open">
@@ -117,11 +117,11 @@ watch(() => props.points, () => { focus.value = undefined })
         {{ formatMonth(label.month, 'short').slice(0,3) }}<span v-if="points.length > 12"> ’{{ label.month.slice(2,4) }}</span>
       </span>
       <div v-if="selected" class="trend-hover" :style="{ left: relative(selected.x), transform: 'translateX(-' + relative(selected.x) + ')' }">
-        {{ formatMonth(selected.month) }}<strong>{{ selected.value === null ? 'No data' : formatEur(selected.value) }}</strong>
+        {{ formatMonth(selected.month) }}<strong>{{ selected.value === null ? $t('noData') : formatEur(selected.value) }}</strong>
       </div>
     </div>
   </div>
-  <div v-else class="trend-blank">Record a balance to start your chart.</div>
+  <div v-else class="trend-blank">{{ $t('recordABalanceToStartYourChart') }}</div>
 </template>
 
 <style scoped>

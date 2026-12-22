@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { ref, computed, inject } from 'vue'
+import { currentMonth, linkedCutoff, monthName, shiftMonth } from '../../utils/budget'
 import { householdMonth } from '../../design/month'
 import { useRoute } from 'vue-router'
-import { inventoryKey, saveAmount } from '../../design/inventory'
+import { inventoryKey } from '../../design/inventory'
 import Inventory from '../../design/Inventory.vue'
-import { createAsset, updateAsset, setIncomeArchived, getDataPointsPage, deleteAsset, ApiError } from '../../api/client'
+import { updateAsset, getBudgetState, setIncomeArchived, getDataPointsPage, deleteAsset, ApiError } from '../../api/client'
 import type { Asset, CreateAssetPayload, UpdateAssetPayload } from '../../types/index'
+import CreateItemDialog from './CreateItemDialog.vue'
+import { refreshBudget } from '../../composables/useBudgetMonth'
 import AssetModal from './AssetModal.vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
-import Dialog from 'primevue/dialog'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 
@@ -32,7 +35,6 @@ const saveError = ref<string | null>(null)
 const archiveError = ref('')
 const archiving = ref(false)
 const deleteError = ref('')
-const partial = ref<{ id: string; month: string; amount: number } | null>(null)
 const confirmDanger = useDangerConfirm()
 const deleting = ref(false)
 const { notifyReferenceDataChanged, notifyDataPointsChanged } = useDataRefresh()
@@ -56,27 +58,40 @@ const displayRows = computed(() =>
     }))
 )
 
-async function handleSave(payload: CreateAssetPayload | UpdateAssetPayload, balance?: { amount: number; month: string }) {
+async function reviewBudgetEnd(item: Asset, closingMonth?: string) {
+  const { budget, revision } = await getBudgetState()
+  const through = closingMonth ?? currentMonth()
+  const end = shiftMonth(through, 1)
+  const affected = budget.rules.some(rule => rule.asset_id === item.id && linkedCutoff(rule, end))
+  if (!affected) return
+  const stop = closingMonth ? tr('close') : tr('archive')
+  const accepted = await confirmDanger({
+    title: `${stop} “${item.name}”?`,
+    review: tr('endBudgetDetails', { month: monthName(through) }),
+    message: tr('laterPaymentsWillStopYouLlNeedTo'),
+    action: stop + ' ' + tr('andEndSchedule'),
+  })
+  return accepted ? revision : false
+}
+
+async function handleSave(payload: CreateAssetPayload | UpdateAssetPayload) {
   if (saving.value) return
   saving.value = true
   saveError.value = null
   try {
-    if (modal.value?.mode === 'create') {
-      const item = await createAsset(payload as CreateAssetPayload)
-      if (balance) {
-        try {
-          await saveAmount(item.id, balance.month, balance.amount)
-        } catch {
-          partial.value = { ...balance, id: item.id }
-        }
-      }
-    } else if (modal.value?.mode === 'edit') {
-      await updateAsset((modal.value as { mode: 'edit'; item: Asset }).item.id, payload as UpdateAssetPayload)
+    if (modal.value?.mode === 'edit') {
+      const item = modal.value.item
+      const update = payload as UpdateAssetPayload
+      const revision = props.categoryType !== 'asset' && update.closed_at && update.closed_at !== item.closed_at
+        ? await reviewBudgetEnd(item, update.closed_at) : undefined
+      if (revision === false) return
+      await updateAsset(item.id, update, revision)
     }
     modal.value = null
     notifyReferenceDataChanged()
+    refreshBudget()
   } catch (e) {
-    saveError.value = e instanceof ApiError ? e.message : 'Unexpected error'
+    saveError.value = e instanceof ApiError ? e.message : tr('unexpectedError')
   } finally {
     saving.value = false
   }
@@ -91,10 +106,13 @@ async function toggleArchive(item: Asset) {
   archiveError.value = ''
   archiving.value = true
   try {
-    await setIncomeArchived(item.id, !item.archived)
+    const revision = item.archived ? undefined : await reviewBudgetEnd(item)
+    if (revision === false) return
+    await setIncomeArchived(item.id, !item.archived, revision)
+    refreshBudget()
     notifyReferenceDataChanged()
   } catch (e) {
-    archiveError.value = e instanceof ApiError ? e.message : 'Could not change the income source. Try again.'
+    archiveError.value = e instanceof ApiError ? e.message : tr('couldNotChangeTheIncomeSourceTryAgain')
   } finally {
     archiving.value = false
   }
@@ -105,42 +123,34 @@ async function handleDeleteClick(row: Asset) {
   deleting.value = true
   deleteError.value = ''
   try {
-    const { total } = await getDataPointsPage({ asset_id: row.id, limit: 1 })
-    const noun = props.categoryType === 'cash-inflow' ? 'income source' : props.categoryType === 'liability' ? 'debt' : 'asset'
-    const history = total === 1 ? '1 recorded entry' : `${total} recorded entries`
-    const alternative = props.categoryType === 'cash-inflow' && !row.archived ? ' You can archive it to keep its history.' : ''
+    const [{ total }, budget] = await Promise.all([
+      getDataPointsPage({ asset_id: row.id, limit: 1 }),
+      props.categoryType === 'asset' ? undefined : getBudgetState(),
+    ])
+    const linked = budget?.budget.rules.filter(rule => rule.asset_id === row.id).length ?? 0
+    const rules = linked ? ' ' + tr(linked === 1 ? 'linkedRule' : 'linkedRules', { count: linked }) : ''
+    const noun = props.categoryType === 'cash-inflow' ? tr('incomeSource') : props.categoryType === 'liability' ? tr('debtNoun') : tr('assetNoun')
+    const history = total === 1 ? tr('1RecordedEntry') : tr('historyEntries', { total })
+    const alternative = props.categoryType === 'cash-inflow' && !row.archived ? ' ' + tr('youCanArchiveItToKeepItsHistory') : ''
     if (!await confirmDanger({
-      title: `Delete “${row.name}”?`,
-      review: `This ${noun} has ${history}.${alternative}`,
-      message: total ? `This will permanently delete the ${noun} and ${history} across all months. You can’t undo this.` : `This will permanently delete the ${noun}. You can’t undo this.`,
-      action: 'Delete permanently',
+      title: tr('deleteNamed', { name: row.name }),
+      review: tr('reviewHistory', { noun, history, rules, alternative }),
+      message: total || linked ? tr('deleteWithHistory', { noun, history, rules }) : tr('deleteReferenceMessage', { noun, move: '' }),
+      action: tr('deletePermanently'),
     })) return
-    const result = await deleteAsset(row.id, total)
+    const result = await deleteAsset(row.id, total, linked ? budget?.revision : undefined)
     if (!result.ok) {
-      deleteError.value = 'The recorded entries changed. Review the item again before deleting it.'
+      deleteError.value = tr('theRecordedEntriesOrLinkedBudgetChangedReview')
       inventory.refresh()
       return
     }
     notifyReferenceDataChanged()
     if (total) notifyDataPointsChanged()
+    if (linked) refreshBudget()
   } catch (e) {
-    deleteError.value = e instanceof ApiError ? e.message : 'Could not remove this item.'
+    deleteError.value = e instanceof ApiError ? e.message : tr('couldNotRemoveThisItem')
   } finally {
     deleting.value = false
-  }
-}
-
-async function retryBalance() {
-  if (!partial.value) return
-  const { id, month, amount } = partial.value
-  saving.value = true
-  try {
-    await saveAmount(id, month, amount)
-    partial.value = null
-  } catch (e) {
-    saveError.value = e instanceof Error ? e.message : 'Could not save this amount.'
-  } finally {
-    saving.value = false
   }
 }
 
@@ -155,9 +165,9 @@ defineExpose({ openCreate })
 <template>
   <div>
     <div v-if="error" class="mb-4">
-      <Message severity="error" class="w-full">Could not load data: {{ error }}</Message>
+      <Message severity="error" class="w-full">{{ $t('couldNotLoadData') }} {{ error }}</Message>
       <div class="mt-2">
-        <Button label="Retry" text size="small" @click="inventory.refresh()" />
+        <Button :label="$t('retry')" text size="small" @click="inventory.refresh()" />
       </div>
     </div>
 
@@ -178,27 +188,19 @@ defineExpose({ openCreate })
       @remove="handleDeleteClick"
     />
 
-    <Dialog v-if="partial" visible modal header="Item saved without its amount" :closable="false" :style="{ width: '30rem' }">
-      <p>We couldn’t save the first amount. Retry now or add it later in Balances.</p>
-      <p v-if="saveError" role="alert">{{ saveError }}</p>
-      <template #footer>
-        <Button label="Later" severity="secondary" outlined :disabled="saving" @click="partial = null" />
-        <Button label="Retry amount" :loading="saving" @click="retryBalance" />
-      </template>
-    </Dialog>
-
+    <CreateItemDialog v-if="modal?.mode === 'create'"
+      :action="{ kind: categoryType, month: inventory.month.value, category: String(route.query.category ?? ''), person: String(route.query.person ?? '') }"
+      @close="modal = null" />
     <AssetModal
-      v-if="modal"
+      v-else-if="modal"
       :mode="modal.mode"
       :item="editItem"
-      :entity-label="(categoryType === 'liability' ? 'debt' : categoryType === 'cash-inflow' ? 'income source' : 'asset')"
+      :entity-label="(categoryType === 'liability' ? 'debt' : categoryType === 'cash-inflow' ? $t('incomeSource') : 'asset')"
       :kind="categoryType"
-      :preferred-person="String(route.query.person ?? '')"
-      :preferred-category="String(route.query.category ?? '')"
       :preferred-month="householdMonth(route.query.month)"
       :categories="filteredCategories"
       :persons="persons"
-      :existing-ids="rows.map(a => a.id)"
+      :items="rows" :all-categories="categories"
       :saving="saving"
       :save-error="saveError"
       :on-save="handleSave"

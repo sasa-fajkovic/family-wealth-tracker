@@ -1,11 +1,12 @@
+import { tr } from '../../i18n'
 import type { Category, ProjectionScenario, ProjectionsResponse } from '../../types'
 import { visibleProjectionSeries } from '../../utils/projectionSeries'
 import { formatEur as amount } from '../../utils/format'
 
 export const scenarios = [
-  { id: 'conservative', name: 'Half rates', multiplier: 0.5, color: 'var(--chart-gold)' },
-  { id: 'base', name: 'Usual rates', multiplier: 1, color: 'var(--chart-main)' },
-  { id: 'aggressive', name: 'Higher rates', multiplier: 1.5, color: 'var(--chart-in)' },
+  { id: 'conservative', name: tr('halfRates'), multiplier: 0.5, color: 'var(--chart-gold)' },
+  { id: 'base', name: tr('usualRates'), multiplier: 1, color: 'var(--chart-main)' },
+  { id: 'aggressive', name: tr('higherRates'), multiplier: 1.5, color: 'var(--chart-in)' },
 ] as const
 export type Forecasts = Pick<Record<ProjectionScenario, ProjectionsResponse>, 'base'> & Partial<Record<ProjectionScenario, ProjectionsResponse>>
 export type Amount = number | null

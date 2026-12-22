@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { useRoute } from 'vue-router'
 import EarlierEntries from '../../design/family/EarlierEntries.vue'
 import { householdMonth } from '../../design/month'
@@ -107,13 +108,13 @@ async function loadReferenceData() {
     if (sequence !== referenceSequence) return
     referenceError.value = null
     assets.value = ast
-    categories.value = cats
+    categories.value = cats.filter(c => c.type !== 'expense')
     persons.value = ppl
     if (filterPersonId.value && !ppl.some(p => p.id === filterPersonId.value)) filterPersonId.value = null
     if (filterCategoryId.value && !cats.some(c => c.id === filterCategoryId.value)) filterCategoryId.value = null
     if (filterAssetId.value && !ast.some(a => a.id === filterAssetId.value)) filterAssetId.value = null
   } catch (e) {
-    if (sequence === referenceSequence) referenceError.value = e instanceof ApiError ? e.message : 'Unexpected error'
+    if (sequence === referenceSequence) referenceError.value = e instanceof ApiError ? e.message : tr('unexpectedError')
   } finally {
     if (sequence === referenceSequence) referenceLoading.value = false
   }
@@ -157,7 +158,7 @@ async function loadDataPoints(mode: HistoryRequest = 'reset'): Promise<void> {
     totalCount.value = result.total
   } catch (e) {
     if (sequence !== dataSequence) return
-    const message = e instanceof ApiError ? e.message : 'Unexpected error'
+    const message = e instanceof ApiError ? e.message : tr('unexpectedError')
     if (continuous) historyError.value = { message, mode }
     else error.value = message
   } finally {
@@ -212,7 +213,7 @@ async function handleDelete(id: string) {
     await deleteDataPoint(id)
     notifyDataPointsChanged()
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Could not delete the entry.'
+    error.value = e instanceof ApiError ? e.message : tr('couldNotDeleteTheEntry')
   }
 }
 
@@ -220,10 +221,10 @@ async function openConfirm(id: string) {
   const row = allRows.value.find(entry => entry.id === id)
   if (!row) return
   if (await confirmDanger({
-    title: `Delete entry for “${row.assetName}”?`,
-    review: `Remove ${row.valueFormatted} from ${row.monthLabel}? Other months will stay unchanged.`,
-    message: `You can’t recover this entry of ${row.valueFormatted} for ${row.monthLabel} after deletion.`,
-    action: 'Delete permanently',
+    title: tr('deleteNamedEntry', { name: row.assetName }),
+    review: tr('deleteEntryReview', { value: row.valueFormatted, month: row.monthLabel }),
+    message: tr('deleteEntryDetails', { value: row.valueFormatted, month: row.monthLabel }),
+    action: tr('deletePermanently'),
   })) await handleDelete(id)
 }
 </script>
@@ -237,8 +238,8 @@ async function openConfirm(id: string) {
         :options="persons"
         option-label="name"
         option-value="id"
-        placeholder="All people"
-        aria-label="Filter by person"
+        :placeholder="$t('allPeople')"
+        :aria-label="$t('filterByPerson')"
         show-clear
         class="w-full min-w-0 sm:w-40"
         @update:model-value="() => { filterAssetId = null; applyFilter() }"
@@ -248,8 +249,8 @@ async function openConfirm(id: string) {
         :options="categories"
         option-label="name"
         option-value="id"
-        placeholder="All categories"
-        aria-label="Filter by category"
+        :placeholder="$t('allCategories')"
+        :aria-label="$t('filterByCategory')"
         show-clear
         class="w-full min-w-0 sm:w-44"
         @update:model-value="() => { filterAssetId = null; applyFilter() }"
@@ -259,8 +260,8 @@ async function openConfirm(id: string) {
         :options="filteredAssetOptions"
         option-label="name"
         option-value="id"
-        placeholder="All items"
-        aria-label="Filter by item"
+        :placeholder="$t('allItems')"
+        :aria-label="$t('filterByItem')"
         show-clear
         class="w-full min-w-0 sm:w-44"
         @update:model-value="applyFilter"
@@ -269,16 +270,16 @@ async function openConfirm(id: string) {
         <MonthPicker :month="filterMonth || householdMonth(undefined)" :unselected="!filterMonth" @select="selectMonth">
           <template #trigger="{toggle,open}">
             <button type="button" class="history-period-trigger" :aria-expanded="open" aria-haspopup="dialog"
-              :aria-label="filterMonth ? 'Filter by month, ' + formatMonth(filterMonth) : 'Filter by month'" @click="toggle">
-              <CalendarDays />{{ filterMonth ? formatMonth(filterMonth,'short') : 'All months' }}
+              :aria-label="filterMonth ? $t('filterByMonth') + ' ' + formatMonth(filterMonth) : $t('filterByMonthLabel')" @click="toggle">
+              <CalendarDays />{{ filterMonth ? formatMonth(filterMonth,'short') : $t('allMonths') }}
             </button>
           </template>
         </MonthPicker>
-        <button v-if="filterMonth" type="button" aria-label="Clear month filter" @click="selectMonth('')"><X /></button>
+        <button v-if="filterMonth" type="button" :aria-label="$t('clearMonthFilter')" @click="selectMonth('')"><X /></button>
       </div>
       <Button
         v-if="hasItemFilters"
-        label="Clear"
+        :label="$t('clear')"
         icon="pi pi-times"
         text
         size="small"
@@ -288,15 +289,15 @@ async function openConfirm(id: string) {
     </div>
 
     <div v-if="referenceError" class="mb-4">
-      <Message severity="warn" class="w-full">Could not load item names and filters: {{ referenceError }}</Message>
-      <Button label="Retry" aria-label="Retry item names" text size="small" :disabled="referenceLoading" @click="loadReferenceData" />
+      <Message severity="warn" class="w-full">{{ $t('couldNotLoadItemNamesAndFilters') }} {{ referenceError }}</Message>
+      <Button :label="$t('retry')" :aria-label="$t('retryItemNames')" text size="small" :disabled="referenceLoading" @click="loadReferenceData" />
     </div>
 
     <!-- Error -->
     <div v-if="error" class="mb-4">
-      <Message severity="error" class="w-full">Could not load data: {{ error }}</Message>
+      <Message severity="error" class="w-full">{{ $t('couldNotLoadData') }} {{ error }}</Message>
       <div class="mt-2">
-        <Button label="Retry" text size="small" :disabled="loading" @click="dataRetryCount++" />
+        <Button :label="$t('retry')" text size="small" :disabled="loading" @click="dataRetryCount++" />
       </div>
     </div>
 
@@ -304,7 +305,7 @@ async function openConfirm(id: string) {
     <Skeleton v-if="loading" height="8rem" border-radius="8px" />
 
     <!-- Empty state: no data at all and no filters active -->
-    <EmptyState v-else-if="!error && totalCount === 0 && !hasFilters" icon="pi pi-chart-line" title="No recorded entries yet" message="Use Balances › Update to record values, then review them here." />
+    <EmptyState v-else-if="!error && totalCount === 0 && !hasFilters" icon="pi pi-chart-line" :title="$t('noRecordedEntriesYet')" :message="$t('useBalancesUpdateToRecordValuesThenReview')" />
 
     <!-- Content -->
     <template v-else-if="!loading && !error">

@@ -86,7 +86,7 @@ test('future closure remains active through its month and income may close with 
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Scheduled closure person ${suffix}` })
   const category = await create(request, 'categories', { name: `Scheduled asset category ${suffix}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
-  const incomeCategory = await create(request, 'categories', { name: `Closed income category ${suffix}`, type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' })
+  const incomeCategory = await create(request, 'categories', { name: `Closed income type ${suffix}`, type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' })
   const asset = await create(request, 'assets', { name: `Scheduled asset ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   const income = await create(request, 'assets', { name: `Closed income ${suffix}`, category_id: incomeCategory.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points/batch', { items: [

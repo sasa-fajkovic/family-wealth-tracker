@@ -72,17 +72,11 @@ html[data-design][data-family=willow].p-dark {
   --p-highlight-focus-color: var(--wt-text);
 }
 html[data-family=willow] .wt-soft-select .p-togglebutton-content { border: 0; border-radius: 2rem; transition: none; }
-html[data-family=willow] .wt-soft-select [aria-pressed=true] .p-togglebutton-content {
-  color: var(--wt-on-action);
-  background: var(--wt-action);
-}
 html[data-family=willow] .wt-range-select .p-togglebutton { min-width: 3.15rem; border-radius: 2rem; }
 html[data-family=willow] .wt-range-select .p-togglebutton-content { width: 100%; min-height: 2.15rem; }
 html[data-family] .house-nav { background: var(--wt-bg); border: none; }
 html[data-family] .house-brand { color: var(--wt-accent); }
 html[data-family] .house-nav :is(.house-add, nav a, .house-nav-tools button) { border-radius: 2rem; min-height: 2.45rem; }
-html[data-family] .wt-page-inner { padding-top: clamp(.65rem, 1.5vw, 1.45rem); }
-html[data-family] .wt-page-title { font-size: clamp(1.55rem,2.4vw,2rem); letter-spacing: -.038em; }
 html[data-family] .house-glyph { border-radius: 50%; }
 html[data-family] .house-preferences { grid-template-columns: 1fr; }
 html[data-family] .house-preferences > :first-child { padding-block: .9rem; }

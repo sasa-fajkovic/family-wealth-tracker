@@ -13,6 +13,7 @@ export interface Timing {
   due?: DueDay
 }
 export interface BudgetTerms {
+  property_id?: string | null
   label: string
   category: string
   bucket: BudgetBucket
@@ -28,7 +29,9 @@ export interface BudgetAdjustment extends Partial<BudgetTerms> {
   active?: true
 }
 export interface BudgetRule {
+  expense_id?: string
   id: string
+  asset_id?: string
   icon?: BudgetIcon
   frequency: Frequency
   first_date?: string
@@ -38,6 +41,7 @@ export interface BudgetRule {
   end_from?: string
 }
 export interface OneOff extends BudgetTerms {
+  expense_id?: string
   id: string
   icon?: BudgetIcon
   timing: Timing
@@ -92,7 +96,30 @@ export interface BudgetSave extends BudgetState {
   delete_pocket_id?: string
   delete_rule_id?: string
 }
+export interface MonthlyLink {
+  month: string
+  amount_cents: number
+  initial_value?: number
+}
+export interface IncomeReceipt {
+  revision: string
+  rule_id: string
+  month: string
+  amount_cents: number
+  previous: { id: string; updated_at: string } | null
+}
+export type HouseholdLink = {
+  asset_id: string
+  closed_at?: string
+  name: string
+  owner_id: string
+  owner: string
+} & (
+  | { kind: 'income'; expected_cents: number; received_cents: number | null; receipt: IncomeReceipt['previous']; archived: boolean }
+  | { kind: 'debt'; balance_cents: number | null; balance_month: string | null }
+)
 export interface BudgetOccurrence extends BudgetTerms {
+  link?: HouseholdLink
   id: string
   icon?: BudgetIcon
   plan_id: string

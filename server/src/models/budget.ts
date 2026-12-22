@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { iconSchema as icon, idSchema, monthSchema } from './fields.js'
+import { displayName, iconSchema as icon, idSchema, monthSchema } from './fields.js'
 import { categoryIconKey } from '../shared/budgetIcons.js'
 
 const frequency = z.enum(['weekly', 'monthly', 'quarterly', 'yearly'])
@@ -30,8 +30,9 @@ const timing = z.object({ month: monthSchema, due: due.optional() }).strict()
   })
 
 const terms = z.object({
-  label: z.string().trim().min(1),
-  category: z.string().trim().min(1),
+  property_id: idSchema.nullable().optional(),
+  label: displayName,
+  category: displayName,
   bucket: z.enum(['income', 'fixed', 'flexible']),
   amount_cents: z.int().nonnegative(),
 }).strict()
@@ -47,6 +48,8 @@ function distinct<T>(rows: T[], key: (row: T) => string) {
 
 const rule = z.object({
   id: idSchema,
+  expense_id: idSchema.optional(),
+  asset_id: idSchema.optional(),
   icon: icon.optional(),
   frequency,
   first_date: z.iso.date().optional(),
@@ -57,6 +60,13 @@ const rule = z.object({
 }).strict().superRefine((rule, ctx) => {
   const start = rule.revisions[0]?.effective_from
   if (!start) return
+  if (rule.asset_id) {
+    const income = rule.revisions[0].bucket === 'income'
+    const changedKind = [...rule.revisions, ...rule.exceptions].some(r => 'bucket' in r && r.bucket && (r.bucket === 'income') !== income)
+    if (changedKind || rule.frequency !== 'monthly' || rule.exceptions.some(e => 'timing' in e && e.timing && e.timing.month !== e.month)) {
+      ctx.addIssue({ code: 'custom', path: ['asset_id'], message: 'A linked item must stay in the same section and run once in its scheduled month.' })
+    }
+  }
   if (rule.pauses?.some((p, i, periods) => p.from < start || p.until <= p.from || (i > 0 && periods[i - 1].until >= p.from))) {
     ctx.addIssue({ code: 'custom', path: ['pauses'], message: 'Rule pauses must follow the start month and have an active month between them' })
   }
@@ -86,7 +96,7 @@ const rule = z.object({
   })
 })
 
-const oneOff = terms.extend({ id: idSchema, timing, icon: icon.optional() })
+const oneOff = terms.extend({ expense_id: idSchema.optional(), id: idSchema, timing, icon: icon.optional() })
 const target = z.object({ month: monthSchema, amount_cents: z.int().nonnegative() }).strict()
 const archive = z.object({ from: monthSchema, until: monthSchema.optional() }).strict()
   .refine(period => !period.until || period.until > period.from, 'Restore month must follow archive month')
@@ -98,7 +108,7 @@ const movement = z.object({
 }).strict()
 const pocket = z.object({
   id: idSchema,
-  name: z.string().trim().min(1),
+  name: displayName,
   targets: z.array(target).min(1),
   overrides: z.array(z.union([skip, target.extend({ active: z.literal(true).optional() })])),
   movements: z.array(movement),
@@ -141,7 +151,7 @@ const origins = z.record(monthSchema, monthOrigin).refine(rows =>
   Object.entries(rows).every(([month, origin]) => origin.kind !== 'copy' || origin.from < month),
 'Copies must refer to an earlier month')
 
-export const budgetSchema = z.object({
+const budgetFields = z.object({
   origins: origins.optional(),
   category_icons: categoryIcons.optional(),
   cost_categories: categories.optional(),
@@ -150,7 +160,9 @@ export const budgetSchema = z.object({
     'Each pocket needs a unique id and name').optional(),
   rules: z.array(rule).refine(rows => distinct(rows, row => row.id), 'Duplicate rule id'),
   one_offs: z.array(oneOff).refine(rows => distinct(rows, row => row.id), 'Duplicate one-off id'),
-}).strict().refine(budget => {
+}).strict()
+
+export function safeBudgetAmounts(budget: z.infer<typeof budgetFields>, receipts?: ReadonlyMap<string, number>) {
   const extras = new Map<string, number>()
   function addExtra(month: string, amount: number) {
     extras.set(month, (extras.get(month) ?? 0) + amount)
@@ -161,7 +173,7 @@ export const budgetSchema = z.object({
   }
   for (const rule of budget.rules) {
     const maxRevision = rule.revisions.reduce((max, r) => Math.max(max, r.amount_cents), 0)
-    let maxOccurrence = maxRevision
+    let maxOccurrence = rule.asset_id ? Math.max(maxRevision, receipts?.get(rule.asset_id) ?? 0) : maxRevision
     for (const edit of rule.exceptions) {
       if ('skip' in edit) continue
       const amount = edit.amount_cents ?? maxRevision
@@ -172,7 +184,9 @@ export const budgetSchema = z.object({
   }
   for (const item of budget.one_offs) addExtra(item.timing.month, item.amount_cents)
   return Number.isSafeInteger(recurring) && [...extras.values()].every(extra => Number.isSafeInteger(recurring + extra))
-}, 'Combined maximum monthly plan amounts must fit in safe integer cents')
+}
+
+export const budgetSchema = budgetFields.refine(budget => safeBudgetAmounts(budget), 'Combined maximum monthly plan amounts must fit in safe integer cents')
 
 export type Budget = z.infer<typeof budgetSchema>
 export type BudgetTerms = z.infer<typeof terms>

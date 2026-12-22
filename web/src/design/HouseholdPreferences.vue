@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { language, languages, setLanguage, type Language } from '../i18n'
 import { Moon, Palette, Sun } from '@lucide/vue'
 import { useTheme } from '../composables/useTheme'
 
@@ -9,12 +10,20 @@ const { theme } = useTheme()
   <div class="house-preferences">
     <section class="wt-card">
       <header>
-        <h2><Palette aria-hidden="true" />Appearance</h2>
-        <div class="theme-switch" role="group" aria-label="Color scheme">
-          <button type="button" :aria-pressed="theme === 'light'" @click="theme = 'light'"><Sun />Light</button>
-          <button type="button" :aria-pressed="theme === 'dark'" @click="theme = 'dark'"><Moon />Dark</button>
+        <h2><Palette aria-hidden="true" />{{ $t('appearance') }}</h2>
+        <div class="theme-switch" role="group" :aria-label="$t('colorScheme')">
+          <button type="button" :aria-pressed="theme === 'light'" @click="theme = 'light'"><Sun />{{ $t('light') }}</button>
+          <button type="button" :aria-pressed="theme === 'dark'" @click="theme = 'dark'"><Moon />{{ $t('dark') }}</button>
         </div>
       </header>
+      <label class="flex items-center justify-between gap-3 flex-wrap">
+        <span>{{ $t('language') }}</span>
+        <span class="wt-native-select">
+          <select class="wt-field" :value="language" @change="setLanguage(($event.target as HTMLSelectElement).value as Language)">
+            <option v-for="(option, code) in languages" :key="code" :lang="code" :value="code">{{ option.name }}</option>
+          </select>
+        </span>
+      </label>
     </section>
     <section class="wt-card"><slot /></section>
   </div>

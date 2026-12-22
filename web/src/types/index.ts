@@ -1,30 +1,34 @@
+import type { ItemRole } from '../../../server/src/shared/itemRoles.js'
 import type { IconId } from '../../../contracts/household'
-export type { IconId, Category, Person, AssetDetails as Asset, DataPoint, BalanceMonth, HouseholdMonth } from '../../../contracts/household'
+export type { IconId, Expense, HouseholdExpense, Category, Person, AssetDetails as Asset, DataPoint, BalanceMonth, HouseholdMonth } from '../../../contracts/household'
 
 // ── API Request Payloads ───────────────────────────────────────────────────────
 // Used by the API client create/update functions.
 
 export interface CreateCategoryPayload {
+  item_role?: ItemRole
   icon?: IconId | null
   include_in_current_wealth?: boolean
   include_in_projections?: boolean
   name: string
   projected_yearly_growth: number
   color: string
-  type: 'asset' | 'cash-inflow' | 'liability'
+  type: 'asset' | 'cash-inflow' | 'liability' | 'expense'
 }
 
 export interface UpdateCategoryPayload {
+  item_role?: ItemRole
   icon?: IconId | null
   include_in_current_wealth?: boolean
   include_in_projections?: boolean
   name: string
   projected_yearly_growth: number
   color: string
-  type: 'asset' | 'cash-inflow' | 'liability'
+  type: 'asset' | 'cash-inflow' | 'liability' | 'expense'
 }
 
 export interface CreateAssetPayload {
+  property_id?: string | null
   icon?: IconId | null
   include_in_current_wealth?: boolean | null
   include_in_projections?: boolean | null
@@ -38,6 +42,7 @@ export interface CreateAssetPayload {
 }
 
 export interface UpdateAssetPayload {
+  property_id?: string | null
   archived?: boolean
   icon?: IconId | null
   closed_at?: string | null
@@ -52,12 +57,7 @@ export interface UpdateAssetPayload {
   show_until?: string | null
 }
 
-export interface CreatePersonPayload {
-  name: string
-}
-
-export interface UpdatePersonPayload {
-  name: string
-}
+export type CreatePersonPayload = Omit<import('../../../contracts/household').Person, 'id'>
+export type UpdatePersonPayload = CreatePersonPayload
 
 export type * from '../../../contracts/insights'

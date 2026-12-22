@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, inject, ref } from 'vue'
 import { Pencil } from '@lucide/vue'
 import type { IconId } from '../../types'
@@ -24,7 +25,7 @@ const open = ref(false)
 const locked = inject('choicesLocked', ref(false))
 const tint = computed(() => props.color ?? planColor(props.name, props.section))
 const automaticName = computed(() => [props.name, props.category].filter(Boolean).join(' '))
-const label = computed(() => 'Change ' + props.kind + ' icon, ' + (model.value ? iconCatalog[model.value].label : 'Automatic'))
+const label = computed(() => tr('change') + ' ' + props.kind + ' icon, ' + (model.value ? iconCatalog[model.value].label : tr('automatic')))
 function choose(icon?: IconId) {
   model.value = icon
   open.value = false
@@ -33,7 +34,7 @@ function choose(icon?: IconId) {
 
 <template>
   <div class="icon-field">
-    <span v-if="!compact">Icon</span>
+    <span v-if="!compact">{{ $t('icon') }}</span>
     <button type="button" aria-haspopup="dialog" :disabled="locked || disabled" :aria-label="label" :title="label" @click="open = true">
       <Glyph :name="automaticName" :icon="model ?? fallback" :color="tint" :type="section" />
       <Pencil aria-hidden="true" class="pencil" :size="15" />

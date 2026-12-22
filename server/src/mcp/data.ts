@@ -123,7 +123,7 @@ export function balanceChecklist(db: Database, points: DataPoint[], month: strin
       const assetPoints = grouped.get(asset.id) ?? []
       const recorded = inMonth(assetPoints, month)
       const previous = latestBefore(assetPoints, month)
-      const carries = category?.type !== 'cash-inflow'
+      const carries = category?.type !== 'cash-inflow' && category?.type !== 'expense'
       const status = recorded ? 'recorded' : carries && previous ? 'carried' : 'missing'
       return {
         asset_id: asset.id,

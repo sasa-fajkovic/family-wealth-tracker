@@ -19,16 +19,16 @@ const months = computed(() => Array.from({ length: 7 }, (_, index) =>
 <template>
   <PageShell class="budget-page">
     <header class="budget-toolbar">
-      <h1 class="wt-page-title">Budget</h1>
+      <h1 class="wt-page-title">{{ $t('budget') }}</h1>
       <SectionTabs />
       <div class="budget-tools" :inert="switching">
         <slot name="month-actions" />
-        <Button class="actions" icon="pi pi-plus" label="One-off item" severity="secondary" data-budget-opener="new-one-off"
+        <Button class="actions" icon="pi pi-plus" :label="$t('oneOffItem')" severity="secondary" data-budget-opener="new-one-off"
           :disabled="!canAdd" @click="$emit('open', { kind: 'new-one-off', month }, $event)" />
       </div>
-      <MonthPicker :month="month" label="Budget month" @select="$emit('select', $event)" />
+      <MonthPicker :month="month" :label="$t('budgetMonth')" @select="$emit('select', $event)" />
     </header>
-    <nav v-active-scroll class="months rolling" aria-label="Budget months">
+    <nav v-active-scroll class="months rolling" :aria-label="$t('budgetMonths')">
       <button v-for="period in months" :key="period" :aria-pressed="period === month" :aria-current="period === month ? 'date' : undefined"
         :aria-label="formatMonth(period)" :disabled="(period < '1900-01' || period > '2100-12')"
         @click="$emit('select', period)">
@@ -38,7 +38,7 @@ const months = computed(() => Array.from({ length: 7 }, (_, index) =>
     <div class="month-body" :inert="switching" :aria-busy="switching">
       <slot />
     </div>
-    <p v-if="switching" class="month-wait" role="status">Loading {{ formatMonth(month) }}…</p>
+    <p v-if="switching" class="month-wait" role="status">{{ $t('loading') }} {{ formatMonth(month) }}…</p>
   </PageShell>
 </template>
 
@@ -69,20 +69,20 @@ const months = computed(() => Array.from({ length: 7 }, (_, index) =>
 .months button:hover:not([aria-current]) { background: var(--wt-hover); }
 .months [aria-current=date] { color: var(--wt-on-action); background: var(--wt-action); }
 @media (min-width: 768px) {
-  .budget-page :deep(.wt-page-inner) { padding-block: var(--budget-gap); }
+  .budget-page :deep(.wt-page-inner) { padding-bottom: var(--budget-gap); }
 }
 @media (min-width: 768px) and (max-height: 660px) {
   .budget-page { --budget-gap: .375rem; }
 }
 @media (max-width: 879px) {
-  .budget-toolbar { grid-template-columns: auto 1fr; grid-template-areas: "title picker" "tabs actions"; column-gap: .5rem; }
+  .budget-toolbar { grid-template-columns: auto 1fr auto; grid-template-areas: "title picker picker" "tabs tabs actions"; column-gap: .5rem; }
 }
 @media (max-width: 767px) {
   .months { grid-template-columns: repeat(6, 1fr); }
   .months button { min-height: 44px; }
 }
 @media (max-width: 479px) {
-  .budget-toolbar { grid-template-areas: "title title" "picker picker" "tabs actions"; }
+  .budget-toolbar { grid-template-columns: auto 1fr; grid-template-areas: "title title" "picker picker" "tabs actions"; }
   .wt-month-picker { justify-self: start; }
 }
 </style>

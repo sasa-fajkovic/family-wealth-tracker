@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { AreaChart, LineChart, BarChart2, PieChart } from '@lucide/vue'
 import SelectButton from 'primevue/selectbutton'
 import type { ChartType } from '../composables/useChartType'
@@ -12,11 +13,11 @@ const emit = defineEmits<{
 }>()
 
 const options = [
-  { label: 'Trend',        value: 'trend' as ChartType },
-  { label: 'Stacked Area', value: 'area' as ChartType },
-  { label: 'Line',         value: 'line' as ChartType },
-  { label: 'Stacked Bar',  value: 'bar'  as ChartType },
-  { label: 'Pie',          value: 'pie'  as ChartType },
+  { label: tr('trend'),        value: 'trend' as ChartType },
+  { label: tr('stackedArea'), value: 'area' as ChartType },
+  { label: tr('line'),         value: 'line' as ChartType },
+  { label: tr('stackedBar'),  value: 'bar'  as ChartType },
+  { label: tr('pie'),          value: 'pie'  as ChartType },
 ]
 
 function handleChange(v: ChartType | null) {
@@ -24,8 +25,8 @@ function handleChange(v: ChartType | null) {
 }
 
 function shortLabel(value: ChartType): string {
-  if (value === 'area') return 'Area'
-  if (value === 'bar') return 'Bar'
+  if (value === 'area') return tr('area')
+  if (value === 'bar') return tr('bar')
   return options.find(option => option.value === value)?.label ?? value
 }
 </script>
@@ -38,7 +39,7 @@ function shortLabel(value: ChartType): string {
       :options="options"
       option-label="label"
       option-value="value"
-      aria-label="Chart type"
+      :aria-label="$t('chartType')"
       class="wt-touch-select wt-soft-select wt-chart-type-select"
       @update:model-value="handleChange"
     >

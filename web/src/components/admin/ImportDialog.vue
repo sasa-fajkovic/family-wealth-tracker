@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { computed, ref } from 'vue'
 import Dialog from 'primevue/dialog'
@@ -92,7 +93,7 @@ async function inspect() {
     previewedTarget.value = selectedTarget
     preview.value = result
   } catch (e) {
-    if (sequence === requestSequence) error.value = e instanceof ApiError ? e.message : 'Unexpected error'
+    if (sequence === requestSequence) error.value = e instanceof ApiError ? e.message : tr('unexpectedError')
   } finally {
     if (sequence === requestSequence) submitting.value = false
   }
@@ -103,9 +104,10 @@ async function submit(force = false) {
   const selectedFile = file.value
   const selectedTarget = target.value
   if (!await confirmDanger({
-    title: 'Replace household data?',
-    message: `Importing “${selectedFile.name}” replaces ${selectedTarget === 'database' ? 'database.yaml' : 'datapoints.csv'}. Changes missing from the file will be lost.${force ? ' Some entries may be excluded from summaries.' : ''}`,
-    action: 'Replace data',
+    title: tr('replaceHouseholdData'),
+    message: tr('replaceImportTarget', { file: selectedFile.name, target: selectedTarget === 'database' ? 'database.yaml' : 'datapoints.csv' })
+      + (force ? ' ' + tr('someEntriesMayBeExcludedFromSummaries') : ''),
+    action: tr('replaceData'),
   }) || file.value !== selectedFile || target.value !== selectedTarget) return
   submitting.value = true
   error.value = null
@@ -119,7 +121,7 @@ async function submit(force = false) {
       conflict.value = res
     }
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Unexpected error'
+    error.value = e instanceof ApiError ? e.message : tr('unexpectedError')
   } finally {
     submitting.value = false
   }
@@ -136,16 +138,16 @@ async function submit(force = false) {
     :draggable="false"
     :closable="!submitting"
     :dismissable-mask="!submitting"
-    header="Import data"
+    :header="$t('importData')"
   >
     <div v-if="!success" class="flex flex-col gap-4">
       <p class="text-xs text-gray-500 dark:text-zinc-400">
-        The selected file replaces the live <strong>{{ target === 'database' ? 'database.yaml' : 'datapoints.csv' }}</strong>.
+        {{ $t('theSelectedFileReplacesTheLive') }} <strong>{{ target === 'database' ? 'database.yaml' : 'datapoints.csv' }}</strong>.
         A timestamped backup of the current file is written to the data directory before the live file is overwritten.
       </p>
 
       <div>
-        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">What to import</label>
+        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('whatToImport') }}</label>
         <Select
           v-model="target"
           :disabled="submitting"
@@ -158,7 +160,7 @@ async function submit(force = false) {
       </div>
 
       <div>
-        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">File ({{ accept }})</label>
+        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('file') }}{{ accept }})</label>
         <input
           ref="fileInput"
           type="file"
@@ -170,19 +172,19 @@ async function submit(force = false) {
       </div>
 
       <div v-if="preview" class="rounded-md border p-3 text-sm space-y-2">
-        <p class="font-semibold">Import preview</p>
+        <p class="font-semibold">{{ $t('importPreview') }}</p>
         <p>{{ Object.entries(preview.counts).map(([k, v]) => `${k}: ${v}`).join(' · ') }}</p>
-        <ul v-if="preview.changes"><li v-for="(change, kind) in preview.changes" :key="kind">{{ kind }}: {{ change.added }} added, {{ change.replaced }} replaced, {{ change.removed }} removed</li></ul>
+        <ul v-if="preview.changes"><li v-for="(change, kind) in preview.changes" :key="kind">{{ kind }}: {{ change.added }} {{ $t('added') }} {{ change.replaced }} {{ $t('replaced') }} {{ change.removed }} {{ $t('removed') }}</li></ul>
         <details v-for="group in [...preview.conflicts, ...preview.orphans]" :key="group.kind"><summary class="cursor-pointer">{{ group.kind }} ({{ group.ids.length }})</summary><ul><li v-for="id in group.ids" :key="id">{{ id }}</li></ul></details>
-        <p v-if="preview.conflicts.length" class="text-red-700">Resolve these conflicts in the file before importing.</p>
-        <p v-if="preview.needs_force" class="text-amber-700">Some entries will reference items absent from the resulting data. Those entries are kept but excluded from summaries until matching items are restored.</p>
+        <p v-if="preview.conflicts.length" class="text-red-700">{{ $t('resolveTheseConflictsInTheFileBeforeImporting') }}</p>
+        <p v-if="preview.needs_force" class="text-amber-700">{{ $t('someEntriesWillReferenceItemsAbsentFromThe') }}</p>
       </div>
 
       <div v-if="conflict" class="border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40 rounded-md p-3 text-xs space-y-2">
-        <p class="font-medium text-amber-800 dark:text-amber-200">Confirm destructive import</p>
+        <p class="font-medium text-amber-800 dark:text-amber-200">{{ $t('confirmDestructiveImport') }}</p>
         <p class="text-amber-700 dark:text-amber-300">{{ conflict.message }}</p>
         <details class="text-amber-700 dark:text-amber-300">
-          <summary class="cursor-pointer">Show affected ids ({{ conflict.orphans[0]?.ids.length ?? 0 }})</summary>
+          <summary class="cursor-pointer">{{ $t('showAffectedIds') }}{{ conflict.orphans[0]?.ids.length ?? 0 }})</summary>
           <ul class="mt-1 list-disc list-inside font-mono">
             <li v-for="id in conflict.orphans[0]?.ids ?? []" :key="id">{{ id }}</li>
           </ul>
@@ -193,35 +195,35 @@ async function submit(force = false) {
     </div>
 
     <div v-else class="border border-emerald-300 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/40 rounded-md p-3 text-xs space-y-1">
-      <p class="font-medium text-emerald-800 dark:text-emerald-200">Import complete</p>
+      <p class="font-medium text-emerald-800 dark:text-emerald-200">{{ $t('importComplete') }}</p>
       <p class="text-emerald-700 dark:text-emerald-300">
-        Backup: <span class="font-mono">{{ success.backup }}</span>
+        {{ $t('backup') }} <span class="font-mono">{{ success.backup }}</span>
       </p>
       <p class="text-emerald-700 dark:text-emerald-300">
-        Imported: <span class="font-mono">{{ Object.entries(success.counts).map(([k, v]) => `${k}=${v}`).join(', ') }}</span>
+        {{ $t('imported') }} <span class="font-mono">{{ Object.entries(success.counts).map(([k, v]) => `${k}=${v}`).join(', ') }}</span>
       </p>
     </div>
 
     <template #footer>
       <div class="flex flex-wrap justify-end gap-2">
-        <Button v-if="!success" label="Cancel" severity="secondary" outlined :disabled="submitting" @click="close" type="button" />
+        <Button v-if="!success" :label="$t('cancel')" severity="secondary" outlined :disabled="submitting" @click="close" type="button" />
         <Button
           v-if="!success && !preview"
-          :label="submitting ? 'Checking…' : 'Preview import'"
+          :label="submitting ? $t('checking') : $t('previewImport')"
           :disabled="!file || submitting"
           @click="inspect"
           type="button"
         />
-        <Button v-if="preview && !conflict && !success" :label="submitting ? 'Importing…' : 'Apply import'" :severity="preview.needs_force ? 'danger' : undefined" :disabled="submitting || preview.conflicts.length > 0" @click="submit(preview.needs_force)" type="button" />
+        <Button v-if="preview && !conflict && !success" :label="submitting ? $t('importing') : $t('applyImport')" :severity="preview.needs_force ? 'danger' : undefined" :disabled="submitting || preview.conflicts.length > 0" @click="submit(preview.needs_force)" type="button" />
         <Button
           v-if="conflict"
-          :label="submitting ? 'Importing…' : 'Import anyway'"
+          :label="submitting ? $t('importing') : $t('importAnyway')"
           severity="danger"
           :disabled="submitting"
           @click="submit(true)"
           type="button"
         />
-        <Button v-if="success" label="Close" @click="close" type="button" />
+        <Button v-if="success" :label="$t('close')" @click="close" type="button" />
       </div>
     </template>
   </Dialog>

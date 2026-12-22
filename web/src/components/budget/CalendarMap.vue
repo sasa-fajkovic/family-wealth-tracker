@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed } from 'vue'
 import { List } from '@lucide/vue'
 import type { BudgetOccurrence } from '../../types/budget'
@@ -16,7 +17,7 @@ defineEmits<{ add: [day: number, event: Event] }>()
 const items = computed(() => props.days.map(day => ({
   ...day,
   colors: Array.from(new Set(day.rows.map(row => row.bucket === 'income' ? 'var(--chart-in)' : planColor(row.category)))).slice(0, 3),
-  label: day.rows.length ? `Show ${day.rows.length} ${day.rows.length === 1 ? 'payment' : 'payments'} on ${day.title}` : 'Add payment on ' + day.title,
+  label: day.rows.length ? tr(day.rows.length === 1 ? 'showPaymentOn' : 'showPaymentsOn', { count: day.rows.length, day: day.title }) : tr('addPaymentOn') + ' ' + day.title,
 })))
 function select(key: string) {
   selected.value = selected.value === key ? '' : key
@@ -24,7 +25,7 @@ function select(key: string) {
 </script>
 
 <template>
-  <div class="calendar-map wt-card" role="group" aria-label="Choose a day">
+  <div class="calendar-map wt-card" role="group" :aria-label="$t('chooseADay')">
     <div class="date-grid">
       <span v-for="name in weekdays" :key="name" aria-hidden="true">{{ name.slice(0, 3) }}</span>
       <button v-for="day in items" :key="day.iso" type="button" class="map-day"
@@ -40,9 +41,9 @@ function select(key: string) {
       </button>
     </div>
     <div v-if="unscheduled || selected" class="agenda-links">
-      <button type="button" :aria-pressed="!selected" @click="selected = ''"><List :size="16" aria-hidden="true" />All dates</button>
+      <button type="button" :aria-pressed="!selected" @click="selected = ''"><List :size="16" aria-hidden="true" />{{ $t('allDates') }}</button>
       <button v-if="unscheduled" type="button" :aria-pressed="selected === 'undated'" @click="select('undated')">
-        Unscheduled ({{ unscheduled }})
+        {{ $t('unscheduled') }}{{ unscheduled }})
       </button>
     </div>
   </div>

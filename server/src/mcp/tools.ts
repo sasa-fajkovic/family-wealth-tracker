@@ -10,6 +10,7 @@ import { changeSchema, type Source } from '../models/review.js'
 import { summarize } from '../routes/summary.js'
 import { setRuleEnd } from '../shared/budgetSchedule.js'
 import { readDb, readDbAndDataPoints } from '../storage/index.js'
+import { budgetLinks } from '../calc/budgetLinks.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { ApiCallError, callApi, query } from './call.js'
 import { balanceChecklist, describeCategory, listAssets, listBalances } from './data.js'
@@ -24,7 +25,7 @@ const month = monthSchema.describe('Month as YYYY-MM')
 const id = idSchema
 const pointId = z.string().min(1).describe('Balance id from list_balances, get_balance_checklist or record_balances')
 const revision = z.string().regex(/^[0-9a-f]{64}$/)
-const categoryType = z.enum(['asset', 'cash-inflow', 'liability'])
+const categoryType = z.enum(['asset', 'cash-inflow', 'liability', 'expense'])
 const growth = z.number().finite().min(-1).describe('Yearly growth as a decimal, e.g. 0.05 for 5%')
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('Hex color for charts, e.g. #6366f1')
 const noInput = z.object({})
@@ -33,7 +34,7 @@ const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: fa
 const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
 const UPSERT = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
 const DELETE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
-const DEFAULT_COLORS: Record<Category['type'], string> = { asset: '#6366f1', liability: '#ef4444', 'cash-inflow': '#22c55e' }
+const DEFAULT_COLORS: Record<Category['type'], string> = { expense: '#7583df', asset: '#6366f1', liability: '#ef4444', 'cash-inflow': '#22c55e' }
 const PREVIEW_MONTHS = 24
 const MISSING_BALANCE = 'Balance not found. Find its id with list_balances.'
 const STALE_BUDGET = 'The budget plan changed since you read it. Call get_budget_plan again and reapply the change.'
@@ -190,7 +191,7 @@ function registerReadTools(tool: Tool, has: Has) {
     const { db, dataPoints } = await readDbAndDataPoints()
     const now = currentMonth()
     const summary = summarize(db, dataPoints, { range: '1y' })
-    const budget = budgetMonth(budgetSchema.parse(db.budget ?? emptyBudget()), now)
+    const budget = budgetMonth(budgetSchema.parse(db.budget ?? emptyBudget()), now, budgetLinks(db, dataPoints))
     const closed = db.assets.filter(asset => asset.closed_at && asset.closed_at < now).length
     return result({
       current_month: now,

@@ -1,4 +1,4 @@
-.house-manage { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: .55rem; }
+.house-manage { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .55rem; }
 .house-manage a { padding: .86rem; display: flex; gap: .52rem; align-items: center; border: 1px solid var(--wt-surface-border); border-radius: var(--wt-radius); font-size: .85rem; font-weight: 600; color: var(--wt-control-text); background: var(--wt-surface); }
 .house-manage a:hover { color: var(--wt-text); background: var(--wt-hover); }
 .house-manage a[aria-current] { color: var(--wt-on-action); background: var(--wt-action); border-color: var(--wt-action); }
@@ -7,6 +7,8 @@
 html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); font-weight: var(--display-weight); font-size: 1.24rem; letter-spacing: -.032em; line-height: 1.3; overflow-wrap: anywhere; }
 .house-members { display: grid; gap: var(--panel-gap); grid-template-columns: repeat(auto-fit,minmax(min(23rem,100%),1fr)); }
 .member-card { padding: var(--panel-pad); display: flex; gap: 1.15rem; flex-direction: column; min-width: 0; }
+.person-card { cursor: pointer; }
+.person-card:hover, .person-card:focus-within { outline: 1px solid var(--wt-accent); }
 .member-card header, .member-card footer { display: flex; align-items: center; gap: .4rem; }
 .member-card header > div { margin-right: auto; }
 .member-card p { color: var(--wt-text-muted); font-size: .82rem; margin: .15rem 0 0; }
@@ -24,8 +26,10 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
 @media (max-width: 1279px) {
   .house-manage a { padding: .77rem .55rem; gap: .35rem; }
 }
-@media (max-width: 1040px) {
-  .house-manage { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media (max-width: 1120px) {
+  .house-manage { grid-template-columns: repeat(12,minmax(0,1fr)); }
+  .house-manage a { grid-column: span 3; }
+  .house-manage a:nth-child(n+5) { grid-column: span 4; }
 }
 @media (max-width: 760px) {
   .house-manage { gap: .38rem; }
@@ -34,13 +38,14 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
 }
 @media (max-width: 460px) {
   .house-admin .house-title { column-gap: .5rem; }
-  .house-admin .house-title .wt-page-title { font-size: 1.46rem; }
   .house-admin .house-title > .p-button { font-size: .825rem; padding-inline: .68rem; }
   .house-admin .house-title:has(.wt-month-picker) p { display: none; }
   .house-admin .house-title .wt-month-picker { order: 2; width: 100%; }
   .house-admin .house-title :is(.wt-period-group, .wt-month-trigger) { flex: 1; }
   .house-admin .house-title .wt-month-trigger { min-width: 0; }
   .house-admin .house-title .wt-period-current { flex: none; }
+}
+@media (max-width: 560px) {
   .house-manage svg { display: none; }
   .member-card header { gap: .12rem; }
   .member-face { width: 2.5rem; height: 2.5rem; }
@@ -121,8 +126,6 @@ html[data-family=willow] .inventory-status + a { padding-inline: .15rem; margin-
 [data-family] .house-manage a:not([aria-current]):hover { background: var(--wt-hover); }
 [data-family] .house-manage a[aria-current] { color: var(--wt-accent); background: var(--wt-selected); }
 [data-family] .house-manage b { background: var(--paper); }
-[data-family] .house-admin .house-callout { gap: .85rem; padding: .5rem 1rem; align-items: center; }
-[data-family] .house-admin .house-callout a { padding-block: .32rem; }
 [data-family] .inventory-item .inventory-value .inventory-add { align-items: center; color: var(--wt-accent); font-size: .92rem; letter-spacing: -.012em; }
 [data-family] .inventory-actions button, [data-family] .member-card header button { width: 2.5rem; height: 2.5rem; }
 [data-family] .inventory-actions a { height: 2.5rem; }
@@ -130,13 +133,9 @@ html[data-family=willow] .inventory-status + a { padding-inline: .15rem; margin-
 [data-family] .member-card header button.remove:hover { background: var(--wt-danger-bg); color: var(--wt-danger); }
 @media (max-width: 700px) {
   [data-family] .house-admin .house-title p { display: none; }
-  [data-family] .house-admin .house-callout { padding: .24rem .75rem; font-size: .8rem; gap: .7rem; }
-  [data-family] .house-admin .house-callout span { margin-right: auto; }
-  [data-family] .house-admin .house-callout a { padding-block: .5rem; }
   [data-family] .house-manage a { padding-inline: .2rem; }
 }
 @media (max-width: 369px) {
-  [data-family] .house-admin .house-callout { font-size: .75rem; gap: .48rem; }
   [data-family] .house-manage a { font-size: .76rem; }
   [data-family] .house-admin .house-title > .p-button { font-size: .78rem; padding-inline: .5rem; }
 }

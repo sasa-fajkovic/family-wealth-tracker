@@ -1,3 +1,4 @@
+import { balanceValue } from '../models/fields.js'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
@@ -27,7 +28,7 @@ const createSchema = z.object({
   asset_id: z.string().min(1, 'asset_id is required'),
   // D-02/D-03: year_month is always provided by the client — validated format only, never server-computed
   year_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'year_month must be YYYY-MM'),
-  value: z.number().finite('value must be a finite number'),
+  value: balanceValue,
   notes: z.string().optional(),
 }).strict()
 
@@ -35,7 +36,7 @@ const updateSchema = z.object({
   id: z.string().optional(),       // included only to detect and reject id change attempts
   asset_id: z.string().optional(), // included only to detect and reject asset_id change attempts
   year_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'year_month must be YYYY-MM'),
-  value: z.number().finite('value must be a finite number'),
+  value: balanceValue,
   notes: z.string().optional(),
 }).strict()
 
@@ -155,7 +156,7 @@ const batchUpsertSchema = z.object({
   items: z.array(z.object({
     asset_id: z.string().min(1, 'asset_id is required'),
     year_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'year_month must be YYYY-MM'),
-    value: z.number().finite('value must be a finite number'),
+    value: balanceValue,
     notes: z.string().optional(),
   }).strict()).min(1, 'items must not be empty').max(500, 'too many items (max 500)'),
 }).strict()

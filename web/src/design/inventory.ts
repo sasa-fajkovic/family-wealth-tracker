@@ -1,3 +1,5 @@
+import { tr } from '../i18n'
+import { budgetVersion } from '../composables/useBudgetMonth'
 import { computed, provide, shallowRef, ref, watch, type InjectionKey, type Ref } from 'vue'
 import { ApiError, batchUpsertDataPoints, getHouseholdMonth } from '../api/client'
 import { useDataRefresh } from '../composables/useDataRefresh'
@@ -12,7 +14,7 @@ export function provideInventory(month: Readonly<Ref<string>>) {
   const retry = ref(0)
   const reading = ref(false)
   const refresh = () => { retry.value++ }
-  watch([month, referenceDataVersion, dataPointsVersion, retry], async ([key], _, onCleanup) => {
+  watch([month, referenceDataVersion, dataPointsVersion, retry, budgetVersion], async ([key], _, onCleanup) => {
     let stale = false
     onCleanup(() => { stale = true })
     reading.value = true
@@ -22,7 +24,7 @@ export function provideInventory(month: Readonly<Ref<string>>) {
       snapshot.value = result
       error.value = ''
     } catch (e) {
-      if (!stale) error.value = e instanceof ApiError ? e.message : 'Could not load household data.'
+      if (!stale) error.value = e instanceof ApiError ? e.message : tr('couldNotLoadHouseholdData')
     } finally {
       if (!stale) reading.value = false
     }
@@ -32,6 +34,8 @@ export function provideInventory(month: Readonly<Ref<string>>) {
   const inventory = {
     month, error, reading, refresh,
     loading: computed(() => !snapshot.value && reading.value),
+    expenses: computed(() => current.value?.expenses ?? []),
+    propertyExpenses: computed(() => current.value?.property_expenses ?? []),
     items: computed(() => snapshot.value?.assets ?? []),
     categories: computed(() => snapshot.value?.categories ?? []),
     people: computed(() => snapshot.value?.persons ?? []),
@@ -44,6 +48,6 @@ export function provideInventory(month: Readonly<Ref<string>>) {
 
 export async function saveAmount(assetId: string, month: string, value: number) {
   const result = await batchUpsertDataPoints({ items: [{ asset_id: assetId, year_month: month, value }] })
-  if (result.failed) throw new Error(result.errors[0]?.error || 'Could not save this amount.')
+  if (result.failed) throw new Error(result.errors[0]?.error || tr('couldNotSaveThisAmount'))
   useDataRefresh().notifyDataPointsChanged()
 }

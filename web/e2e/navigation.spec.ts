@@ -1,5 +1,60 @@
 import { expect, test } from '@playwright/test'
 
+test('visible page headings stay aligned with Your month across navigation', async ({ page }) => {
+  const nav = page.getByRole('navigation', { name: 'Primary', exact: true })
+  const title = page.locator('main h1')
+  await page.goto('/?month=2027-09')
+  for (const [width, height] of [[1440, 810], [1440, 900], [820, 1180], [480, 800], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await expect(title).toHaveText('Your month')
+    await page.evaluate(() => document.fonts.ready)
+    const home = await title.boundingBox()
+    for (const [link, heading] of [
+      ['Budget', 'Budget'], ['Balances', 'Balances'], ['Insights', 'Insights'],
+      [width < 950 ? 'Manage' : 'Household', 'Assets'], ['Home', 'Your month'],
+    ]) {
+      await nav.getByRole('link', { name: link, exact: true }).click()
+      await expect(title).toHaveText(heading)
+      if (width < 480 && link === 'Budget') continue
+      expect(await title.boundingBox(), heading + ' at ' + width).toMatchObject({ x: home!.x, y: home!.y })
+    }
+  }
+})
+
+test('hover preserves the selected page text and icon in both themes', async ({ page }) => {
+  await page.goto('/monthly-update?month=2027-01')
+  const current = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Balances' })
+  await expect(current).toHaveAttribute('aria-current', 'page')
+  const colors = () => current.evaluate(async link => {
+    await Promise.all(link.getAnimations().map(animation => animation.finished))
+    const { color, backgroundColor } = getComputedStyle(link)
+    return { color, backgroundColor, stroke: getComputedStyle(link.querySelector('svg')!).stroke }
+  })
+  for (const dark of [false, true]) {
+    if (dark) await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+    await page.mouse.move(0, 0)
+    const selected = await colors()
+    expect(selected.color).not.toBe(selected.backgroundColor)
+    expect(selected.stroke).toBe(selected.color)
+    await current.hover()
+    expect(await colors()).toEqual(selected)
+  }
+})
+
+test('Quick add opens directly on its actions and leaves people in Household', async ({ page }) => {
+  await page.goto('/?month=2027-01')
+  await page.getByRole('button', { name: 'Quick add' }).focus()
+  await page.keyboard.press('Control+k')
+  const dialog = page.getByRole('dialog', { name: 'Quick add' })
+  await expect(dialog.getByRole('button', { name: 'Income', exact: true })).toBeFocused()
+  await expect(dialog.locator('input')).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: /person/i })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.goto('/admin?view=people')
+  await expect(page.getByRole('button', { name: 'Add person', exact: true }).first()).toBeVisible()
+})
+
 for (const updated of [true, false]) {
   test(updated ? 'an update opens Calendar in the selected month' : 'an interrupted Calendar download offers a manual retry', async ({ page }) => {
     await page.goto('/budget?month=2026-12')

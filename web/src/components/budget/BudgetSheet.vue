@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import Button from 'primevue/button'
 import { ArrowLeft, LayoutGrid, SquarePen, Search, X } from '@lucide/vue'
@@ -29,8 +30,20 @@ const quick = defineModel<boolean>('quick', { required: true })
 const hasEntries = !!(props.data.occurrences.length || props.data.pockets.length)
 const canSwitch = hasEntries
 const editingAmounts = computed(() => canSwitch && quick.value)
-const sheet = useBudgetSheet(props.state, props.data)
+const sheet = useBudgetSheet(props.state, props.data, (row, event) => emit('open', { kind: 'occurrence', row, receive: true }, event))
 const { values, changes, monthOnly, savedMonthOnly, changed, dirty, saving, problem, conflict, invalid, overflow, groups, income, sum, earned, spending, reserved, left, amount, setAmount, useOnce, save, discard } = sheet
+const receipts = computed(() => {
+  let recorded = 0
+  let pending = 0
+  let count = 0
+  for (const { link } of sheet.rows) {
+    if (link?.kind !== 'income') continue
+    count++
+    if (link.received_cents === null) pending += link.expected_cents
+    else recorded += link.received_cents
+  }
+  return count ? { recorded, pending } : null
+})
 const view = defineModel<PlanView>('view', { required: true })
 const display = usePlanView(view, income, groups, props.data)
 const { focus, selected, detail, term, filters, choose, showSection, pockets, showPockets, noMatches, nextCell } = display
@@ -88,10 +101,10 @@ const editor = shallowRef<MonthlyPocket | 'new'>()
 const managingRules = ref(false)
 const incomplete = computed(() => overflow.value || !!invalid.value.length)
 const metrics = computed(() => [
-  { label: 'Income', cents: earned.value, tone: 'income', icon: 'money-bill' },
-  { label: 'Costs', cents: spending.value, tone: 'costs', icon: 'receipt' },
-  { label: 'Pockets', cents: reserved.value, tone: 'pockets', icon: 'wallet' },
-  { label: incomplete.value ? 'Check amounts' : left.value < 0 ? 'Over budget' : left.value || !earned.value ? 'To allocate' : 'Fully allocated',
+  { label: tr('income'), cents: earned.value, tone: 'income', icon: 'money-bill' },
+  { label: tr('expenses'), cents: spending.value, tone: 'costs', icon: 'receipt' },
+  { label: tr('pockets'), cents: reserved.value, tone: 'pockets', icon: 'wallet' },
+  { label: incomplete.value ? tr('checkAmounts') : left.value < 0 ? tr('overBudget') : left.value || !earned.value ? tr('toAllocate') : tr('fullyAllocated'),
     cents: left.value, tone: left.value < 0 || incomplete.value ? 'costs' : 'remainder', icon: left.value === 0 && earned.value ? 'check' : 'calculator' },
 ])
 function share(cents: number) {
@@ -100,8 +113,8 @@ function share(cents: number) {
 const categoryEditor = ref<CategoryAction>()
 const removing = shallowRef<BudgetOccurrence>()
 const sections = [
-  { title: 'Income', tone: 'income', item: 'income', groups: income, open: true },
-  { title: 'Costs', tone: 'costs', item: 'cost', groups, open: groups.reduce((count, [, rows]) => count + rows.length, 0) <= 10 },
+  { title: tr('income'), tone: 'income', item: 'income', groups: income, open: true },
+  { title: tr('expenses'), tone: 'costs', item: 'expense', groups, open: groups.reduce((count, [, rows]) => count + rows.length, 0) <= 10 },
 ] as const
 type Section = typeof sections[number]
 const expandable = (section: Section) => section.groups.filter(([, rows]) => rows.length > (1))
@@ -153,9 +166,9 @@ function reset() {
   <div ref="plan" class="sheet plan-cards" @keydown.capture="nextCell">
     <StartBudget v-if="!data.occurrences.length && !data.pockets.length" :month="month"
       :previous="copyFrom" :disabled="saving || dirty" @copy="emit('copy', $event)" />
-    <section v-else aria-label="Planned totals" class="summary wt-card">
+    <section v-else :aria-label="$t('plannedTotals')" class="summary wt-card">
       <div v-for="(metric, i) of metrics" :key="i" :class="metric.tone">
-        <button class="metric-open" :aria-label="i === 3 ? 'Show the full plan' : 'Show ' + filters[i + 1].label"
+        <button class="metric-open" :aria-label="i === 3 ? $t('showTheFullPlan') : $t('show') + ' ' + filters[i + 1].label"
           :aria-pressed="!term && focus === focusOptions[i]" @click="selectTotal(i)">
           <i v-if="i < 3" aria-hidden="true" :class="!term && focus === focusOptions[i] && !detail ? 'pi pi-times' : 'pi pi-arrow-up-right'" />
         </button>
@@ -166,10 +179,15 @@ function reset() {
         <strong :data-testid="i === 3 ? 'budget-remaining' : undefined">{{ incomplete ? '—' : budgetMoney(metric.cents) }}</strong>
       </div>
     </section>
+    <div v-if="receipts && !incomplete" class="receipts">
+      <span>{{ $t('householdIncome') }}</span>
+      <span><b>{{ budgetMoney(receipts.recorded) }}</b> {{ $t('received') }}</span>
+      <span v-if="receipts.pending"><b>{{ budgetMoney(receipts.pending) }}</b> {{ $t('stillExpected') }}</span>
+    </div>
     <div v-if="canSwitch || data.origin || (!incomplete && (earned || spending || reserved))" class="plan-context">
-      <div v-if="canSwitch" class="view-mode" role="group" aria-label="Budget layout">
-        <button type="button" :aria-pressed="!quick" @click="quick = false"><LayoutGrid :size="15" aria-hidden="true" /> Cards</button>
-        <button type="button" :aria-pressed="quick" @click="quick = true"><SquarePen :size="15" aria-hidden="true" /> Quick edit</button>
+      <div v-if="canSwitch" class="view-mode" role="group" :aria-label="$t('budgetLayout')">
+        <button type="button" :aria-pressed="!quick" @click="quick = false"><LayoutGrid :size="15" aria-hidden="true" /> {{ $t('cards') }}</button>
+        <button type="button" :aria-pressed="quick" @click="quick = true"><SquarePen :size="15" aria-hidden="true" /> {{ $t('quickEdit') }}</button>
       </div>
       <div v-if="(editingAmounts) && !incomplete && (earned || spending || reserved)" class="plan-allocation" aria-hidden="true">
         <i v-for="(pct,i) in percentages" :key="i" :style="{width:pct+'%',background:'var(--chart-'+['out','fund','rest'][i]+')'}" />
@@ -180,31 +198,31 @@ function reset() {
       :income="flowIncome" :costs="spending" :pockets="flowPockets" :left="left" :disabled="saving || dirty" :incomplete="incomplete"
       @add="quickAdd('pocket')" @select="jumpTo" />
     <div v-if="!dirty || canSwitch" class="toolbar">
-      <div class="plan-choices" role="group" aria-label="Show budget items">
+      <div class="plan-choices" role="group" :aria-label="$t('showBudgetItems')">
         <button v-for="filter in filters" :key="filter.value" :aria-pressed="!term && focus === filter.value" @click="choose(filter.value)">{{ filter.label }}</button>
       </div>
       <label class="plan-search">
         <Search aria-hidden="true" />
-        <input v-model="view.query" type="search" :disabled="switching" placeholder="Find item or category" aria-label="Find an item or category">
+        <input v-model="view.query" type="search" :disabled="switching" :placeholder="$t('findItemOrCategory')" :aria-label="$t('findAnItemOrCategory')">
       </label>
-      <Button v-if="state.budget.rules.length" class="plan-rules" :disabled="saving || dirty" label="Manage rules" icon="pi pi-list" severity="secondary" outlined @click="managingRules = true" />
+      <Button v-if="state.budget.rules.length" class="plan-rules" :disabled="saving || dirty" :label="$t('manageRules')" icon="pi pi-list" severity="secondary" outlined @click="managingRules = true" />
     </div>
     <div v-if="dirty || problem || incomplete" class="toolbar" :class="{ editing: dirty }">
       <template v-if="dirty">
-        <strong role="status" :class="{ danger: left < 0 }"><span v-if="canSwitch" class="edits">{{ changes.length }} {{ changes.length === 1 ? 'change' : 'changes' }} · </span>{{ monthName(month) }} · {{ incomplete ? 'Check amounts' : budgetMoney(left) + ' left' }}</strong>
-        <Button :label="conflict ? 'Reload budget' : 'Discard'" severity="secondary" :disabled="saving" @click="reset" />
-        <Button label="Save changes" icon="pi pi-check" :disabled="saving || incomplete || conflict" @click="save()" />
+        <strong role="status" :class="{ danger: left < 0 }"><span v-if="canSwitch" class="edits">{{ $t('changesCount', changes.length) }} · </span>{{ monthName(month) }} · {{ incomplete ? $t('checkAmounts') : budgetMoney(left) + ' left' }}</strong>
+        <Button :label="conflict ? $t('reloadBudget') : $t('discard')" severity="secondary" :disabled="saving" @click="reset" />
+        <Button :label="$t('saveChanges')" icon="pi pi-check" :disabled="saving || incomplete || conflict" @click="save()" />
       </template>
       <p v-if="!editor && !categoryEditor && !removing && (problem || incomplete)" role="alert" class="danger w-full">
-        {{ problem || (overflow ? 'The total exceeds the supported range.' : 'Enter a nonnegative amount with up to two decimals in each highlighted cell.') }}
+        {{ problem || (overflow ? $t('theTotalExceedsTheSupportedRange') : $t('enterANonnegativeAmountWithUpToTwoLabel')) }}
       </p>
     </div>
 
     <div v-if="(term || detail || focus !== 'all')" class="plan-filter">
-      <button v-if="detail" class="plan-reset" @click="choose(focus)"><ArrowLeft />All {{ focus }}</button>
-      <button v-else class="plan-reset" @click="choose('all')">{{ term ? 'Clear search' : selected?.name || 'Show all items' }} <X /></button>
+      <button v-if="detail" class="plan-reset" @click="choose(focus)"><ArrowLeft />{{ $t('all') }} {{ focus }}</button>
+      <button v-else class="plan-reset" @click="choose('all')">{{ term ? $t('clearSearch') : selected?.name || $t('showAllItems') }} <X /></button>
     </div>
-    <p v-if="noMatches" role="status" class="empty wt-card">No items or categories match your search.</p>
+    <p v-if="noMatches" role="status" class="empty wt-card">{{ $t('noItemsOrCategoriesMatchYourSearch') }}</p>
     <QuickAmounts v-if="editingAmounts" :switching="switching" :sheet="sheet" :display="display" :data="data" :incomplete="incomplete" />
     <div v-else>
     <div class="columns" :class="{ 'plan-wide': wide }">
@@ -212,67 +230,67 @@ function reset() {
         <div class="section-heading">
           <h2>
             {{ section.title }}
-            <button class="action add-category" :disabled="dirty || saving" :aria-label="section.tone === 'income' ? 'Add income category' : 'Add category'"
+            <button class="action add-category" :disabled="dirty || saving" :aria-label="section.tone === 'income' ? $t('addIncomeCategory') : $t('addCategoryLabel')"
               @click="categoryEditor = { kind: 'add', section: section.tone }">
-              <i aria-hidden="true" class="pi pi-plus" /> Add category
+              <i aria-hidden="true" class="pi pi-plus" /> {{ $t('addCategoryLabel') }}
             </button>
             <button class="action" :disabled="dirty || saving" :data-budget-opener="'add-' + section.tone" @click="addItem(section.tone, $event)">
-              <i aria-hidden="true" class="pi pi-plus" /> Add {{ section.item }}
+              <i aria-hidden="true" class="pi pi-plus" /> {{ $t('add') }} {{ section.item }}
             </button>
           </h2>
           <div v-if="showExpandAll(section)" class="head">
             <button class="action expand" @click="toggle(section)">
               <i aria-hidden="true" :class="allOpen(section) ? 'pi pi-angle-double-up' : 'pi pi-angle-double-down'" />
-              {{ allOpen(section) ? 'Collapse all' : 'Expand all' }}
+              {{ allOpen(section) ? $t('collapseAll') : $t('expandAll') }}
             </button>
-            <span>% of income</span><span>Amount</span>
+            <span>{{ $t('ofIncome') }}</span><span>{{ $t('amountLabel') }}</span>
           </div>
         </div>
-        <p v-if="!section.groups.length" class="empty">No {{ section.title.toLowerCase() }} planned.</p>
+        <p v-if="!section.groups.length" class="empty">{{ $t('no') }} {{ section.title.toLowerCase() }} {{ $t('planned') }}</p>
         <BudgetCards :state="state" @reset="reset" :groups="section.groups" :tone="section.tone" :display="display" :sheet="sheet"
           :switching="switching" :incomplete="incomplete" :color="name => groupColor(name, section.tone)" :is-open="name => isOpen(section, name)"
           @toggle="toggle(section, $event)" @add="(name, rows, event) => addItem(section.tone, event, name, rows)"
           @category="categoryEditor = $event" @remove="removing = $event" @edit="(row, event) => emit('open', { kind: 'occurrence', row }, event)" />
       </section>
-      <section v-show="showPockets" class="panel pockets wt-card" aria-label="Pockets">
-        <h2>Pockets <button class="action" :disabled="dirty" @click="editor = 'new'"><i aria-hidden="true" class="pi pi-plus" /> New pocket</button></h2>
-        <p v-if="!data.pockets.length" class="empty">{{ data.archived_pockets?.length ? 'No active pockets this month.' : 'Set money aside each month for savings, investments or future bills. Record transfers to track each balance.' }}</p>
+      <section v-show="showPockets" class="panel pockets wt-card" :aria-label="$t('pockets')">
+        <h2>{{ $t('pockets') }} <button class="action" :disabled="dirty" @click="editor = 'new'"><i aria-hidden="true" class="pi pi-plus" /> {{ $t('newPocket') }}</button></h2>
+        <p v-if="!data.pockets.length" class="empty">{{ data.archived_pockets?.length ? $t('noActivePocketsThisMonth') : $t('setMoneyAsideEachMonthForSavingsInvestments') }}</p>
         <template v-else>
           <div v-for="p in pockets" :key="p.id" :data-pocket="p.id" class="line">
             <Glyph :name="p.name" type="pocket" :color="pocketColor?.(p.name)" />
             <div class="label">
-              <button class="plan-item" title="Manage or remove pocket" :disabled="saving || dirty" @click="editor = p">{{ p.name }}</button>
-              <small :class="{ danger: p.balance_cents < 0 }">{{ budgetMoney(p.balance_cents) }} balance · {{ share(amount(p.id)) }} of income</small>
-              <small v-if="savedMonthOnly.has(p.id) && !changed(p.id)">This month only</small>
-              <small v-if="p.deposits_cents">Deposited {{ budgetMoney(p.deposits_cents) }}</small>
-              <button v-if="left > 0 && !incomplete" :disabled="saving" :aria-label="'Allocate rest to ' + p.name" class="action rest" @click="useOnce(p.id, amount(p.id) + left)">
-                <i aria-hidden="true" class="pi pi-arrow-down-right" /> Add rest
+              <button class="plan-item" :title="$t('manageOrRemovePocket')" :disabled="saving || dirty" @click="editor = p">{{ p.name }}</button>
+              <small :class="{ danger: p.balance_cents < 0 }">{{ budgetMoney(p.balance_cents) }} {{ $t('balanceLabel') }} {{ share(amount(p.id)) }} {{ $t('ofIncomeLabel') }}</small>
+              <small v-if="savedMonthOnly.has(p.id) && !changed(p.id)">{{ $t('thisMonthOnly') }}</small>
+              <small v-if="p.deposits_cents">{{ $t('deposited') }} {{ budgetMoney(p.deposits_cents) }}</small>
+              <button v-if="left > 0 && !incomplete" :disabled="saving" :aria-label="$t('allocateRestTo') + ' ' + p.name" class="action rest" @click="useOnce(p.id, amount(p.id) + left)">
+                <i aria-hidden="true" class="pi pi-arrow-down-right" /> {{ $t('addRest') }}
               </button>
             </div>
             <SheetAmount :label="p.name" :cents="amount(p.id)" :draft="values[p.id]" :invalid="invalid.includes(p.id)" :disabled="saving || switching"
               :changed="changed(p.id)" recurring :saved-month-only="savedMonthOnly.has(p.id)" v-model:month-only="monthOnly[p.id]" @change="setAmount(p.id, $event)" />
-            <button class="edit" :aria-label="'Manage ' + p.name" title="Manage or remove pocket" :disabled="dirty" @click="editor = p"><i aria-hidden="true" class="pi pi-wallet" /></button>
+            <button class="edit" :aria-label="$t('manage') + ' ' + p.name" :title="$t('manageOrRemovePocket')" :disabled="dirty" @click="editor = p"><i aria-hidden="true" class="pi pi-wallet" /></button>
           </div>
-          <p class="empty">Use <i aria-hidden="true" class="pi pi-wallet" /> to record movements, change a target or remove a pocket. Only recorded movements change the balance.</p>
+          <p class="empty">{{ $t('use') }} <i aria-hidden="true" class="pi pi-wallet" /> {{ $t('toRecordMovementsChangeATargetOrRemove') }}</p>
         </template>
         <details v-if="data.archived_pockets?.length && !term" class="archived">
-          <summary>Archived pockets ({{ data.archived_pockets.length }})</summary>
+          <summary>{{ $t('archivedPockets') }}{{ data.archived_pockets.length }})</summary>
           <div v-for="p in data.archived_pockets" :key="p.id" class="line">
             <div class="label">
               <span>{{ p.name }}</span>
-              <small :class="{ danger: p.balance_cents < 0 }">{{ budgetMoney(p.balance_cents) }} balance · Archived from {{ monthName(p.archived_from) }}</small>
+              <small :class="{ danger: p.balance_cents < 0 }">{{ budgetMoney(p.balance_cents) }} {{ $t('balanceArchivedFrom') }} {{ monthName(p.archived_from) }}</small>
             </div>
-            <button class="action" :aria-label="'Manage archived ' + p.name" :disabled="dirty" @click="editor = p">Manage</button>
+            <button class="action" :aria-label="$t('manageArchived') + ' ' + p.name" :disabled="dirty" @click="editor = p">{{ $t('manage') }}</button>
           </div>
         </details>
       </section>
     </div>
     </div>
-    <section v-if="skipped.length && !term" aria-label="Skipped this month" class="panel wt-card mt-3">
-      <h2>Skipped this month</h2>
+    <section v-if="skipped.length && !term" :aria-label="$t('skippedThisMonth')" class="panel wt-card mt-3">
+      <h2>{{ $t('skippedThisMonth') }}</h2>
       <div v-for="item in skipped" :key="item.id" class="line">
         <span class="label">{{ item.label }}</span>
-        <Button text label="Restore" :disabled="dirty" :aria-label="'Restore ' + item.label" :data-budget-opener="'skipped:' + item.id" @click="emit('open', { kind: 'skipped', month, ruleId: item.id }, $event)" />
+        <Button text :label="$t('restore')" :disabled="dirty" :aria-label="$t('restore') + ' ' + item.label" :data-budget-opener="'skipped:' + item.id" @click="emit('open', { kind: 'skipped', month, ruleId: item.id }, $event)" />
       </div>
     </section>
     <CategoryEditor v-if="categoryEditor" :action="categoryEditor" :state="state" :month="month"
@@ -313,6 +331,8 @@ function reset() {
 .summary .remainder { background: var(--wt-action); color: var(--wt-on-action); }
 .summary .income, .summary .costs, .panel h2 { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--wt-surface)); }
 .summary .costs:last-child { background: var(--wt-danger-bg); }
+.receipts { display: flex; flex-wrap: wrap; gap: .25rem .9rem; align-items: baseline; margin: .7rem .2rem .1rem; color: var(--wt-text-muted); font-size: .83rem; }
+.receipts b { font-weight: 600; color: var(--wt-text); font-variant-numeric: tabular-nums; }
 .toolbar { padding: .75rem 0; flex-wrap: wrap; }
 .toolbar .edits { color: inherit; }
 @media (max-width: 430px) { .toolbar .edits { display: none; } }

@@ -1,3 +1,4 @@
+import { tr } from '../i18n'
 import type { LocationQuery, RouteLocationRaw } from 'vue-router'
 import { isMonth } from '../utils/budget'
 
@@ -14,34 +15,34 @@ export interface Section {
 }
 
 export const sections: Section[] = [
-  { label: 'Home', path: '/', tabs: [] },
+  { label: tr('home'), path: '/', tabs: [] },
   {
-    label: 'Budget',
+    label: tr('budget'),
     path: '/budget',
     keepsMonth: true,
     tabs: [
-      { label: 'Plan', path: '/budget' },
-      { label: 'Calendar', path: '/calendar' },
+      { label: tr('plan'), path: '/budget' },
+      { label: tr('calendar'), path: '/calendar' },
     ],
   },
   {
-    label: 'Balances',
+    label: tr('balances'),
     path: '/monthly-update',
     tabs: [
-      { label: 'Update', path: '/monthly-update' },
-      { label: 'History', path: '/data-points' },
+      { label: tr('updateLabel'), path: '/monthly-update' },
+      { label: tr('history'), path: '/data-points' },
     ],
   },
   {
-    label: 'Insights',
+    label: tr('insights'),
     path: '/analytics',
     tabs: [
-      { label: 'Wealth', path: '/analytics' },
-      { label: 'Income', path: '/income' },
-      { label: 'Projections', path: '/projections' },
+      { label: tr('wealth'), path: '/analytics' },
+      { label: tr('income'), path: '/income' },
+      { label: tr('projections'), path: '/projections' },
     ],
   },
-  { label: 'Household', path: '/admin', tabs: [] },
+  { label: tr('household'), path: '/admin', tabs: [] },
 ]
 
 export function sectionOf(path: string) {

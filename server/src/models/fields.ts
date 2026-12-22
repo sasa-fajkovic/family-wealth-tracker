@@ -5,3 +5,10 @@ export const iconSchema = z.enum(iconIds)
 
 export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 export const idSchema = z.string().regex(/^[a-z0-9][a-z0-9-]*$/)
+
+export const growthSchema = z.number().finite().min(-1).max(1)
+export const displayName = z.string().trim().min(1).max(240).regex(/^[^\p{Cc}\p{Cf}]+$/u, 'Use visible characters only.')
+export const balanceValue = z.number().finite('value must be a finite number').refine(
+  value => Number.isSafeInteger(Math.round(value * 100)) && Math.round(value * 100) / 100 === value,
+  'Enter an amount with at most two decimal places within the supported range.',
+)

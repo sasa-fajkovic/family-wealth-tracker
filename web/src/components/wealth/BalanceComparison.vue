@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed } from 'vue'
 import { Chart } from 'vue-chartjs'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement,
@@ -23,16 +24,16 @@ const hasDebt = computed(() => props.rows.some(month => month.debts !== null))
 
 const heading = computed(() => {
   if (props.view === 'income') return {
-    title: 'Income and net worth change', table: 'income and net worth change',
-    subtitle: 'Net worth can also change when prices move or you add accounts. Gaps mean no entry.',
+    title: tr('incomeAndNetWorthChange'), table: tr('incomeAndNetWorthChangeLabel'),
+    subtitle: tr('netWorthCanAlsoChangeWhenPricesMove'),
   }
   if (props.view === 'net') return {
-    title: 'Before and after debt',
-    table: 'net worth comparison', subtitle: 'Subtract what you owe from your assets to get your net worth.',
+    title: tr('beforeAndAfterDebt'),
+    table: tr('netWorthComparison'), subtitle: tr('subtractWhatYouOweFromYourAssetsTo'),
   }
   return {
-    title: hasDebt.value ? 'What you own and owe' : 'What you own',
-    table: 'assets and liabilities', subtitle: hasDebt.value ? 'Debts appear below zero.' : undefined,
+    title: hasDebt.value ? tr('whatYouOwnAndOwe') : tr('whatYouOwn'),
+    table: tr('assetsAndLiabilities'), subtitle: hasDebt.value ? tr('debtsAppearBelowZero') : undefined,
   }
 })
 
@@ -62,18 +63,18 @@ const chart = computed((): ChartData<'bar' | 'line', Values> => {
   const blue = t.totalLine
   const assets = rows.map(row => row.assets)
   if (view === 'debt') {
-    const datasets = [bars('Assets', assets, green)]
-    if (hasDebt.value) datasets.push(bars('Debts', rows.map(row => row.debts), red))
+    const datasets = [bars(tr('assets'), assets, green)]
+    if (hasDebt.value) datasets.push(bars(tr('debts'), rows.map(row => row.debts), red))
     return { labels, datasets }
   }
   if (view === 'income') return {
     labels,
-    datasets: [bars('Net worth change', rows.map(row => row.change), blue), line('Income', rows.map(row => row.income), green)],
+    datasets: [bars(tr('netWorthChange'), rows.map(row => row.change), blue), line(tr('income'), rows.map(row => row.income), green)],
   }
   return {
     labels,
-    datasets: [bars('Net worth', rows.map(row => row.net), blue),
-      line('Assets', assets, green)],
+    datasets: [bars(tr('netWorthLabel'), rows.map(row => row.net), blue),
+      line(tr('assets'), assets, green)],
   }
 })
 
@@ -114,6 +115,6 @@ const options = computed((): ChartOptions => {
     <div class="wt-chart-plot">
       <Chart type="bar" :aria-label="heading.title + ' chart'" :data="chart" :options="options" />
     </div>
-    <ChartDataTable :title="heading.table" :columns="['Month', ...chart.datasets.map(dataset => dataset.label ?? '')]" :rows="table" />
+    <ChartDataTable :title="heading.table" :columns="[$t('month'), ...chart.datasets.map(dataset => dataset.label ?? '')]" :rows="table" />
   </ChartCard>
 </template>

@@ -73,7 +73,7 @@ export function contents({ db, points }: Household): HouseholdContents {
   return {
     people: db.persons.length,
     categories: db.categories.length,
-    accounts: db.assets.length,
+    accounts: db.assets.length + (db.expenses?.length ?? 0),
     budget_items: (db.budget?.rules.length ?? 0) + (db.budget?.one_offs.length ?? 0),
     pockets: pockets.length,
     movements: pockets.reduce((sum, p) => sum + p.movements.length, 0),
@@ -95,6 +95,10 @@ function compare(current: { id: string }[], incoming: { id: string }[]): Restore
     prior.delete(item.id)
   }
   return { added, updated, removed: prior.size }
+}
+
+function householdItems(db: Database) {
+  return [...db.assets, ...db.expenses?.map(item => ({ ...item, id: 'expense:' + item.id })) ?? []]
 }
 
 function plans({ budget }: Database) {
@@ -125,7 +129,7 @@ export function previewRestore(current: Household, incoming: Household, raw: str
     changes: {
       people: compare(current.db.persons, incoming.db.persons),
       categories: compare(current.db.categories, incoming.db.categories),
-      accounts: compare(current.db.assets, incoming.db.assets),
+      accounts: compare(householdItems(current.db), householdItems(incoming.db)),
       entries: compare(current.points, incoming.points),
       budget_items: compare(before.items, after.items),
       pockets: compare(before.pockets, after.pockets),

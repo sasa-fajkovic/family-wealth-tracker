@@ -22,6 +22,7 @@ async function readOrFail(path: string, label: string): Promise<Uint8Array<Array
 
 router.get('/database', async (c) => {
   const data = await readOrFail(DB_PATH, 'database.yaml')
+  c.header('Cache-Control', 'private, no-store')
   c.header('Content-Type', 'application/x-yaml; charset=utf-8')
   c.header('Content-Disposition', 'attachment; filename="database.yaml"')
   return c.body(data)

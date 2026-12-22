@@ -77,12 +77,12 @@ function showMore() {
           </template>
         </button>
         <button v-if="items.length > 5" type="button" class="mix-more" :aria-expanded="extended" @click="showMore">
-          {{ extended ? 'Show less' : 'Show all ' + items.length }}<ChevronDown />
+          {{ extended ? $t('showLess') : $t('showAll') + ' ' + items.length }}<ChevronDown />
         </button>
       </div>
     </div>
   </div>
-  <p v-else class="inventory-empty">No positive values to show</p>
+  <p v-else class="inventory-empty">{{ $t('noPositiveValuesToShow') }}</p>
 </template>
 
 <style scoped>

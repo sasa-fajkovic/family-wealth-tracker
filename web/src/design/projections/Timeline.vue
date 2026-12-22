@@ -23,8 +23,8 @@ const lines = computed(() => [{ name: props.title, color: props.path.color, valu
 <template>
   <div class="fc-split fc-year">
     <aside class="fc-card fc-years">
-      <h2 class="fc-title">Year by year</h2>
-      <div class="fc-ladder" role="group" aria-label="Select a projected year">
+      <h2 class="fc-title">{{ $t('yearByYear') }}</h2>
+      <div class="fc-ladder" role="group" :aria-label="$t('selectAProjectedYear')">
         <button v-for="(y,i) in years" :key="y.month" :aria-pressed="selected === i" @click="selected = i">
           <span>{{ !y.month.endsWith('-12') ? formatMonth(y.month,'short') : y.month.slice(0,4) }}</span>
           <i><b :style="{ width: Math.abs(y.value ?? 0) / largest * 100 + '%', background: (y.value ?? 0) < 0 ? 'var(--chart-out)' : path.color }" /></i>
@@ -39,12 +39,12 @@ const lines = computed(() => [{ name: props.title, color: props.path.color, valu
             <div class="fc-label">{{ title }} · {{ formatMonth(year.month) }}</div>
             <h2 class="fc-large">{{ amount(year.value) }}</h2>
           </div>
-          <span v-if="year.change !== null" class="fc-gain" :class="{ 'fc-loss': year.change < 0 }">{{ signed(year.change) }} in 12 months</span>
+          <span v-if="year.change !== null" class="fc-gain" :class="{ 'fc-loss': year.change < 0 }">{{ signed(year.change) }} {{ $t('in12Months') }}</span>
         </div>
-        <ForecastChart :key="year.month + path.id" :months="plan.months.slice(start, start + 12)" :lines="lines" :mode="mode" :label="title + ' by month'" />
+        <ForecastChart :key="year.month + path.id" :months="plan.months.slice(start, start + 12)" :lines="lines" :mode="mode" :label="title + ' ' + $t('byMonth')" />
       </article>
       <article class="fc-card">
-        <h2 class="fc-title">Projected changes · {{ formatMonth(plan.months[start], 'short') }} – {{ formatMonth(year.month, 'short') }}</h2>
+        <h2 class="fc-title">{{ $t('projectedChanges') }} {{ formatMonth(plan.months[start], 'short') }} – {{ formatMonth(year.month, 'short') }}</h2>
         <div v-for="row in changes" :key="row.id" class="fc-year-row">
           <span><i class="fc-dot" :style="{ background: row.color }" />{{ row.name }}</span>
           <small>{{ amount(row.before) }} → {{ amount(row.end) }}</small>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { computed, ref, useId } from 'vue'
 import { ChevronDown, Plus } from '@lucide/vue'
 import { planColor } from './planColors'
@@ -24,27 +25,27 @@ const sources = computed<Flow[]>(() => [
   ...props.income.filter(item => item.value > 0).map((item) => ({
     ...item, key: item.label, id: 'income-' + item.label, color: item.color ?? planColor(item.label, 'income'), target: 'income' as const,
   })),
-  ...(props.left < 0 ? [{ id: 'gap', label: 'Shortfall', value: -props.left, color: 'var(--wt-danger)', target: 'all' as const }] : []),
+  ...(props.left < 0 ? [{ id: 'gap', label: tr('shortfall'), value: -props.left, color: 'var(--wt-danger)', target: 'all' as const }] : []),
 ])
 const colors = ['fund', 'blue', 'gold', 'pink', 'in', 'main']
 const destinations = computed<Flow[]>(() => [
-  { id: 'costs', label: 'Costs', value: props.costs, color: 'var(--chart-out)', target: 'costs' },
+  { id: 'costs', label: tr('expenses'), value: props.costs, color: 'var(--chart-out)', target: 'costs' },
   ...props.pockets.map((p, i) => ({
     ...p, key: p.id, id: 'pocket-' + p.id, color: p.color ?? 'var(--chart-' + colors[i % colors.length] + ')', target: 'pockets' as const,
   })),
-  ...(props.left > 0 ? [{ id: 'left', label: 'To allocate', value: props.left, color: 'var(--chart-rest)', target: 'all' as const }] : []),
+  ...(props.left > 0 ? [{ id: 'left', label: tr('toAllocate'), value: props.left, color: 'var(--chart-rest)', target: 'all' as const }] : []),
 ])
 const total = computed(() => sources.value.reduce((sum, item) => sum + item.value, 0))
 
 </script>
 
 <template>
-  <section class="wt-card budget-flow" aria-label="Where it goes">
+  <section class="wt-card budget-flow" :aria-label="$t('whereItGoes')">
     <div class="flow-head">
       <button type="button" class="flow-toggle" :aria-expanded="expanded" :aria-controls="uid" @click="toggle">
-        <ChevronDown aria-hidden="true" />Where it goes
+        <ChevronDown aria-hidden="true" />{{ $t('whereItGoes') }}
       </button>
-      <button type="button" class="add-pocket" :disabled="disabled" @click="emit('add')"><Plus />Add pocket</button>
+      <button type="button" class="add-pocket" :disabled="disabled" @click="emit('add')"><Plus />{{ $t('addPocket') }}</button>
     </div>
     <Distribution v-if="expanded" :id="uid" :sources="sources" :destinations="destinations" :total="total" :left="left" :incomplete="incomplete"
       @select="r => emit('select', r.target, r.key ?? '')" />

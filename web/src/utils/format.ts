@@ -1,8 +1,13 @@
+import { locale } from '../i18n'
 import { eurFmt } from './formatters'
 
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+function dateLabels(options: Intl.DateTimeFormatOptions, count: number) {
+  const format = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
+  return Array.from({ length: count }, (_, i) => format.format(Date.UTC(2023, options.month ? i : 0, options.month ? 1 : i + 1)))
+}
+const SHORT_MONTHS = dateLabels({ month: 'short' }, 12)
+const LONG_MONTHS = dateLabels({ month: 'long' }, 12)
+const WEEKDAYS = dateLabels({ weekday: 'short' }, 7)
 
 function parts(value: string) {
   const [year, month, day] = value.slice(0, 10).split('-').map(Number)
@@ -48,10 +53,15 @@ export function formatEur(value: number | null | undefined) {
 }
 
 export function parseAmount(text: string): number | null {
-  const raw = text.trim().replace(/[\s€]/g, '').replace(/^−/, '-')
+  const raw = text.trim().replace(/^−/, '-')
   if (!raw) return null
-  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw
-  return /^-?\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : Number.NaN
+  const plain = /^-?\d+(?:[.,]\d{1,2})?$/
+  const grouped = /^-?\d{1,3}(?:\.\d{3})+,\d{1,2}$/
+  const normalized = grouped.test(raw) ? raw.replace(/\./g, '') : raw
+  if (!plain.test(normalized)) return Number.NaN
+  const value = Number(normalized.replace(',', '.'))
+  const cents = Math.round(value * 100)
+  return Number.isSafeInteger(cents) && cents / 100 === value ? value : Number.NaN
 }
 
 export function amountText(value: number | null) {

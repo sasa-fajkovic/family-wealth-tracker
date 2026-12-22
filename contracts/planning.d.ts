@@ -52,11 +52,23 @@ export interface Balances {
   loan_cents: number
   net_worth_cents: number
 }
+export type ScenarioEventKind =
+  | 'scenarioLoanInterest'
+  | 'scenarioLoanPrincipal'
+  | 'scenarioLoanDraw'
+  | 'scenarioPurchaseDeposit'
+  | 'scenarioPurchaseClosing'
+  | 'scenarioExpectedRent'
+  | 'scenarioContingentVsopPayout'
+  | 'scenarioTransferOut'
+  | 'scenarioTransferToCash'
+  | 'scenarioTransferToInvestments'
+
 export interface Simulation {
   as_of: string
   opening: Balances
   recorded: { id: string; label: string; owner_id: Owner; observation_month: string | null; amount_cents: number | null; bucket: 'recorded_debt_cents' | 'cash_cents' | 'recorded_assets_cents' }[]
-  months: (Balances & { month: string; expected_flow_cents: number; events: { label: string; owner_id: Owner; amount_cents: number }[] })[]
+  months: (Balances & { month: string; expected_flow_cents: number; events: { kind?: ScenarioEventKind; label: string; owner_id: Owner; amount_cents: number }[] })[]
   ignored_future_points: number
   missing_opening: number
 }

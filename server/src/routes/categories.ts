@@ -1,7 +1,10 @@
+import { displayName, growthSchema } from '../models/fields.js'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
+import { categoryId, changeBudgetCategory } from '../calc/expenseItems.js'
+import { itemRoles } from '../shared/itemRoles.js'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Category, Database } from '../models/index.js'
 import { iconSchema } from '../models/fields.js'
@@ -11,11 +14,12 @@ import { zodErrorHook as hook } from '../util/zodHook.js'
 const router = new Hono()
 
 const baseSchema = z.object({
+  item_role: z.enum(itemRoles).optional(),
   icon: iconSchema.nullable().optional(),
-  name: z.string().trim().min(1, 'name is required').refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
-  projected_yearly_growth: z.number().finite().min(-1),
+  name: displayName.refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
+  projected_yearly_growth: growthSchema,
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must be a 6-digit hex color'),
-  type: z.enum(['asset', 'cash-inflow', 'liability']),
+  type: z.enum(['asset', 'cash-inflow', 'liability', 'expense']),
   include_in_current_wealth: z.boolean().optional(),
   include_in_projections: z.boolean().optional(),
 }).strict()
@@ -44,7 +48,12 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const category: Category = { include_in_current_wealth: true, include_in_projections: true, id, ...body }
   await mutateDb(
     (db) => {
-      if (db.categories.find((cat) => cat.id === id)) {
+      category.id = categoryId(db.categories, body.type, body.name)
+      if (category.type === 'expense') {
+        category.include_in_current_wealth = false
+        category.include_in_projections = false
+      }
+      if (db.categories.some(cat => cat.id === category.id || (cat.type === body.type && cat.name.toLowerCase() === body.name.toLowerCase()))) {
         throw new HTTPException(409, { message: `Category with id '${id}' already exists` })
       }
 
@@ -62,6 +71,20 @@ function categoryIndex(db: Database, id: string): number {
 }
 
 function withCategory(db: Database, idx: number, category: Category): Database {
+  const current = db.categories[idx]
+  if (current.type !== category.type && (db.assets.some(a => a.category_id === current.id) || db.expenses?.some(e => e.category_id === current.id))) {
+    throw new HTTPException(400, { message: 'Move the items out of this category before changing its type.' })
+  }
+  if (db.categories.some(c => c.id !== category.id && c.type === category.type && c.name.toLowerCase() === category.name.toLowerCase())) {
+    throw new HTTPException(409, { message: 'This category already exists under that type.' })
+  }
+  if (category.type === 'expense') {
+    category.include_in_current_wealth = false
+    category.include_in_projections = false
+  }
+  if (current.name !== category.name || current.icon !== category.icon || current.type !== category.type) {
+    changeBudgetCategory(db, current, current.type === category.type ? category : undefined)
+  }
   const categories = [...db.categories]
   categories[idx] = category
   return { ...db, categories }
@@ -118,10 +141,14 @@ router.delete('/:id', async (c) => {
   const expected = c.req.query('expected_count')
   await mutateDb(db => {
     if (!db.categories.some(record => record.id === id)) throw new HTTPException(404, { message: 'Category not found' })
-    const affected = db.assets.filter(a => a.category_id === id)
+    const current = db.categories[categoryIndex(db, id)]
+    const target = db.categories.find(c => c.id === reassignTo)
+    const affected = [...db.assets, ...db.expenses ?? []].filter(a => a.category_id === id)
     if ((affected.length && !reassignTo) || (expected !== undefined && String(affected.length) !== expected)) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected }, 409) })
-    if (reassignTo && (reassignTo === id || !db.categories.some(record => record.id === reassignTo))) throw new HTTPException(400, { message: 'Invalid reassign_to category' })
+    if (reassignTo && (reassignTo === id || target?.type !== current.type)) throw new HTTPException(400, { message: 'Invalid reassign_to category' })
+    changeBudgetCategory(db, current, target)
     return { ...db, categories: db.categories.filter(record => record.id !== id),
+      ...(db.expenses && { expenses: db.expenses.map(e => e.category_id === id ? { ...e, category_id: reassignTo! } : e) }),
       assets: db.assets.map(a => a.category_id === id ? { ...a, category_id: reassignTo! } : a) }
   }, { action: 'category.delete', meta: { id, reassigned_to: reassignTo ?? null } })
   return c.json({ success: true })

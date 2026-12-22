@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../i18n'
 import { computed, ref, watch } from 'vue'
 import { Check, Search, X } from '@lucide/vue'
 import Dialog from 'primevue/dialog'
@@ -22,9 +23,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ choose: [icon?: IconId]; close: [] }>()
 const scope = computed(() => {
-  if (props.household) return props.kind === 'category' ? 'Household category'
-    : { income: 'Income source', asset: 'Asset', liability: 'Debt', costs: 'Cost' }[props.section]
-  return props.once ? 'One-off item' : props.kind === 'category' ? 'Category in all months' : 'Item in all months'
+  if (props.household) return props.kind === 'category' ? tr('householdCategory')
+    : { income: tr('incomeSourceLabel'), asset: tr('asset'), liability: tr('debt'), costs: tr('expense') }[props.section]
+  return props.once ? tr('oneOffItem') : props.kind === 'category' ? tr('categoryInAllMonths') : tr('itemInAllMonths')
 })
 const search = ref('')
 const input = ref<HTMLInputElement>()
@@ -73,7 +74,7 @@ function move(event: KeyboardEvent) {
 </script>
 
 <template>
-  <Dialog visible modal header="Choose an icon" :dismissable-mask="!saving" :draggable="false" :closable="!saving" :close-on-escape="false"
+  <Dialog visible modal :header="$t('chooseAnIcon')" :dismissable-mask="!saving" :draggable="false" :closable="!saving" :close-on-escape="false"
     @keydown.esc.stop="!$event.isComposing && !saving && emit('close')"
     :style="{ width: '37rem', maxWidth: '95vw' }" :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     @update:visible="emit('close')">
@@ -81,25 +82,25 @@ function move(event: KeyboardEvent) {
       <div class="target">
         <Glyph :icon="icon ?? fallback" :name="automaticName ?? name" :color="color" :type="section" />
         <div>
-          <strong>{{ name.trim() || (kind === 'category' ? 'New category' : 'New item') }}</strong>
-          <p>{{ icon ? iconCatalog[icon].label : 'Automatic' }} · {{ scope }}</p>
+          <strong>{{ name.trim() || (kind === 'category' ? $t('newCategory') : $t('newItem')) }}</strong>
+          <p>{{ icon ? iconCatalog[icon].label : $t('automatic') }} · {{ scope }}</p>
         </div>
       </div>
       <div class="tools">
         <div class="search">
           <Search :size="17" aria-hidden="true" />
-          <input ref="input" v-model="search" aria-label="Search icons" placeholder="Search icons" :autofocus="autofocus"
+          <input ref="input" v-model="search" :aria-label="$t('searchIcons')" :placeholder="$t('searchIcons')" :autofocus="autofocus"
             autocomplete="off" :disabled="locked" @keydown.down="move" @keydown.enter.prevent="count === 1 && choose(groups[0].options[0].id)">
-          <button v-if="search" type="button" aria-label="Clear search" :disabled="locked" @click="clear"><X :size="16" /></button>
+          <button v-if="search" type="button" :aria-label="$t('clearSearch')" :disabled="locked" @click="clear"><X :size="16" /></button>
         </div>
-        <button type="button" class="automatic" :aria-pressed="!icon" :disabled="locked" :title="fallback ? 'Use the category icon' : 'Choose automatically from the name'" @click="choose()">
-          <Glyph :name="automaticName ?? name" :icon="fallback" :type="section" :color="color" /> Automatic
+        <button type="button" class="automatic" :aria-pressed="!icon" :disabled="locked" :title="fallback ? (household ? $t('useTheTypeIcon') : $t('useTheCategoryIcon')) : $t('chooseAutomaticallyFromTheName')" @click="choose()">
+          <Glyph :name="automaticName ?? name" :icon="fallback" :type="section" :color="color" /> {{ $t('automatic') }}
         </button>
       </div>
       <p v-if="problem" role="alert" class="error">{{ problem }}
-        <button v-if="conflict" type="button" @click="emit('close')">Reload budget</button>
+        <button v-if="conflict" type="button" @click="emit('close')">{{ $t('reloadBudget') }}</button>
       </p>
-      <span class="sr-only" aria-live="polite">{{ count }} {{ count === 1 ? 'icon' : 'icons' }}</span>
+      <span class="sr-only" aria-live="polite">{{ $t('iconsCount', count) }}</span>
       <div ref="results" class="results" @keydown="move">
         <section v-for="group in groups" :key="group.group">
           <h3>{{ group.group }}</h3>
@@ -112,7 +113,7 @@ function move(event: KeyboardEvent) {
             </button>
           </div>
         </section>
-        <div v-if="!count" class="empty">No matching icons. <button type="button" @click="clear">Show all icons</button></div>
+        <div v-if="!count" class="empty">{{ $t('noMatchingIcons') }} <button type="button" @click="clear">{{ $t('showAllIcons') }}</button></div>
       </div>
     </div>
   </Dialog>

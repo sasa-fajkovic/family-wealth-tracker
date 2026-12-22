@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { householdMonth } from '../design/month'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
@@ -128,7 +129,7 @@ async function loadMonthData(): Promise<void> {
   try {
     const snapshot = await getBalanceMonth(month)
     if (loadSeq !== monthLoadSeq || month !== selectedMonth.value || (rowsMonth.value === month && dirty.value)) return
-    if (snapshot.month !== month) throw new ApiError(409, 'Month changed while loading. Try again.')
+    if (snapshot.month !== month) throw new ApiError(409, tr('monthChangedWhileLoadingTryAgain'))
     rows.value = monthlyRows(snapshot)
     categories.value = snapshot.categories
     persons.value = snapshot.persons
@@ -140,7 +141,7 @@ async function loadMonthData(): Promise<void> {
     }
   } catch (e) {
     if (loadSeq !== monthLoadSeq || month !== selectedMonth.value) return
-    error.value = e instanceof ApiError ? e.message : 'Unexpected error loading month data'
+    error.value = e instanceof ApiError ? e.message : tr('unexpectedErrorLoadingMonthData')
   } finally {
     if (loadSeq === monthLoadSeq) {
       initLoading.value = false
@@ -236,12 +237,12 @@ async function saveAll(): Promise<void> {
 
   for (const row of rows.value) {
     if (row.inputValue !== null && !Number.isFinite(row.inputValue)) {
-      row.rowError = 'Enter a number, e.g. 1234,56'
+      row.rowError = tr('enterANumberEG123456')
       localFailed++
       continue
     }
     if (row.inputValue === null) {
-      if (row.existingValue !== null) { row.rowError = 'Enter a value; use History to delete an entry'; localFailed++; continue }
+      if (row.existingValue !== null) { row.rowError = tr('enterAValueUseHistoryToDeleteAn'); localFailed++; continue }
       skipped++
       continue
     }
@@ -250,7 +251,7 @@ async function saveAll(): Promise<void> {
       continue
     }
     if (row.categoryType === 'liability' && row.inputValue > 0) {
-      row.rowError = 'Liability — value must be zero or negative'
+      row.rowError = tr('liabilityValueMustBeZeroOrNegative')
       localFailed++
       continue
     }
@@ -289,7 +290,7 @@ async function saveAll(): Promise<void> {
     }
     notifyDataPointsChanged()
   } catch (e) {
-    saveError.value = e instanceof ApiError ? e.message : 'Unexpected error during save'
+    saveError.value = e instanceof ApiError ? e.message : tr('unexpectedErrorDuringSave')
   } finally {
     saving.value = false
   }
@@ -298,9 +299,9 @@ async function saveAll(): Promise<void> {
 
 <template>
   <PageShell>
-    <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal header="Unsaved changes" :closable="false" :draggable="false" :style="{ width: 'calc(100vw - 2rem)', maxWidth: '26rem' }">
-      <p>Save your changes before leaving this month?</p>
-      <template #footer><Button label="Stay" autofocus severity="secondary" outlined @click="decide('stay')" /><Button label="Discard" severity="danger" text @click="decide('discard')" /><Button label="Save" @click="decide('save')" /></template>
+    <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal :header="$t('unsavedChangesLabel')" :closable="false" :draggable="false" :style="{ width: 'calc(100vw - 2rem)', maxWidth: '26rem' }">
+      <p>{{ $t('saveYourChangesBeforeLeavingThisMonth') }}</p>
+      <template #footer><Button :label="$t('stay')" autofocus severity="secondary" outlined @click="decide('stay')" /><Button :label="$t('discard')" severity="danger" text @click="decide('discard')" /><Button :label="$t('save')" @click="decide('save')" /></template>
     </Dialog>
     <!-- ── Header ──────────────────────────────────────────────────────────── -->
     <EntryBook

@@ -1,5 +1,4 @@
 [data-design] .budget-page { --budget-gap: .85rem; }
-html[data-design] .budget-page .wt-page-inner { padding-top: clamp(.85rem, 1.75vw, 1.6rem); }
 html[data-design] .budget-page .months { gap: .25rem; padding: 3px; border-radius: calc(var(--wt-radius) + 3px); border: 1px solid var(--wt-surface-border); background: var(--wt-surface); }
 html[data-design] .budget-page .months.rolling { grid-template-columns: repeat(7,minmax(0,1fr)); }
 html[data-design] .months.rolling button { display: flex; align-items: center; justify-content: center; gap: .32rem; }

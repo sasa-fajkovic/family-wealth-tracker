@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import { areaPaint, trendStyle } from '../design/plot'
 import { getChartTokens } from '../theme/tokens'
 import { computed } from 'vue'
@@ -42,8 +43,8 @@ function trendData(label: string, values: (number | null)[], color: string): Cha
 }
 
 const cards = computed(() => ([
-  { kind: 'assets', type: 'asset', title: 'Assets Trend', subtitle: 'Total asset value over time', label: 'Assets', color: wealthColors.assets.emerald, valueClass: 'text-emerald-700 dark:text-[color:var(--chart-in)]' },
-  { kind: 'liabilities', type: 'liability', title: 'Liabilities Trend', subtitle: 'Total debt balance over time', label: 'Liabilities', color: wealthColors.liabilities.rose, valueClass: 'text-red-600 dark:text-[color:var(--chart-out)]' },
+  { kind: 'assets', type: 'asset', title: tr('assetsTrend'), subtitle: tr('totalAssetValueOverTime'), label: tr('assets'), color: wealthColors.assets.emerald, valueClass: 'text-emerald-700 dark:text-[color:var(--chart-in)]' },
+  { kind: 'liabilities', type: 'liability', title: tr('liabilitiesTrend'), subtitle: tr('totalDebtBalanceOverTime'), label: tr('liabilities'), color: wealthColors.liabilities.rose, valueClass: 'text-red-600 dark:text-[color:var(--chart-out)]' },
 ] as const).map(card => {
   const values = balances.value.map(month => card.type === 'asset' ? month.assets : month.debts)
   const value = values[today.value]
@@ -69,8 +70,8 @@ const options = computed(() => {
         <p :class="['shrink-0 text-sm font-bold tabular-nums', card.valueClass]">{{ card.current }}</p>
       </template>
       <div class="wt-chart-plot">
-        <Line v-if="card.hasHistory" :aria-label="`${card.title} chart`" :data="card.chart" :options="options" />
-        <div v-else class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-zinc-400">No data yet</div>
+        <Line v-if="card.hasHistory" :aria-label="tr('namedChart', { title: card.title })" :data="card.chart" :options="options" />
+        <div v-else class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-zinc-400">{{ $t('noDataYet') }}</div>
       </div>
     </ChartCard>
   </div>

@@ -63,3 +63,20 @@ test('a blank selection, future-only and a recorded zero are distinct', () => {
   assert.equal(zero.average, 0)
   assert.equal(zero.rows[0].share, null)
 })
+
+test('salary continues across employers and filters independently of person and freelancing', () => {
+  const salary = { category_id: 'salary', category_name: 'Salary' }
+  const data = { ...snapshot, asset_series: [
+    { ...source('first', 'a', [300, 100, null, null, null]), ...salary, asset_name: 'First job' },
+    { ...source('next', 'a', [null, 250, 400, null, null]), ...salary, asset_name: 'Next job' },
+    { ...source('other', 'b', [100, 100, 100, null, null]), ...salary },
+    { ...source('client', 'a', [null, 50, null, null, null]), category_id: 'side', category_name: 'Freelancing' },
+  ] }
+  const view = incomeHistory(data, people, 'a', new Set(['side']), undefined, 'type')
+  assert.deepEqual(view.chart.totals, [300, 350, 400, null, null])
+  assert.equal(view.average, 350)
+  assert.equal(view.rows[0].name, 'Salary')
+  assert.equal(view.rows[1].disabled, true)
+  assert.equal(incomeHistory(data, people, null, new Set(), undefined, 'type').total, 1400)
+  assert.equal(incomeHistory(data, people, 'a', new Set(), undefined, 'source').rows.length, 3)
+})

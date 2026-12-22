@@ -14,10 +14,10 @@ const id = useId()
       <Search /><input v-model="search" type="search" :aria-label="label" :placeholder="placeholder" />
     </label>
     <button class="filter-toggle" :class="{ active: open || applied }" type="button" :aria-controls="id" :aria-expanded="open" @click="open = !open">
-      <SlidersHorizontal /> Filters<span v-if="applied"> ({{ applied }})</span>
+      <SlidersHorizontal /> {{ $t('filters') }}<span v-if="applied"> ({{ applied }})</span>
     </button>
     <div :id="id" class="filter-extra" :class="{ expanded: open }"><slot /></div>
-    <button v-if="applied" class="filter-reset" type="button" @click="$emit('reset')"><X /> Clear filters</button>
+    <button v-if="applied" class="filter-reset" type="button" @click="$emit('reset')"><X /> {{ $t('clearFilters') }}</button>
   </div>
 </template>
 

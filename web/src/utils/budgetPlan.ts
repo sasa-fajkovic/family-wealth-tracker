@@ -1,4 +1,16 @@
-import type { BudgetMonth, BudgetOccurrence, MonthlyFigures } from '../types/budget'
+import type { BudgetMonth, BudgetOccurrence, BudgetTarget, MonthlyFigures } from '../types/budget'
+
+export function budgetTarget(data: BudgetMonth, add: unknown, item: unknown, asset: unknown, expense?: unknown): BudgetTarget | undefined {
+  const row = data.occurrences.find(entry => entry.id === item)
+  if (row) return { kind: 'occurrence', row }
+  const { month } = data
+  if (add === 'once') return { kind: 'new-one-off', month }
+  if (add === 'cost' || add === 'income') {
+    const expenseId = add === 'cost' && typeof expense === 'string' ? expense : undefined
+    const assetId = typeof asset === 'string' ? asset : undefined
+    return { kind: 'new-rule', month, defaults: { bucket: add === 'income' ? 'income' : 'fixed', assetId, expenseId } }
+  }
+}
 
 export function budgetFigures({ totals, unallocated_cents }: MonthlyFigures) {
   return {
@@ -7,6 +19,9 @@ export function budgetFigures({ totals, unallocated_cents }: MonthlyFigures) {
     pockets: totals.remaining_cents - unallocated_cents,
     left: unallocated_cents,
   }
+}
+export function plannedAmount(row: BudgetOccurrence) {
+  return row.link?.kind === 'income' ? row.link.expected_cents : row.amount_cents
 }
 
 export function planRows({ occurrences }: BudgetMonth) {
@@ -28,7 +43,7 @@ export function previousAmounts(previous: BudgetMonth, rows: BudgetOccurrence[],
   const sources = new Map<string, number>()
   for (const payment of previous.occurrences) {
     if (payment.source !== 'one-off' && payment.month === payment.scheduled_month) {
-      sources.set(payment.source_id, payment.amount_cents)
+      sources.set(payment.source_id, plannedAmount(payment))
     }
   }
   const amounts = new Map<string, number>()
