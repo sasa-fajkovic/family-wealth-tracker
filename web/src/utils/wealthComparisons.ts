@@ -1,16 +1,6 @@
 import type { SummaryResponse } from '../types'
 
-export function monthlyBalances(summary: SummaryResponse, income: SummaryResponse | null) {
-  const incomeByMonth = new Map<string, number>()
-  const incomeMonths = income?.months ?? []
-  for (const row of income?.asset_series ?? []) {
-    if (row.category_type !== 'cash-inflow') continue
-    row.observation_status.forEach((status, i) => {
-      if (status !== 'observed') return
-      const month = incomeMonths[i]
-      incomeByMonth.set(month, (incomeByMonth.get(month) ?? 0) + row.values[i])
-    })
-  }
+export function monthlyBalances(summary: SummaryResponse) {
   const balances = summary.months.map<{ asset: number | null; liability: number | null }>(() => ({ asset: null, liability: null }))
   for (const row of summary.asset_series) {
     const type = row.category_type
@@ -19,18 +9,9 @@ export function monthlyBalances(summary: SummaryResponse, income: SummaryRespons
       if (status !== 'missing') balances[i][type] = (balances[i][type] ?? 0) + row.values[i]
     })
   }
-  const net = summary.totals.map((value, i) => {
-    const { asset, liability } = balances[i]
-    return asset === null && liability === null ? null : value
-  })
   return summary.months.map((month, i) => {
-    const before = net[i - 1] ?? null
-    const now = net[i]
-    return {
-      month, net: now, assets: balances[i].asset, debts: balances[i].liability,
-      income: incomeByMonth.get(month) ?? null,
-      change: before === null || now === null ? null : now - before,
-    }
+    const { asset, liability } = balances[i]
+    return { month, net: asset === null && liability === null ? null : summary.totals[i], assets: asset, debts: liability }
   })
 }
 

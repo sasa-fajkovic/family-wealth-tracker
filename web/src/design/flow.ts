@@ -1,5 +1,6 @@
-export type Entry = { label: string; value: number; color?: string }
-export type Flow = Entry & { id: string; key?: string; color: string; target: 'income' | 'costs' | 'pockets' | 'all' }
+import type { PlanPart } from './plan'
+
+export type Flow = { id: string; label: string; value: number; color: string; target?: PlanPart }
 
 export function allocationLabel(income: number, allocated: number) {
   if (income <= 0) return '—'

@@ -25,7 +25,7 @@ function toggleDetails(event: Event) {
 
 const {
   person, people, peopleError, peopleLoading, loadPeople,
-  timeline, recorded: data, income: cashInflowData, loading, error, reload,
+  timeline, recorded: data, loading, error, reload,
 } = useInsights('wealth')
 const router = useRouter()
 
@@ -87,15 +87,15 @@ const previousMonthLabel = computed(() => {
 
         <div class="insight-note">
           <span>{{ $t('changesIncludeNewAndRemovedItemsAsWell') }}</span>
-          <SummaryDataTable :data="timeline ?? data" :title="$t('monthlyLabel')" />
+          <SummaryDataTable :data="timeline ?? data" />
         </div>
         <WealthTrendCards :data="timeline ?? data" class="insight-pair mb-4" @point-click="openMonth" />
 
-        <BalanceExplorer :wealth="data" :income="cashInflowData" :people="people" />
+        <BalanceExplorer :summary="data" :people="people" />
 
         <details class="mb-4 insight-explore" @toggle="toggleDetails">
           <summary class="cursor-pointer font-semibold mb-3">{{ $t('exploreMore') }}</summary>
-          <WealthDetails v-if="exploring" :key="person ?? undefined" :data="data" :timeline="timeline ?? data" :income="cashInflowData" :previous-month-label="previousMonthLabel" />
+          <WealthDetails v-if="exploring" :key="person ?? undefined" :data="data" :timeline="timeline ?? data" :previous-month-label="previousMonthLabel" />
         </details>
 
         <!-- Empty state -->

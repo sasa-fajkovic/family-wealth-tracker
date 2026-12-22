@@ -72,7 +72,6 @@ const dataPointsRouter = (await import('../routes/dataPoints.js')).default
 const summaryRouter = (await import('../routes/summary.js')).default
 const projectionsRouter = (await import('../routes/projections.js')).default
 const importRouter = (await import('../routes/import.js')).default
-const expensesRouter = (await import('../routes/expenses.js')).default
 const householdBackup = (await import('../routes/householdBackup.js')).default
 
 function buildApp() {
@@ -93,7 +92,6 @@ function buildApp() {
   app.route('/api/v1/summary', summaryRouter)
   app.route('/api/v1/projections', projectionsRouter)
   app.route('/api/v1/import', importRouter)
-  app.route('/api/v1/expenses', expensesRouter)
   app.route('/api/v1', householdBackup)
   return app
 }
@@ -415,7 +413,10 @@ describe('household income sources', () => {
   const points = '/api/v1/data-points'
   const categories = '/api/v1/categories'
   const source = { name: 'Former job', category_id: 'salary', person_id: 'alice', projected_yearly_growth: null }
-  const monthly = async () => (await (await get(points + '/months/2024-06')).json()) as import('../../../contracts/household.js').BalanceMonth
+  const monthly = async () => {
+    const { categories, assets, balances } = await (await get(points + '/months/2024-06?include=household')).json() as import('../../../contracts/household.js').HouseholdMonth
+    return { categories, entries: balances.filter(row => row.active).map(row => ({ ...assets.find(item => item.id === row.asset_id)!, ...row })) }
+  }
   const earnings = async () => (await (await get('/api/v1/summary?tracking=true&range=ytd&as_of=2024-06')).json()) as import('../../../contracts/insights.js').SummaryResponse
 
   test('rejects a stale item count before reassigning a person or category', async () => {
@@ -484,25 +485,13 @@ describe('household income sources', () => {
     for (const item of [id, plain.id]) assert.equal((await json(sources + '/' + item + '?force=true', 'DELETE', {})).status, 200)
   })
 
-  test('a household expense keeps its own icon color when only its icon changes', async () => {
-    const expenses = '/api/v1/expenses'
-    const group = await (await json(categories, 'POST', { name: 'Hobbies', color: '#7583df', type: 'expense', projected_yearly_growth: 0 })).json() as { id: string }
-    const body = { name: 'Pottery', category_id: group.id }
-    const shown = async () => {
-      const month = await (await get(points + '/months/2024-06?include=household')).json() as import('../../../contracts/household.js').HouseholdMonth
-      return month.expenses?.find(item => item.name === body.name)
-    }
-    assert.equal((await json(expenses, 'POST', { ...body, icon_color: 'red' })).status, 400)
-    const created = await json(expenses, 'POST', { ...body, icon_color: '#14b8a6' })
-    assert.equal(created.status, 201)
-    const { id } = await created.json() as { id: string }
-    assert.equal((await shown())?.icon_color, '#14b8a6')
-    assert.equal((await json(expenses + '/' + id, 'PUT', { ...body, icon: 'gift' })).status, 200)
-    assert.deepEqual([(await shown())?.icon, (await shown())?.icon_color], ['gift', '#14b8a6'])
-    assert.equal((await json(expenses + '/' + id, 'PUT', { ...body, icon_color: null })).status, 200)
-    assert.ok(!(await shown())?.icon_color)
-    assert.equal((await json(expenses + '/' + id, 'DELETE', {})).status, 200)
-    assert.equal((await json(categories + '/' + group.id, 'DELETE', {})).status, 200)
+  test('the monthly balance update lists assets and debts, never income', async () => {
+    const { id } = await (await json(sources, 'POST', { ...source, name: 'Weekend job' })).json() as { id: string }
+    const update = await (await get(points + '/months/2024-06')).json() as import('../../../contracts/household.js').BalanceMonth
+    assert.deepEqual(update.entries.map(item => item.asset_id), ['vanguard-vti', 'home-loan'])
+    assert.deepEqual([...new Set(update.categories.map(item => item.type))], ['asset', 'liability'])
+    assert.ok((await monthly()).entries.some(item => item.asset_id === id))
+    assert.equal((await json(sources + '/' + id, 'DELETE', {})).status, 200)
   })
 
   test('archive keeps earned income and history, blocks new entries and allows restoring and deleting the source', async () => {

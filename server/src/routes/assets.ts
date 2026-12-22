@@ -1,19 +1,15 @@
-import { displayName, growthSchema, balanceValue } from '../models/fields.js'
+import { displayName, growthSchema } from '../models/fields.js'
 import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
-import type { MonthlyLink } from '../../../contracts/budget.js'
-import { budgetState } from '../calc/budgetState.js'
-import { adjacentMonth } from '../calc/utils.js'
-import { emptyBudget } from '../models/budget.js'
+import { withBudget } from '../calc/budgetEdit.js'
+import type { Budget } from '../models/budget.js'
 import { ValidationError } from '../models/validation.js'
-import { linkedCutoff, stopRuleFrom } from '../shared/budgetSchedule.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
 import { validationException } from '../util/validationException.js'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb, mutateDbAndDataPoints } from '../storage/index.js'
-import type { Asset, Database } from '../models/index.js'
+import type { Asset, Database, DataPoint } from '../models/index.js'
 import { colorSchema, iconSchema, idSchema } from '../models/fields.js'
 import { toSlug } from '../util/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
@@ -88,43 +84,6 @@ function addAsset(db: Database, asset: Asset): Database {
   return { ...db, assets: [...db.assets, asset] }
 }
 
-const monthlyLink = z.object({
-  month: yearMonth, amount_cents: z.int().nonnegative(), initial_value: balanceValue.optional(),
-}).strict() satisfies z.ZodType<MonthlyLink>
-
-router.post('/with-budget', zValidator('json', z.object({ asset: createSchema, plan: monthlyLink }).strict(), hook), async c => {
-  const { asset: body, plan } = c.req.valid('json')
-  const asset = newAsset(body)
-  const { month, amount_cents, initial_value } = plan
-  const ruleId = randomUUID()
-  try {
-    await mutateDbAndDataPoints((db, points) => {
-      const updated = addAsset(db, asset)
-      const category = db.categories.find(cat => cat.id === asset.category_id)!
-      if (category.type === 'asset' || asset.archived || asset.closed_at) {
-        throw new HTTPException(400, { message: 'Choose an active income source or debt to start a monthly budget.' })
-      }
-      const budget = db.budget ?? emptyBudget()
-      budget.rules.push({
-        id: ruleId, asset_id: asset.id, ...(asset.icon && { icon: asset.icon }), frequency: 'monthly', exceptions: [],
-        revisions: [{
-          effective_from: month, amount_cents, label: asset.name, category: category.name,
-          bucket: category.type === 'cash-inflow' ? 'income' : 'fixed',
-        }],
-      })
-      const now = asset.created_at
-      const entries = initial_value === undefined ? points : [...points, {
-        id: randomUUID(), asset_id: asset.id, year_month: month, value: initial_value, created_at: now, updated_at: now,
-      }]
-      return { db: { ...updated, budget }, points: entries }
-    }, { action: 'asset.create', meta: { id: asset.id, category_id: asset.category_id, rule_id: ruleId, month, recorded: initial_value !== undefined } })
-  } catch (error) {
-    if (error instanceof ValidationError) throw validationException(error, 'Cannot create this item')
-    throw error
-  }
-  return c.json(asset, 201)
-})
-
 type AssetUpdate = z.infer<typeof updateSchema>
 
 function replaceAsset(db: Database, idx: number, body: AssetUpdate): Asset {
@@ -146,21 +105,11 @@ function assetIndex(db: Database, id: string): number {
   return idx
 }
 
-function withAsset(db: Database, idx: number, asset: Asset, revision?: string): Database {
-  const original = db.assets[idx]
-  const last = asset.archived && !original.archived ? deriveMonthBounds([]).currentMonth : undefined
-  const through = [last, asset.closed_at].filter((month): month is string => !!month).sort()[0]
-  const end = through && adjacentMonth(through, 1)
-  const currentRevision = end && revision ? budgetState(db.budget).revision : undefined
-  if (end) for (const rule of db.budget?.rules ?? []) {
-    if (rule.asset_id !== asset.id) continue
-    const cutoff = linkedCutoff(rule, end)
-    if (!cutoff) continue
-    if (!revision || revision !== currentRevision) {
-      throw new HTTPException(409, { message: 'Review the linked budget before stopping future payments. Confirm with the latest budget_revision.' })
-    }
-    stopRuleFrom(rule, cutoff)
-  }
+function withAsset(db: Database, idx: number, asset: Asset, points: readonly DataPoint[]): Database {
+  const { closed_at } = asset
+  const income = db.categories.find(category => category.id === asset.category_id)?.type === 'cash-inflow'
+  const later = income && closed_at && points.find(p => p.asset_id === asset.id && p.year_month > closed_at && p.value !== 0)
+  if (later) throw new HTTPException(400, { message: `This income source has an amount in ${later.year_month}. Remove its amounts after ${closed_at} before closing it.` })
   const assets = [...db.assets]
   assets[idx] = asset
   return { ...db, assets }
@@ -177,10 +126,10 @@ router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
 
   let updated!: Asset
   await mutateDb(
-    (db) => {
+    (db, points) => {
       const idx = assetIndex(db, paramId)
       updated = replaceAsset(db, idx, body)
-      return withAsset(db, idx, updated, c.req.query('budget_revision'))
+      return withAsset(db, idx, updated, points)
     },
     { action: 'asset.update', meta: () => ({ id: paramId, name: updated.name, category_id: updated.category_id }) },
   )
@@ -194,19 +143,28 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
   const patch = c.req.valid('json')
   let updated!: Asset
   await mutateDb(
-    (db) => {
+    (db, points) => {
       const idx = assetIndex(db, paramId)
       const current = Object.fromEntries(Object.keys(baseSchema.shape).map(key => [key, db.assets[idx][key as keyof Asset]]))
       const body = updateSchema.safeParse({ ...current, ...patch, notes: patch.notes === null ? undefined : patch.notes ?? current.notes })
       if (!body.success) throw new HTTPException(400, { message: body.error.issues[0]?.message ?? 'Invalid request' })
       updated = replaceAsset(db, idx, body.data)
       if (patch.notes === null) delete updated.notes
-      return withAsset(db, idx, updated, c.req.query('budget_revision'))
+      return withAsset(db, idx, updated, points)
     },
     { action: 'asset.update', meta: () => ({ id: paramId, name: updated.name, category_id: updated.category_id, fields: Object.keys(patch) }) },
   )
   return c.json(updated)
 })
+
+function dropIncomeDays(id: string) {
+  return ({ months }: Budget) => ({
+    months: Object.fromEntries(Object.entries(months).map(([month, { income_days, ...entries }]) => {
+      const days = Object.entries(income_days ?? {}).filter(([source]) => source !== id)
+      return [month, { ...entries, ...(days.length && { income_days: Object.fromEntries(days) }) }]
+    })),
+  })
+}
 
 // ASSET-04: DELETE /assets/:id?force=true
 // With force=true, deletes the asset AND all its data points.
@@ -215,23 +173,19 @@ router.delete('/:id', async (c) => {
   const id = c.req.param('id')
   const force = c.req.query('force') === 'true'
   const expected = c.req.query('expected_count')
-  const revision = c.req.query('budget_revision')
   let removed = 0
-  let linked = 0
   await mutateDbAndDataPoints((db, points) => {
     if (!db.assets.some(a => a.id === id)) throw new HTTPException(404, { message: 'Asset not found' })
+    const budget = db.budget
+    const ends = budget?.movements.flatMap(({ from, to }) => [from, to]) ?? []
+    if (ends.some(end => end.kind === 'wealth' && end.id === id) || Object.values(budget?.months ?? {}).some(({ wealth }) => wealth.some(line => line.asset_id === id))) {
+      throw new HTTPException(409, { message: 'This item is used in your budget. Close it instead of deleting it.' })
+    }
     removed = points.filter(dp => dp.asset_id === id).length
     if ((removed > 0 && !force) || (expected !== undefined && String(removed) !== expected)) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed }, 409) })
-    if (db.budget) {
-      const remaining = db.budget.rules.filter(rule => rule.asset_id !== id)
-      linked = db.budget.rules.length - remaining.length
-      if (linked && (!force || revision !== budgetState(db.budget).revision)) {
-        throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed, linked_rules: linked }, 409) })
-      }
-      db.budget.rules = remaining
-    }
-    return { db: { ...db, assets: db.assets.filter(a => a.id !== id) }, points: points.filter(dp => dp.asset_id !== id) }
-  }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed, linked_rules: linked }) }).catch(error => {
+    const next = { ...db, assets: db.assets.filter(a => a.id !== id) }
+    return { db: budget ? withBudget(next, dropIncomeDays(id)) : next, points: points.filter(dp => dp.asset_id !== id) }
+  }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) }).catch(error => {
     if (error instanceof ValidationError) throw validationException(error, 'Cannot delete this item')
     throw error
   })

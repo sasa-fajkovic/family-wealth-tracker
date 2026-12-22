@@ -1,16 +1,15 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ApiKeyGroup } from '../auth/credentials.js'
-import { budgetMonth } from '../calc/budget.js'
-import { budgetSchema, emptyBudget, exceptionSchema, oneOffSchema, revisionSchema, ruleSchema, type Budget } from '../models/budget.js'
+import { monthTotals, readBudget } from '../calc/budget.js'
+import { movementInput, type Budget } from '../models/budget.js'
 import { idSchema, monthSchema } from '../models/fields.js'
 import type { Asset, Category, Database, DataPoint, Person } from '../models/index.js'
 import { planningSchema } from '../models/planning.js'
 import { changeSchema, type Source } from '../models/review.js'
+import { monthCopy, monthEdit, pocketInput, pocketPatch } from '../routes/budget.js'
 import { summarize } from '../routes/summary.js'
-import { setRuleEnd } from '../shared/budgetSchedule.js'
 import { readDb, readDbAndDataPoints } from '../storage/index.js'
-import { budgetLinks } from '../calc/budgetLinks.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { ApiCallError, callApi, query } from './call.js'
 import { balanceChecklist, describeCategory, listAssets, listBalances } from './data.js'
@@ -37,12 +36,12 @@ const DELETE = { readOnlyHint: false, destructiveHint: true, idempotentHint: fal
 const DEFAULT_COLORS: Record<Category['type'], string> = { expense: '#7583df', asset: '#6366f1', liability: '#ef4444', 'cash-inflow': '#22c55e' }
 const PREVIEW_MONTHS = 24
 const MISSING_BALANCE = 'Balance not found. Find its id with list_balances.'
-const STALE_BUDGET = 'The budget plan changed since you read it. Call get_budget_plan again and reapply the change.'
+const STALE_BUDGET = 'The budget changed since you read it. Call get_budget_month again and reapply the change.'
 
 const GUIDE = [
-  'WealthTrack holds one household\'s balances, budget plan, reviewed actual spending and a planning scenario.',
+  'WealthTrack holds one household\'s balances, monthly budget, reviewed actual spending and a planning scenario.',
   'Months are YYYY-MM and "current month" is the server\'s month. Person, category and asset ids are lowercase slugs derived from names; they never change, even after a rename. Balance ids are opaque.',
-  'Balances are EUR decimals recorded per asset and month. Liabilities are zero or negative. An asset or liability balance carries forward until the next recorded month; an income (cash-inflow) month without a record counts as no income, not as a carried value.',
+  'Balances are EUR decimals recorded per asset and month. Liabilities are zero or negative. An asset or liability balance carries forward until the next recorded month; an income (cash-inflow) month without a record counts as no income, not as a carried value. Recorded income is also the income of that month\'s budget.',
   'Budget, review and planning amounts are integer euro cents.',
   'Start with get_overview.',
 ]
@@ -52,12 +51,12 @@ type WriteGroup = Exclude<ApiKeyGroup, 'read'>
 const AREAS: Record<WriteGroup, string> = {
   balances: 'balances',
   setup: 'people, categories and assets',
-  budget: 'the budget plan',
+  budget: 'the budget',
   review: 'the month review',
   planning: 'the planning scenario',
 }
 
-const REVISIONED: [string, WriteGroup][] = [['edit_budget', 'budget'], ['save_budget_plan', 'budget'], ['edit_review', 'review'], ['save_planning_scenario', 'planning']]
+const REVISIONED: [string, WriteGroup][] = [['copy_budget_month', 'budget'], ['clear_budget_month', 'budget'], ['edit_review', 'review'], ['save_planning_scenario', 'planning']]
 
 function list(items: string[]): string {
   return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
@@ -184,14 +183,13 @@ type Has = (name: ApiKeyGroup) => boolean
 function registerReadTools(tool: Tool, has: Has) {
   tool('get_overview', {
     title: 'Household overview',
-    description: 'People, categories, asset counts, current net worth with its change since last month and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and planned budget totals. Call this first.',
+    description: 'People, categories, asset counts, current net worth with its change since last month and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and budget totals. Call this first.',
     inputSchema: noInput,
     annotations: READ,
   }, async () => {
     const { db, dataPoints } = await readDbAndDataPoints()
     const now = currentMonth()
     const summary = summarize(db, dataPoints, { range: '1y' })
-    const budget = budgetMonth(budgetSchema.parse(db.budget ?? emptyBudget()), now, budgetLinks(db, dataPoints))
     const closed = db.assets.filter(asset => asset.closed_at && asset.closed_at < now).length
     return result({
       current_month: now,
@@ -215,7 +213,7 @@ function registerReadTools(tool: Tool, has: Has) {
         missing: summary.monthly_coverage.missing,
         total: summary.monthly_coverage.total,
       },
-      this_month_budget_cents: budget.totals,
+      this_month_budget_cents: monthTotals(readBudget(db, dataPoints), now),
     })
   })
 
@@ -237,11 +235,11 @@ function registerReadTools(tool: Tool, has: Has) {
 
   tool('get_balance_checklist', {
     title: 'Balance checklist for a month',
-    description: `Every asset that is open and shown in the month, with its recorded balance or the balance carried from an earlier month, and status recorded, carried or missing. Income sources are never carried.${has('balances') ? ' Use before record_balances.' : ''}`,
+    description: `Every asset and liability that is open and shown in the month, with its recorded balance or the balance carried from an earlier month, and status recorded, carried or missing. Income is part of the budget month.${has('balances') ? ' Use before record_balances.' : ''}`,
     inputSchema: z.object({
       month: month.optional().describe('Defaults to the current month'),
       person_id: id.optional(),
-      category_type: categoryType.optional(),
+      category_type: z.enum(['asset', 'liability']).optional(),
     }),
     annotations: READ,
   }, async ({ month: selected, ...filter }) => {
@@ -349,17 +347,30 @@ function registerReadTools(tool: Tool, has: Has) {
 
   tool('get_budget_month', {
     title: 'Budget for a month',
-    description: `Planned income, fixed and flexible payments for a month with dates and totals in cents. remaining_cents is before pocket targets. unallocated_cents deducts only active targets. archived_pockets have a zero target. All pocket balances reflect recorded movements. Occurrence ids are rule:<rule id>:<scheduled month>, rule:<rule id>:<YYYY-MM-DD> for each weekly payment or one-off:<id>.${has('review') ? ' edit_review uses them.' : ''}`,
+    description: `One month of the budget in cents with its revision: income, costs, pocket lines, wealth lines (money to invest or to pay off debts), pocket balances, totals and the ledger. totals.left_cents is income without a purpose yet and should be 0; kept_cents is income minus spending. previous_cents is the same line in the last filled month. When filled is false the month has no lines yet and copy_from names the month to start from. Income amounts are the recorded balances of income sources in that month. Wealth lines and money moves never change a recorded balance.${has('budget') ? ' Change lines with update_budget_month.' : ''}`,
     inputSchema: z.object({ month: month.optional().describe('Defaults to the current month') }),
     annotations: READ,
   }, async ({ month: selected }) => result(await callApi<Json>('GET', `/api/v1/budget/months/${selected ?? currentMonth()}`)))
 
   tool('get_budget_plan', {
-    title: 'Budget plan',
-    description: `The budget plan and its revision. Includes recurring rules with dated revisions, ended rules and per-occurrence exceptions, one-off items and pockets with targets, archive periods and recorded movements.${has('budget') ? ' edit_budget needs the revision.' : ''}`,
-    inputSchema: noInput,
+    title: 'Whole budget',
+    description: 'Every filled month with its cost, pocket and wealth lines, the pockets and all money moves with their ids, and the revision. Limit the months and moves with from and to. The same cost id in two months is the same cost. Income amounts are in get_budget_month.',
+    inputSchema: z.object({
+      from: month.optional().describe('First month, inclusive'),
+      to: month.optional().describe('Last month, inclusive'),
+    }),
     annotations: READ,
-  }, async () => result(await callApi<Json>('GET', '/api/v1/budget')))
+  }, async ({ from = '0000-01', to = '9999-12' }) => {
+    const { revision: current, budget } = await callApi<{ revision: string; budget: Budget }>('GET', '/api/v1/budget')
+    const within = (key: string) => key >= from && key <= to
+    return result({
+      revision: current,
+      budget: {
+        ...budget, months: Object.fromEntries(Object.entries(budget.months).filter(([key]) => within(key))),
+        movements: budget.movements.filter(move => within(move.date.slice(0, 7))),
+      },
+    })
+  })
 
   tool('get_month_review', {
     title: 'Planned vs actual for a month',
@@ -448,53 +459,6 @@ const assetFields = {
   closed_at: month.nullable().optional().describe('Closing month. Assets and liabilities need a recorded zero balance in that month; income sources do not. null reopens'),
   show_from: month.nullable().optional().describe('First month shown in monthly updates; null clears'),
   show_until: month.nullable().optional().describe('Last month shown in monthly updates; null clears'),
-}
-
-const budgetChange = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('add_rule'), rule: ruleSchema }).describe('Add a recurring rule. Weekly rules need first_date in the starting month and an amount per payment. They repeat every seven days with month-wide exceptions and no due or timing fields.'),
-  z.object({ kind: z.literal('set_revision'), rule_id: id, revision: revisionSchema }).describe('Change a rule\'s terms from effective_from on, or correct the revision that starts in that month'),
-  z.object({ kind: z.literal('end_rule'), rule_id: id, end_from: month.nullable().describe('First scheduled month without the rule; null removes the end') }),
-  z.object({ kind: z.literal('set_exception'), rule_id: id, exception: exceptionSchema }).describe('Skip, change or move one occurrence, keyed by its original scheduled month'),
-  z.object({ kind: z.literal('remove_exception'), rule_id: id, month: month.describe('Original scheduled month') }),
-  z.object({ kind: z.literal('set_one_off'), one_off: oneOffSchema }).describe('Add or replace a one-off item'),
-  z.object({ kind: z.literal('delete_one_off'), id }),
-])
-
-type BudgetChange = z.infer<typeof budgetChange>
-
-function applyBudgetChange(budget: Budget, change: BudgetChange): { budget: Budget; affected: Json } {
-  if (change.kind === 'set_one_off') {
-    const others = budget.one_offs.filter(item => item.id !== change.one_off.id)
-    return { budget: { ...budget, one_offs: [...others, change.one_off] }, affected: { one_off: change.one_off } }
-  }
-  if (change.kind === 'delete_one_off') {
-    if (!budget.one_offs.some(item => item.id === change.id)) throw new ToolError('One-off not found')
-    return { budget: { ...budget, one_offs: budget.one_offs.filter(item => item.id !== change.id) }, affected: { deleted_one_off: change.id } }
-  }
-  if (change.kind === 'add_rule') {
-    if (budget.rules.some(rule => rule.id === change.rule.id)) throw new ToolError(`A rule with id '${change.rule.id}' already exists`)
-    return { budget: { ...budget, rules: [...budget.rules, change.rule] }, affected: { rule: change.rule } }
-  }
-  const index = budget.rules.findIndex(rule => rule.id === change.rule_id)
-  if (index === -1) throw new ToolError('Rule not found')
-  const rule = { ...budget.rules[index] }
-  if (change.kind === 'set_revision') {
-    rule.revisions = [...rule.revisions.filter(r => r.effective_from !== change.revision.effective_from), change.revision]
-      .sort((a, b) => a.effective_from.localeCompare(b.effective_from))
-  } else if (change.kind === 'end_rule') {
-    setRuleEnd(rule, change.end_from ?? undefined)
-  } else if (change.kind === 'set_exception') {
-    rule.exceptions = [...rule.exceptions.filter(e => e.month !== change.exception.month), change.exception]
-      .sort((a, b) => a.month.localeCompare(b.month))
-  } else {
-    if (!rule.exceptions.some(e => e.month === change.month)) throw new ToolError('No exception for that month')
-    rule.exceptions = rule.exceptions.filter(e => e.month !== change.month)
-  }
-  const checked = ruleSchema.safeParse(rule)
-  if (!checked.success) throw new ToolError(checked.error.issues[0]?.message ?? 'Invalid rule')
-  const rules = [...budget.rules]
-  rules[index] = checked.data
-  return { budget: { ...budget, rules }, affected: { rule: checked.data } }
 }
 
 function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
@@ -589,7 +553,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   setup('create_category', {
     title: 'Add a category',
-    description: 'Add an asset, liability or income (cash-inflow) category. The id is derived from the name. Liability growth must be zero or negative.',
+    description: 'Add an asset, liability, income (cash-inflow) or expense category. The id is derived from the name. Liability growth must be zero or negative.',
     inputSchema: z.object({
       name: z.string().trim().min(1),
       type: categoryType,
@@ -618,12 +582,12 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   setup('delete_category', {
     title: 'Delete a category',
-    description: 'Delete a category. If assets use it, pass reassign_to with another category id to move them first.',
+    description: 'Delete a category. If assets, costs or money moves use it, pass reassign_to with another category id to move them first.',
     inputSchema: z.object({ id, reassign_to: id.optional() }),
     annotations: DELETE,
   }, async ({ id: categoryId, reassign_to }) => {
     await onConflict(callApi('DELETE', `/api/v1/categories/${categoryId}${query({ reassign_to })}`), body => body.needs_reassign
-      ? `${(body.assets as unknown[]).length} asset(s) use this category. Call again with reassign_to set to another category id.` : undefined)
+      ? `${(body.assets as unknown[]).length} item(s) use this category. Call again with reassign_to set to another category id.` : undefined)
     return result({ deleted: categoryId, reassigned_to: reassign_to ?? null })
   })
 
@@ -665,37 +629,83 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
     })
   }
 
-  budget('edit_budget', {
-    title: 'Edit the budget plan',
-    description: 'Apply one change to the budget plan with the revision from get_budget_plan. Rules cannot be deleted: end them with end_rule. To change terms from a month on, use set_revision; to change one occurrence, set_exception keyed by its original scheduled month. Amounts are nonnegative cents; bucket gives the direction.',
-    inputSchema: z.object({ revision, change: budgetChange }),
+  budget('update_budget_month', {
+    title: 'Change a budget month',
+    description: 'Add, change or remove single lines of one month; all other lines stay. Amounts are nonnegative cents and amount_cents: null removes the line. income sets the recorded income of an income source. A cost with an id from get_budget_month changes only the given fields; a new cost needs name, amount_cents and category (a name, created when missing) or category_id. pockets sets the amount put into a pocket this month. wealth sets the amount for an asset or a debt. day is the payment day 1 to 31; null clears it. Send revision to refuse the change when the budget changed meanwhile.',
+    inputSchema: monthEdit.extend({ month }),
+    annotations: UPSERT,
+  }, async ({ month: selected, ...edit }) =>
+    result(await onConflict(callApi<Json>('PATCH', `/api/v1/budget/months/${selected}`, edit), () => STALE_BUDGET)))
+
+  budget('copy_budget_month', {
+    title: 'Copy a budget month',
+    description: 'Fill a month from another filled month: replaces its costs, pocket lines, wealth lines and payment days. Income recorded in the month stays; missing income is added with the amount of the source month. Closed or archived items and archived pockets are skipped, and money moves are not copied. Needs the revision from get_budget_month.',
+    inputSchema: monthCopy.extend({ month, from: month.describe('The filled month to copy') }),
     annotations: CHANGE,
-  }, async ({ revision: expected, change }) => {
-    const current = await callApi<{ revision: string; budget: Budget }>('GET', '/api/v1/budget')
-    if (current.revision !== expected) throw new ToolError(STALE_BUDGET)
-    const { budget, affected } = applyBudgetChange(current.budget, change)
-    const saved = await onConflict(callApi<{ revision: string }>('PUT', '/api/v1/budget', { revision: expected, budget }), () => STALE_BUDGET)
-    return result({ revision: saved.revision, ...affected })
+  }, async ({ month: selected, ...body }) =>
+    result(await onConflict(callApi<Json>('POST', `/api/v1/budget/months/${selected}/copy`, body), () => STALE_BUDGET)))
+
+  budget('clear_budget_month', {
+    title: 'Clear a budget month',
+    description: 'Remove all costs, pocket lines, wealth lines and payment days of a month. Income and money moves stay. Needs the revision from get_budget_month.',
+    inputSchema: z.object({ month, revision }),
+    annotations: DELETE,
+  }, async ({ month: selected, revision: expected }) =>
+    result(await onConflict(callApi<Json>('POST', `/api/v1/budget/months/${selected}/clear`, { revision: expected }), () => STALE_BUDGET)))
+
+  budget('add_money_move', {
+    title: 'Move money',
+    description: 'Record one dated move of money in cents. from is available (income of the month that has no purpose yet), existing (money you already had), a pocket or a wealth item; to is available, a pocket, a wealth item or spent, optionally with an expense category_id. Pocket and wealth ends need an id. A wealth end never changes a recorded balance.',
+    inputSchema: movementInput,
+    annotations: CREATE,
+  }, async body => result({ move: await callApi<Json>('POST', '/api/v1/budget/movements', body) }))
+
+  budget('update_money_move', {
+    title: 'Change a money move',
+    description: 'Replace one money move by its id from get_budget_plan or the month\'s ledger. Send every field again.',
+    inputSchema: movementInput.safeExtend({ id }),
+    annotations: CHANGE,
+  }, async ({ id: moveId, ...body }) => result({ move: await callApi<Json>('PUT', `/api/v1/budget/movements/${moveId}`, body) }))
+
+  budget('delete_money_move', {
+    title: 'Delete a money move',
+    description: 'Delete one money move by its id from get_budget_plan or the month\'s ledger.',
+    inputSchema: z.object({ id }),
+    annotations: DELETE,
+  }, async ({ id: moveId }) => {
+    await callApi('DELETE', `/api/v1/budget/movements/${moveId}`)
+    return result({ deleted: moveId })
   })
 
-  budget('save_budget_plan', {
-    title: 'Replace the budget plan',
-    description: 'Replace the whole budget plan. Prefer edit_budget for single changes. Send the revision from get_budget_plan with the complete edited plan. Keep every rule with its id, frequency and first effective month and all existing revisions. Retain all pockets and target months. Pocket movement cents are signed. In a pocket’s archives array, "from" is the first paused month and "until" is the first active month. Omit "until" to pause indefinitely.',
-    inputSchema: z.object({ revision, budget: budgetSchema }),
-    annotations: CHANGE,
-  }, async body => {
-    const saved = await onConflict(callApi<{ revision: string }>('PUT', '/api/v1/budget', body), () => STALE_BUDGET)
-    return result({ revision: saved.revision })
+  budget('save_pocket', {
+    title: 'Add or change a pocket',
+    description: 'Without id: add a pocket with a unique name; starting records money that is already in it. With id: change only the given fields; null clears icon, icon_color and kept_in. kept_in is a free note about where the money is. archived: true hides a pocket and needs a zero balance.',
+    inputSchema: pocketPatch.extend({ id: id.optional(), starting: pocketInput.shape.starting }),
+    annotations: UPSERT,
+  }, async ({ id: pocketId, starting, ...fields }) => {
+    if (!pocketId) return result({ pocket: await callApi<Json>('POST', '/api/v1/budget/pockets', { ...fields, starting }) })
+    if (starting) throw new ToolError('starting is only for a new pocket. Use add_money_move from existing to this pocket.')
+    return result({ pocket: await callApi<Json>('PATCH', `/api/v1/budget/pockets/${pocketId}`, fields) })
+  })
+
+  budget('delete_pocket', {
+    title: 'Delete a pocket',
+    description: 'Delete a pocket that never had money. A pocket with budget history can only be archived with save_pocket.',
+    inputSchema: z.object({ id }),
+    annotations: DELETE,
+  }, async ({ id: pocketId }) => {
+    await callApi('DELETE', `/api/v1/budget/pockets/${pocketId}`)
+    return result({ deleted: pocketId })
   })
 
   review('edit_review', {
     title: 'Edit the month review',
-    description: 'Apply one change to the actuals ledger with the revision from get_month_review: confirm a planned occurrence (occurrence), undo it (undo_occurrence), record or undo an unplanned payment (item, undo_item), set a flexible category total (category) or classify a statement booking (classify). To confirm, pass the occurrence id and its plan_month from get_month_review: plan_month is the month the occurrence falls in, which differs from the month in a rule occurrence id when an exception moved it. The revision covers the budget plan too, so a plan edit also makes it stale. Dates are YYYY-MM-DD; amounts are nonnegative cents.',
+    description: 'Apply one change to the actuals ledger with the revision from get_month_review: confirm a planned occurrence (occurrence), undo it (undo_occurrence), record or undo an unplanned payment (item, undo_item), set a flexible category total (category) or classify a statement booking (classify). To confirm, pass the occurrence id and its plan_month from get_month_review. The ids are income:<asset id>:<month>, cost:<cost id>:<month> and wealth:<asset id>:<month>. The revision covers the budget and all recorded income too, so a change there also makes it stale. Dates are YYYY-MM-DD; amounts are nonnegative cents.',
     inputSchema: z.object({ revision, change: changeSchema }),
     annotations: CHANGE,
   }, async body => {
     const saved = await onConflict(callApi<{ revision: string }>('POST', '/api/v1/review/edit', body),
-      () => 'The budget plan or the review changed since you read it. Call get_month_review again and reapply the change.')
+      () => 'The budget or the review changed since you read it. Call get_month_review again and reapply the change.')
     return result({ revision: saved.revision, applied: body.change })
   })
 

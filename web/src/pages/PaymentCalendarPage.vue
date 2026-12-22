@@ -1,48 +1,56 @@
 <script setup lang="ts">
-import { tr } from '../i18n'
 import { computed, reactive, ref, watch } from 'vue'
+import { CalendarDays, List, Plus } from '@lucide/vue'
 import Button from 'primevue/button'
-import BudgetEditor from '../components/budget/BudgetEditor.vue'
+import BudgetLayout from '../components/budget/BudgetLayout.vue'
 import CalendarMap from '../components/budget/CalendarMap.vue'
 import CalendarPayment from '../components/budget/CalendarPayment.vue'
-import BudgetLayout from '../components/budget/BudgetLayout.vue'
-import { useBudgetMonth } from '../composables/useBudgetMonth'
-import type { BudgetOccurrence } from '../types/budget'
-import { useCalendarCapacity } from '../composables/useCalendarCapacity'
-import { CalendarDays, List, Plus } from '@lucide/vue'
-import { currentMonth, monthName } from '../utils/budget'
+import EmptyMonth from '../components/budget/EmptyMonth.vue'
 import { useActionDialog } from '../composables/useActionDialog'
-import { formatDay, formatShortMonth } from '../utils/format'
+import { isEmptyMonth, useBudgetMonth } from '../composables/useBudgetMonth'
+import { useCalendarCapacity } from '../composables/useCalendarCapacity'
+import { costLine, incomeLine, wealthLine, type PlanLine } from '../design/plan'
+import { locale } from '../i18n'
+import { monthName, today as currentDay } from '../utils/budget'
+import { formatDay } from '../utils/format'
 
-const { open } = useActionDialog()
-const { month, copyFrom, requestedMonth, switching, selectMonth, data, state, target, openEditor, error, reload } = useBudgetMonth()
-const today = currentMonth() + '-' + String(new Date().getDate()).padStart(2, '0')
+const { show } = useActionDialog()
+const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
+const lines = computed<PlanLine[]>(() => data.value
+  ? [...data.value.income.map(incomeLine), ...data.value.costs.map(costLine), ...data.value.wealth.map(wealthLine)] : [])
+const empty = computed(() => !!data.value && isEmptyMonth(data.value))
+const shown = computed(() => data.value?.month ?? month.value)
+const today = currentDay()
 const expanded = reactive(new Set<string>())
 const selected = ref('')
 const agenda = ref(false)
 watch(agenda, () => { selected.value = '' })
-watch(month, () => {
+watch(shown, () => {
   expanded.clear()
   selected.value = ''
 })
-watch(data, value => {
-  if (value && !value.occurrences.some(row => row.date)) agenda.value = false
-  if (value && !value.occurrences.some(row => (row.date ?? 'undated') === selected.value)) selected.value = ''
+watch(lines, rows => {
+  if (!rows.some(row => row.date)) agenda.value = false
+  if (!rows.some(row => (row.date ?? 'undated') === selected.value)) selected.value = ''
 })
-function add(day: number, event: Event) {
-  openEditor({ kind: 'new-rule', month: month.value, day }, event)
+function add(day: number, opener: HTMLElement) {
+  show({ kind: 'budget', month: shown.value, form: 'cost', day }, opener)
+}
+function edit({ kind, id }: PlanLine, opener: HTMLElement) {
+  show({ kind: 'budget', month: shown.value, form: kind, id }, opener)
 }
 function toggle(key: string) {
   if (expanded.has(key)) expanded.delete(key)
   else expanded.add(key)
 }
-const weekdayNames = [tr('monday'), tr('tuesday'), tr('wednesday'), tr('thursday'), tr('friday'), tr('saturday'), tr('sunday')]
+const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' })
+const weekdayNames = Array.from({ length: 7 }, (_, index) => weekday.format(Date.UTC(2024, 0, index + 1)))
 const days = computed(() => {
-  const first = new Date(month.value + '-01T00:00:00Z')
+  const first = new Date(shown.value + '-01T00:00:00Z')
   const last = new Date(first)
   last.setUTCMonth(last.getUTCMonth() + 1, 0)
-  const byDate = new Map<string, BudgetOccurrence[]>()
-  for (const row of data.value?.occurrences ?? []) {
+  const byDate = new Map<string, PlanLine[]>()
+  for (const row of lines.value) {
     if (!row.date) continue
     const entries = byDate.get(row.date) ?? []
     entries.push(row)
@@ -50,13 +58,13 @@ const days = computed(() => {
   }
   return Array.from({ length: last.getUTCDate() }, (_, offset) => {
     const number = offset + 1
-    const iso = `${month.value}-${String(number).padStart(2, '0')}`
+    const iso = `${shown.value}-${String(number).padStart(2, '0')}`
     return { number, iso, title: formatDay(iso, true), rows: byDate.get(iso) ?? [] }
   })
 })
-const leadingDays = computed(() => (new Date(month.value + '-01T00:00:00Z').getUTCDay() + 6) % 7)
+const leadingDays = computed(() => (new Date(shown.value + '-01T00:00:00Z').getUTCDay() + 6) % 7)
 const trailingDays = computed(() => (7 - (leadingDays.value + days.value.length) % 7) % 7)
-const undated = computed(() => data.value?.occurrences.filter(row => row.date === null) ?? [])
+const undated = computed(() => lines.value.filter(row => row.date === null))
 const hasDated = computed(() => days.value.some(day => day.rows.length))
 
 const grid = ref<HTMLElement>()
@@ -76,27 +84,26 @@ function visible(day: number) {
 </script>
 
 <template>
-  <BudgetLayout :month="requestedMonth" :switching="switching" :can-add="!!data" @select="selectMonth" @open="openEditor">
-    <template #month-actions>
-      <Button v-if="!hasDated && copyFrom && data" text size="small" :disabled="switching"
-        :label="$t('copyFrom') + ' ' + formatShortMonth(copyFrom)" @click="open({ path: '/budget', query: { month, copy: copyFrom } })" />
-      <button v-if="hasDated" type="button" class="calendar-view" :aria-pressed="agenda" :aria-label="$t('agendaView')" :title="agenda ? $t('showCalendar') : $t('showAllNamesInAList')"
+  <BudgetLayout :month="month" :switching="switching" :filled="data?.filled_months ?? []" @select="selectMonth">
+    <template v-if="hasDated" #tools>
+      <button type="button" class="calendar-view" :aria-pressed="agenda" :aria-label="$t('agendaView')" :title="agenda ? $t('showCalendar') : $t('showAllNamesInAList')"
         @click="agenda = !agenda">
         <component :is="agenda ? CalendarDays : List" :size="17" aria-hidden="true" />
         <span>{{ agenda ? $t('grid') : $t('agenda') }}</span>
       </button>
     </template>
-    <p v-if="error" role="alert">{{ error }} <Button :label="$t('retry')" text @click="reload" /></p>
-    <p v-else-if="!data" role="status">{{ $t('loadingCalendar') }}</p>
-    <template v-else>
-      <p v-if="!hasDated" class="calendar-note mb-2" role="status">{{ $t('noPaymentsHaveADateThisMonth') }}</p>
+    <p v-if="error" role="alert" class="plan-error">{{ error }} <Button :label="$t('retry')" text @click="reload" /></p>
+    <p v-if="!data && !error" role="status">{{ $t('loadingCalendar') }}</p>
+    <EmptyMonth v-if="data && empty" :data="data" />
+    <template v-if="data && (!empty || lines.length)">
+      <p v-if="!hasDated" class="calendar-note" role="status">{{ $t('noPaymentsHaveADateThisMonth') }}</p>
       <div class="calendar-frame" :class="{ 'agenda-frame': agenda }">
         <CalendarMap v-model="selected" :class="{ 'beside-agenda': agenda }" :days="days" :leading="leadingDays" :weekdays="weekdayNames"
           :today="today" :unscheduled="undated.length" @add="add" />
         <section class="month-calendar" :class="{ 'as-agenda': agenda }" aria-labelledby="calendar-title">
-          <h2 id="calendar-title" class="sr-only">{{ $t('expectedPaymentsFor') }} {{ monthName(month) }}</h2>
+          <h2 id="calendar-title" class="sr-only">{{ $t('paymentsIn', { month: monthName(shown) }) }}</h2>
           <div class="weekday-labels" aria-hidden="true">
-            <span v-for="name in weekdayNames" :key="name">{{ name.slice(0, 3) }}</span>
+            <span v-for="name in weekdayNames" :key="name">{{ name }}</span>
           </div>
           <div ref="grid" class="calendar-days">
             <div v-for="n in leadingDays" :key="'before-' + n" class="outside-month" aria-hidden="true" />
@@ -104,8 +111,7 @@ function visible(day: number) {
               :data-date="day.iso">
               <div class="day-header">
                 <h3 class="day-heading" :aria-label="day.title">
-                  <button class="calendar-add" type="button" :aria-label="$t('addPaymentOn') + ' ' + day.title" :title="$t('addPaymentOn') + ' ' + day.title"
-                    :data-budget-opener="'add-' + day.iso" @click="add(day.number, $event)">
+                  <button class="calendar-add" type="button" :aria-label="$t('addCostOn', { day: day.title })" :title="$t('addCostOn', { day: day.title })" @click="add(day.number, $event.currentTarget as HTMLElement)">
                     <time :datetime="day.iso"><span class="desktop-number">{{ day.number }}</span><span class="agenda-date">{{ day.title }}</span></time>
                     <span v-if="day.iso === today" class="day-now">{{ $t('todayLabel') }}</span>
                     <Plus :size="14" aria-hidden="true" />
@@ -116,40 +122,32 @@ function visible(day: number) {
                 </button>
               </div>
               <div class="day-payments">
-                <CalendarPayment v-for="(row, index) in day.rows" :key="row.id" :row="row" :expanded="agenda || expanded.has(day.iso)"
-                  :class="{ 'extra-payment': index >= visible(day.number) && !expanded.has(day.iso) }"
-                  @edit="openEditor({ kind: 'occurrence', row, receive: row.link?.kind === 'income' }, $event)" />
+                <CalendarPayment v-for="(row, index) in day.rows" :key="row.key" :line="row" :expanded="agenda || expanded.has(day.iso)"
+                  :class="{ 'extra-payment': index >= visible(day.number) && !expanded.has(day.iso) }" @edit="edit(row, $event)" />
               </div>
             </div>
             <div v-for="n in trailingDays" :key="'after-' + n" class="outside-month" aria-hidden="true" />
           </div>
         </section>
-        <section v-if="undated.length" class="unscheduled wt-card" :class="{ 'other-date': selected && selected !== 'undated', 'show-all': agenda, 'only-unscheduled': selected === 'undated' }" :aria-label="$t('unscheduledPayments')">
-          <h2 class="text-sm">{{ $t('unscheduledPayments') }}</h2>
-          <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-x-2">
-            <CalendarPayment v-for="(row, index) in undated" :key="row.id" :row="row" :expanded="agenda || expanded.has('undated')"
-              :class="{ 'extra-payment': index >= 3 && !expanded.has('undated') }" @edit="openEditor({ kind: 'occurrence', row, receive: row.link?.kind === 'income' }, $event)" />
+        <section v-if="undated.length" class="unscheduled wt-card" :class="{ 'other-date': selected && selected !== 'undated', 'show-all': agenda, 'only-unscheduled': selected === 'undated' }" aria-labelledby="no-day-title">
+          <h2 id="no-day-title">{{ $t('noDay') }}</h2>
+          <div class="undated-payments">
+            <CalendarPayment v-for="(row, index) in undated" :key="row.key" :line="row" :expanded="agenda || expanded.has('undated')"
+              :class="{ 'extra-payment': index >= 4 && !expanded.has('undated') }" @edit="edit(row, $event)" />
           </div>
-          <button v-if="undated.length > 3 && !agenda" type="button" class="expand-day" :aria-expanded="expanded.has('undated')" @click="toggle('undated')">
-            {{ expanded.has('undated') ? $t('showFewer') : `+${undated.length - 3} ${$t('more')}` }}<span class="sr-only"> {{ $t('unscheduledPaymentsLabel') }}</span>
+          <button v-if="undated.length > 4 && !agenda" type="button" class="expand-day" :aria-expanded="expanded.has('undated')" @click="toggle('undated')">
+            {{ expanded.has('undated') ? $t('showFewer') : `+${undated.length - 4} ${$t('more')}` }}<span class="sr-only"> {{ $t('noDay') }}</span>
           </button>
         </section>
       </div>
     </template>
-    <BudgetEditor v-if="target && state" :state="state" :target="target" @close="target = undefined" @reload="reload" />
   </BudgetLayout>
 </template>
 
 <style scoped>
 .calendar-frame { display: contents; }
-.calendar-view { display: flex; gap: .45rem; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2.5rem; font-size: .85rem; font-weight: 600; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); border-radius: var(--wt-radius); }
+.calendar-view { display: flex; gap: .45rem; align-items: center; justify-content: center; padding-inline: .9rem; min-height: 2.5rem; font-size: .85rem; font-weight: 600; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); border-radius: var(--wt-radius); }
 .calendar-view:hover, .calendar-view[aria-pressed=true] { color: var(--wt-accent); background: var(--wt-selected); }
-@container (min-width: 63rem) {
-  .calendar-view { min-width: 6rem; }
-}
-@container (max-width: 62.999rem) {
-  .calendar-view span { display: none; }
-}
 .month-calendar { border-radius: var(--wt-radius); border: 1px solid var(--wt-surface-border); overflow: clip; background: var(--wt-surface-border); }
 .weekday-labels, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
 .weekday-labels { font-size: .75rem; font-weight: 600; margin-bottom: 1px; }
@@ -161,8 +159,11 @@ function visible(day: number) {
 .expand-day:hover { background: var(--wt-hover); }
 .expand-day:focus-visible { outline-offset: -2px; }
 .outside-month { background: var(--wt-bg); }
-.calendar-note { color: var(--wt-text-muted); font-size: .8125rem; }
+.calendar-note { margin-bottom: .5rem; color: var(--wt-text-muted); font-size: .86rem; }
+.empty-month + .calendar-note, .empty-month + .calendar-frame > :first-child { margin-top: var(--budget-gap); }
 .unscheduled { display: grid; gap: .75rem; margin-top: var(--budget-gap); padding: .75rem; }
+.unscheduled h2 { font-size: .875rem; font-weight: 650; }
+.undated-payments { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(12rem,100%),1fr)); gap: 0 .5rem; }
 .agenda-date { display: none; }
 .day-payments { display: contents; }
 @media (min-width: 768px) {

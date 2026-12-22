@@ -1,15 +1,19 @@
-import { tr } from '../i18n'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getBudgetSnapshot } from '../api/client'
-import type { BudgetSnapshot, BudgetTarget } from '../types/budget'
+import { ApiError, copyBudgetMonth, getBudgetMonth } from '../api/client'
+import { tr } from '../i18n'
+import type { BudgetMonth } from '../types/budget'
 import { isMonth } from '../utils/budget'
 import { householdMonth } from '../design/month'
+import { useDataRefresh } from './useDataRefresh'
 
 export const budgetVersion = ref(0)
+export const startedMonths = reactive(new Set<string>())
+const loaded = shallowRef<BudgetMonth>()
+let queue: Promise<unknown> = Promise.resolve()
 
-export function refreshBudget() {
-  budgetVersion.value++
+export function isEmptyMonth({ month, filled }: BudgetMonth) {
+  return !filled && !startedMonths.has(month)
 }
 
 export function usePlanningMonth() {
@@ -22,62 +26,89 @@ export function usePlanningMonth() {
   return { month, selectMonth }
 }
 
+function inBudgetQueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = queue.then(task)
+  queue = result.catch(() => undefined)
+  return result
+}
+
+export async function refreshBudget() {
+  budgetVersion.value++
+  await nextTick()
+  await queue
+}
+
+function show(next: BudgetMonth) {
+  if (!loaded.value || loaded.value.month === next.month) loaded.value = next
+  return next
+}
+
+export function openBudgetMonth(month: string) {
+  return inBudgetQueue(async () => show(await getBudgetMonth(month)))
+}
+
+export function changeBudgetMonth(month: string, change: (revision: string) => Promise<BudgetMonth>) {
+  return inBudgetQueue(async () => {
+    const { revision } = loaded.value?.month === month ? loaded.value : await getBudgetMonth(month)
+    const next = await change(revision).catch((cause: unknown) => {
+      if (cause instanceof ApiError && cause.status === 409) return undefined
+      throw cause
+    })
+    if (next) return show(next)
+    show(await getBudgetMonth(month))
+    throw new Error(tr('budgetChangedElsewhere'))
+  })
+}
+
+export async function copyMonth(month: string, from: string) {
+  await changeBudgetMonth(month, revision => copyBudgetMonth(month, { revision, from }))
+  useDataRefresh().notifyDataPointsChanged()
+}
+
+export function useMonthPlan(month: Readonly<Ref<string>>) {
+  const plan = shallowRef<BudgetMonth>()
+  const error = ref('')
+  watch([month, budgetVersion], async ([requested], _, invalidate) => {
+    let current = true
+    invalidate(() => { current = false })
+    try {
+      const result = await getBudgetMonth(requested)
+      if (!current) return
+      plan.value = result
+      error.value = ''
+    } catch (cause) {
+      if (!current) return
+      plan.value = undefined
+      error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')
+    }
+  }, { immediate: true })
+  return { plan, error }
+}
+
 export function useBudgetMonth() {
-  const { month: requestedMonth, selectMonth } = usePlanningMonth()
-  const snapshot = shallowRef<BudgetSnapshot>()
-  const data = computed(() => snapshot.value?.month)
-  const month = computed(() => data.value?.month ?? requestedMonth.value)
-  const switching = computed(() => month.value !== requestedMonth.value)
-  const state = computed(() => snapshot.value?.state)
-  const copyFrom = computed(() => snapshot.value?.copy_from)
-  const target = shallowRef<BudgetTarget>()
+  const { month, selectMonth } = usePlanningMonth()
+  if (loaded.value?.month !== month.value) loaded.value = undefined
+  const data = computed(() => loaded.value)
+  const switching = computed(() => !!data.value && data.value.month !== month.value)
   const error = ref('')
   const retry = ref(0)
 
-  let opener: HTMLElement | undefined
-
-  function openEditor(editor: BudgetTarget, event: Event | HTMLElement) {
-    const trigger = event instanceof HTMLElement ? event : event.currentTarget
-    opener = trigger instanceof HTMLElement ? trigger : undefined
-    target.value = editor
-  }
-
-  watch([target, data, error], ([editor, rows, problem]) => {
-    if (!opener || editor || (!rows && !problem)) return
-    const key = opener.dataset.budgetOpener
-    const control = opener.isConnected ? opener : key && document.querySelector<HTMLElement>(`[data-budget-opener="${CSS.escape(key)}"]`)
-    const fallback = document.querySelector<HTMLElement>('[data-budget-opener], [data-month-trigger]')
-    const focusTarget = control && control.getClientRects().length ? control : fallback
-    focusTarget?.focus()
-    opener = undefined
-  }, { flush: 'post' })
-
-  let refreshPending = false
-  watch([budgetVersion, target], ([updatedVersion, editor], [previousVersion]) => {
-    if (updatedVersion !== previousVersion) refreshPending = true
-    if (refreshPending && !editor) {
-      refreshPending = false
-      retry.value++
-    }
-  }, { flush: 'sync' })
-
-  watch([requestedMonth, retry], async ([requested], [previous], invalidate) => {
-    let current = true
-    invalidate(() => { current = false })
-    target.value = undefined
-    if (requested === previous) snapshot.value = undefined
+  watch([month, budgetVersion, retry], async ([requested], _, invalidate) => {
+    const load = new AbortController()
+    invalidate(() => load.abort())
     error.value = ''
     try {
-      const result = await getBudgetSnapshot(requested)
-      if (!current) return
-      if (result.month.month !== requested) throw new Error(tr('theServerReturnedADifferentMonth'))
-      snapshot.value = result
-    } catch (e) {
-      if (!current) return
-      snapshot.value = undefined
-      error.value = e instanceof Error ? e.message : tr('couldNotLoadTheBudget')
+      await inBudgetQueue(async () => {
+        if (load.signal.aborted) return
+        const result = await getBudgetMonth(requested, load.signal)
+        if (!load.signal.aborted) loaded.value = result
+      })
+    } catch (cause) {
+      if (load.signal.aborted) return
+      if (switching.value) loaded.value = undefined
+      error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')
     }
-  }, { immediate: true, flush: 'sync' })
+  }, { immediate: true })
 
-  return { month, requestedMonth, switching, selectMonth, data, state, copyFrom, target, openEditor, error, reload: () => retry.value++ }
+  return { month, selectMonth, data, switching, error, reload: () => { retry.value++ } }
 }

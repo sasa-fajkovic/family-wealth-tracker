@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { categoryId, changeBudgetCategory } from '../calc/expenseItems.js'
+import { categoryId } from '../calc/categories.js'
 import { itemRoles } from '../shared/itemRoles.js'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Category, Database } from '../models/index.js'
@@ -70,9 +70,15 @@ function categoryIndex(db: Database, id: string): number {
   return idx
 }
 
+function budgetUses(db: Database, id: string) {
+  const costs = Object.values(db.budget?.months ?? {}).flatMap(entries => entries.costs).filter(line => line.category_id === id)
+  const spent = (db.budget?.movements ?? []).filter(({ to }) => to.kind === 'spent' && to.category_id === id)
+  return [...new Map(costs.map(({ id, name }) => [id, { id, name }])).values(), ...spent.map(({ id, note, date }) => ({ id, name: note || date }))]
+}
+
 function withCategory(db: Database, idx: number, category: Category): Database {
   const current = db.categories[idx]
-  if (current.type !== category.type && (db.assets.some(a => a.category_id === current.id) || db.expenses?.some(e => e.category_id === current.id))) {
+  if (current.type !== category.type && (db.assets.some(a => a.category_id === current.id) || budgetUses(db, current.id).length)) {
     throw new HTTPException(400, { message: 'Move the items out of this category before changing its type.' })
   }
   if (db.categories.some(c => c.id !== category.id && c.type === category.type && c.name.toLowerCase() === category.name.toLowerCase())) {
@@ -81,9 +87,6 @@ function withCategory(db: Database, idx: number, category: Category): Database {
   if (category.type === 'expense') {
     category.include_in_current_wealth = false
     category.include_in_projections = false
-  }
-  if (current.name !== category.name || current.icon !== category.icon || current.type !== category.type) {
-    changeBudgetCategory(db, current, current.type === category.type ? category : undefined)
   }
   const categories = [...db.categories]
   categories[idx] = category
@@ -143,12 +146,13 @@ router.delete('/:id', async (c) => {
     if (!db.categories.some(record => record.id === id)) throw new HTTPException(404, { message: 'Category not found' })
     const current = db.categories[categoryIndex(db, id)]
     const target = db.categories.find(c => c.id === reassignTo)
-    const affected = [...db.assets, ...db.expenses ?? []].filter(a => a.category_id === id)
+    const affected = [...db.assets.filter(a => a.category_id === id), ...budgetUses(db, id)]
     if ((affected.length && !reassignTo) || (expected !== undefined && String(affected.length) !== expected)) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected }, 409) })
     if (reassignTo && (reassignTo === id || target?.type !== current.type)) throw new HTTPException(400, { message: 'Invalid reassign_to category' })
-    changeBudgetCategory(db, current, target)
+    for (const line of [...Object.values(db.budget?.months ?? {}).flatMap(entries => entries.costs), ...(db.budget?.movements ?? []).map(({ to }) => to)]) {
+      if ('category_id' in line && line.category_id === id) line.category_id = reassignTo
+    }
     return { ...db, categories: db.categories.filter(record => record.id !== id),
-      ...(db.expenses && { expenses: db.expenses.map(e => e.category_id === id ? { ...e, category_id: reassignTo! } : e) }),
       assets: db.assets.map(a => a.category_id === id ? { ...a, category_id: reassignTo! } : a) }
   }, { action: 'category.delete', meta: { id, reassigned_to: reassignTo ?? null } })
   return c.json({ success: true })

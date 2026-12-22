@@ -1,200 +1,188 @@
-[data-design] .budget-page { --budget-gap: .85rem; }
-html[data-design] .budget-page .months { gap: .25rem; padding: 3px; border-radius: calc(var(--wt-radius) + 3px); border: 1px solid var(--wt-surface-border); background: var(--wt-surface); }
-html[data-design] .budget-page .months.rolling { grid-template-columns: repeat(7,minmax(0,1fr)); }
-html[data-design] .months.rolling button { display: flex; align-items: center; justify-content: center; gap: .32rem; }
-html[data-design] .months.rolling button:disabled { opacity: .45; }
-html[data-design] .months.rolling button span { font-size: .75rem; font-weight: 500; }
-html[data-design] .budget-page .months button { transition: none; border-radius: var(--wt-radius); font-size: .82rem; font-weight: 600; }
-html[data-design] .budget-page .months button:hover:not([aria-current]) { background: var(--wt-hover); color: var(--wt-text); }
-html[data-design] .budget-page .months button[aria-current] { color: var(--wt-on-action); background: var(--wt-action); }
-html[data-design] .budget-page .months button[aria-current]:hover { color: var(--wt-on-action); background: var(--wt-action-hover); }
-html[data-design] .sheet .summary > div { position: relative; }
-html[data-design] .sheet .summary > div:has(.metric-open:hover) { box-shadow: inset 0 0 0 2px var(--wt-field-border); }
-html[data-design] .sheet .summary strong { font-family: var(--type); font-weight: var(--display-weight); letter-spacing: -.04em; }
-html[data-design] .sheet .summary span { font-size: .83rem; }
-html[data-design] .sheet .summary i { font-size: .92rem; }
-html[data-design] .sheet .metric-open { position: absolute; inset: 0; width: 100%; outline-offset: -3px; }
-html[data-design] .sheet .metric-open:focus-visible { outline-color: currentColor; }
-html[data-design] .sheet .metric-open:has(i)[aria-pressed=true] { box-shadow: inset 0 0 0 2px currentColor; }
-html[data-design] .sheet .metric-open i { position: absolute; top: .95rem; right: 1rem; color: currentColor; font-size: .73rem; opacity: .8; }
-.plan-allocation { display: flex; gap: 2px; min-height: .37rem; margin-top: .65rem; border-radius: 1rem; overflow: hidden; }
-.plan-allocation i { border-radius: 1rem; }
-.plan-allocation i[style^="width: 0%;"] { display: none; }
-html[data-design] .sheet .toolbar { padding: .85rem 0; }
-html[data-design] .sheet .toolbar:not(.editing) { flex-wrap: nowrap; }
-html[data-design] .sheet .plan-rules { flex: none; }
-html[data-design] .sheet .plan-search { flex: 0 1 21rem; }
-html[data-design] .sheet .toolbar.editing { top: var(--nav-height); padding: .75rem; border: 1px solid var(--wt-accent); margin-block: .6rem; box-shadow: var(--shadow); background: var(--wt-surface); border-radius: var(--wt-radius); z-index: 8; }
-html[data-design] .sheet .toolbar strong { color: var(--wt-accent); }
-html[data-design] .sheet .toolbar strong.danger { color: var(--wt-danger); }
-html[data-design] .plan-search { display: flex; align-items: center; gap: .55rem; background: var(--wt-surface); border: 1px solid var(--wt-surface-border); border-radius: var(--wt-radius); color: var(--wt-text-muted); padding: 0 .75rem; min-height: 2.65rem; min-width: 0; font-size: .875rem; }
-html[data-design] .plan-search input { background: transparent; color: var(--wt-text); font-size: inherit; outline: none; flex: 1; min-width: 0; padding-block: .45rem; }
-html[data-design] .plan-search input::placeholder { color: var(--wt-text-muted); }
-html[data-design] .plan-search:focus-within { outline: 2px solid var(--wt-accent); outline-offset: -1px; }
-.plan-filter, .plan-choices, .plan-reset { display: flex; gap: .45rem; align-items: center; }
-.plan-filter { margin-bottom: .7rem; }
-.plan-hint { margin: -.25rem 0 .6rem; font-size: .775rem; color: var(--wt-text-muted); }
-.plan-choices button, .plan-reset { padding: .33rem .82rem; border-radius: var(--wt-radius); font-size: .82rem; min-height: 2rem; font-weight: 600; color: var(--wt-text-muted); }
-.plan-choices button:hover, .plan-reset:hover { background: var(--wt-hover); color: var(--wt-text); }
-.plan-choices button[aria-pressed=true], .plan-reset { background: var(--wt-selected); color: var(--wt-accent); }
-.plan-reset { overflow-wrap: anywhere; }
-html[data-design] .sheet .columns { gap: var(--panel-gap); }
-html[data-design] .sheet .panel h2 { min-height: 3.25rem; font: var(--display-weight) 1.12rem/1.35 var(--type); letter-spacing: -.025em; }
-html[data-design] .sheet .panel h2 .action { font: 600 .805rem/1.25 var(--type); letter-spacing: 0; }
-html[data-design] .sheet .panel h2 .action:last-child { background: var(--wt-surface); border-radius: var(--wt-radius); padding: .35rem .65rem; border: 1px solid var(--wt-surface-border); }
-html[data-design] .sheet .panel h2 .action:last-child:enabled:hover { background: var(--wt-action); color: var(--wt-on-action); text-decoration: none; }
-html[data-design] .sheet .panel .subtotal { min-height: 3.15rem; }
-html[data-design] .sheet .house-glyph { width: 1.95rem; height: 1.95rem; }
-html[data-design] .sheet .house-glyph svg { width: 1.02rem; height: 1.02rem; }
-html[data-design] .sheet .line { padding-block: .42rem; }
-html[data-design] .sheet .line .cell { border-radius: min(.5rem, var(--wt-radius)); background: var(--wt-bg); font-weight: 600; font-size: .875rem; }
-html[data-design] .sheet .line .cell:is(:hover,.changed) { background: var(--wt-selected); color: var(--wt-accent); }
-html[data-design] .sheet .plan-item { font-weight: 500; text-align: left; color: var(--wt-text); overflow-wrap: anywhere; }
-html[data-design] .sheet .plan-item:enabled:hover { color: var(--wt-accent); text-decoration: underline; }
-html[data-design] .sheet .plan-item:disabled { opacity: 1; }
-html[data-design] .sheet .panel .edit { border-radius: var(--wt-radius); }
-html[data-design] .sheet .panel .edit:focus-visible { outline-offset: -3px; }
-html[data-design] .sheet .edit .pi { font-size: .79rem; }
-html[data-design] .sheet .panel .scope { margin-top: .4rem; }
-html[data-design] .sheet .columns.plan-wide { display: flex; flex-direction: column; align-items: stretch; }
-html[data-design] .sheet .columns.plan-wide .panel { width: 100%; }
-@container (min-width: 740px) {
-  html[data-design] .sheet .panel:not(.pockets) .line .label { display: grid; grid-template-columns: minmax(0,1fr) minmax(10rem, 40%); align-items: center; gap: 1rem; padding-right: 1.25rem; padding-left: 1.2rem; }
-  html[data-design] .sheet .line .label small { text-align: right; }
-  html[data-design] .sheet .panel .subtotal, html[data-design] .sheet .panel .head { grid-template-columns: minmax(0,1fr) 8rem 8.5rem; }
-  html[data-design] .sheet .panel .line .cell { width: 9.5rem; }
-}
-html[data-design=willow] .sheet .summary { background: none; border: 0; gap: var(--panel-gap); box-shadow: none; border-radius: 0; }
-html[data-design=willow] .sheet .summary > div { border: 1px solid var(--wt-surface-border); background: var(--wt-surface); border-radius: var(--card-radius); padding: 1rem var(--panel-pad); }
-html[data-design=willow] .sheet .summary > .remainder { background: var(--wt-selected); color: var(--wt-text); }
-html[data-design=willow] .sheet .summary strong { font-family: var(--type); font-weight: 650; font-variant-numeric: tabular-nums; }
-html[data-design=willow] .sheet .summary > div { overflow: hidden; }
-html[data-design=willow] .sheet .summary .metric-open { border-radius: inherit; }
-html[data-design=willow] .sheet .summary .remainder { background: color-mix(in srgb,var(--chart-main) 9%,var(--wt-surface)); border-color: color-mix(in srgb,var(--chart-main) 20%,var(--wt-surface)); }
-html[data-design] .plan-cards .plan-search, html[data-design] .plan-cards .plan-choices button { border-radius: 2rem; }
-html[data-design] .plan-cards .panel:not(.pockets) { background: none; border: 0; box-shadow: none; overflow: visible; }
-html[data-design] .plan-cards .panel h2 { background: none; font-size: 1.4rem; min-height: 2.7rem; }
-html[data-design] .plan-cards .panel:not(.pockets) h2 { padding: 0; }
-html[data-design] .plan-cards .head { border: 0; padding: 0; }
-html[data-design] .plan-cards .head > span { display: none; }
-html[data-design] .plan-cards .plan-groups {
-  --columns: 1;
+.budget-page { --budget-gap: clamp(.375rem, 1.5svh, .85rem); }
+.budget-page ul { list-style: none; margin: 0; padding: 0; }
+.budget-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .75rem; }
+html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
+.budget-toolbar .wt-month-picker { margin-left: auto; }
+.budget-months { display: flex; align-items: center; gap: .6rem; margin-block: var(--budget-gap); }
+.months {
   display: grid;
-  grid-template-columns: repeat(min(var(--columns), var(--groups)),minmax(0,1fr));
-  grid-auto-flow: row dense;
-  gap: .8rem;
-}
-@container (min-width: 47rem) {
-  html[data-design] .plan-cards .plan-groups { --columns: 2; }
-}
-@container (min-width: 71rem) {
-  html[data-design] .plan-cards .plan-groups { --columns: 3; }
-}
-@container (min-width: 95rem) {
-  html[data-design] .plan-cards .plan-groups { --columns: 4; }
-}
-html[data-design] .plan-cards .plan-group { display: contents; }
-html[data-design] .plan-cards .plan-group h3 {
-  background: color-mix(in srgb, var(--tint) 7%,var(--wt-surface));
-  border: 1px solid color-mix(in srgb, var(--tint) 25%,var(--wt-surface));
-  border-radius: var(--card-radius);
-  overflow: hidden;
-  padding-right: .25rem;
-  min-height: 5rem;
-  container-type: inline-size;
-}
-html[data-design] .plan-cards .plan-group h3:has([aria-expanded=true]) {
-  border-color: var(--tint);
-  background: color-mix(in srgb, var(--tint) 14%,var(--wt-surface));
-}
-html[data-design] .plan-cards .plan-details {
-  grid-column: 1 / -1;
-  display: block;
+  flex: 1;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: .25rem;
+  padding: 3px;
+  border: 1px solid var(--wt-surface-border);
+  border-radius: calc(var(--wt-radius) + 3px);
   background: var(--wt-surface);
-  border-radius: var(--card-radius);
-  border: 1px solid color-mix(in srgb, var(--tint) 33%,var(--wt-surface));
-  padding: .6rem .8rem .35rem;
 }
-html[data-design] .plan-cards .plan-details-title {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  font-size: .85rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-  padding-bottom: .45rem;
+.months button {
+  position: relative;
+  min-height: 2.25rem;
+  border-radius: var(--wt-radius);
+  color: var(--wt-text-muted);
+  font-size: .82rem;
+  font-weight: 480;
 }
-html[data-design] .plan-cards .plan-details-title .house-glyph { width: 1.55rem; height: 1.55rem; }
-html[data-design] .plan-cards .plan-lines {
-  display: grid;
-  column-gap: 1.5rem;
-  grid-template-columns: repeat(auto-fit,minmax(min(23rem,100%),1fr));
+.months button span { font-size: .75rem; font-weight: 450; }
+.months button.filled { color: var(--wt-text); font-weight: 650; }
+.months button.filled::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: .22rem;
+  width: .28rem;
+  height: .28rem;
+  margin-left: -.14rem;
+  border-radius: 50%;
+  background: var(--wt-accent);
 }
-html[data-design] .plan-cards .plan-group .subtotal { background: none; min-height: 5rem; grid-template-columns: minmax(0,1fr); gap: .2rem; align-content: center; text-align: left; }
-html[data-design] .plan-cards .plan-group .subtotal:hover { background: color-mix(in srgb, var(--tint) 9%,transparent); }
-html[data-design] .plan-cards .plan-group .subtotal strong { font: var(--display-weight) 1.22rem/1.25 var(--type); letter-spacing: -.036em; padding-left: 1.22rem; }
-html[data-design] .plan-cards .plan-group .subtotal small { display: none; }
-html[data-design] .plan-cards .plan-group .line { padding-left: 0; min-width: 0; container-type: inline-size; }
-html[data-design] .plan-cards .panel .plan-lines .line .cell { margin-right: .4rem; }
-@container (max-width: 46.99rem) {
-  html[data-design] .plan-cards .plan-details-title { display: none; }
-  html[data-design] .plan-cards .plan-details { padding-top: .2rem; margin-top: -.5rem; }
-  html[data-design] .plan-cards .plan-details .line:first-child { border-top: 0; }
+.months button:hover:enabled:not([aria-current]) { background: var(--wt-hover); color: var(--wt-text); }
+.months button[aria-current] { color: var(--wt-on-action); background: var(--wt-action); font-weight: 650; }
+.months button[aria-current]::after { background: currentColor; }
+.months button:disabled { opacity: .45; }
+.budget-tools { display: flex; align-items: center; gap: .4rem; }
+.budget-tools .p-button { gap: .5rem; white-space: nowrap; }
+@media (min-width: 768px) {
+  .budget-page .wt-page-inner { padding-bottom: var(--budget-gap); }
+  .budget-tools { justify-content: flex-end; min-width: 19.5rem; }
 }
-@container (min-width: 71rem) and (max-width: 94.99rem) {
-  html[data-design] .plan-cards .plan-lines:has(.line:nth-child(4):last-child) { grid-template-columns: 1fr 1fr; }
+@media (max-width: 899px) {
+  .months button { display: grid; align-content: center; min-height: 2.75rem; padding-bottom: .3rem; font-size: .78rem; line-height: 1.15; }
+  .months button span { font-size: .66rem; }
 }
-html[data-design] .plan-cards .house-glyph { border-radius: 50%; }
-html[data-design] .plan-cards .pockets h2 { min-height: 3.65rem; }
-@container (max-width: 470px) {
-  html[data-design] .sheet .panel h2 { flex-wrap: wrap; gap: .45rem; padding-block: .45rem; }
-  html[data-design] .sheet .panel h2 .action { font-size: .775rem; }
-  html[data-design] .sheet .panel .add-category { margin-right: .1rem; }
-  html[data-design] .sheet .panel .subtotal span { gap: .36rem; }
+.month-body[inert] { opacity: .25; animation: dim-budget .1s .14s backwards; }
+.month-wait { position: fixed; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: .6rem 1rem; background: var(--wt-surface); border: 1px solid var(--wt-surface-border); border-radius: var(--wt-radius); animation: show-wait .1s .14s backwards; }
+@keyframes dim-budget { from { opacity: 1; } }
+@keyframes show-wait { from { opacity: 0; } }
+@media (max-width: 767px) {
+  .budget-page { --budget-gap: .6rem; }
+  html[data-design] .budget-page .wt-page-title { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+  .budget-toolbar .wt-month-picker, .budget-toolbar .wt-period-group, .budget-toolbar .wt-month-trigger { flex: 1; min-width: 0; }
+  .budget-toolbar .wt-month-picker { flex-wrap: nowrap; }
+  .budget-months { flex-wrap: wrap; }
+  .months { flex-basis: 100%; gap: .1rem; }
+  .budget-tools { flex: 1; justify-content: space-between; }
+  .budget-tools:empty { display: none; }
 }
-@media (max-width: 920px) {
-  html[data-design] .sheet .panel .edit { min-height: 2.75rem; }
-  html[data-design] .sheet .plan-search { font-size: 1rem; }
-}
-@media (max-width: 799px) {
-  html[data-design] .sheet .plan-choices, .plan-hint { display: none; }
-  html[data-design] .sheet .plan-search { flex: 1; width: auto; gap: .45rem; padding-inline: .62rem; }
-  html[data-design] .sheet .plan-search input::placeholder { font-size: .84rem; }
-  html[data-design] .sheet .plan-rules { padding-inline: .7rem; min-height: 2.65rem; }
-  html[data-design] .sheet .summary { gap: 1px; background: var(--wt-surface-border); }
-  html[data-design] .sheet .summary > div { padding: .52rem .7rem; border: 0; }
-  html[data-design] .sheet .summary .pockets { background: var(--wt-surface); }
-  html[data-design] .sheet .summary span { font-size: .75rem; }
-  html[data-design=willow] .sheet .summary { gap: .55rem; background: none; }
-  html[data-design=willow] .sheet .summary > div { border: 1px solid var(--wt-surface-border); border-radius: .9rem; }
-  html[data-design=willow] .sheet .summary .plan-icon { width: .98rem; height: .98rem; }
-  html[data-design] .sheet .metric-open i { top: .7rem; right: .7rem; font-size: .65rem; }
-  html[data-design] .sheet .toolbar { padding: .7rem 0; }
-  html[data-design] .sheet .toolbar.editing { padding: .55rem; }
-  .plan-reset { max-width: 100%; min-height: 2.35rem; }
+
+.plan { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--budget-gap); }
+.empty-month + .plan { margin-top: var(--budget-gap); }
+.plan-error { color: var(--wt-danger); margin-bottom: .6rem; }
+.budget-page .short { color: var(--wt-danger); }
+.plan-tiles { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .8rem; }
+.plan-tile { display: grid; align-content: start; gap: .2rem; padding: .85rem 1.1rem; text-align: left; container-type: inline-size; }
+button.plan-tile:hover { border-color: var(--wt-accent); }
+.plan-tile span { display: flex; align-items: center; gap: .45rem; font-size: .83rem; font-weight: 600; }
+.plan-tile strong { font-size: clamp(1.05rem, 13.5cqi, 1.7rem); font-weight: 650; letter-spacing: -.04em; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-tile small { font-size: .77rem; font-weight: 550; }
+.plan-tile.left { --state: var(--wt-text-muted); background: color-mix(in srgb,var(--state) 9%,var(--wt-surface)); border-color: color-mix(in srgb,var(--state) 28%,var(--wt-surface)); }
+:is(.plan-tile, .plan-bar).rest { --state: color-mix(in srgb,var(--chart-gold) 48%,var(--wt-text)); }
+:is(.plan-tile, .plan-bar).done { --state: var(--wt-positive); }
+:is(.plan-tile, .plan-bar).over { --state: var(--wt-danger); }
+.plan-tile.rest { background: color-mix(in srgb,var(--chart-gold) 15%,var(--wt-surface)); border-color: color-mix(in srgb,var(--chart-gold) 50%,var(--wt-surface)); }
+.plan-tile:is(.rest,.done,.over) :is(strong,small) { color: var(--state); }
+.plan-tile.done .plan-icon { color: var(--state); }
+.plan-spent { margin-top: calc(-.35rem); padding-inline: .3rem; color: var(--wt-text-muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 1023px) {
+  .plan-tiles { grid-template-columns: repeat(4,minmax(0,1fr)); gap: .6rem; }
+  .plan-tile { padding: .7rem .8rem; }
+  .plan-tile.left { grid-column: 1/-1; grid-row: 1; }
 }
 @media (max-width: 767px) {
-  html[data-design] .budget-page .months:not(.rolling) { display: none; }
-  html[data-design] .budget-page .months.rolling { gap: .12rem; }
-  html[data-design] .budget-page .months.rolling button { flex-direction: column; font-size: .76rem; gap: 0; }
-  html[data-design] .budget-page .months.rolling button span { font-size: .66rem; }
-  html[data-design] .budget-page .budget-toolbar { margin-bottom: .7rem; }
+  .plan-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+  .plan-tile { border-radius: .95rem; padding: .55rem .8rem; }
+  .plan-tile strong { font-size: 1.18rem; }
+  .plan-tile.left strong { font-size: 1.5rem; }
 }
-@media (max-width: 479px) {
-  html[data-design] .budget-page .budget-toolbar { grid-template-areas: "tabs actions" "picker picker"; grid-template-columns: 1fr auto; }
-  html[data-design] .budget-page .wt-page-title { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
-  html[data-design] .budget-page .wt-month-picker { width: 100%; }
-  html[data-design] .budget-page .wt-period-group, html[data-design] .budget-page .wt-month-trigger { flex: 1; }
-  html[data-design] .budget-page .wt-month-trigger { min-width: 0; }
-  html[data-design] .budget-page .actions { padding-inline: .6rem; font-size: .82rem; }
-  html[data-design] .budget-page .wt-section-tabs a { padding-inline: .72rem; }
+
+.plan-columns { display: grid; gap: var(--panel-gap); align-items: start; }
+.plan-section { padding: .55rem var(--panel-pad) .7rem; scroll-margin-top: calc(var(--nav-height) + .5rem); }
+.plan-section header { display: flex; align-items: center; gap: .55rem; min-height: 2.6rem; }
+.plan-section h2 { flex: 1; min-width: 0; font-size: 1.1rem; font-weight: var(--display-weight); letter-spacing: -.02em; line-height: 1.3; overflow-wrap: anywhere; outline-offset: 4px; }
+.plan-section h2:focus { outline: none; }
+.plan-section header strong { font-size: .98rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-section header a { color: var(--wt-accent); font-size: .83rem; font-weight: 600; padding-block: .35rem; }
+.plan-section header a:hover { text-decoration: underline; }
+.plan-add { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.1rem; padding: .25rem .7rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; color: var(--wt-accent); font-size: .82rem; font-weight: 600; white-space: nowrap; }
+.plan-add svg { width: .95rem; height: .95rem; }
+.plan-add:hover { background: var(--wt-action); color: var(--wt-on-action); }
+.plan-section > p { padding-block: .4rem; color: var(--wt-text-muted); font-size: .86rem; }
+.plan-search { display: flex; align-items: center; gap: .55rem; margin-block: .3rem .4rem; padding: 0 .8rem; min-height: 2.5rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; color: var(--wt-text-muted); font-size: .875rem; }
+.plan-search input { flex: 1; min-width: 0; padding-block: .45rem; outline: none; background: transparent; color: var(--wt-text); }
+.plan-search:focus-within { outline: 2px solid var(--wt-accent); outline-offset: -1px; }
+.cost-group { scroll-margin-top: calc(var(--nav-height) + .5rem); }
+.cost-group h3 { display: grid; grid-template-columns: minmax(0,1fr) auto 2.1rem; align-items: center; gap: .35rem; min-height: 2.1rem; margin-top: .4rem; font-size: .8rem; font-weight: 620; color: var(--wt-text-muted); border-bottom: 1px solid var(--wt-surface-border); }
+.cost-group h3 span { display: flex; align-items: center; gap: .45rem; overflow-wrap: anywhere; }
+.cost-group h3 span::before { content: ''; flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: var(--tint); }
+.cost-group h3 b { padding-right: .55rem; font-weight: 620; font-variant-numeric: tabular-nums; }
+.cost-group h3 button { display: grid; place-items: center; width: 2.1rem; height: 2rem; border-radius: 50%; color: var(--wt-accent); }
+.cost-group h3 button:hover { background: var(--wt-selected); }
+.cost-group h3 svg { width: 1rem; height: 1rem; }
+.plan-row { display: grid; grid-template-columns: auto minmax(0,1fr) 7.6rem auto; align-items: center; gap: .6rem; min-height: 3.05rem; padding-block: .2rem; }
+.plan-row > .more { margin-left: -.25rem; }
+.plan-row .house-glyph, .pocket-row .house-glyph { width: 2.1rem; height: 2.1rem; }
+.plan-row .house-glyph svg, .pocket-row .house-glyph svg { width: 1.05rem; height: 1.05rem; }
+.plan-name { display: grid; justify-items: start; min-width: 0; line-height: 1.3; }
+.plan-name button { text-align: left; font-size: .91rem; font-weight: 570; overflow-wrap: anywhere; border-radius: .3rem; }
+.plan-name button:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .18em; }
+.plan-name small { color: var(--wt-text-muted); font-size: .77rem; overflow-wrap: anywhere; }
+.other-money li { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding-block: .4rem; font-size: .88rem; }
+.other-money li + li { border-top: 1px solid var(--wt-surface-border); }
+.other-money svg { display: inline; width: .9rem; height: .9rem; vertical-align: -.1em; color: var(--wt-text-muted); }
+.other-money small { display: block; color: var(--wt-text-muted); font-size: .77rem; }
+.other-money b { font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (min-width: 900px) {
+  .plan-columns { grid-template-columns: minmax(0,1.12fr) minmax(0,1fr); grid-template-rows: auto auto auto 1fr; grid-auto-rows: auto; }
+  .plan-columns > * { grid-column: 2; }
+  .plan-columns > .costs { grid-column: 1; grid-row: 1/span 5; }
 }
-@media (max-width: 359px) {
-  html[data-design] .sheet .plan-rules .p-button-label { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
-  html[data-design] .sheet .plan-rules { width: 2.65rem; }
-  html[data-design] .budget-page .wt-period-current { flex: none; }
-  html[data-design] .budget-page .wt-section-tabs a { padding-inline: .52rem; }
+@media (max-width: 767px) {
+  .plan-section { padding: .35rem .8rem .5rem; }
+  .plan-row { grid-template-columns: auto minmax(0,1fr) 6.7rem auto; gap: .5rem; min-height: 3.4rem; }
+  .plan-row > .more { margin-inline: -.45rem -.4rem; }
+  .plan-add { justify-content: center; width: 2.5rem; min-height: 2.5rem; padding: 0; }
+  .plan-add span { display: none; }
+  .cost-group h3 { grid-template-columns: minmax(0,1fr) auto 1.4rem; }
+  .cost-group h3 button { width: 2.75rem; height: 2.5rem; margin-left: -.6rem; }
+  .plan-search { font-size: 1rem; min-height: 2.75rem; }
 }
+
+.plan-bar {
+  --state: var(--wt-text-muted);
+  position: sticky;
+  z-index: 5;
+  bottom: calc(max(var(--wt-bottom-bar), var(--keyboard)) + .5rem);
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 2.9rem;
+  padding: .3rem 1.1rem;
+  border: 1px solid var(--wt-surface-border);
+  border-radius: 2rem;
+  background: var(--wt-surface);
+  box-shadow: 0 3px 18px #1c332d1c;
+  font-size: .88rem;
+}
+.bar-left { display: flex; align-items: center; gap: .5rem; }
+.bar-left svg { width: 1.1rem; height: 1.1rem; color: var(--state); }
+.bar-left strong { font-size: 1.12rem; font-weight: 680; letter-spacing: -.02em; color: var(--state); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-status { flex: 1; min-width: 0; text-align: right; color: var(--wt-text-muted); font-size: .82rem; line-height: 1.25; overflow-wrap: anywhere; }
+.bar-saved { display: inline-flex; align-items: center; gap: .3rem; }
+.bar-saved svg { width: .95rem; height: .95rem; color: var(--wt-positive); }
+.bar-error { display: block; color: var(--wt-danger); font-weight: 650; }
+.bar-error small { display: block; font-size: .76rem; font-weight: 480; }
+.plan-bar button { min-height: 2.2rem; padding-inline: .8rem; border-radius: 2rem; color: var(--wt-accent); background: var(--wt-selected); font-weight: 650; font-size: .82rem; }
+.plan-bar button:hover { background: var(--wt-action); color: var(--wt-on-action); }
+@media (max-width: 767px) {
+  .plan-bar { gap: .5rem; padding-inline: .9rem; min-height: 2.75rem; font-size: .82rem; }
+  .bar-status { font-size: .77rem; }
+}
+
+.empty-month { display: grid; justify-items: center; gap: .6rem; padding: clamp(1.4rem,4vw,2.6rem) var(--panel-pad); text-align: center; }
+.empty-month > svg { width: 9rem; }
+.empty-month h2 { font-size: 1.5rem; font-weight: var(--display-weight); letter-spacing: -.03em; line-height: 1.25; }
+.empty-month p { max-width: 30rem; color: var(--wt-text-muted); font-size: .92rem; }
+.empty-month > div { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .4rem; }
+.empty-month .p-button { gap: .5rem; min-height: 2.75rem; padding-inline: 1.1rem; }
 
 html[data-design] .month-calendar { border-radius: var(--card-radius); box-shadow: var(--shadow); }
 html[data-design] .weekday-labels span { padding-inline: .75rem; background: var(--wt-surface); color: var(--wt-text-muted); }
@@ -223,31 +211,6 @@ html[data-design] .calendar-payment:hover { color: var(--wt-accent); background:
   html[data-design] .month-calendar { box-shadow: none; }
   .calendar-add { min-height: 2.45rem; padding-inline: .5rem; }
   .calendar-add time { border-radius: 0; }
-}
-
-.budget-schedule { display: inline-flex; gap: .6rem; align-items: center; justify-self: start; font-size: .875rem; font-weight: 600; min-height: 2.45rem; color: var(--wt-accent); padding-inline: .5rem; border-radius: var(--wt-radius); }
-.budget-schedule:enabled:hover { background: var(--wt-selected); }
-html[data-design] .budget-form .budget-pair { grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: .7rem; }
-html[data-design] .budget-form .budget-pair > * { min-width: 0; }
-@media (max-width: 480px) {
-  html[data-design] .budget-form fieldset { gap: .75rem; }
-  html[data-design] .budget-form .budget-pair { grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); gap: .5rem; }
-  html[data-design] .budget-form .edit-timing { gap: .5rem; }
-  html[data-design] .budget-form :is(.budget-pair, .edit-timing) :is(input, .p-select-label) { padding-inline: .5rem; }
-  html[data-design] .budget-form :is(.budget-pair, .edit-timing) .p-select-dropdown { width: 1.8rem; }
-  html[data-design] .budget-form input[type=month] { min-width: 0; }
-}
-@media (max-height: 740px) {
-  html[data-design] .budget-form fieldset { gap: .65rem !important; }
-}
-@media (max-width: 350px) {
-  html[data-design] .budget-form .edit-timing { grid-template-columns: minmax(0,1fr) minmax(0,1.3fr); }
-  html[data-design] .budget-form :is(.edit-timing, .schedule-pair) input[type=month] { padding-inline: .35rem; }
-  html[data-design] .budget-form :is(.edit-timing, .schedule-pair) input[type=month]::-webkit-datetime-edit { font-size: .9em; }
-  html[data-design] .budget-form :is(.edit-timing, .schedule-pair) .p-select-label { font-size: .85rem; padding-right: 0; }
-  html[data-design] .budget-form :is(.edit-timing, .schedule-pair) .p-select-dropdown { width: 1.4rem; }
-  html[data-design] .budget-form .budget-pair:not(.schedule-pair):has(input[type=month]) { grid-template-columns: minmax(0,1fr); }
-  html[data-design] .budget-form .budget-pair.schedule-pair { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: .5rem; }
 }
 
 html[data-design=willow] .calendar-payment {

@@ -1,0 +1,66 @@
+import type { APIRequestContext } from '@playwright/test'
+import type { BudgetMonth, MonthEdit, MovementInput, Pocket, PocketInput } from '../src/types/budget'
+import { expect } from './household-fixture'
+
+async function create<T = { id: string }>(request: APIRequestContext, path: string, data: object): Promise<T> {
+  const response = await request.post('/api/v1' + path, { data })
+  await expect(response).toBeOK()
+  return response.json()
+}
+
+export async function willowHousehold(request: APIRequestContext) {
+  const add = async (path: string, data: object) => (await create(request, path, data)).id
+  const category = (name: string, type: string, color: string) =>
+    add('/categories', { name, type, color, projected_yearly_growth: 0, item_role: 'name' })
+  const asset = (name: string, category_id: string, person_id: string) =>
+    add('/assets', { name, category_id, person_id, projected_yearly_growth: null })
+  const aster = await add('/persons', { name: 'Aster Willow' })
+  const briar = await add('/persons', { name: 'Briar Willow' })
+  const wages = await category('Wages', 'cash-inflow', '#089981')
+  const savings = await category('Savings', 'asset', '#35736C')
+  const loans = await category('Loans', 'liability', '#A74D60')
+  return {
+    aster, briar, wages, savings, loans,
+    housing: await category('Housing', 'expense', '#387ADC'),
+    food: await category('Food', 'expense', '#BE8119'),
+    salary: await asset('Lantern Works', wages, aster),
+    support: await asset('Child support', wages, briar),
+    fund: await asset('Index fund', savings, aster),
+    loan: await asset('Car loan', loans, briar),
+  }
+}
+
+export function monthFromNow(offset: number) {
+  const now = new Date()
+  const date = new Date(now.getFullYear(), now.getMonth() + offset, 1)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
+export type WillowHousehold = Awaited<ReturnType<typeof willowHousehold>>
+
+export async function getMonth(request: APIRequestContext, month: string): Promise<BudgetMonth> {
+  const response = await request.get('/api/v1/budget/months/' + month)
+  await expect(response).toBeOK()
+  return response.json()
+}
+
+export async function editMonth(request: APIRequestContext, month: string, data: MonthEdit): Promise<BudgetMonth> {
+  const response = await request.patch('/api/v1/budget/months/' + month, { data })
+  await expect(response).toBeOK()
+  return response.json()
+}
+
+export const addPocket = (request: APIRequestContext, data: PocketInput) => create<Pocket>(request, '/budget/pockets', data)
+export const addMove = (request: APIRequestContext, data: MovementInput) => create(request, '/budget/movements', data)
+
+export function willowMonth(ids: WillowHousehold, holidays: string): MonthEdit {
+  return {
+    income: [{ asset_id: ids.salary, amount_cents: 300000, day: 1 }],
+    costs: [
+      { id: 'rent', name: 'Rent', category_id: ids.housing, amount_cents: 110000, day: 31 },
+      { id: 'groceries', name: 'Groceries', category_id: ids.food, amount_cents: 60000 },
+    ],
+    pockets: [{ pocket_id: holidays, amount_cents: 40000 }],
+    wealth: [{ asset_id: ids.fund, amount_cents: 50000, day: 5 }],
+  }
+}

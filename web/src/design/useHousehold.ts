@@ -1,31 +1,34 @@
 import { tr } from '../i18n'
-import { isActiveItem } from '../utils/household'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { getAssets, getBudgetOverview, getPersons, getSummary } from '../api/client'
+import { getBudgetOverview, getSummary } from '../api/client'
 import { useDataRefresh } from '../composables/useDataRefresh'
 import { budgetVersion, usePlanningMonth } from '../composables/useBudgetMonth'
-import { budgetFigures } from '../utils/budgetPlan'
-import type { BudgetOverview } from '../types/budget'
-import type { Asset, Person, SummaryResponse } from '../types'
-import { currentMonth } from '../utils/budget'
+import type { BudgetMonth, BudgetOverview, UpcomingRow } from '../types/budget'
+import type { SummaryResponse } from '../types'
+import { currentMonth, today } from '../utils/budget'
 import { hasObservation } from '../utils/observations'
 import { useSharedFilters } from '../composables/useSharedFilters'
 
-export function useHousehold(showMembers: boolean) {
+function datedRows({ income, costs, wealth }: BudgetMonth) {
+  const rows = [
+    ...income.map(row => ({ id: row.asset_id, kind: 'income' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents })),
+    ...costs.map(row => ({ id: row.id, kind: 'cost' as const, label: row.name, detail: row.category, date: row.date, amount_cents: row.amount_cents })),
+    ...wealth.map(row => ({ id: row.asset_id, kind: 'wealth' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents })),
+  ]
+  return rows.flatMap(({ date, id, ...row }): UpcomingRow[] => date ? [{ ...row, date, id: `${row.kind}:${id}` }] : [])
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+export function useHousehold() {
   const { month, selectMonth } = usePlanningMonth()
   const { range } = useSharedFilters()
   const { dataPointsVersion, referenceDataVersion } = useDataRefresh()
   const summary = shallowRef<SummaryResponse>()
   const overview = shallowRef<BudgetOverview>()
   const plan = computed(() => overview.value?.month.month === month.value ? overview.value.month : undefined)
-  const history = computed(() => plan.value ? overview.value!.history : [])
-  const persons = shallowRef<Person[]>([])
-  const assets = shallowRef<Asset[]>([])
   const wealthError = ref('')
   const budgetError = ref('')
-  const familyError = ref('')
   const retry = ref(0)
-  const today = currentMonth() + '-' + String(new Date().getDate()).padStart(2, '0')
   const refresh = () => { retry.value++ }
   watch([month, retry, budgetVersion], async ([when], _, invalidate) => {
     let valid = true
@@ -58,24 +61,7 @@ export function useHousehold(showMembers: boolean) {
       }
     }
   }, { immediate: true })
-  if (showMembers) watch([retry, referenceDataVersion], async (_, __, invalidate) => {
-    let valid = true
-    invalidate(() => { valid = false })
-    familyError.value = ''
-    try {
-      const [people, items] = await Promise.all([getPersons(), getAssets()])
-      if (valid) {
-        persons.value = people
-        assets.value = items
-      }
-    } catch {
-      if (valid) familyError.value = tr('couldNotLoadHouseholdMembers')
-    }
-  }, { immediate: true })
-  const errors = computed(() => [wealthError.value, budgetError.value, familyError.value].filter(Boolean))
-  const people = computed(() => persons.value.map(person => ({
-    ...person, items: assets.value.filter(item => item.person_id === person.id && isActiveItem(item, currentMonth())).length,
-  })).sort((a,b) => b.items - a.items))
+  const errors = computed(() => [wealthError.value, budgetError.value].filter(Boolean))
   const points = computed(() => {
     const data = summary.value
     if (!data) return []
@@ -89,23 +75,12 @@ export function useHousehold(showMembers: boolean) {
   const period = computed(() => summary.value?.current_month ?? currentMonth())
   const payments = computed(() => {
     if (!plan.value || !overview.value) return []
-    const rows = [...plan.value.occurrences, ...overview.value.following]
-    const from = month.value === currentMonth() ? today : month.value + '-01'
-    return rows.filter(r => r.date && r.date >= from).slice(0,6)
+    const from = month.value === currentMonth() ? today() : month.value + '-01'
+    return [...datedRows(plan.value), ...overview.value.following].filter(row => row.date >= from && row.amount_cents)
   })
-  const figures = computed(() => plan.value && budgetFigures(plan.value))
-  const income = computed(() => figures.value?.income ?? 0)
-  const costs = computed(() => figures.value?.costs ?? 0)
-  const aside = computed(() => figures.value?.pockets ?? 0)
-  const left = computed(() => figures.value?.left ?? 0)
-  const slices = computed(() => [
-    { label: tr('costs'), value: costs.value, color: 'var(--chart-out)' },
-    { label: tr('pockets'), value: aside.value, color: 'var(--chart-fund)' },
-    { label: left.value < 0 ? tr('overBudget') : tr('toAllocate'), value: left.value, color: left.value < 0 ? 'var(--wt-danger)' : 'var(--chart-rest)' },
-  ])
-  const categories = computed(() => (history.value[history.value.length - 1]?.categories ?? [])
-    .map(row => ({ label: row.category, amount: row.amount_cents, icon: row.icon }))
-    .sort((a, b) => b.amount - a.amount))
-  return { month, selectMonth, range, summary, plan, history, points, wealth, change, coverage, period, people, payments,
-    income, costs, aside, left, slices, categories, errors, refresh }
+  const categories = computed(() => {
+    const { history } = overview.value ?? {}
+    return plan.value ? history?.find(row => row.month === month.value)?.categories ?? [] : []
+  })
+  return { month, selectMonth, summary, plan, points, wealth, change, coverage, period, payments, categories, errors, refresh }
 }

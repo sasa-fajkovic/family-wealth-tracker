@@ -4,8 +4,6 @@ import { tr } from '../../i18n'
 import { ref, computed, watch } from 'vue'
 import { itemRole, properties } from '../../../../server/src/shared/itemRoles'
 import type { Asset, Category, Person, CreateAssetPayload, UpdateAssetPayload } from '../../types/index'
-import type { MonthlyLink } from '../../types/budget'
-import { inputCents, receivedCents } from '../../utils/budget'
 import IconField from '../ui/IconField.vue'
 import NewReference from '../../design/NewReference.vue'
 import { parseAmount } from '../../utils/format'
@@ -18,8 +16,7 @@ import Button from 'primevue/button'
 const props = defineProps<{
   mode: 'create' | 'edit'
   item?: Asset
-  entityLabel?: string
-  kind?: Category['type']
+  kind: Exclude<Category['type'], 'expense'>
   preferredPerson?: string
   preferredCategory?: string
   preferredMonth?: string
@@ -29,18 +26,14 @@ const props = defineProps<{
   allCategories: Category[]
   saving: boolean
   saveError: string | null
-  onSave: (payload: CreateAssetPayload | UpdateAssetPayload, balance?: { amount: number; month: string }, plan?: MonthlyLink) => void
+  onSave: (payload: CreateAssetPayload | UpdateAssetPayload, balance?: { amount: number; month: string }) => void
   onCancel: () => void
 }>()
 
 const addingCategory = ref(false)
 const more = ref(false)
 const amount = ref('')
-const monthlyIncome = ref(true)
-const received = ref(false)
-const actual = ref('')
-const payment = ref('')
-const recurring = computed(() => props.kind === 'cash-inflow' && monthlyIncome.value)
+const income = props.kind === 'cash-inflow'
 function initial(records: Person[] | undefined, preferred: string | undefined) {
   return records?.find(r => r.id === preferred)?.id ?? records?.[0]?.id ?? ''
 }
@@ -60,7 +53,7 @@ const selectedCategory = computed(() => props.categories.find(category => catego
 const dialogTitle = computed(() => {
   const create = props.mode === 'create'
   if (props.kind === 'liability') return tr(create ? 'createDebt' : 'modifyDebt')
-  if (props.kind === 'cash-inflow') return tr(create ? 'addIncomeSource' : 'modifyIncome')
+  if (income) return tr(create ? 'addIncomeSource' : 'modifyIncome')
   return tr(create ? 'createAsset' : 'modifyAsset')
 })
 const nameLabel = computed(() => itemLabels[itemRole(selectedCategory.value)])
@@ -138,22 +131,6 @@ function handleSubmit() {
   const storedRate = rateInput.value !== null ? rateInput.value / 100 : null
   if (props.mode === 'create') {
     const firstAmount = value === null ? undefined : props.kind === 'liability' ? -Math.abs(value) : value
-    const monthly = recurring.value ? amount.value : payment.value
-    let plan: MonthlyLink | undefined
-    if (monthly.trim()) {
-      if (!yearMonthRe.test(firstMonth.value)) {
-        validationError.value = tr('chooseAStartingMonth')
-        return
-      }
-      try {
-        plan = { month: firstMonth.value, amount_cents: inputCents(monthly) }
-        if (recurring.value && received.value) plan.initial_value = actual.value.trim() ? receivedCents(actual.value) / 100 : plan.amount_cents / 100
-        if (props.kind === 'liability') plan.initial_value = firstAmount
-      } catch {
-        validationError.value = tr('enterANonnegativeAmountWithUpToTwo')
-        return
-      }
-    }
     props.onSave({
       ...iconChange,
       ...colorChange,
@@ -167,7 +144,7 @@ function handleSubmit() {
       person_id: personId.value,
       show_from: from || null,
       show_until: until || null,
-    }, plan || firstAmount === undefined ? undefined : { amount: firstAmount, month: firstMonth.value }, plan)
+    }, firstAmount === undefined ? undefined : { amount: firstAmount, month: firstMonth.value })
   } else {
     props.onSave({
       closed_at: isClosed.value ? closeMonth.value : null,
@@ -198,19 +175,19 @@ function handleSubmit() {
     modal
     :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
   >
-    <div class="mb-3 flex items-end gap-3">
-      <IconField v-model="icon" v-model:item-color="iconColor" household :disabled="saving"
+    <div v-return-focus class="mb-3 flex items-end gap-3">
+      <IconField v-model="icon" v-model:item-color="iconColor" colored :disabled="saving"
         kind="item" :name="name" :color="selectedCategory?.color" :category="selectedCategory?.name"
-        :fallback="selectedCategory?.icon" :section="kind === 'cash-inflow' ? 'income' : kind === 'expense' ? 'costs' : kind ?? 'asset'" />
+        :fallback="selectedCategory?.icon" :section="kind === 'cash-inflow' ? 'income' : kind" />
       <div class="min-w-0 flex-1">
-        <label for="asset-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ nameLabel }}</label>
+        <label for="asset-name" class="mb-1 block">{{ nameLabel }}</label>
         <InputText id="asset-name" :autofocus="true" @keydown.enter.prevent="handleSubmit()" v-model="name" class="w-full" />
       </div>
     </div>
     <div class="reference-field">
       <label id="asset-category-label">{{ $t('category') }}</label>
       <Select v-model="categoryId" :placeholder="$t('chooseACategory')" aria-labelledby="asset-category-label" :options="categories" option-label="name" option-value="id" class="w-full" />
-      <NewReference :kind="kind ?? 'asset'"  :colors="categories.map(c => c.color)" @created="categoryId = $event" @editing="addingCategory = $event" />
+      <NewReference :kind="kind" :colors="categories.map(c => c.color)" @created="categoryId = $event" @editing="addingCategory = $event" />
     </div>
     <div class="reference-field">
       <label id="asset-person-label">{{ $t('person') }}</label>
@@ -221,49 +198,33 @@ function handleSubmit() {
       <label id="item-property-label">{{ $t('linkedPropertyOptional') }}</label>
       <Select v-model="propertyId" :placeholder="$t('noProperty')" aria-labelledby="item-property-label" :options="propertyOptions" option-label="name" option-value="id" show-clear class="w-full" />
     </div>
-    <div v-if="mode === 'create'" class="first-amount">
-      <label>{{ kind === 'liability' ? $t('amountOwed') : recurring ? $t('expectedIncome') : kind === 'cash-inflow' ? $t('incomeReceived') : $t('balance') }} {{ $t('optional') }}
+    <p v-if="income && mode === 'create'" class="mb-3 text-sm">{{ $t('typeIncomeAmountsInThePlan') }}</p>
+    <div v-else-if="mode === 'create'" class="first-amount">
+      <label>{{ kind === 'liability' ? $t('amountOwed') : $t('balance') }} {{ $t('optional') }}
         <input v-model="amount" class="wt-field w-full" type="text" inputmode="decimal" placeholder="0,00" @keydown.enter.prevent="handleSubmit" />
       </label>
       <label>{{ $t('month') }}
         <input v-model="firstMonth" class="wt-field w-full" type="month" />
       </label>
-      <div v-if="kind === 'cash-inflow'" class="budget-setup">
-        <label><input v-model="monthlyIncome" type="checkbox" /> {{ $t('includeInMyMonthlyBudget') }}</label>
-        <p v-if="recurring && !amount.trim()">{{ $t('enterAnExpectedAmountToStartAMonthly') }}</p>
-        <p v-else-if="recurring && !received">{{ $t('confirmPaymentsInBudgetOrBalances') }}</p>
-        <template v-if="recurring && amount.trim()">
-          <label><input v-model="received" type="checkbox" /> {{ $t('alreadyReceivedForThisMonth') }}</label>
-          <label v-if="received" class="received-input">{{ $t('amountReceived') }}
-            <input v-model="actual" class="wt-field" type="text" inputmode="decimal" :placeholder="amount" @keydown.enter.prevent="handleSubmit" />
-          </label>
-        </template>
-      </div>
-      <div v-if="kind === 'liability'" class="budget-setup">
-        <label class="received-input">{{ $t('monthlyPaymentOptional') }}
-          <input v-model="payment" class="wt-field" type="text" inputmode="decimal" placeholder="0,00" @keydown.enter.prevent="handleSubmit" />
-        </label>
-        <p>{{ $t('paymentsAppearInBudgetFromThisMonthUpdate') }}</p>
-      </div>
     </div>
-    <button type="button" class="more-fields" :aria-expanded="more" @click="more = !more">
-      {{ more ? $t('hideDetails') : kind === 'cash-inflow' ? $t('notesAndDates') : $t('notesDatesAndSettings') }}<i :class="more ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" />
+    <button v-if="!income" type="button" class="more-fields" :aria-expanded="more" @click="more = !more">
+      {{ more ? $t('hideDetails') : $t('notesDatesAndSettings') }}<i :class="more ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" />
     </button>
-    <div v-show="more">
+    <div v-show="more || income">
     <div class="mb-3">
-      <label for="asset-notes" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('notesOptional') }}</label>
+      <label for="asset-notes" class="mb-1 block">{{ $t('notesOptional') }}</label>
       <InputText id="asset-notes" v-model="notes" class="w-full" />
     </div>
     <div v-if="kind === 'asset'" class="mb-3">
-      <label for="asset-rate" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('annualProjectionRateOptional') }}</label>
+      <label for="asset-rate" class="mb-1 block">{{ $t('annualProjectionRateOptional') }}</label>
       <InputNumber v-model="rateInput" input-id="asset-rate" :min="-100" :max="100" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" class="w-full" :placeholder="$t('eG8')" />
-      <p v-if="selectedCategory?.type !== 'cash-inflow'" class="mt-1 text-xs text-gray-500 dark:text-zinc-400">{{ $t('leaveBlankToInheritTheCategorySRate') }}</p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">{{ $t('leaveBlankToInheritTheCategorySRate') }}</p>
     </div>
-    <p v-else-if="kind === 'cash-inflow'" class="mb-3 text-xs text-gray-500 dark:text-zinc-400">{{ $t('incomeIsTrackedSeparatelyFromNetWorthA') }}</p>
 
+    <template v-if="!income">
     <div class="mb-3 grid gap-3 sm:grid-cols-2">
       <div>
-        <label for="asset-show-from" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('monthlyEntryFromOptional') }}</label>
+        <label for="asset-show-from" class="mb-1 block">{{ $t('monthlyEntryFromOptional') }}</label>
         <input
           id="asset-show-from"
           type="month"
@@ -273,7 +234,7 @@ function handleSubmit() {
         />
       </div>
       <div>
-        <label for="asset-show-until" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('monthlyEntryThroughOptional') }}</label>
+        <label for="asset-show-until" class="mb-1 block">{{ $t('monthlyEntryThroughOptional') }}</label>
         <input
           id="asset-show-until"
           type="month"
@@ -284,17 +245,17 @@ function handleSubmit() {
       </div>
     </div>
     <p class="mb-3 text-xs text-gray-500 dark:text-zinc-400">{{ $t('theseDatesOnlyControlWhichMonthsShowThis') }}</p>
-    <details v-if="kind !== 'cash-inflow'" class="mb-4 rounded-lg border border-gray-200 p-3 dark:border-zinc-700">
+    <details class="mb-4 rounded-lg border border-gray-200 p-3 dark:border-zinc-700">
       <summary class="cursor-pointer text-sm font-semibold">{{ $t('advanced') }}</summary>
       <p class="mt-2 text-xs text-gray-500 dark:text-zinc-400">{{ $t('inheritUsesTheSelectedCategorySSettingCurrent') }}</p>
-      <fieldset class="mt-3 rounded-lg border border-gray-200 p-3 dark:border-zinc-700"><legend class="px-1 text-sm font-medium">{{ $t('currentWealth') }}</legend>
+      <fieldset class="mt-3 rounded-lg border border-gray-200 p-3 dark:border-zinc-700"><legend class="px-1">{{ $t('currentWealth') }}</legend>
         <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
           <label class="inline-flex min-h-11 items-center gap-2"><input v-model="includeCurrent" type="radio" class="accent-emerald-600 dark:accent-[var(--wt-accent)]" name="asset-current-inclusion" :value="null" /> {{ $t(selectedCategory?.include_in_current_wealth === false ? 'inheritExcluded' : 'inheritIncluded') }}</label>
           <label class="inline-flex min-h-11 items-center gap-2"><input v-model="includeCurrent" type="radio" class="accent-emerald-600 dark:accent-[var(--wt-accent)]" name="asset-current-inclusion" :value="true" /> {{ $t('include') }}</label>
           <label class="inline-flex min-h-11 items-center gap-2"><input v-model="includeCurrent" type="radio" class="accent-emerald-600 dark:accent-[var(--wt-accent)]" name="asset-current-inclusion" :value="false" /> {{ $t('exclude') }}</label>
         </div>
       </fieldset>
-      <fieldset class="mt-4 rounded-lg border border-gray-200 p-3 dark:border-zinc-700"><legend class="px-1 text-sm font-medium">{{ $t('projections') }}</legend>
+      <fieldset class="mt-4 rounded-lg border border-gray-200 p-3 dark:border-zinc-700"><legend class="px-1">{{ $t('projections') }}</legend>
         <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
           <label class="inline-flex min-h-11 items-center gap-2"><input v-model="includeProjection" type="radio" class="accent-emerald-600 dark:accent-[var(--wt-accent)]" name="asset-projection-inclusion" :value="null" /> {{ $t(selectedCategory?.include_in_projections === false ? 'inheritExcluded' : 'inheritIncluded') }}</label>
           <label class="inline-flex min-h-11 items-center gap-2"><input v-model="includeProjection" type="radio" class="accent-emerald-600 dark:accent-[var(--wt-accent)]" name="asset-projection-inclusion" :value="true" /> {{ $t('include') }}</label>
@@ -303,15 +264,14 @@ function handleSubmit() {
       </fieldset>
       <p v-if="futureOnly" class="mb-0 mt-3 text-xs text-gray-500 dark:text-zinc-400">{{ $t('startsProjectionsAtTheFirstEntryAfterThe') }}</p>
     </details>
-
+    </template>
     </div>
     <div v-if="mode === 'edit'">
       <label class="inline-flex min-h-11 items-center gap-2 text-sm font-medium"><input v-model="isClosed" type="checkbox" class="accent-emerald-600 dark:accent-[var(--wt-accent)]" /> {{ $t('closed') }}</label>
       <div v-if="isClosed" class="mt-2">
-        <label for="closing-month" class="mb-1 block text-xs font-medium text-gray-600 dark:text-zinc-300">{{ $t('closingMonth') }}</label>
+        <label for="closing-month" class="mb-1 block">{{ $t('closingMonth') }}</label>
         <input id="closing-month" v-model="closeMonth" type="month" required :aria-invalid="!!validationError && !closeMonth" aria-describedby="closing-help" class="wt-field w-full" />
-        <p v-if="kind !== 'asset'" class="mt-2 text-xs">{{ $t('linkedBudgetEntriesStopAfterThisMonth') }}</p>
-        <p id="closing-help" class="mt-2 text-xs text-gray-500 dark:text-zinc-400">{{ selectedCategory?.type === 'cash-inflow' ? $t('thisItemRemainsActiveThroughTheClosingMonth') : $t('recordAFinalZeroValueForTheClosing') }}</p>
+        <p id="closing-help" class="mt-2 text-xs text-gray-500 dark:text-zinc-400">{{ income ? $t('thisItemRemainsActiveThroughTheClosingMonth') : $t('recordAFinalZeroValueForTheClosing') }}</p>
       </div>
     </div>
     <p v-if="validationError" role="alert" class="text-xs text-red-600 mt-2">{{ validationError }}</p>
@@ -324,11 +284,3 @@ function handleSubmit() {
     </template>
   </Dialog>
 </template>
-
-<style scoped>
-.budget-setup { display: grid; grid-column: 1 / -1; gap: .42rem; padding: .8rem; border-radius: var(--wt-radius); background: var(--wt-selected); }
-.first-amount .budget-setup label { flex-direction: row; align-items: center; justify-content: flex-start; gap: .6rem; font-size: .88rem; font-weight: 500; cursor: pointer; min-height: 2rem; }
-.first-amount .budget-setup .received-input { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 42%); cursor: auto; }
-.budget-setup input[type=checkbox] { width: 1rem; height: 1rem; flex: none; accent-color: var(--wt-accent); }
-.budget-setup p { margin: 0; line-height: 1.5; }
-</style>

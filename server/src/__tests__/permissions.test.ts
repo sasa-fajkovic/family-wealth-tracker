@@ -42,7 +42,13 @@ describe('API key permissions', () => {
     assert.deepEqual(requiredAccess('DELETE', '/api/v1/data-points/legacy%2C%221'), ['balances'])
     assert.deepEqual(requiredAccess('PATCH', '/api/v1/assets/index-fund'), ['setup'])
     assert.deepEqual(requiredAccess('DELETE', '/api/v1/persons/alice'), ['setup'])
-    assert.deepEqual(requiredAccess('PUT', '/api/v1/budget'), ['budget'])
+    for (const route of ['PATCH months/2024-06', 'POST months/2024-06/copy', 'POST months/2024-06/clear', 'POST movements', 'PUT movements/m-1',
+      'DELETE movements/m-1', 'POST pockets', 'PATCH pockets/holidays', 'DELETE pockets/holidays']) {
+      const [method, path] = route.split(' ')
+      assert.deepEqual(requiredAccess(method, '/api/v1/budget/' + path), ['budget'], route)
+    }
+    for (const path of ['', '/overview', '/months/2024-06', '/pockets/holidays/history']) assert.deepEqual(requiredAccess('GET', '/api/v1/budget' + path), ['read'])
+    assert.deepEqual(requiredAccess('PUT', '/api/v1/budget'), ['full'])
     assert.deepEqual(requiredAccess('POST', '/api/v1/review/statements/apply'), ['review'])
     assert.deepEqual(requiredAccess('POST', '/api/v1/import/datapoints'), ['full'])
     assert.deepEqual(requiredAccess('POST', '/api/v1/import/database'), ['full'])

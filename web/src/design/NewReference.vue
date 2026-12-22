@@ -13,7 +13,6 @@ import IconField from '../components/ui/IconField.vue'
 const props = defineProps<{ kind: Category['type']; colors?: string[] }>()
 const emit = defineEmits<{ created: [id: string]; editing: [value: boolean] }>()
 const { notifyReferenceDataChanged } = useDataRefresh()
-const title = 'category'
 const field = ref<HTMLInputElement>()
 const adding = ref(false)
 const name = ref('')
@@ -44,7 +43,7 @@ async function submit() {
     emit('created', record.id)
     void open(false)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : tr('couldNotAddThis') + ' ' + title
+    error.value = e instanceof Error ? e.message : tr('couldNotAddThisCategory')
   } finally {
     saving.value = false
   }
@@ -52,16 +51,16 @@ async function submit() {
 </script>
 
 <template>
-  <button v-if="!adding" type="button" class="inline-new" @click="open(true)"><Plus />{{ $t('new') }} {{ title }}</button>
+  <button v-if="!adding" type="button" class="inline-new" @click="open(true)"><Plus />{{ $t('newCategory') }}</button>
   <form v-else class="inline-create" @submit.prevent="submit" @keydown.esc.stop.prevent="!saving && open(false)">
     <span class="col-span-full text-xs">{{ $t('newCategoryUnder') }} {{ categoryNames[kind] }}</span>
     <div class="inline-name">
-      <IconField v-model="icon" kind="category" :name="name" household compact :disabled="saving"
+      <IconField v-model="icon" kind="category" :name="name" compact :disabled="saving"
         :section="kind === 'cash-inflow' ? 'income' : kind === 'expense' ? 'costs' : kind" :color="color" />
-      <input ref="field" v-model="name" class="wt-field" type="text" :placeholder="$t('new') + ' ' + title + ' name'" :aria-label="$t('new') + ' ' + title + ' name'" required />
+      <input ref="field" v-model="name" class="wt-field" type="text" :placeholder="$t('newCategoryName')" :aria-label="$t('newCategoryName')" required />
     </div>
     <Button :label="$t('cancel')" severity="secondary" text type="button" size="small" :disabled="saving" @click="open(false)" />
-    <Button :aria-label="$t('create') + ' ' + title" :label="$t('create')" type="submit" size="small" :loading="saving" :disabled="!name.trim()" />
+    <Button :aria-label="$t('createCategory')" :label="$t('create')" type="submit" size="small" :loading="saving" :disabled="!name.trim()" />
     <p v-if="error" role="alert">{{ error }}</p>
   </form>
 </template>

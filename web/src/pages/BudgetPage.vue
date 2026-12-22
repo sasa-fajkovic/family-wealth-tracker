@@ -1,108 +1,171 @@
 <script setup lang="ts">
-import { budgetTarget } from '../utils/budgetPlan'
-import { useActionDialog } from '../composables/useActionDialog'
-import { ref, watch, watchEffect } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Copy, Plus, Search } from '@lucide/vue'
 import Button from 'primevue/button'
-import BudgetEditor from '../components/budget/BudgetEditor.vue'
-import BudgetSheet from '../components/budget/BudgetSheet.vue'
+import { clearBudgetMonth } from '../api/client'
 import BudgetLayout from '../components/budget/BudgetLayout.vue'
-import MonthActions from '../components/budget/MonthActions.vue'
-import type { BudgetBucket } from '../types/budget'
-import { useBudgetMonth } from '../composables/useBudgetMonth'
+import EmptyMonth from '../components/budget/EmptyMonth.vue'
+import OtherMoney from '../components/budget/OtherMoney.vue'
+import PlanBar from '../components/budget/PlanBar.vue'
+import PlanRow from '../components/budget/PlanRow.vue'
+import PlanSection from '../components/budget/PlanSection.vue'
+import PlanTiles from '../components/budget/PlanTiles.vue'
+import { useActionDialog, type BudgetAction } from '../composables/useActionDialog'
+import { useBudgetEdits } from '../composables/useBudgetEdits'
+import { changeBudgetMonth, isEmptyMonth, startedMonths, useBudgetMonth } from '../composables/useBudgetMonth'
+import { useDangerConfirm } from '../composables/useDangerConfirm'
+import BudgetActions, { type LineAction } from '../design/family/BudgetActions.vue'
+import BudgetFlow from '../design/BudgetFlow.vue'
+import { costLine, incomeLine, planParts, pocketLine, wealthLine, type PlanLine, type PlanPart } from '../design/plan'
+import { pocketColors } from '../design/planColors'
+import { tr } from '../i18n'
+import { budgetMoney, monthName } from '../utils/budget'
+import { costGroups } from '../utils/budgetAmounts'
+import { moveBetweenAmounts } from '../utils/budgetInput'
 
+const searchable = 15
 const route = useRoute()
 const router = useRouter()
-const view = ref({ focus: 'all', group: '', query: '' })
-watch([() => route.query.focus, () => route.query.group], ([focus, group]) => {
-  view.value = {
-    focus: typeof focus === 'string' && ['income','costs','pockets'].includes(focus) ? focus : 'all',
-    group: typeof group === 'string' ? group : '',
-    query: '',
-  }
-}, { immediate: true })
-const quick = ref(route.query.mode === 'quick')
-const actions = ref<InstanceType<typeof MonthActions>>()
-const sheet = ref<InstanceType<typeof BudgetSheet>>()
-const { month, requestedMonth, switching, selectMonth, data, state, copyFrom, target, openEditor, error, reload } = useBudgetMonth()
-const { blocked } = useActionDialog()
-watchEffect(onCleanup => {
-  blocked.value = !!(sheet.value?.dirty || sheet.value?.saving || switching.value)
-  onCleanup(() => { blocked.value = false })
-})
-const expansion = ref<Record<string, boolean>>({})
-let pendingCategory = ''
-watch(month, () => {
-  expansion.value = pendingCategory ? { [pendingCategory]: true } : {}
-  pendingCategory = ''
-}, { flush: 'sync' })
-const categoryToFocus = ref('')
-watch(data, rows => {
-  if (!rows || !categoryToFocus.value) return
-  const key = CSS.escape('add-' + categoryToFocus.value)
-  document.querySelector<HTMLElement>(`[data-budget-opener="${key}"]`)?.focus()
-  categoryToFocus.value = ''
-}, { flush: 'post' })
-watch(sheet, active => {
-  const { focus, group } = view.value
-  const { pocket, add, item, copy } = route.query
-  if (!active || pocket || add || item || copy || quick.value) return
-  if (focus === 'income' || focus === 'costs' || focus === 'pockets') void active.jumpTo(focus, group)
-}, { once: true, flush: 'post' })
-watch([sheet, () => route.query.pocket, switching], ([active, id]) => {
-  if (switching.value || !active || typeof id !== 'string' || route.query.add || route.query.item || route.query.copy) return
-  if (data.value?.pockets.some(p => p.id === id)) void active.jumpTo('pockets', id)
-  void router.replace({ query: { ...route.query, pocket: undefined } })
-}, { flush: 'post' })
-watch([actions, () => route.query.copy, switching], ([controls, from]) => {
-  if (switching.value || !controls || typeof from !== 'string' || target.value || route.query.add || route.query.item) return
-  controls.openCopy(from)
-  void router.replace({ query: { ...route.query, copy: undefined } })
-}, { flush: 'post' })
-watch([sheet, () => route.query.add, () => route.query.item, switching], ([active, request, item]) => {
-  if (switching.value || !active || !data.value || (!request && !item) || active.saving) return
-  if (active.dirty) active.discard()
-  const editor = budgetTarget(data.value, request, item, route.query.asset, route.query.expense)
-  if (editor) target.value = editor
-  else if (typeof request === 'string') active.quickAdd(request)
-  void router.replace({ query: { ...route.query, add: undefined, item: undefined, asset: undefined } })
-}, { flush: 'post' })
+const { open, show } = useActionDialog()
+const confirm = useDangerConfirm()
+const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
+const edits = useBudgetEdits(month, data)
+const { view, failed } = edits
+const bar = ref<InstanceType<typeof PlanBar>>()
+const query = ref('')
 
-function refreshPlan() {
-  view.value = { focus: 'all', group: '', query: '' }
-  expansion.value = {}
-  reload()
+const started = computed(() => !!view.value && (!isEmptyMonth(view.value) || view.value.income.length > 0 || view.value.ledger.length > 0))
+const pocketColor = computed(() => pocketColors(view.value?.pockets ?? []))
+const income = computed(() => view.value?.income.map(incomeLine) ?? [])
+const pockets = computed(() => view.value?.pockets.map(row => pocketLine(row, pocketColor.value(row))) ?? [])
+const wealth = computed(() => view.value?.wealth.map(wealthLine) ?? [])
+const costs = computed(() => {
+  const text = query.value.trim().toLowerCase()
+  const rows = view.value?.costs ?? []
+  return costGroups(text && rows.length > searchable ? rows.filter(row => [row.name, row.category].some(name => name.toLowerCase().includes(text))) : rows)
+})
+
+const forms = { income: 'income', costs: 'cost', pockets: 'pocket', wealth: 'wealth' } as const
+function openForm(request: Omit<BudgetAction, 'kind' | 'month'>, opener: HTMLElement) {
+  show({ kind: 'budget', month: month.value, ...request }, opener)
 }
-function showAdded(start: string, category: string, bucket: BudgetBucket) {
-  quick.value = false
-  const section = bucket === 'income' ? 'income' : 'costs'
-  view.value = { focus: view.value.focus === 'all' ? 'all' : section, group: '', query: '' }
-  const key = section + ':' + category
-  if (start !== month.value && target.value?.kind === 'new-rule' && target.value.defaults) {
-    pendingCategory = key
-    selectMonth(start)
-  } else expansion.value[key] = true
+function add(part: PlanPart, opener: HTMLElement, category?: string) {
+  openForm({ form: forms[part], category }, opener)
 }
-function showCategory(key: string) {
-  if (key) quick.value = false
-  categoryToFocus.value = key
-  if (key) {
-    expansion.value[key] = true
-    view.value = { focus: key.split(':')[0], group: '', query: '' }
+function edit(line: PlanLine, opener: HTMLElement) {
+  if (!failed.has(line.key)) openForm({ form: line.kind, id: line.id }, opener)
+}
+async function remove(line: PlanLine) {
+  if (line.kind === 'income' && !await confirm({
+    title: tr('removeNameFromMonth', { name: line.name, month: monthName(month.value) }), message: tr('removeIncomeDetails'), action: tr('remove'),
+  })) return
+  await edits.remove(line.key, line.name, line.restore)
+  await nextTick()
+  if (document.activeElement === document.body) bar.value?.focusUndo()
+}
+function actions(line: PlanLine): LineAction[] {
+  const change = { label: tr(line.kind === 'pocket' ? 'editPocket' : 'edit'), icon: 'pencil', disabled: failed.has(line.key), run: (opener: HTMLElement) => edit(line, opener) }
+  if (line.kind !== 'pocket') return [change, { label: tr('remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
+  const left = view.value?.totals.left_cents ?? 0
+  return [
+    ...(left > 0 ? [{ label: tr('addTheRest', { amount: budgetMoney(left) }), icon: 'plus', run: () => edits.setAmount(line.key, line.cents + left) }] : []),
+    { label: tr('moveMoney'), icon: 'arrow-right-arrow-left', run: opener => openForm({ form: 'move', from: line.key }, opener) },
+    change,
+  ]
+}
+const monthActions = computed<LineAction[]>(() => [{ label: tr('clearMonth'), icon: 'trash', danger: true, disabled: !data.value?.filled, run: () => void clear() }])
+const clearError = ref('')
+async function clear() {
+  const period = month.value
+  if (!await confirm({ title: tr('clearMonthQuestion', { month: monthName(period) }), message: tr('clearMonthDetails'), action: tr('clearMonth') })) return
+  clearError.value = ''
+  try {
+    await changeBudgetMonth(period, revision => clearBudgetMonth(period, revision))
+    startedMonths.delete(period)
+    void nextTick(() => document.querySelector<HTMLElement>('[data-month-trigger]')?.focus())
+  } catch (cause) {
+    clearError.value = cause instanceof Error ? cause.message : tr('couldNotSaveYourChange')
   }
 }
+
+function jump(part: PlanPart) {
+  const section = document.getElementById('plan-' + part)
+  section?.scrollIntoView({ block: 'start' })
+  section?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+}
+function reveal(target: string) {
+  const part = planParts.find(name => name === target)
+  if (part) return jump(part)
+  const row = document.querySelector<HTMLElement>(`[data-line="${CSS.escape(target)}"], [data-group="${CSS.escape(target)}"]`)
+  row?.scrollIntoView({ block: 'center' })
+  row?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+}
+watch([() => route.fullPath, () => !!view.value && !switching.value], ([path, ready]) => {
+  if (!ready) return
+  const { add: form, item, copy, focus } = route.query
+  if (![form, item, copy, focus].some(Boolean)) return
+  void router.replace({ query: { month: month.value } })
+  if (!open(path) && typeof focus === 'string') void nextTick(() => reveal(focus))
+}, { immediate: true, flush: 'post' })
+watch(month, () => { query.value = ''; clearError.value = '' })
 </script>
 
 <template>
-  <BudgetLayout :month="requestedMonth" :switching="switching" :can-add="!!data && !sheet?.dirty && !sheet?.saving" @select="selectMonth" @open="openEditor">
-    <template #month-actions>
-      <MonthActions v-if="data && state" ref="actions" :key="month" :copy-from="copyFrom" :data="data" :state="state"
-        :disabled="!!sheet?.dirty || !!sheet?.saving" @reload="refreshPlan" />
+  <BudgetLayout :month="month" :switching="switching" :filled="data?.filled_months ?? []" @select="selectMonth">
+    <template v-if="data && !isEmptyMonth(data)" #tools>
+      <Button severity="secondary" outlined @click="openForm({ form: 'copy' }, $event.currentTarget as HTMLElement)">
+        <Copy aria-hidden="true" /><span>{{ $t('copyFromAnotherMonth') }}</span>
+      </Button>
+      <BudgetActions :name="monthName(month)" :actions="monthActions" />
     </template>
-    <p v-if="error" role="alert">{{ error }} <Button :label="$t('retry')" text @click="reload" /></p>
-    <p v-else-if="!data || !state" role="status">{{ $t('loadingBudget') }}</p>
-    <BudgetSheet v-else ref="sheet" :key="month" :switching="switching" v-model:quick="quick" :copy-from="copyFrom" @copy="actions?.openCopy($event)" :state="state" :data="data" v-model:expansion="expansion" v-model:view="view"
-      @adding-category="showCategory" @open="openEditor" @reload="reload" />
-    <BudgetEditor v-if="target && state" :state="state" :target="target" @created="showAdded" @close="target = undefined" @reload="reload" />
+    <p v-if="error || clearError" role="alert" class="plan-error">{{ error || clearError }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
+    <p v-if="!view && !error" role="status">{{ $t('loadingBudget') }}</p>
+    <template v-if="view">
+      <EmptyMonth v-if="isEmptyMonth(view)" :data="view" />
+      <div v-if="started" class="plan" @keydown="moveBetweenAmounts">
+        <PlanTiles :totals="view.totals" @select="jump" />
+        <BudgetFlow :data="view" :pocket-color="pocketColor" @select="jump" />
+        <div class="plan-columns">
+          <PlanSection part="income" :title="$t('income')" :total="view.totals.income_cents" :add-label="$t('addIncome')" @add="add('income', $event)">
+            <ul v-if="income.length">
+              <PlanRow v-for="line in income" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" @edit="edit(line, $event)" />
+            </ul>
+            <p v-else>{{ $t('noIncomeYet') }}</p>
+          </PlanSection>
+          <PlanSection part="costs" :title="$t('costs')" :total="view.totals.costs_cents" :add-label="$t('addCost')" @add="add('costs', $event)">
+            <label v-if="view.costs.length > searchable" class="plan-search">
+              <Search aria-hidden="true" /><input v-model="query" type="search" :placeholder="$t('findACost')" :aria-label="$t('findACost')" @keydown.esc="query = ''">
+            </label>
+            <div v-for="group in costs" :key="group.id" class="cost-group" :data-group="group.id" :style="{ '--tint': group.color }">
+              <h3>
+                <span>{{ group.name }}</span><b>{{ budgetMoney(group.total) }}</b>
+                <button type="button" :aria-label="$t('addCostTo', { name: group.name })" :title="$t('addCostTo', { name: group.name })" @click="add('costs', $event.currentTarget as HTMLElement, group.id)">
+                  <Plus aria-hidden="true" />
+                </button>
+              </h3>
+              <ul>
+                <PlanRow v-for="row in group.rows" :key="row.id" :line="costLine(row)" :edits="edits" :actions="actions(costLine(row))" @edit="edit(costLine(row), $event)" />
+              </ul>
+            </div>
+            <p v-if="!costs.length" role="status">{{ view.costs.length ? $t('noCostMatches') : $t('noCostsYet') }}</p>
+          </PlanSection>
+          <PlanSection part="pockets" :title="$t('pockets')" :total="view.totals.pockets_cents" :add-label="$t('addPocket')" @add="add('pockets', $event)">
+            <ul v-if="pockets.length">
+              <PlanRow v-for="line in pockets" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" @edit="edit(line, $event)" />
+            </ul>
+            <p v-else>{{ $t('noPocketsYet') }}</p>
+          </PlanSection>
+          <PlanSection part="wealth" :title="$t('investAndPayOff')" :total="view.totals.wealth_cents" :add-label="$t('addInvestmentOrPayment')" @add="add('wealth', $event)">
+            <ul v-if="wealth.length">
+              <PlanRow v-for="line in wealth" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" @edit="edit(line, $event)" />
+            </ul>
+            <p v-else>{{ $t('noWealthLinesYet') }}</p>
+          </PlanSection>
+          <OtherMoney :data="view" />
+        </div>
+        <PlanBar ref="bar" :totals="view.totals" :edits="edits" />
+      </div>
+    </template>
   </BudgetLayout>
 </template>

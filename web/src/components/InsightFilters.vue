@@ -5,13 +5,10 @@ import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import { CalendarRange, UsersRound } from '@lucide/vue'
 import { chartRanges, useSharedFilters } from '../composables/useSharedFilters'
-import type { ChartType } from '../composables/useChartType'
 import type { Person } from '../types'
-import ChartTypeSelector from './ChartTypeSelector.vue'
 import PlannedToggle from './ui/PlannedToggle.vue'
 
-const props = defineProps<{ persons: Person[]; chartType?: ChartType }>()
-defineEmits<{ change: [value: ChartType] }>()
+const props = defineProps<{ persons: Person[] }>()
 const { range, person } = useSharedFilters()
 const ranges = chartRanges.map(value => ({ value, label: value === 'max' ? tr('max') : value === 'ytd' ? tr('shortYearToDate') : value.endsWith('y') ? tr('shortYears', { count: parseInt(value) }) : value.toUpperCase() }))
 const longLabels = { ytd: tr('yearToDate'), '6m': formatMonths(6), '1y': formatYears(1), '2y': formatYears(2), '3y': formatYears(3), '5y': formatYears(5), '10y': formatYears(10), max: tr('allTime') }
@@ -42,8 +39,7 @@ const selected = computed({
         </Select>
       </div>
       <div class="insight-options">
-        <PlannedToggle :compact="true" :disabled="chartType === 'pie'" :description-id="chartType === 'pie' ? 'income-pie-help' : undefined" />
-        <ChartTypeSelector v-if="chartType" :value="chartType" @change="$emit('change', $event)" />
+        <PlannedToggle />
       </div>
     </div>
     <slot />

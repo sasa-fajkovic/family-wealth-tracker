@@ -16,12 +16,17 @@ process.env.LOGS_DIR = LOGS_DIR
 process.env.AUTH_FILE = join(tempRoot, 'auth.json')
 process.env.SNAPSHOTS_ENABLED = 'false'
 
+const { deriveMonthBounds } = await import('../util/monthBounds.js')
+const NOW = deriveMonthBounds([]).currentMonth
+const rentMonth = { costs: [{ id: 'rent', name: 'Rent', category_id: 'housing', amount_cents: 120000, day: 1 }], pockets: [], wealth: [] }
+
 await writeFile(DATA_FILE, stringify({
   categories: [
     { id: 'stocks', name: 'Stocks', projected_yearly_growth: 0.08, color: '#6366f1', type: 'asset' },
     { id: 'cash', name: 'Cash', projected_yearly_growth: 0.02, color: '#22c55e', type: 'asset' },
     { id: 'mortgage', name: 'Mortgage', projected_yearly_growth: 0, color: '#ef4444', type: 'liability' },
     { id: 'salary', name: 'Salary', projected_yearly_growth: 0.03, color: '#eab308', type: 'cash-inflow' },
+    { id: 'housing', name: 'Housing', projected_yearly_growth: 0, color: '#64748b', type: 'expense' },
   ],
   persons: [{ id: 'alice', name: 'Alice' }, { id: 'bob', name: 'Bob' }],
   assets: [
@@ -31,10 +36,8 @@ await writeFile(DATA_FILE, stringify({
     { id: 'alice-salary', name: 'Alice Salary', category_id: 'salary', person_id: 'alice', projected_yearly_growth: null, created_at: '2026-01-01T00:00:00Z' },
   ],
   budget: {
-    rules: [{ id: 'rent', frequency: 'monthly', exceptions: [], revisions: [
-      { effective_from: '2026-01', label: 'Rent', category: 'Housing', bucket: 'fixed', amount_cents: 120000, due: { day: 1, confidence: 'known' } },
-    ] }],
-    one_offs: [],
+    version: 2, months: Object.fromEntries(['2026-11', '2026-12', NOW].map(month => [month, structuredClone(rentMonth)])),
+    pockets: [{ id: 'holiday', name: 'Holiday', kept_in: 'Envelope' }], movements: [],
   },
 }, { lineWidth: 0 }), 'utf8')
 await writeFile(DATA_POINTS_FILE, [
@@ -53,8 +56,6 @@ const auth = await import('../auth/index.js')
 const { api, handleError } = await import('../api.js')
 const { mcpRoutes, createRateLimiter } = await import('../mcp/index.js')
 const storage = await import('../storage/index.js')
-const { deriveMonthBounds } = await import('../util/monthBounds.js')
-const NOW = deriveMonthBounds([]).currentMonth
 const shiftMonth = (month: string, by: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + by, 1)).toISOString().slice(0, 7)
 
 function buildApp(limit = createRateLimiter(10_000)) {
@@ -141,13 +142,14 @@ async function auditEntries(): Promise<Record<string, unknown>[]> {
 
 const READ_TOOLS = ['find_review_sources', 'get_balance_checklist', 'get_budget_month', 'get_budget_plan', 'get_financial_history', 'get_month_review',
   'get_overview', 'get_planning_scenario', 'get_projection', 'list_assets', 'list_balances', 'preview_planning_scenario']
-const WRITE_TOOLS = ['create_asset', 'create_category', 'create_person', 'delete_asset', 'delete_balance', 'delete_category', 'delete_person', 'edit_budget',
-  'edit_review', 'record_balances', 'rename_person', 'save_budget_plan', 'save_planning_scenario', 'update_asset', 'update_balance', 'update_category']
+const WRITE_TOOLS = ['add_money_move', 'clear_budget_month', 'copy_budget_month', 'create_asset', 'create_category', 'create_person', 'delete_asset',
+  'delete_balance', 'delete_category', 'delete_money_move', 'delete_person', 'delete_pocket', 'edit_review', 'record_balances', 'rename_person',
+  'save_planning_scenario', 'save_pocket', 'update_asset', 'update_balance', 'update_budget_month', 'update_category', 'update_money_move']
 
 const GROUP_TOOLS: Record<string, string[]> = {
   balances: ['delete_balance', 'record_balances', 'update_balance'],
   setup: ['create_asset', 'create_category', 'create_person', 'delete_asset', 'delete_category', 'delete_person', 'rename_person', 'update_asset', 'update_category'],
-  budget: ['edit_budget', 'save_budget_plan'],
+  budget: ['add_money_move', 'clear_budget_month', 'copy_budget_month', 'delete_money_move', 'delete_pocket', 'save_pocket', 'update_budget_month', 'update_money_move'],
   review: ['edit_review'],
   planning: ['save_planning_scenario'],
 }
@@ -274,7 +276,7 @@ describe('MCP endpoint access', () => {
     assert.deepEqual(credentials.summarizeApiKey((await credentials.loadCredentials())!.api_keys.find(item => item.name === 'agent-all-groups')!).access, 'custom')
     assert.deepEqual((await full.listTools()).tools.map(tool => tool.name).sort(), [...READ_TOOLS, ...WRITE_TOOLS].sort())
     assert.equal(full.getInstructions(), (await connect(writeKey.key)).getInstructions())
-    assert.match(full.getInstructions() ?? '', /edit_budget, save_budget_plan, edit_review and save_planning_scenario need the revision/)
+    assert.match(full.getInstructions() ?? '', /copy_budget_month, clear_budget_month, edit_review and save_planning_scenario need the revision/)
     assert.doesNotMatch(full.getInstructions() ?? '', / only\. Ask the owner/)
   })
 
@@ -284,11 +286,10 @@ describe('MCP endpoint access', () => {
     assert.match(client.getInstructions() ?? '', /This API key can change balances only\./)
     assert.match(client.getInstructions() ?? '', /then record_balances/)
     const before = await readFile(DATA_FILE, 'utf8')
-    const plan = data<{ revision: string }>(await call(client, 'get_budget_plan'))
-    assert.ok(await refused(call(client, 'edit_budget', { revision: plan.revision, change: { kind: 'end_rule', rule_id: 'rent', end_from: '2027-01' } })))
+    assert.ok(await refused(call(client, 'update_budget_month', { month: '2026-11', costs: [{ id: 'rent', amount_cents: 1 }] })))
 
     const headers = { Authorization: `Bearer ${balancesKey.key}`, 'Content-Type': 'application/json' }
-    const budget = await app.request(`${BASE}/api/v1/budget`, { method: 'PUT', headers, body: JSON.stringify({ revision: plan.revision, budget: { rules: [], one_offs: [] } }) })
+    const budget = await app.request(`${BASE}/api/v1/budget/months/2026-11`, { method: 'PATCH', headers, body: JSON.stringify({ costs: [{ id: 'rent', amount_cents: 1 }] }) })
     assert.equal(budget.status, 403)
     assert.deepEqual(await budget.json(), { error: 'This API key does not have the Budget permission', required: ['budget'] })
     assert.equal(await readFile(DATA_FILE, 'utf8'), before)
@@ -346,7 +347,7 @@ describe('MCP endpoint access', () => {
 describe('MCP read tools', () => {
   test('overview, assets, checklist and balances describe the household', async () => {
     const client = await connect(readKey.key)
-    const overview = data<{ persons: unknown[]; categories: { id: string; type: string }[]; assets: { total: number }; balance_records: number; net_worth: { currency: string; total: number; liabilities: number; period_start_month: string }; this_month_balances: Record<string, number>; this_month_budget_cents: { fixed_cents: number } }>(await call(client, 'get_overview'))
+    const overview = data<{ persons: unknown[]; categories: { id: string; type: string }[]; assets: { total: number }; balance_records: number; net_worth: { currency: string; total: number; liabilities: number; period_start_month: string }; this_month_balances: Record<string, number>; this_month_budget_cents: { costs_cents: number } }>(await call(client, 'get_overview'))
     assert.equal(overview.persons.length, 2)
     assert.equal(overview.assets.total, 4)
     assert.equal(overview.balance_records, 5)
@@ -357,7 +358,7 @@ describe('MCP read tools', () => {
     const { recorded, carried, missing, total } = overview.this_month_balances
     assert.deepEqual(Object.keys(overview.this_month_balances), ['recorded', 'carried', 'missing', 'total'])
     assert.equal(recorded + carried + missing, total)
-    assert.equal(overview.this_month_budget_cents.fixed_cents, 120000)
+    assert.equal(overview.this_month_budget_cents.costs_cents, 120000)
 
     const assets = data<{ assets: { id: string; latest_balance: { value: number } | null }[] }>(await call(client, 'list_assets', { person_id: 'alice' }))
     assert.deepEqual(assets.assets.map(asset => asset.id).sort(), ['alice-salary', 'index-fund'])
@@ -365,10 +366,10 @@ describe('MCP read tools', () => {
 
     const checklist = data<{ rows: { asset_id: string; status: string }[] }>(await call(client, 'get_balance_checklist', { month: '2026-11' }))
     const status = Object.fromEntries(checklist.rows.map(item => [item.asset_id, item.status]))
-    assert.deepEqual(status, { 'index-fund': 'recorded', savings: 'carried', 'home-loan': 'recorded', 'alice-salary': 'recorded' })
+    assert.deepEqual(status, { 'index-fund': 'recorded', savings: 'carried', 'home-loan': 'recorded' })
 
     const december = data<{ rows: { asset_id: string; status: string }[] }>(await call(client, 'get_balance_checklist', { month: '2026-12' }))
-    assert.equal(december.rows.find(item => item.asset_id === 'alice-salary')?.status, 'missing')
+    assert.deepEqual(december.rows.map(item => item.status), ['carried', 'carried', 'carried'])
 
     const balances = data<{ total: number; items: { id: string; month: string }[] }>(await call(client, 'list_balances', { asset_id: 'index-fund', limit: 1 }))
     assert.equal(balances.total, 2)
@@ -399,13 +400,15 @@ describe('MCP read tools', () => {
     assert.equal(projection.totals.length, 3)
     assert.deepEqual(projection.baseline, { month: NOW, total: 1100 + 300 - 5000, last_recorded_month: '2026-11' })
 
-    const budget = data<{ occurrences: { id: string }[]; totals: { fixed_cents: number } }>(await call(client, 'get_budget_month', { month: '2026-11' }))
-    assert.deepEqual(budget.occurrences.map(row => row.id), ['rule:rent:2026-11'])
+    const budget = data<{ income: { asset_id: string }[]; costs: { id: string }[]; totals: { left_cents: number } }>(await call(client, 'get_budget_month', { month: '2026-11' }))
+    assert.deepEqual([budget.income[0].asset_id, budget.costs[0].id, budget.totals.left_cents], ['alice-salary', 'rent', 280000])
     const restBudget = await (await app.request(`${BASE}/api/v1/budget/months/2026-11`, { headers })).json()
     assert.deepEqual(budget, restBudget)
+    const plan = data<{ budget: { months: Record<string, unknown>; pockets: { id: string }[]; movements: unknown[] } }>(await call(client, 'get_budget_plan', { from: '2026-12', to: '2026-12' }))
+    assert.deepEqual([Object.keys(plan.budget.months), plan.budget.pockets.map(pocket => pocket.id), plan.budget.movements], [['2026-12'], ['holiday'], []])
 
     const review = data<{ revision: string; unresolved_occurrences: number; sources?: unknown }>(await call(client, 'get_month_review', { month: '2026-11' }))
-    assert.equal(review.unresolved_occurrences, 1)
+    assert.equal(review.unresolved_occurrences, 2)
     assert.equal(review.sources, undefined)
     assert.deepEqual(data(await call(client, 'find_review_sources', { text: 'anything' })), { total: 0, items: [] })
 
@@ -513,7 +516,7 @@ describe('MCP write tools', () => {
     data(await call(client, 'record_balances', { items: [{ asset_id: 'cold-wallet', month: '2026-11', value: 50 }] }))
 
     assert.match(errorText(await call(client, 'delete_person', { id: 'carol' })), /owns 1 asset.*reassign_to/)
-    assert.match(errorText(await call(client, 'delete_category', { id: 'crypto' })), /1 asset.*reassign_to/)
+    assert.match(errorText(await call(client, 'delete_category', { id: 'crypto' })), /1 item.*reassign_to/)
     assert.match(errorText(await call(client, 'delete_asset', { id: 'cold-wallet' })), /1 recorded balance.*delete_balances/)
     data(await call(client, 'delete_asset', { id: 'cold-wallet', delete_balances: true }))
     data(await call(client, 'delete_category', { id: 'crypto' }))
@@ -523,41 +526,64 @@ describe('MCP write tools', () => {
     assert.ok(!(await readFile(DATA_POINTS_FILE, 'utf8')).includes('cold-wallet'))
   })
 
-  test('edits the budget one change at a time with revision checks', async () => {
+  test('fills, copies and clears budget months with revision checks', async () => {
+    type Month = { revision: string; filled: boolean; copied_from?: string; totals: Record<string, number>; costs: { id: string; name: string; category: string; amount_cents: number }[]; income: { asset_id: string; amount_cents: number }[] }
     const client = await connect(writeKey.key)
-    const plan = data<{ revision: string }>(await call(client, 'get_budget_plan'))
-    const moved = data<{ revision: string; rule: { exceptions: unknown[] } }>(await call(client, 'edit_budget', { revision: plan.revision, change: {
-      kind: 'set_exception', rule_id: 'rent', exception: { month: '2026-11', amount_cents: 125000, timing: { month: '2026-12', due: { day: 2, confidence: 'known' } } },
-    } }))
-    assert.equal(moved.rule.exceptions.length, 1)
-    const november = data<{ occurrences: unknown[] }>(await call(client, 'get_budget_month', { month: '2026-11' }))
-    const december = data<{ occurrences: { id: string; amount_cents: number; date: string }[] }>(await call(client, 'get_budget_month', { month: '2026-12' }))
-    assert.equal(november.occurrences.length, 0)
-    assert.deepEqual(december.occurrences.map(row => [row.id, row.amount_cents, row.date]).sort(),
-      [['rule:rent:2026-11', 125000, '2026-12-02'], ['rule:rent:2026-12', 120000, '2026-12-01']])
+    const march = data<Month>(await call(client, 'update_budget_month', { month: '2026-03',
+      income: [{ asset_id: 'alice-salary', amount_cents: 390000, day: 25 }],
+      costs: [{ id: 'rent', name: 'Rent', category: 'housing', amount_cents: 110000, day: 1 }, { name: 'Tram pass', category: 'Transport', amount_cents: 4900 }],
+      pockets: [{ pocket_id: 'holiday', amount_cents: 20000 }],
+      wealth: [{ asset_id: 'home-loan', amount_cents: 60000, day: 5 }],
+    }))
+    assert.deepEqual(march.costs.map(row => [row.name, row.category]), [['Rent', 'Housing'], ['Tram pass', 'Transport']])
+    assert.equal(march.totals.left_cents, 390000 - 110000 - 4900 - 20000 - 60000)
+    assert.ok((await storage.readDataPoints()).some(point => point.asset_id === 'alice-salary' && point.year_month === '2026-03' && point.value === 3900))
 
-    assert.match(errorText(await call(client, 'edit_budget', { revision: plan.revision, change: { kind: 'end_rule', rule_id: 'rent', end_from: '2027-01' } })), /changed since you read it/)
-    const raised = data<{ revision: string }>(await call(client, 'edit_budget', { revision: moved.revision, change: {
-      kind: 'set_revision', rule_id: 'rent', revision: { effective_from: '2027-01', label: 'Rent', category: 'Housing', bucket: 'fixed', amount_cents: 130000 },
-    } }))
-    const oneOff = data<{ revision: string }>(await call(client, 'edit_budget', { revision: raised.revision, change: {
-      kind: 'set_one_off', one_off: { id: 'boiler', label: 'Boiler service', category: 'Housing', bucket: 'fixed', amount_cents: 9000, timing: { month: '2027-02' } },
-    } }))
-    assert.match(errorText(await call(client, 'edit_budget', { revision: oneOff.revision, change: {
-      kind: 'set_exception', rule_id: 'rent', exception: { month: '2026-11', skip: true, amount_cents: 1 },
-    } })), /validation/i)
-    assert.match(errorText(await call(client, 'edit_budget', { revision: oneOff.revision, change: { kind: 'remove_exception', rule_id: 'missing', month: '2026-11' } })), /Rule not found/)
-    const budget = (await storage.readDb()).budget!
-    assert.deepEqual(budget.rules[0].revisions.map(r => r.amount_cents), [120000, 130000])
-    assert.deepEqual(budget.one_offs.map(item => item.id), ['boiler'])
-    assert.equal((await auditEntries()).filter(row => row.action === 'budget.update').at(-1)?.actor !== undefined, true)
+    const changed = data<Month>(await call(client, 'update_budget_month', { month: '2026-03', revision: march.revision, costs: [{ id: 'rent', amount_cents: 115000 }] }))
+    assert.deepEqual(changed.costs.map(row => row.amount_cents), [115000, 4900])
+    assert.match(errorText(await call(client, 'update_budget_month', { month: '2026-03', revision: march.revision, costs: [{ id: 'rent', amount_cents: 1 }] })), /changed since you read it/)
+    assert.match(errorText(await call(client, 'copy_budget_month', { month: '2026-04', from: '2026-03', revision: march.revision })), /changed since you read it/)
+    assert.match(errorText(await call(client, 'update_budget_month', { month: '2026-03', costs: [{ amount_cents: 100 }] })), /Enter a name, a category and an amount/)
+
+    const april = data<Month>(await call(client, 'copy_budget_month', { month: '2026-04', from: '2026-03', revision: changed.revision }))
+    assert.equal(april.copied_from, '2026-03')
+    assert.deepEqual(april.income.map(row => [row.asset_id, row.amount_cents]), [['alice-salary', 390000]])
+    assert.deepEqual(april.totals, changed.totals)
+    const cleared = data<Month>(await call(client, 'clear_budget_month', { month: '2026-04', revision: april.revision }))
+    assert.deepEqual([cleared.filled, cleared.totals.costs_cents, cleared.totals.income_cents], [false, 0, 390000])
+    const actions = (await auditEntries()).filter(row => String(row.action).startsWith('budget.'))
+    assert.deepEqual(actions.slice(-2).map(row => [row.action, (row.actor as { via: string }).via]), [['budget.copy', 'mcp'], ['budget.clear', 'mcp']])
+  })
+
+  test('saves pockets and money moves', async () => {
+    const client = await connect(writeKey.key)
+    const pocket = data<{ pocket: { id: string; kept_in?: string } }>(await call(client, 'save_pocket', { name: 'Rainy day', kept_in: 'Savings account', starting: { date: '2026-03-01', amount_cents: 50000 } })).pocket
+    assert.deepEqual(pocket, { id: 'rainy-day', name: 'Rainy day', kept_in: 'Savings account' })
+    const move = data<{ move: { id: string; note: string } }>(await call(client, 'add_money_move', {
+      date: '2026-03-10', from: { kind: 'pocket', id: 'rainy-day' }, to: { kind: 'spent', category_id: 'housing' }, amount_cents: 20000, note: 'New boiler valve',
+    })).move
+    const balance = async () => data<{ pockets: { id: string; balance_cents: number }[] }>(await call(client, 'get_budget_month', { month: '2026-03' })).pockets.find(row => row.id === 'rainy-day')?.balance_cents
+    assert.equal(await balance(), 30000)
+    data(await call(client, 'update_money_move', { id: move.id, date: '2026-03-10', from: { kind: 'pocket', id: 'rainy-day' }, to: { kind: 'available' }, amount_cents: 50000 }))
+    assert.equal(await balance(), 0)
+    assert.match(errorText(await call(client, 'add_money_move', { date: '2026-03-10', from: { kind: 'available' }, to: { kind: 'available' }, amount_cents: 1 })), /two different places/)
+    assert.match(errorText(await call(client, 'update_money_move', { id: 'nope', date: '2026-03-10', from: { kind: 'existing' }, to: { kind: 'available' }, amount_cents: 1 })), /Move not found/)
+    assert.match(errorText(await call(client, 'delete_pocket', { id: 'rainy-day' })), /Archive this pocket instead/)
+    assert.match(errorText(await call(client, 'save_pocket', { id: 'rainy-day', starting: { date: '2026-03-01', amount_cents: 1 } })), /only for a new pocket/)
+    assert.equal(data<{ pocket: { archived?: boolean } }>(await call(client, 'save_pocket', { id: 'rainy-day', archived: true })).pocket.archived, true)
+    assert.match(errorText(await call(client, 'delete_money_move', { id: move.id })), /Restore the pocket "Rainy day"/)
+    data(await call(client, 'save_pocket', { id: 'rainy-day', archived: false, kept_in: null }))
+    assert.deepEqual(data(await call(client, 'delete_money_move', { id: move.id })), { deleted: move.id })
+    data(await call(client, 'save_pocket', { name: 'Unused' }))
+    assert.deepEqual(data(await call(client, 'delete_pocket', { id: 'unused' })), { deleted: 'unused' })
+    assert.deepEqual((await storage.readDb()).budget!.pockets.map(row => row.id), ['holiday', 'rainy-day'])
   })
 
   test('confirms a planned payment through edit_review', async () => {
     const client = await connect(writeKey.key)
     const review = data<{ revision: string; unresolved_occurrences: number }>(await call(client, 'get_month_review', { month: '2026-12' }))
     const confirmed = data<{ revision: string; applied: { kind: string } }>(await call(client, 'edit_review', { revision: review.revision, change: {
-      kind: 'occurrence', occurrence_id: 'rule:rent:2026-12', plan_month: '2026-12', date: '2026-12-01', amount_cents: 120000,
+      kind: 'occurrence', occurrence_id: 'cost:rent:2026-12', plan_month: '2026-12', date: '2026-12-01', amount_cents: 120000,
     } }))
     assert.equal(confirmed.applied.kind, 'occurrence')
     const after = data<{ unresolved_occurrences: number }>(await call(client, 'get_month_review', { month: '2026-12' }))

@@ -7,7 +7,6 @@ export interface IncomeSeries {
   id: string
   name: string
   color: string
-  categoryId?: string
   values: Amount[]
 }
 
@@ -23,8 +22,6 @@ export interface IncomeRow extends IncomeSeries {
   share: number | null
   disabled: boolean
 }
-
-export type IncomePoint = { monthIndex: number, series?: IncomeSeries }
 
 const defaultPalette = ['#417AED', '#0CA388', '#8963D9', '#D98123', '#D65F8B', '#2594B6', '#76A944', '#BD6E56']
 
@@ -55,7 +52,6 @@ function groupSeries(data: SummaryResponse, people: Person[], person: string | n
         id, color,
         name: grouping === 'person' ? member?.name ?? id : grouping === 'type' ? source.category_name
           : person || !member ? source.asset_name : source.asset_name + ' · ' + member.name,
-        categoryId: grouping === 'person' ? undefined : source.category_id,
         values: data.months.map(() => null),
       }
       groups.set(id, row)

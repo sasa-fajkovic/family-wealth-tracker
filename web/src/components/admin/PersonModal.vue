@@ -95,12 +95,12 @@ function handleSubmit() {
     modal
     :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
   >
-    <div class="mb-3">
-      <label for="person-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('name') }}</label>
+    <div v-return-focus class="mb-3">
+      <label for="person-name" class="mb-1 block">{{ $t('name') }}</label>
       <InputText id="person-name" maxlength="240" v-model="name" class="w-full" autofocus @keydown.enter.prevent="!saving && !slugConflict && handleSubmit()" />
     </div>
     <div v-if="slugConflict" class="mb-3">
-      <label for="person-slug" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('idSlugReadOnly') }}</label>
+      <label for="person-slug" class="mb-1 block">{{ $t('idSlugReadOnly') }}</label>
       <input
         id="person-slug"
         type="text"
@@ -111,7 +111,7 @@ function handleSubmit() {
       <p v-if="slugConflict" class="text-xs text-red-600 mt-1">{{ $t('aPersonWithId') }}{{ slugPreview }}{{ $t('alreadyExists') }}</p>
     </div>
     <section v-if="!loading && !loadFailed" class="grid gap-3 mb-3">
-      <h3 class="font-medium">{{ $t('accountDetailsOptional') }}</h3>
+      <h3 class="text-sm font-semibold">{{ $t('accountDetailsOptional') }}</h3>
       <fieldset v-for="(account, i) in accounts" :key="i" class="grid gap-2">
         <div class="flex gap-2">
           <span class="wt-native-select flex-1">

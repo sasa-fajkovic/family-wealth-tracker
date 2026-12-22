@@ -9,6 +9,8 @@ const router = createRouter({
   routes: [
     { path: '/',              component: () => import('../design/family/Home.vue') },
     { path: '/budget',       component: () => import('../pages/BudgetPage.vue') },
+    { path: '/pockets',      component: () => import('../pages/PocketsPage.vue') },
+    { path: '/ledger',       component: () => import('../pages/LedgerPage.vue') },
     { path: '/calendar',     component: () => import('../pages/PaymentCalendarPage.vue') },
     { path: '/review',       redirect: '/budget' },
     { path: '/analytics',    component: () => import('../pages/AnalyticsPage.vue') },

@@ -30,6 +30,8 @@ import writeFileAtomic from 'write-file-atomic'
 import { DB_PATH, CSV_PATH, recoverPendingTransaction } from '../storage/index.js'
 import { dbMutex } from '../storage/mutex.js'
 import { decodeDataPoints, encodeDataPoints, MAX_CSV_BYTES } from '../storage/csv.js'
+import { hasOldBudget, upgradeHousehold } from '../storage/upgradeBudget.js'
+import { deriveMonthBounds } from '../util/monthBounds.js'
 import { auditLog } from '../audit/index.js'
 import { validateDatabase as validateDatabaseShape, validatePoints, duplicateKeys } from '../models/validation.js'
 import type { Database, DataPoint } from '../models/index.js'
@@ -99,8 +101,11 @@ function validateDatabase(raw: string): Database {
   } catch (err) {
     throw validationException(err, 'Invalid YAML')
   }
+  if (hasOldBudget(parsed)) {
+    throw new HTTPException(400, { message: 'This file has a budget from an older version. Restore a full household backup instead.' })
+  }
   try {
-    const db = validateDatabaseShape(parsed)
+    const db = validateDatabaseShape(upgradeHousehold(parsed, [], deriveMonthBounds([]).currentMonth).db)
     if (db.planning) validateRentSource(db.planning, db)
     return db
   } catch (error) {
@@ -120,13 +125,12 @@ function replacementCounts(current: { id: string }[], incoming: { id: string }[]
 
 function databaseCollections(db: Database) {
   return {
-    expenses: db.expenses ?? [], categories: db.categories, assets: db.assets, persons: db.persons,
+    categories: db.categories, assets: db.assets, persons: db.persons,
     projection_scenarios: db.planning ? [{ id: 'planning' }] : [],
     manual_actuals: db.review?.manual ?? [], category_actuals: (db.review?.categories ?? []).map(c => ({ id: JSON.stringify([c.month, c.category]) })),
     statement_sources: db.review?.sources ?? [], statement_imports: db.review?.imports ?? [],
-    budget_rules: db.budget?.rules ?? [], budget_one_offs: db.budget?.one_offs ?? [],
-    budget_pockets: db.budget?.pockets ?? [],
-    pocket_movements: db.budget?.pockets?.flatMap(p => p.movements.map(m => ({ id: p.id + ':' + m.id }))) ?? [],
+    budget_months: Object.keys(db.budget?.months ?? {}).map(id => ({ id })),
+    budget_pockets: db.budget?.pockets ?? [], budget_moves: db.budget?.movements ?? [],
   }
 }
 

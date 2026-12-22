@@ -1,4 +1,4 @@
-.house-manage { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .55rem; }
+.house-manage { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: .55rem; }
 .house-manage a { padding: .86rem; display: flex; gap: .52rem; align-items: center; border: 1px solid var(--wt-surface-border); border-radius: var(--wt-radius); font-size: .85rem; font-weight: 600; color: var(--wt-control-text); background: var(--wt-surface); }
 .house-manage a:hover { color: var(--wt-text); background: var(--wt-hover); }
 .house-manage a[aria-current] { color: var(--wt-on-action); background: var(--wt-action); border-color: var(--wt-action); }
@@ -27,9 +27,7 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
   .house-manage a { padding: .77rem .55rem; gap: .35rem; }
 }
 @media (max-width: 1120px) {
-  .house-manage { grid-template-columns: repeat(12,minmax(0,1fr)); }
-  .house-manage a { grid-column: span 3; }
-  .house-manage a:nth-child(n+5) { grid-column: span 4; }
+  .house-manage { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media (max-width: 760px) {
   .house-manage { gap: .38rem; }
@@ -51,7 +49,6 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
   .member-face { width: 2.5rem; height: 2.5rem; }
 }
 
-.house-categories .member-face span { width: 1.48rem; height: 1.48rem; border-radius: 50%; }
 .house-swatches { display: flex; flex-wrap: wrap; gap: .35rem; }
 .house-swatches button { border-radius: 50%; width: 1.45rem; height: 1.45rem; }
 .house-swatches button:is(:hover,[aria-pressed=true]) { outline: 2px solid var(--wt-text); outline-offset: 1px; }
@@ -107,9 +104,8 @@ html[data-family=willow] .house-admin :is(.inventory-list,.house-members) {
 }
 html[data-family=willow] .house-categories .member-card { padding: clamp(1rem,1.35vw,1.4rem); gap: .95rem; }
 html[data-family=willow] .house-categories header { flex-wrap: wrap; gap: .55rem .2rem; }
-html[data-family=willow] .house-categories .member-face { width: 2.45rem; height: 2.45rem; margin-right: auto; }
+html[data-family=willow] .house-categories .house-glyph { margin-right: auto; }
 html[data-family=willow] .house-categories header > div { min-width: 0; overflow-wrap: anywhere; flex-basis: 100%; order: 1; }
-html[data-family=willow] .house-categories .member-face span { width: 1.16rem; height: 1.16rem; }
 html[data-family=willow] .inventory-actions a { white-space: nowrap; }
 html[data-family=willow] .inventory-actions:has(.inventory-status) { gap: 0; }
 html[data-family=willow] .inventory-status { gap: .28rem; padding-inline: .4rem; }

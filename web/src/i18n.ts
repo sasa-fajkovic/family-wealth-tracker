@@ -52,9 +52,17 @@ const errors = new Map((Object.keys(en) as Array<keyof Messages>)
   .filter(key => key.startsWith('error'))
   .map(key => [en[key], key]))
 
+const errorMonth = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+
 export function translateApiError(message: string) {
-  const key = errors.get(message)
-  return key ? tr(key) : message
+  const months: Record<string, string> = {}
+  const template = message.replace(/^Invalid state: (\w+: )?/, '').replace(/\b\d{4}-\d{2}\b(?!-)/g, month => {
+    const name = 'month' + (Object.keys(months).length + 1)
+    months[name] = errorMonth.format(new Date(month + '-01'))
+    return `{${name}}`
+  })
+  const key = errors.get(template)
+  return key ? tr(key, months) : message
 }
 
 export function setLanguage(next: Language) {

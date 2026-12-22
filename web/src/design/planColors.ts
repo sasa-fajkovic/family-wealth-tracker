@@ -31,3 +31,10 @@ export function distinctColors(names: string[], kind: 'income' | 'pockets') {
   }
   return (name: string) => result.get(name) ?? planColor(name, kind)
 }
+
+interface Pocket { name: string; icon_color?: string }
+
+export function pocketColors(rows: Pocket[]) {
+  const color = distinctColors(rows.map(row => row.name), 'pockets')
+  return (row: Pocket) => row.icon_color ?? color(row.name)
+}

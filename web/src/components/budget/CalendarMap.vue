@@ -2,22 +2,21 @@
 import { tr } from '../../i18n'
 import { computed } from 'vue'
 import { List } from '@lucide/vue'
-import type { BudgetOccurrence } from '../../types/budget'
-import { planColor } from '../../design/planColors'
+import type { PlanLine } from '../../design/plan'
 
 const props = defineProps<{
-  days: { iso: string; number: number; title: string; rows: BudgetOccurrence[] }[]
+  days: { iso: string; number: number; title: string; rows: PlanLine[] }[]
   leading: number
   weekdays: string[]
   today: string
   unscheduled: number
 }>()
 const selected = defineModel<string>({ required: true })
-defineEmits<{ add: [day: number, event: Event] }>()
+defineEmits<{ add: [day: number, opener: HTMLElement] }>()
 const items = computed(() => props.days.map(day => ({
   ...day,
-  colors: Array.from(new Set(day.rows.map(row => row.bucket === 'income' ? 'var(--chart-in)' : planColor(row.category)))).slice(0, 3),
-  label: day.rows.length ? tr(day.rows.length === 1 ? 'showPaymentOn' : 'showPaymentsOn', { count: day.rows.length, day: day.title }) : tr('addPaymentOn') + ' ' + day.title,
+  colors: Array.from(new Set(day.rows.map(row => row.kind === 'income' ? 'var(--chart-in)' : row.color))).slice(0, 3),
+  label: day.rows.length ? tr(day.rows.length === 1 ? 'showPaymentOn' : 'showPaymentsOn', { count: day.rows.length, day: day.title }) : tr('addCostOn', { day: day.title }),
 })))
 function select(key: string) {
   selected.value = selected.value === key ? '' : key
@@ -27,13 +26,12 @@ function select(key: string) {
 <template>
   <div class="calendar-map wt-card" role="group" :aria-label="$t('chooseADay')">
     <div class="date-grid">
-      <span v-for="name in weekdays" :key="name" aria-hidden="true">{{ name.slice(0, 3) }}</span>
+      <span v-for="name in weekdays" :key="name" aria-hidden="true">{{ name }}</span>
       <button v-for="day in items" :key="day.iso" type="button" class="map-day"
         :style="day.number === 1 ? { gridColumnStart: leading + 1 } : undefined"
         :aria-current="today === day.iso ? 'date' : undefined"
         :aria-pressed="day.rows.length ? selected === day.iso : undefined" :aria-label="day.label"
-        :data-budget-opener="day.rows.length ? undefined : 'map-' + day.iso"
-        @click="day.rows.length ? select(day.iso) : $emit('add', day.number, $event)">
+        @click="day.rows.length ? select(day.iso) : $emit('add', day.number, $event.currentTarget as HTMLElement)">
         {{ day.number }}
         <span class="date-dots" aria-hidden="true">
           <i v-for="color in day.colors" :key="color" :style="{ backgroundColor: color }" />
@@ -43,7 +41,7 @@ function select(key: string) {
     <div v-if="unscheduled || selected" class="agenda-links">
       <button type="button" :aria-pressed="!selected" @click="selected = ''"><List :size="16" aria-hidden="true" />{{ $t('allDates') }}</button>
       <button v-if="unscheduled" type="button" :aria-pressed="selected === 'undated'" @click="select('undated')">
-        {{ $t('unscheduled') }}{{ unscheduled }})
+        {{ $t('noDay') }} ({{ unscheduled }})
       </button>
     </div>
   </div>

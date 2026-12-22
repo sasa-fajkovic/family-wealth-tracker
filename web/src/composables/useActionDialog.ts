@@ -1,43 +1,65 @@
-import { inject, nextTick, provide, ref, shallowRef, watch, type InjectionKey } from 'vue'
+import { inject, nextTick, provide, shallowRef, watch, type InjectionKey } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { householdMonth } from '../design/month'
 import type { Category } from '../types'
 
+const budgetForms = ['income', 'cost', 'wealth', 'pocket', 'move', 'copy'] as const
+export type BudgetForm = typeof budgetForms[number]
 export type ItemAction = { kind: Exclude<Category['type'], 'expense'>; month: string; person?: string; category?: string }
-export type BudgetAction = { kind: 'budget'; month: string; add?: string; item?: string; asset?: string; expense?: string; copy?: string }
+export interface BudgetAction {
+  kind: 'budget'
+  month: string
+  form: BudgetForm
+  id?: string
+  category?: string
+  day?: number
+  from?: string
+  to?: string
+}
 const key: InjectionKey<ReturnType<typeof provideActionDialog>> = Symbol('action-dialog')
 const text = (value: unknown) => typeof value === 'string' ? value : undefined
+const budgetForm = (value?: string) => budgetForms.find(form => form === value)
 
 export function provideActionDialog() {
   const route = useRoute()
   const router = useRouter()
   const action = shallowRef<ItemAction | BudgetAction>()
-  const blocked = ref(false)
   let trigger: HTMLElement | undefined
 
+  function show(request: ItemAction | BudgetAction, opener?: HTMLElement) {
+    if (action.value) return
+    trigger = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined)
+    action.value = request
+  }
   function open(to: RouteLocationRaw, opener?: HTMLElement) {
     const { path, query } = router.resolve(to)
     const month = householdMonth(query.month ?? route.query.month)
-    let request: ItemAction | BudgetAction
-    if (path === '/budget' && (query.add || query.item || query.copy)) {
-      request = { kind: 'budget', month, add: text(query.add), item: text(query.item), asset: text(query.asset), expense: text(query.expense), copy: text(query.copy) }
-    } else if (path === '/admin' && query.add && ['income', 'debts', 'assets'].includes(String(query.view))) {
-      const kind = query.view === 'income' ? 'cash-inflow' : query.view === 'debts' ? 'liability' : 'asset'
-      request = { kind, month, category: text(query.category), person: text(query.person) }
-    } else return false
-    if (blocked.value || action.value) return true
-    trigger = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined)
-    action.value = request
+    if (path === '/budget') {
+      const [kind, id] = text(query.item)?.split(':') ?? []
+      const form = query.copy ? 'copy' : budgetForm(text(query.add) ?? kind)
+      if (!form) return false
+      show({
+        kind: 'budget', month, form, id: text(query.copy) ?? id,
+        category: text(query.category), from: text(query.from), to: text(query.to),
+      }, opener)
+      return true
+    }
+    if (path !== '/admin' || !query.add || !['income', 'debts', 'assets'].includes(String(query.view))) return false
+    const kind = query.view === 'income' ? 'cash-inflow' : query.view === 'debts' ? 'liability' : 'asset'
+    show({ kind, month, category: text(query.category), person: text(query.person) }, opener)
     return true
   }
   function close() {
     action.value = undefined
     const opener = trigger
     trigger = undefined
-    void nextTick(() => opener?.focus({ preventScroll: true }))
+    void nextTick(() => {
+      const target = opener?.isConnected && opener !== document.body ? opener : document.querySelector<HTMLElement>('[data-month-trigger]')
+      target?.focus({ preventScroll: true })
+    })
   }
   watch(() => route.path, () => { action.value = undefined; trigger = undefined })
-  const service = { action, open, close, blocked }
+  const service = { action, open, show, close }
   provide(key, service)
   return service
 }

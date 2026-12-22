@@ -10,6 +10,7 @@ import { installNumericFields } from './utils/numericFields'
 import App from './App.vue'
 import router from './router'
 import { vActiveScroll } from './directives/activeScroll'
+import { vReturnFocus } from './directives/returnFocus'
 import './utils/crispCharts'
 import './design/charts'
 
@@ -31,5 +32,6 @@ app.use(PrimeVue, {
 })
 app.directive('tooltip', Tooltip)
 app.directive('active-scroll', vActiveScroll)
+app.directive('return-focus', vReturnFocus)
 app.use(router)
 app.mount('#root')

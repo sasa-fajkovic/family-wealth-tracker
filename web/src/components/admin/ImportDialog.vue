@@ -22,6 +22,14 @@ const targetOptions: { label: string; value: ImportTarget; accept: string }[] = 
   { label: 'datapoints.csv', value: 'datapoints', accept: '.csv' },
 ]
 
+const names: Record<string, string> = {
+  categories: tr('categories'), assets: tr('householdItems'), persons: tr('people'), projection_scenarios: tr('whatIfPlanLabel'),
+  budget_months: tr('monthlyPlans'), budget_pockets: tr('pockets'), budget_moves: tr('moves'),
+  data_points: tr('balanceIncomeEntries'), asset_id: tr('missingItems'), duplicate_asset_month: tr('duplicateEntries'),
+}
+const nameOf = (kind: string) => names[kind] ?? kind
+const countList = (counts: Record<string, number>) => Object.entries(counts).filter(([, count]) => count).map(([kind, count]) => `${nameOf(kind)}: ${count}`).join(' · ')
+
 const target = ref<ImportTarget>('database')
 const file = ref<File | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -30,6 +38,7 @@ const error = ref<string | null>(null)
 const conflict = ref<ImportConflict | null>(null)
 const success = ref<ImportSuccess | null>(null)
 const preview = ref<ImportPreview | null>(null)
+const changedKinds = computed(() => Object.entries(preview.value?.changes ?? {}).filter(([, change]) => change.added || change.replaced || change.removed))
 const previewedFile = ref<File | null>(null)
 const previewedTarget = ref<ImportTarget | null>(null)
 let requestSequence = 0
@@ -143,11 +152,11 @@ async function submit(force = false) {
     <div v-if="!success" class="flex flex-col gap-4">
       <p class="text-xs text-gray-500 dark:text-zinc-400">
         {{ $t('theSelectedFileReplacesTheLive') }} <strong>{{ target === 'database' ? 'database.yaml' : 'datapoints.csv' }}</strong>.
-        A timestamped backup of the current file is written to the data directory before the live file is overwritten.
+        {{ $t('importKeepsACopy') }}
       </p>
 
       <div>
-        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('whatToImport') }}</label>
+        <label class="mb-1 block">{{ $t('whatToImport') }}</label>
         <Select
           v-model="target"
           :disabled="submitting"
@@ -160,7 +169,7 @@ async function submit(force = false) {
       </div>
 
       <div>
-        <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('file') }}{{ accept }})</label>
+        <label class="mb-1 block">{{ $t('file') }}{{ accept }})</label>
         <input
           ref="fileInput"
           type="file"
@@ -173,9 +182,9 @@ async function submit(force = false) {
 
       <div v-if="preview" class="rounded-md border p-3 text-sm space-y-2">
         <p class="font-semibold">{{ $t('importPreview') }}</p>
-        <p>{{ Object.entries(preview.counts).map(([k, v]) => `${k}: ${v}`).join(' · ') }}</p>
-        <ul v-if="preview.changes"><li v-for="(change, kind) in preview.changes" :key="kind">{{ kind }}: {{ change.added }} {{ $t('added') }} {{ change.replaced }} {{ $t('replaced') }} {{ change.removed }} {{ $t('removed') }}</li></ul>
-        <details v-for="group in [...preview.conflicts, ...preview.orphans]" :key="group.kind"><summary class="cursor-pointer">{{ group.kind }} ({{ group.ids.length }})</summary><ul><li v-for="id in group.ids" :key="id">{{ id }}</li></ul></details>
+        <p>{{ countList(preview.counts) }}</p>
+        <ul v-if="changedKinds.length"><li v-for="[kind, change] in changedKinds" :key="kind">{{ nameOf(kind) }}: {{ change.added }} {{ $t('added') }} {{ change.replaced }} {{ $t('replaced') }} {{ change.removed }} {{ $t('removed') }}</li></ul>
+        <details v-for="group in [...preview.conflicts, ...preview.orphans]" :key="group.kind"><summary class="cursor-pointer">{{ nameOf(group.kind) }} ({{ group.ids.length }})</summary><ul><li v-for="id in group.ids" :key="id">{{ id }}</li></ul></details>
         <p v-if="preview.conflicts.length" class="text-red-700">{{ $t('resolveTheseConflictsInTheFileBeforeImporting') }}</p>
         <p v-if="preview.needs_force" class="text-amber-700">{{ $t('someEntriesWillReferenceItemsAbsentFromThe') }}</p>
       </div>
@@ -200,7 +209,7 @@ async function submit(force = false) {
         {{ $t('backup') }} <span class="font-mono">{{ success.backup }}</span>
       </p>
       <p class="text-emerald-700 dark:text-emerald-300">
-        {{ $t('imported') }} <span class="font-mono">{{ Object.entries(success.counts).map(([k, v]) => `${k}=${v}`).join(', ') }}</span>
+        {{ $t('imported') }} <span class="font-mono">{{ countList(success.counts) }}</span>
       </p>
     </div>
 

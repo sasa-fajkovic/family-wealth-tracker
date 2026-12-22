@@ -17,8 +17,8 @@ const page = computed(() => description[props.view])
 </script>
 
 <template>
-  <header class="house-title insight-heading">
-    <h1 class="wt-page-title">{{ $t('insights') }}</h1>
+  <header class="house-title insight-heading" :class="view">
+    <h1 class="wt-page-title">{{ $t(view === 'income' ? 'budget' : 'wealth') }}</h1>
     <SectionTabs />
     <ActionLink class="wt-link-button wt-link-button-secondary" :to="monthLink(page.link)">
       <Plus v-if="view === 'income'" /><ArrowUpRight v-else />{{ page.action }}

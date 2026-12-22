@@ -1,269 +1,244 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { budgetOverview, recentPlan } from './budgetOverview.js'
-import { budgetMonth } from './budget.js'
-import { budgetSchema } from '../models/budget.js'
-import type { Budget, BudgetTerms } from '../models/budget.js'
+import { budgetMonth, budgetOverview, pocketHistory, readBudget } from './budget.js'
+import { clearMonth, copyMonth, patchMonth, type Household } from './budgetEdit.js'
+import { emptyBudget, type Budget, type MonthEntries, type Movement } from '../models/budget.js'
+import type { Asset, Database, DataPoint } from '../models/index.js'
 
-const salary: BudgetTerms = { label: 'Salary', category: 'Work', bucket: 'income', amount_cents: 300000 }
-const fee: BudgetTerms = { label: 'Membership', category: 'Leisure', bucket: 'fixed', amount_cents: 1000 }
-const due = { day: 31, confidence: 'estimated' } as const
-const plan: Budget = {
-  rules: [
-    { id: 'salary', frequency: 'monthly', revisions: [{ effective_from: '2024-01', ...salary }], exceptions: [] },
-    { id: 'fee', frequency: 'monthly', end_from: '2025-04', revisions: [
-      { effective_from: '2024-01', ...fee, due },
-      { effective_from: '2024-04', ...fee, amount_cents: 1200, due },
-    ], exceptions: [] },
+const time = '2024-01-01T00:00:00Z'
+function item(id: string, category_id: string, name: string, person_id = 'alex'): Asset {
+  return { id, name, category_id, person_id, projected_yearly_growth: null, created_at: time }
+}
+const base: Database = {
+  persons: [{ id: 'alex', name: 'Alex' }, { id: 'sam', name: 'Sam' }],
+  categories: [
+    { id: 'salary', name: 'Salary', type: 'cash-inflow', color: '#089981', projected_yearly_growth: 0, icon: 'briefcase' },
+    { id: 'home', name: 'Home', type: 'expense', color: '#387adc', projected_yearly_growth: 0, icon: 'house' },
+    { id: 'food', name: 'Food', type: 'expense', color: '#be8119', projected_yearly_growth: 0 },
+    { id: 'funds', name: 'Funds', type: 'asset', color: '#825bce', projected_yearly_growth: 0 },
+    { id: 'loans', name: 'Loans', type: 'liability', color: '#dc5d57', projected_yearly_growth: 0 },
   ],
-  one_offs: [],
+  assets: [
+    item('lantern', 'salary', 'Lantern Works'), item('studio', 'salary', 'Willow Studio', 'sam'),
+    item('fund', 'funds', 'World Fund'), item('loan', 'loans', 'Home Loan', 'sam'),
+  ],
 }
-
-test('income persists and price changes apply from their effective month until ended', () => {
-  for (const [month, expense, date] of [
-    ['2024-01', 1000, '2024-01-31'], ['2024-02', 1000, '2024-02-29'],
-    ['2024-03', 1000, '2024-03-31'], ['2024-04', 1200, '2024-04-30'],
-    ['2025-02', 1200, '2025-02-28'],
-  ] as const) {
-    const { occurrences, totals } = budgetMonth(plan, month)
-    assert.deepEqual(totals, { income_cents: 300000, fixed_cents: expense, flexible_cents: 0, remaining_cents: 300000 - expense })
-    assert.deepEqual(occurrences.map(row => [row.date, row.confidence]), [[date, 'estimated'], [null, null]])
-  }
-  assert.equal(budgetMonth(plan, '2025-04').occurrences.length, 1)
-  assert.deepEqual(budgetMonth(plan, '2023-12').occurrences, [])
-})
-
-test('skip, edit one occurrence, move across months and end using scheduled identities', () => {
-  const budget = structuredClone(plan)
-  const rule = budget.rules[1]
-  rule.exceptions = [
-    { month: '2024-01', skip: true },
-    { month: '2024-02', amount_cents: 0, timing: { month: '2024-03', due: { day: 1, confidence: 'known' } } },
-    { month: '2024-03', timing: { month: '2024-03' } },
-    { month: '2024-04', amount_cents: 500, timing: { month: '2024-06' } },
-  ]
-  rule.end_from = '2024-05'
-  for (const month of ['2024-01', '2024-02', '2024-04', '2024-05']) {
-    assert.equal(budgetMonth(budget, month).occurrences.length, 1)
-  }
-  const march = budgetMonth(budget, '2024-03').occurrences.filter(row => row.bucket === 'fixed')
-  assert.deepEqual(march.map(row => [row.id, row.amount_cents, row.date, row.source]), [
-    ['rule:fee:2024-02', 0, '2024-03-01', 'override'], ['rule:fee:2024-03', 1000, null, 'override'],
-  ])
-  const june = budgetMonth(budget, '2024-06')
-  assert.equal(june.totals.fixed_cents, 500)
-  assert.ok(june.occurrences.some(row => row.id === 'rule:fee:2024-04'))
-})
-
-test('quarterly and yearly cadence stay anchored across revisions, with one-offs counted once', () => {
-  const budget = structuredClone(plan)
-  budget.rules[0].frequency = 'quarterly'
-  budget.rules[0].revisions.push({ effective_from: '2024-02', ...salary, amount_cents: 320000 })
-  budget.rules[1].frequency = 'yearly'
-  budget.one_offs.push({ id: 'trip', ...fee, bucket: 'flexible', timing: { month: '2024-04' }, amount_cents: 325000 })
-  assert.equal(budgetMonth(budget, '2024-01').occurrences.length, 2)
-  assert.equal(budgetMonth(budget, '2024-02').occurrences.length, 0)
-  const april = budgetMonth(budget, '2024-04')
-  assert.deepEqual(april.totals, { income_cents: 320000, fixed_cents: 0, flexible_cents: 325000, remaining_cents: -5000 })
-  assert.equal(april.occurrences.find(row => row.source === 'one-off')?.id, 'one-off:trip')
-  assert.equal(budgetMonth(budget, '2025-01').totals.fixed_cents, 1200)
-})
-
-test('reject invalid civil dates, duplicate identities, unordered revisions and edits outside cadence', () => {
-  const rule = plan.rules[1]
-  const invalidRules = [
-    { ...rule, revisions: [...rule.revisions].reverse() },
-    { ...rule, frequency: 'quarterly', exceptions: [{ month: '2024-02', skip: true }] },
-    { ...rule, exceptions: [{ month: '2024-01', skip: true }, { month: '2024-01', amount_cents: 0 }] },
-    { ...rule, exceptions: [{ month: '2024-01', timing: { month: '2025-02', due: { day: 29, confidence: 'known' } } }] },
-    { ...rule, exceptions: [{ month: '2024-00', skip: true }] },
-    { ...rule, exceptions: [{ month: '2024-01', skip: true, amount_cents: 0 }] },
-    { ...rule, revisions: [{ ...rule.revisions[0], amount_cents: 0.1 }] },
-  ]
-  for (const invalid of invalidRules) assert.equal(budgetSchema.safeParse({ ...plan, rules: [invalid] }).success, false)
-  assert.equal(budgetSchema.safeParse({ ...plan, rules: [rule, rule] }).success, false)
-  assert.equal(budgetSchema.safeParse(plan).success, true)
-})
-
-test('reject plans whose potential monthly totals exceed safe integer cents', () => {
-  const large = structuredClone(plan)
-  large.rules[0].revisions[0].amount_cents = Number.MAX_SAFE_INTEGER
-  assert.equal(budgetSchema.safeParse(large).success, false)
-  large.rules.pop()
-  assert.equal(budgetSchema.safeParse(large).success, true)
-  large.rules[0].exceptions = [{ month: '2024-01', timing: { month: '2024-03' } }]
-  assert.equal(budgetSchema.safeParse(large).success, false)
-})
-
-test('pocket targets reserve income without inventing spending or deposits', () => {
-  const budget: Budget = {
-    rules: [{ id: 'pay', frequency: 'monthly', revisions: [{ ...salary, effective_from: '2026-12' }], exceptions: [] }],
-    one_offs: [],
-    pockets: [{
-      id: 'travel', name: 'Travel',
-      targets: [{ month: '2026-12', amount_cents: 5000 }, { month: '2027-03', amount_cents: 7000 }],
-      overrides: [{ month: '2027-01', amount_cents: 0 }],
-      movements: [
-        { id: 'first', date: '2026-12-31', amount_cents: 6000, note: 'Opening' },
-        { id: 'rail', date: '2027-01-03', amount_cents: -4000, note: 'Rail' },
-        { id: 'more', date: '2027-02-01', amount_cents: 3000, note: '' },
-      ],
-    }],
-  }
-  assert.ok(budgetSchema.safeParse(budget).success)
-  assert.deepEqual(budgetMonth(budget, '2026-11').pockets, [])
-  const jan = budgetMonth(budget, '2027-01')
-  assert.equal(jan.occurrences.length, 1)
-  assert.equal(jan.unallocated_cents, 300000)
-  assert.deepEqual(jan.pockets[0], { id: 'travel', name: 'Travel', target_cents: 0, usual_cents: 5000,
-    opening_cents: 6000, deposits_cents: 0, withdrawals_cents: 4000, balance_cents: 2000 })
-  const feb = budgetMonth(budget, '2027-02')
-  assert.equal(feb.pockets[0].balance_cents, 5000)
-  assert.equal(feb.totals.remaining_cents, 300000)
-  assert.equal(feb.unallocated_cents, 295000)
-  assert.equal(budgetMonth(budget, '2027-03').unallocated_cents, 293000)
-  const pocket = budget.pockets![0]
-  for (const fields of [
-    { overrides: [...pocket.overrides, ...pocket.overrides] },
-    { targets: [...pocket.targets].reverse() },
-    { targets: [{ month: '2026-12', amount_cents: Number.MAX_SAFE_INTEGER }] },
-    { movements: [{ ...pocket.movements[0], date: '2027-02-29' }] },
-    { movements: [{ ...pocket.movements[0], date: '2026-11-30' }] },
-    { movements: [{ ...pocket.movements[0], amount_cents: Number.MAX_SAFE_INTEGER }, pocket.movements[1]] },
-  ]) assert.equal(budgetSchema.safeParse({ ...budget, pockets: [{ ...pocket, ...fields }] }).success, false)
-})
-
-test('pocket archives stop allocations across years and keep movements and balances through restoration', () => {
-  const pocket = {
-    id: 'travel', name: 'Travel',
-    targets: [{ month: '2026-11', amount_cents: 5000 }, { month: '2027-01', amount_cents: 7000 }],
-    overrides: [{ month: '2026-12', amount_cents: 2000 }, { month: '2027-02', amount_cents: 5500 }],
-    movements: [
-      { id: 'train', date: '2026-11-30', amount_cents: 12000, note: '' },
-      { id: 'fee', date: '2027-01-03', amount_cents: -3000, note: '' },
-    ],
-    archives: [{ from: '2026-12', until: '2027-02' }, { from: '2027-04' }],
-  }
-  const budget = budgetSchema.parse({ ...plan, pockets: [pocket] })
-  for (const [month, target] of [['2026-11', 5000], ['2027-02', 5500], ['2027-03', 7000]] as const) {
-    const active = budgetMonth(budget, month)
-    assert.equal(active.pockets[0].target_cents, target)
-    assert.deepEqual(active.archived_pockets, [])
-    assert.equal(active.unallocated_cents, active.totals.remaining_cents - target)
-  }
-  for (const month of ['2026-12', '2027-01', '2027-04', '2028-04']) {
-    const inactive = budgetMonth(budget, month)
-    assert.deepEqual(inactive.pockets, [])
-    assert.equal(inactive.archived_pockets[0].target_cents, 0)
-    assert.equal(inactive.archived_pockets[0].archived_from, month < '2027-02' ? '2026-12' : '2027-04')
-    assert.equal(inactive.unallocated_cents, inactive.totals.remaining_cents)
-  }
-  assert.equal(budgetMonth(budget, '2027-01').archived_pockets[0].balance_cents, 9000)
-  assert.equal(budgetMonth(budget, '2027-02').pockets[0].opening_cents, 9000)
-  for (const archives of [
-    [{ from: '2026-10' }], [{ from: '2027-13' }], [{ from: '2026-12', until: '2026-12' }],
-    [{ from: '2026-11' }, { from: '2027-03' }], [{ from: '2026-11', until: '2027-02' }, { from: '2027-01' }],
-    [{ from: '2026-12', until: '2027-01' }, { from: '2027-01' }],
-  ]) assert.equal(budgetSchema.safeParse({ ...plan, pockets: [{ ...pocket, archives }] }).success, false)
-  assert.equal(budgetMonth({ ...plan, pockets: [{ ...pocket, archives: [{ from: '2026-11' }] }] }, '2026-11').pockets.length, 0)
-})
-
-const weekly: Budget['rules'][number] = {
-  id: 'class', frequency: 'weekly', first_date: '2026-12-18',
-  revisions: [{ effective_from: '2026-12', ...fee }, { effective_from: '2027-03', ...fee, amount_cents: 1500 }],
-  exceptions: [{ month: '2027-02', amount_cents: 700 }, { month: '2027-04', skip: true }],
-  end_from: '2027-06',
+function point(asset_id: string, year_month: string, value: number): DataPoint {
+  return { id: asset_id + year_month, asset_id, year_month, value, created_at: time, updated_at: time }
 }
+function month(entries: Partial<MonthEntries>): MonthEntries {
+  return { costs: [], pockets: [], wealth: [], ...entries }
+}
+function household(budget: Partial<Budget>, points: DataPoint[] = []): Household {
+  return { db: { ...base, budget: { ...emptyBudget(), ...budget } }, points }
+}
+function show({ db, points }: Household, key: string) {
+  return budgetMonth(readBudget(db, points), key)
+}
+function move(id: string, date: string, from: Movement['from'], to: Movement['to'], amount_cents: number): Movement {
+  return { id, date, from, to, amount_cents, note: '' }
+}
+function balances(source: Household, key: string) {
+  return Object.fromEntries(show(source, key).pockets.map(row => [row.id, row.balance_cents]))
+}
+const pockets = [{ id: 'holiday', name: 'Holiday' }, { id: 'car', name: 'Car', kept_in: 'Envelope' }]
+const available = { kind: 'available' } as const
+const existing = { kind: 'existing' } as const
+const holiday = { kind: 'pocket', id: 'holiday' } as const
+const car = { kind: 'pocket', id: 'car' } as const
+const fund = { kind: 'wealth', id: 'fund' } as const
+const loan = { kind: 'wealth', id: 'loan' } as const
+const spent = { kind: 'spent', category_id: 'food' } as const
 
-test('weekly costs start on a real date and repeat every seven days through year and revision boundaries', () => {
-  const budget = budgetSchema.parse({ rules: [weekly], one_offs: [] })
-  const month = (m: string) => budgetMonth(budget, m)
-  assert.equal(month('2026-11').occurrences.length, 0)
-  assert.deepEqual(month('2026-12').occurrences.map(o => o.date), ['2026-12-18', '2026-12-25'])
-  const jan = month('2027-01')
-  assert.deepEqual(jan.occurrences.map(o => o.id), ['01', '08', '15', '22', '29'].map(day => 'rule:class:2027-01-' + day))
-  assert.ok(jan.occurrences.every(o => o.confidence === 'known' && o.amount_cents === 1000 && o.scheduled_month === '2027-01'))
-  assert.ok(jan.occurrences.every(o => o.source_id === 'class' && o.plan_id === 'rule:class:2027-01'))
-  assert.equal(jan.totals.fixed_cents, 5000)
-  assert.equal(jan.unallocated_cents, -5000)
-  const feb = month('2027-02')
-  assert.ok(feb.occurrences.every(o => o.source === 'override' && o.amount_cents === 700))
-  assert.equal(feb.totals.fixed_cents, 2800)
-  assert.deepEqual(month('2027-03').occurrences.map(o => o.date), ['2027-03-05', '2027-03-12', '2027-03-19', '2027-03-26'])
-  assert.equal(month('2027-03').totals.fixed_cents, 6000)
-  assert.equal(month('2027-04').occurrences.length, 0)
-  assert.equal(month('2027-05').totals.fixed_cents, 6000)
-  assert.equal(month('2027-06').occurrences.length, 0)
-})
-
-test('weekly dates include leap day and respect the five-payment safe cents limit', () => {
-  const rule = { ...weekly, first_date: '2024-01-25', revisions: [{ effective_from: '2024-01', ...salary }] }
-  const feb = budgetMonth({ rules: [rule], one_offs: [] }, '2024-02')
-  assert.equal(feb.occurrences.at(-1)?.date, '2024-02-29')
-  assert.equal(feb.totals.income_cents, 5 * salary.amount_cents)
-  for (const change of [
-    { first_date: undefined }, { first_date: '2024-01-32' }, { first_date: '2024-02-01' }, { frequency: 'monthly' },
-    { revisions: [{ ...rule.revisions[0], due }] },
-    { exceptions: [{ month: '2024-02', timing: { month: '2024-03' } }] },
-    { exceptions: [{ month: '2024-02', amount_cents: Math.floor(Number.MAX_SAFE_INTEGER / 4) }] },
-  ]) assert.equal(budgetSchema.safeParse({ rules: [{ ...rule, ...change }], one_offs: [] }).success, false)
-})
-
-test('overview uses the same dates, costs, overrides and targets without spending pocket balances', () => {
-  const example = budgetSchema.parse({
-    ...plan,
-    one_offs: [
-      { id: 'guest', ...fee, timing: { month: '2024-04' }, bucket: 'flexible' },
-      { id: 'gift', ...salary, timing: { month: '2024-04' } },
-    ],
-    pockets: [{ id: 'trip', name: 'Holiday', targets: [{ month: '2024-01', amount_cents: 50000 }],
-      overrides: [{ month: '2024-04', amount_cents: 0 }], movements: [{ id: 'deposit', date: '2024-01-03', amount_cents: 600, note: 'Gift' }] }],
+test('every euro of income gets a purpose and left is what remains', () => {
+  const plan = household({
+    pockets,
+    months: { '2024-05': month({
+      costs: [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 120000, day: 1 }, { id: 'groceries', name: 'Groceries', category_id: 'food', amount_cents: 60050 }],
+      pockets: [{ pocket_id: 'holiday', amount_cents: 40000 }],
+      wealth: [{ asset_id: 'fund', amount_cents: 50000 }, { asset_id: 'loan', amount_cents: 80000, day: 5 }],
+    }) },
+  }, [point('lantern', '2024-05', 3500.1), point('studio', '2024-05', 700.2), point('fund', '2024-05', 9000), point('lantern', '2024-06', 1)])
+  assert.deepEqual(show(plan, '2024-05').totals, {
+    income_cents: 420030, costs_cents: 180050, pockets_cents: 40000, wealth_cents: 130000, moved_in_cents: 0, moved_out_cents: 0,
+    left_cents: 69980, spent_cents: 180050, kept_cents: 239980,
   })
-  const { history, month, following } = budgetOverview(example, '2024-04')
-  assert.equal(history[0].month, '2023-05')
-  assert.equal(history[0].has_plan, false)
-  assert.equal(history.at(-1)?.has_plan, true)
-  assert.equal(history.at(-2)?.unallocated_cents, 249000)
-  assert.deepEqual(history.at(-1)?.categories, [{ category: 'Leisure', amount_cents: 2200 }])
-  for (const point of history) {
-    const full = budgetMonth(example, point.month)
-    assert.deepEqual(point.totals, full.totals)
-    assert.equal(point.unallocated_cents, full.unallocated_cents)
-  }
-  assert.equal(month.unallocated_cents, 597800)
-  assert.ok(!('balance_cents' in month.pockets[0]))
-  assert.deepEqual(following.map(row => row.date), ['2024-05-31'])
-  const once = month.occurrences.find(row => row.source_id === 'gift')
-  assert.equal(once?.plan_id, 'one-off:gift')
+  const complete = patchMonth(plan, '2024-05', { pockets: [{ pocket_id: 'car', amount_cents: 69980 }] })
+  assert.equal(show(complete, '2024-05').totals.left_cents, 0)
+  const over = patchMonth(plan, '2024-05', { pockets: [{ pocket_id: 'car', amount_cents: 70000 }] })
+  assert.equal(show(over, '2024-05').totals.left_cents, -20)
 })
 
-test('overview keeps a zero plan distinct from no plan, including calendar boundaries', () => {
-  const blank = { rules: [], one_offs: [{ id: 'gift', ...salary, amount_cents: 0, timing: { month: '0000-01' } }] }
-  const first = budgetOverview(blank, '0000-01')
-  assert.equal(first.history.length, 1)
-  assert.equal(first.history[0].has_plan, true)
-  assert.equal(first.history[0].unallocated_cents, 0)
-  const last = budgetOverview(plan, '9999-12')
-  assert.deepEqual(last.following, [])
-  assert.equal(last.history[0].month, '9999-01')
+test('moves between every pair of places change only the figures they touch', () => {
+  const cases: [Movement['from'], Movement['to'], Partial<Record<'moved_in' | 'moved_out' | 'left' | 'spent' | 'kept' | 'holiday' | 'car', number>>][] = [
+    [available, holiday, { moved_out: 700, left: -700, holiday: 700 }],
+    [available, fund, { moved_out: 700, left: -700 }],
+    [available, loan, { moved_out: 700, left: -700 }],
+    [available, spent, { moved_out: 700, left: -700, spent: 700, kept: -700 }],
+    [existing, available, { moved_in: 700, left: 700 }],
+    [existing, holiday, { holiday: 700 }],
+    [existing, fund, {}],
+    [existing, spent, { spent: 700, kept: -700 }],
+    [holiday, available, { moved_in: 700, left: 700, holiday: -700 }],
+    [holiday, car, { holiday: -700, car: 700 }],
+    [holiday, fund, { holiday: -700 }],
+    [holiday, spent, { spent: 700, kept: -700, holiday: -700 }],
+    [fund, available, { moved_in: 700, left: 700 }],
+    [fund, holiday, { holiday: 700 }],
+    [fund, loan, {}],
+    [fund, spent, { spent: 700, kept: -700 }],
+  ]
+  const points = [point('lantern', '2024-05', 1000), point('fund', '2024-05', 9000), point('loan', '2024-05', -5000)]
+  const entries = { '2024-05': month({ pockets: [{ pocket_id: 'holiday', amount_cents: 20000 }] }) }
+  const before = { moved_in: 0, moved_out: 0, left: 80000, spent: 0, kept: 100000, holiday: 20000, car: 0 }
+  for (const [from, to, changes] of cases) {
+    const { totals, ledger, pockets: rows } = show(household({ pockets, months: entries, movements: [move('m', '2024-05-10', from, to, 700)] }, points), '2024-05')
+    const [first, second] = rows
+    const expected = Object.fromEntries(Object.entries(before).map(([key, value]) => [key, value + (changes[key as keyof typeof changes] ?? 0)]))
+    assert.deepEqual({
+      moved_in: totals.moved_in_cents, moved_out: totals.moved_out_cents, left: totals.left_cents, spent: totals.spent_cents, kept: totals.kept_cents,
+      holiday: first.balance_cents, car: second.balance_cents,
+    }, expected, `${from.kind} to ${to.kind}`)
+    const line = ledger.find(row => row.source === 'move')!
+    assert.deepEqual([line.from.kind, line.to.kind, line.amount_cents, line.date], [from.kind, to.kind, 700, '2024-05-10'])
+  }
 })
 
-test('copy suggests the latest populated month across gaps without inventing schedules', () => {
-  const prior: Budget = {
-    rules: [],
-    one_offs: [{
-      id: 'netflix', label: 'Netflix', bucket: 'fixed', category: 'Subscriptions', amount_cents: 1600,
-      timing: { month: '2027-03' },
-    }],
-    pockets: [],
+test('pocket balances run across months and years, including copied months and an overdraft', () => {
+  let plan = household({
+    pockets,
+    months: { '2023-11': month({ pockets: [{ pocket_id: 'holiday', amount_cents: 10000 }, { pocket_id: 'car', amount_cents: 2500 }] }) },
+    movements: [
+      move('start', '2023-10-31', existing, holiday, 5000), move('trip', '2024-01-15', holiday, spent, 38000),
+      move('fix', '2024-02-01', car, holiday, 1000), move('later', '2024-06-01', existing, car, 99),
+    ],
+  })
+  for (const [target, source] of [['2023-12', '2023-11'], ['2024-01', '2023-12'], ['2024-02', '2024-01']]) plan = copyMonth(plan, target, source)
+  assert.deepEqual(['2023-10', '2023-11', '2023-12', '2024-01', '2024-02', '2024-03', '2024-06'].map(key => balances(plan, key)), [
+    { holiday: 5000, car: 0 }, { holiday: 15000, car: 2500 }, { holiday: 25000, car: 5000 }, { holiday: -3000, car: 7500 },
+    { holiday: 8000, car: 9000 }, { holiday: 8000, car: 9000 }, { holiday: 8000, car: 9099 },
+  ])
+  const { opening_cents, in_cents, out_cents, balance_cents, amount_cents, previous_cents } = show(plan, '2024-01').pockets[0]
+  assert.deepEqual({ opening_cents, in_cents, out_cents, balance_cents, amount_cents, previous_cents },
+    { opening_cents: 25000, in_cents: 10000, out_cents: 38000, balance_cents: -3000, amount_cents: 10000, previous_cents: 10000 })
+  assert.deepEqual(balances({ ...plan, db: clearMonth(plan.db, '2023-12') }, '2024-02'), { holiday: -2000, car: 6500 })
+})
+
+test('an archived pocket is shown only in the months that touched it', () => {
+  const plan = household({
+    pockets: [{ ...pockets[0], archived: true }, pockets[1]],
+    months: { '2024-01': month({ pockets: [{ pocket_id: 'holiday', amount_cents: 500 }] }) },
+    movements: [move('out', '2024-03-02', holiday, available, 500)],
+  })
+  assert.deepEqual(['2023-12', '2024-01', '2024-02', '2024-03', '2024-04'].map(key => show(plan, key).pockets.map(row => row.id)),
+    [['car'], ['holiday', 'car'], ['car'], ['holiday', 'car'], ['car']])
+})
+
+test('day 31 stays 31 when it is copied through February and is shown clamped', () => {
+  let plan = household({ months: { '2024-01': month({
+    costs: [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 100, day: 31 }], wealth: [{ asset_id: 'loan', amount_cents: 200, day: 30 }], income_days: { lantern: 31 },
+  }) } }, [point('lantern', '2024-01', 10)])
+  plan = copyMonth(copyMonth(copyMonth(plan, '2024-02', '2024-01'), '2024-03', '2024-02'), '2023-02', '2024-03')
+  const days = (key: string) => {
+    const { costs, wealth, income } = show(plan, key)
+    return [costs[0], wealth[0], income[0]].map(row => [row.day, row.date])
   }
-  assert.equal(recentPlan(prior, '2027-03'), undefined)
-  assert.equal(recentPlan(prior, '2027-04'), '2027-03')
-  assert.equal(recentPlan(prior, '2028-03'), '2027-03')
-  assert.equal(recentPlan(prior, '2028-04'), undefined)
-  assert.equal(recentPlan(prior, '0000-01'), undefined)
-  prior.pockets = [{
-    id: 'bike', name: 'Bike', targets: [{ month: '2027-06', amount_cents: 5000 }], movements: [], overrides: [],
-  }]
-  assert.equal(recentPlan(prior, '2027-07'), '2027-06')
+  assert.deepEqual(days('2024-02'), [[31, '2024-02-29'], [30, '2024-02-29'], [31, '2024-02-29']])
+  assert.deepEqual(days('2024-03'), [[31, '2024-03-31'], [30, '2024-03-30'], [31, '2024-03-31']])
+  assert.deepEqual(days('2023-02'), [[31, '2023-02-28'], [30, '2023-02-28'], [31, '2023-02-28']])
+})
+
+test('previous amounts come from the last filled month, for income from the month before', () => {
+  const line = { id: 'power', name: 'Power', category_id: 'home' }
+  const plan = household({ pockets, months: {
+    '2024-01': month({ costs: [{ ...line, amount_cents: 4500 }], pockets: [{ pocket_id: 'car', amount_cents: 100 }], wealth: [{ asset_id: 'fund', amount_cents: 300 }] }),
+    '2024-04': month({
+      costs: [{ ...line, amount_cents: 4700 }, { id: 'new', name: 'New', category_id: 'home', amount_cents: 1 }],
+      pockets: [{ pocket_id: 'holiday', amount_cents: 50 }], wealth: [{ asset_id: 'fund', amount_cents: 400 }, { asset_id: 'loan', amount_cents: 1 }],
+    }),
+  } }, [point('lantern', '2024-01', 30), point('studio', '2024-03', 20), point('lantern', '2024-04', 40), point('studio', '2024-04', 25)])
+  const april = show(plan, '2024-04')
+  assert.deepEqual(april.costs.map(row => row.previous_cents), [4500, null])
+  assert.deepEqual(april.wealth.map(row => row.previous_cents), [300, null])
+  assert.deepEqual(april.pockets.map(row => row.previous_cents), [null, 100])
+  assert.deepEqual(april.income.map(row => [row.asset_id, row.previous_cents]), [['lantern', null], ['studio', 2000]])
+  assert.deepEqual(['2023-12', '2024-01', '2024-02', '2024-04', '2024-09'].map(key => {
+    const { filled, copy_from, filled_months } = show(plan, key)
+    return [filled, copy_from, filled_months.length]
+  }), [[false, '2024-01', 2], [true, '2024-04', 2], [false, '2024-01', 2], [true, '2024-01', 2], [false, '2024-04', 2]])
+  assert.equal(show(household({}), '2024-01').copy_from, undefined)
+})
+
+test('the ledger lists undated plan lines by section, then everything by date', () => {
+  const plan = household({
+    pockets,
+    months: { '2024-02': month({
+      costs: [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 1000, day: 3 }, { id: 'food', name: 'Food', category_id: 'food', amount_cents: 500 }],
+      pockets: [{ pocket_id: 'holiday', amount_cents: 200 }, { pocket_id: 'car', amount_cents: 0 }],
+      wealth: [{ asset_id: 'fund', amount_cents: 300 }, { asset_id: 'loan', amount_cents: 400, day: 1 }],
+      income_days: { studio: 2 },
+    }) },
+    movements: [move('late', '2024-02-20', holiday, spent, 50), move('early', '2024-02-02', existing, available, 60), move('other', '2024-03-01', existing, available, 1)],
+  }, [point('lantern', '2024-02', 20), point('studio', '2024-02', 10)])
+  const { ledger } = show(plan, '2024-02')
+  assert.deepEqual(ledger.map(line => [line.id, line.source, line.date]), [
+    ['income:lantern:2024-02', 'plan', null], ['cost:food:2024-02', 'plan', null], ['pocket:holiday:2024-02', 'plan', null], ['wealth:fund:2024-02', 'plan', null],
+    ['wealth:loan:2024-02', 'plan', '2024-02-01'], ['income:studio:2024-02', 'plan', '2024-02-02'], ['early', 'move', '2024-02-02'],
+    ['cost:rent:2024-02', 'plan', '2024-02-03'], ['late', 'move', '2024-02-20'],
+  ])
+  assert.deepEqual(ledger[0].from, { kind: 'income', id: 'lantern', label: 'Lantern Works', category: 'Salary' })
+  assert.deepEqual(ledger[4].to, { kind: 'wealth', id: 'loan', label: 'Home Loan', category: 'Loans' })
+  assert.deepEqual([ledger[8].from, ledger[8].to], [{ kind: 'pocket', id: 'holiday', label: 'Holiday' }, { kind: 'spent', id: 'food', category: 'Food' }])
+  assert.deepEqual(ledger[6].from, { kind: 'existing' })
+})
+
+test('pocket history keeps a running balance, newest first', () => {
+  const plan = household({
+    pockets,
+    months: { '2024-01': month({ pockets: [{ pocket_id: 'holiday', amount_cents: 300 }] }), '2024-02': month({ pockets: [{ pocket_id: 'holiday', amount_cents: 0 }, { pocket_id: 'car', amount_cents: 9 }] }),
+      '2024-03': month({ pockets: [{ pocket_id: 'holiday', amount_cents: 200 }] }) },
+    movements: [move('out', '2024-03-04', holiday, car, 450), move('start', '2023-12-31', existing, holiday, 100)],
+  })
+  const data = readBudget(plan.db, plan.points)
+  assert.deepEqual(pocketHistory(data, 'holiday')?.lines.map(line => [line.id, line.month, line.delta_cents, line.balance_cents]), [
+    ['out', '2024-03', -450, 150], ['pocket:holiday:2024-03', '2024-03', 200, 600], ['pocket:holiday:2024-01', '2024-01', 300, 400], ['start', '2023-12', 100, 100],
+  ])
+  assert.equal(pocketHistory(data, 'car')?.lines[0].balance_cents, balances(plan, '2024-03').car)
+  assert.equal(pocketHistory(data, 'missing'), undefined)
+})
+
+test('the overview has twelve months, categories and the first six dated rows of the next month', () => {
+  const costs = Array.from({ length: 6 }, (_, i) => ({ id: 'c' + i, name: 'Cost ' + i, category_id: i % 2 ? 'food' : 'home', amount_cents: 100 + i, day: 20 - i }))
+  const plan = household({ months: {
+    '2023-07': month({ costs }), '2024-05': month({ costs: costs.slice(0, 3) }),
+    '2024-06': month({ costs: [...costs, { ...costs[0], id: 'undated', day: undefined }], wealth: [{ asset_id: 'loan', amount_cents: 5, day: 1 }], income_days: { lantern: 2 } }),
+  } }, [point('lantern', '2024-06', 10), point('lantern', '2024-05', 9)])
+  const overview = budgetOverview(readBudget(plan.db, plan.points), '2024-05')
+  assert.deepEqual([overview.history.length, overview.history[0].month, overview.history.at(-1)?.month, overview.history[1].filled], [12, '2023-06', '2024-05', true])
+  assert.deepEqual(overview.history.at(-1)?.categories, [
+    { category_id: 'home', category: 'Home', color: '#387adc', icon: 'house', amount_cents: 202 }, { category_id: 'food', category: 'Food', color: '#be8119', amount_cents: 101 },
+  ])
+  assert.deepEqual(overview.following.map(row => [row.id, row.date]), [
+    ['wealth:loan:2024-06', '2024-06-01'], ['income:lantern:2024-06', '2024-06-02'], ...[5, 4, 3, 2].map(i => [`cost:c${i}:2024-06`, `2024-06-${20 - i}`]),
+  ])
+  assert.deepEqual(overview.following[1], { id: 'income:lantern:2024-06', kind: 'income', label: 'Lantern Works', detail: 'Alex', date: '2024-06-02', amount_cents: 1000, icon: 'briefcase' })
+  assert.deepEqual(overview.month, show(plan, '2024-05'))
+})
+
+test('sixty filled months and 1,300 entries are edited and copied quickly', () => {
+  const months = Array.from({ length: 60 }, (_, i) => `${2020 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`)
+  const costs = Array.from({ length: 25 }, (_, i) => ({ id: 'cost-' + i, name: 'Cost ' + i, category_id: 'home', amount_cents: 1000 + i }))
+  const items = Array.from({ length: 20 }, (_, i) => item('item-' + i, i < 4 ? 'salary' : 'funds', 'Item ' + i))
+  const plan: Household = {
+    db: { ...base, assets: [...base.assets, ...items], budget: { ...emptyBudget(), pockets, months: Object.fromEntries(months.map(key => [key, month({ costs, pockets: [{ pocket_id: 'car', amount_cents: 100 }] })])) } },
+    points: items.flatMap(({ id }) => [...months, '2025-01', '2025-02', '2025-03', '2025-04', '2025-05'].map(key => point(id, key, 1234))),
+  }
+  assert.equal(plan.points.length, 1300)
+  const start = performance.now()
+  for (let run = 0; run < 10; run++) {
+    show(patchMonth(plan, '2024-12', { costs: [{ id: 'cost-3', amount_cents: run }], income: [{ asset_id: 'item-1', amount_cents: run }] }), '2024-12')
+    show(copyMonth(plan, '2025-12', '2024-12'), '2025-12')
+  }
+  const each = (performance.now() - start) / 20
+  assert.ok(each < 100, `${each.toFixed(1)} ms per edit`)
 })

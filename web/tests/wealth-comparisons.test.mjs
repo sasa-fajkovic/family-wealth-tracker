@@ -32,19 +32,12 @@ test('category names and ids survive a rename, duplicate names and arbitrary lan
   assert.equal(rows[1].baseline, '2026-11')
 })
 
-test('balance changes need two known months and match income by month, including zero and gaps', () => {
-  const wealth = summary(['2026-09', '2026-10', '2026-11', '2026-12', '2027-01'], [
+test('monthly balances keep gaps apart from zero', () => {
+  const rows = monthlyBalances(summary(['2026-09', '2026-10', '2026-11', '2026-12', '2027-01'], [
     ['a', 'Account', 'asset', [null, 0, 100, 200, 200]],
     ['b', 'Loan', 'liability', [null, null, -40, -25, -10]],
-  ])
-  const income = summary(['2026-10', '2026-11', '2026-12'], [
-    ['s', 'Salary', 'cash-inflow', [0, null, 180]],
-    ['r', 'Rent', 'cash-inflow', [null, null, 20]],
-  ])
-  const rows = monthlyBalances(wealth, income)
+  ]))
   assert.deepEqual(rows.map(r => r.net), [null, 0, 60, 175, 190])
+  assert.deepEqual(rows.map(r => r.assets), [null, 0, 100, 200, 200])
   assert.deepEqual(rows.map(r => r.debts), [null, null, -40, -25, -10])
-  assert.deepEqual(rows.map(r => r.change), [null, null, 60, 115, 15])
-  assert.deepEqual(rows.map(r => r.income), [null, 0, null, 200, null])
-  assert.ok(monthlyBalances(wealth, null).every(r => r.income === null))
 })

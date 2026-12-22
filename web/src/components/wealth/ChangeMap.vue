@@ -79,7 +79,6 @@ const options = computed((): ChartOptions => {
           },
         },
       },
-      datalabels: { display: false },
     },
     scales: {
       x: {

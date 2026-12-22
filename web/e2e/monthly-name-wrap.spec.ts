@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './household-fixture'
 
 test('monthly mobile cards wrap long asset and metadata names without overflow', async ({ page, request }) => {
   const suffix = String(Date.now())

@@ -28,11 +28,6 @@ export function plannedSegment(today: number) {
   }
 }
 
-/** Scriptable point radius: hides point markers on planned months so the dashed line stays readable. */
-export function plannedPointRadius(today: number, radius = 3) {
-  return (ctx: ScriptableContext<'line'>) => (ctx.dataIndex > today ? 0 : radius)
-}
-
 /** Scriptable bar colour: faded for planned months. */
 export function plannedBarColor(color: string, today: number, alpha = 'cc', plannedAlpha = '44') {
   return (ctx: ScriptableContext<'bar'>) => color + (ctx.dataIndex > today ? plannedAlpha : alpha)
@@ -63,7 +58,7 @@ export const plannedMarkerPlugin: Plugin = {
     ctx.textAlign = 'right'
     ctx.fillText(tr('currentMonth'), midX - 5, chartArea.top + 4)
     ctx.textAlign = 'left'
-    ctx.fillText(tr('futureEntries'), midX + 5, chartArea.top + 4)
+    ctx.fillText(tr('plannedLabel'), midX + 5, chartArea.top + 4)
     ctx.restore()
   },
 }

@@ -154,7 +154,7 @@ test('later nonzero POST and batch changes reject atomically while explicit late
   assert.equal((await get<DataPoint[]>('data-points?asset_id=account')).length, 3)
   const result = await get<SummaryResponse & { monthly_coverage: { total: number } }>('summary?range=1y')
   assert.ok(!result.asset_breakdown.some(asset => asset.asset_id === 'account'))
-  assert.equal(result.monthly_coverage.total, 2)
+  assert.equal(result.monthly_coverage.total, 1)
 })
 
 test('old PUT payloads preserve closure, and reopening clears only the date', async () => {
@@ -187,7 +187,7 @@ test('future closure remains active now, projects to recorded future zero, and s
   const current = await get<SummaryResponse & { monthly_coverage: { total: number } }>('summary?range=1y')
   assert.equal(current.current_total, 100)
   assert.ok(current.asset_breakdown.some(asset => asset.asset_id === 'account'))
-  assert.equal(current.monthly_coverage.total, 3)
+  assert.equal(current.monthly_coverage.total, 2)
   const result = await get<{ projection: ProjectionBlock }>('projections?years=1')
   const stock = result.projection.series.find(category => category.category_id === 'stock')!
   assert.deepEqual(stock.values.slice(0, 3), [50, 0, 0])
@@ -203,7 +203,7 @@ test('past closure hides current rows and projection assumptions without erasing
   assert.equal(series.values[result.months.indexOf(month(-2))], -50)
   assert.equal(series.values[result.months.indexOf(month(-1))], 0)
   assert.equal(series.observation_status[result.months.indexOf(month())], 'missing')
-  assert.equal(result.monthly_coverage.total, 2)
+  assert.equal(result.monthly_coverage.total, 1)
   const projection = await get<{ historical: SummaryResponse; projection: ProjectionBlock }>('projections?years=1')
   assert.ok(!projection.projection.asset_metadata.some(asset => asset.asset_id === 'loan'))
   assert.ok(projection.historical.asset_series.some(asset => asset.asset_id === 'loan'))

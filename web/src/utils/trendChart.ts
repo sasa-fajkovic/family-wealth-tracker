@@ -36,7 +36,6 @@ export function trendChartOptions(dark: boolean, today: number, labels: string[]
           label: (ctx: TooltipItem<'line'>) => ` ${eurFmt.format((ctx.parsed as { y: number }).y)}`,
         },
       },
-      datalabels: { display: false },
       plannedMarker: { index: today, dark },
     },
     scales: {

@@ -6,8 +6,10 @@ import type { HouseholdContents, RestoreChange, RestorePreview } from '../../../
 import type { DataPoint, Database } from '../models/index.js'
 import { validateRentSource } from '../models/planning.js'
 import { duplicateKeys, pointSchema, validateDatabase, validatePoints } from '../models/validation.js'
+import { deriveMonthBounds } from '../util/monthBounds.js'
 import { validationException } from '../util/validationException.js'
 import { encodeDataPoints, MAX_CSV_BYTES } from './csv.js'
+import { upgradeHousehold } from './upgradeBudget.js'
 import { encodeDatabase, MAX_YAML_BYTES } from './yaml.js'
 
 export const MAX_HOUSEHOLD_BYTES = 64 * 1024 * 1024
@@ -27,9 +29,10 @@ export interface Household {
   points: DataPoint[]
 }
 
-export function checkedHousehold(database: unknown, points: DataPoint[]): Household {
+export function checkedHousehold(database: unknown, recorded: DataPoint[]): Household {
   try {
-    const db = validateDatabase(database)
+    const { db: upgraded, points } = upgradeHousehold(database, recorded, deriveMonthBounds([]).currentMonth)
+    const db = validateDatabase(upgraded)
     if (db.planning) validateRentSource(db.planning, db)
     validatePoints(points, db)
     if (duplicateKeys(points).length) throw new RangeError('Two entries refer to the same item and month.')
@@ -63,7 +66,7 @@ export function parseHouseholdFile(raw: string) {
 }
 
 export function contents({ db, points }: Household): HouseholdContents {
-  const pockets = db.budget?.pockets ?? []
+  const { lines, pockets, movements } = plans(db)
   let first = null
   let last = null
   for (const { year_month } of points) {
@@ -73,10 +76,10 @@ export function contents({ db, points }: Household): HouseholdContents {
   return {
     people: db.persons.length,
     categories: db.categories.length,
-    accounts: db.assets.length + (db.expenses?.length ?? 0),
-    budget_items: (db.budget?.rules.length ?? 0) + (db.budget?.one_offs.length ?? 0),
+    accounts: db.assets.length,
+    budget_items: lines.length,
     pockets: pockets.length,
-    movements: pockets.reduce((sum, p) => sum + p.movements.length, 0),
+    movements: movements.length,
     entries: points.length,
     first_month: first,
     last_month: last,
@@ -97,29 +100,21 @@ function compare(current: { id: string }[], incoming: { id: string }[]): Restore
   return { added, updated, removed: prior.size }
 }
 
-function householdItems(db: Database) {
-  return [...db.assets, ...db.expenses?.map(item => ({ ...item, id: 'expense:' + item.id })) ?? []]
-}
-
 function plans({ budget }: Database) {
-  const pockets = budget?.pockets ?? []
-  return {
-    items: [
-      ...(budget?.rules ?? []).map(item => ({ id: 'rule:' + item.id, item })),
-      ...(budget?.one_offs ?? []).map(item => ({ id: 'once:' + item.id, item })),
-    ],
-    pockets: pockets.map(({ movements: _movements, ...pocket }) => pocket),
-    movements: pockets.flatMap(p => p.movements.map(item => ({ id: p.id + ':' + item.id, item }))),
-    categories: [budget?.cost_categories, budget?.income_categories],
-  }
+  const months = Object.entries(budget?.months ?? {})
+  const lines = months.flatMap(([month, { costs, pockets, wealth }]) => [
+    ...costs.map(item => ({ id: `cost:${item.id}:${month}`, item })),
+    ...pockets.map(item => ({ id: `pocket:${item.pocket_id}:${month}`, item })),
+    ...wealth.map(item => ({ id: `wealth:${item.asset_id}:${month}`, item })),
+  ])
+  const days = months.flatMap(([month, { income_days }]) => Object.entries(income_days ?? {}).map(([id, item]) => ({ id: `day:${id}:${month}`, item })))
+  return { lines, days, pockets: budget?.pockets ?? [], movements: budget?.movements ?? [] }
 }
 
 export function previewRestore(current: Household, incoming: Household, raw: string, created_at: string): RestorePreview {
   const before = plans(current.db)
   const after = plans(incoming.db)
   const other_changes: RestorePreview['other_changes'] = []
-  if (!isDeepStrictEqual(before.categories, after.categories)) other_changes.push('budget_categories')
-  if (!isDeepStrictEqual(current.db.budget?.origins, incoming.db.budget?.origins)) other_changes.push('origins')
   if (!isDeepStrictEqual(current.db.planning, incoming.db.planning)) other_changes.push('scenario')
   if (!isDeepStrictEqual(current.db.review, incoming.db.review)) other_changes.push('activity')
   return {
@@ -129,9 +124,9 @@ export function previewRestore(current: Household, incoming: Household, raw: str
     changes: {
       people: compare(current.db.persons, incoming.db.persons),
       categories: compare(current.db.categories, incoming.db.categories),
-      accounts: compare(householdItems(current.db), householdItems(incoming.db)),
+      accounts: compare(current.db.assets, incoming.db.assets),
       entries: compare(current.points, incoming.points),
-      budget_items: compare(before.items, after.items),
+      budget_items: compare([...before.lines, ...before.days], [...after.lines, ...after.days]),
       pockets: compare(before.pockets, after.pockets),
       movements: compare(before.movements, after.movements),
     },

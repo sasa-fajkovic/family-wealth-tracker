@@ -13,7 +13,7 @@
   grid-template-areas: "plan plan plan worth worth worth" "cost cost pocket pocket due due";
 }
 .family-home .family-grid.no-plan {
-  grid-template-areas: "plan plan plan worth worth worth" "due due due due due due";
+  grid-template-areas: "plan plan plan worth worth worth" "pocket pocket pocket due due due";
 }
 .family-panel { display: flex; flex-direction: column; padding: var(--panel-pad); min-width: 0; gap: .92rem; }
 .family-panel.overview { grid-area: plan; }
@@ -69,13 +69,12 @@ html[data-family] .family-panel :is(header a, .worth-change, .family-text-link) 
   font-size: .88rem;
   border-radius: .65rem;
 }
-.money-lines a:hover { background: color-mix(in srgb,var(--color) 10%,transparent); }
+.money-lines a:hover { background: var(--wt-hover); }
 .money-lines a span { display: flex; align-items: center; gap: .6rem; }
-.money-lines a span:not(:has(svg))::before { content: ''; width: .68rem; height: .68rem; border-radius: 50%; background: var(--color); }
-html[data-family] .money-lines a span svg { color: var(--wt-positive); width: 1.1rem; height: 1.1rem; margin-inline: -.21rem; }
 .money-lines b { margin-left: auto; font-size: clamp(.94rem,1.22vw,1.1rem); letter-spacing: -.025em; }
-[data-family=willow] .money-lines a:last-child { background: var(--paper); margin-top: .35rem; }
-[data-family=willow] .money-lines a:last-child:hover { background: var(--wt-selected); }
+.money-lines .money-left { background: var(--paper); margin-top: .35rem; }
+.money-lines .money-left:hover { background: var(--wt-selected); }
+.family-panel .money-lines p { margin-top: .4rem; font-size: .8rem; font-variant-numeric: tabular-nums; }
 [data-family=willow] .family-panel.worth {
   --wt-text: #2d2b37;
   --wt-text-muted: #686574;
@@ -90,12 +89,9 @@ html[data-family] .money-lines a span svg { color: var(--wt-positive); width: 1.
   --wt-text: #f5f3fa;
   --wt-text-muted: #c4c0ce;
 }
-.remainder { display: flex; align-items: center; gap: .5rem; padding-bottom: .95rem; margin-bottom: .4rem; border-bottom: 1px solid var(--wt-surface-border); }
-.remainder strong, .family-panel .worth-amount { font-size: clamp(1.65rem,2.52vw,2.3rem); font-weight: 670; letter-spacing: -.05em; line-height: 1.25; overflow-wrap: anywhere; }
-.remainder strong { font-size: clamp(1.85rem,3.35vw,3.2rem); }
-.remainder svg { width: min(29%,7rem); margin-left: auto; }
+.family-panel .worth-amount { font-size: clamp(1.65rem,2.52vw,2.3rem); font-weight: 670; letter-spacing: -.05em; line-height: 1.25; overflow-wrap: anywhere; }
 .family-panel .worth-amount { margin-top: .2rem; }
-.family-panel .worth-change { display: flex; flex-wrap: wrap; align-items: center; gap: .12rem .45rem; color: var(--wt-text-muted); font-size: .8rem; margin-bottom: .5rem; }
+.family-panel .worth-change { display: flex; flex-wrap: wrap; align-items: center; gap: .12rem .35rem; color: var(--wt-text-muted); font-size: .8rem; margin-bottom: .5rem; }
 .worth-change .missing-balances { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .18em; padding-block: .35rem; }
 .worth-change .missing-balances:hover { color: var(--wt-text); }
 .worth-change b { display: flex; gap: .3rem; align-items: center; }
@@ -131,7 +127,7 @@ html[data-family] .money-lines a span svg { color: var(--wt-positive); width: 1.
 .fresh-month .begin:hover { background: var(--wt-action-hover); }
 @media (max-width: 1079px) {
   .family-home .family-grid, .family-home .family-grid.no-plan { grid-template-columns: repeat(2, minmax(0,1fr)); grid-template-areas: "plan worth" "cost pocket" "due due"; }
-  .family-home .family-grid.no-plan { grid-template-areas: "plan worth" "due due"; }
+  .family-home .family-grid.no-plan { grid-template-areas: "plan worth" "pocket due"; }
   .family-home .money-summary { gap: .75rem; grid-template-columns: 35% minmax(0,1fr); }
   [data-family=willow] .scheduled-rows { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .3rem 1.65rem; }
   .family-panel .money-lines a { font-size: .79rem; }
@@ -147,8 +143,6 @@ html[data-family] .money-lines a span svg { color: var(--wt-positive); width: 1.
   .family-panel .scheduled-rows a, .family-panel .envelope-rows a { column-gap: .55rem; }
   .family-panel .envelope-rows a { padding-block: .23rem; gap: .2rem .55rem; }
   .family-panel .envelope-rows .house-glyph { width: 2.2rem; height: 2.2rem; }
-  .family-home .remainder { margin-bottom: .3rem; padding-bottom: .35rem; }
-  .family-home .remainder svg { width: 5.2rem; }
   .family-panel .money-lines a { min-height: 2.4rem; }
 }
 @media (min-width: 1080px) and (max-height: 745px) {
@@ -167,15 +161,13 @@ html[data-family] .money-lines a span svg { color: var(--wt-positive); width: 1.
   .family-panel .money-lines a { min-height: 2rem; font-size: .88rem; }
   .family-panel .worth-change { margin-bottom: .95rem; }
   .family-panel.worth { --plot-h: 10.5rem; }
-  .remainder { padding-bottom: .25rem; }
-  .remainder svg { width: 4.5rem; }
 }
 @media (max-width: 739px) {
   .family-home .family-grid, .family-home .family-grid.no-plan {
     grid-template-columns: minmax(0,1fr);
     grid-template-areas: "plan" "worth" "due" "cost" "pocket";
   }
-  .family-home .family-grid.no-plan { grid-template-areas: "plan" "worth" "due"; }
+  .family-home .family-grid.no-plan { grid-template-areas: "plan" "worth" "due" "pocket"; }
   .family-welcome { flex-wrap: wrap; gap: .6rem; }
   .family-welcome .wt-month-picker { margin-left: 0; width: 100%; }
   .family-welcome .wt-period-group, .family-welcome .wt-month-trigger { flex: 1; min-width: 0; }

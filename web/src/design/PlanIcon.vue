@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { Banknote, CircleEuro, PiggyBank, ReceiptText } from '@lucide/vue'
-defineProps<{ index: number; warning?: boolean }>()
-const icons = [Banknote, ReceiptText, PiggyBank, CircleEuro]
-const colors = ['in', 'out', 'fund', 'rest']
+import { Banknote, CircleEuro, PiggyBank, ReceiptText, TrendingUp } from '@lucide/vue'
+import type { PlanPart } from './plan'
+
+defineProps<{ part: PlanPart | 'left' }>()
+const icons = { income: Banknote, costs: ReceiptText, pockets: PiggyBank, wealth: TrendingUp, left: CircleEuro }
+const colors = { income: 'in', costs: 'out', pockets: 'fund', wealth: 'blue', left: 'rest' }
 </script>
 
 <template>
-  <component :is="icons[index]" class="plan-icon" aria-hidden="true"
-    :style="{ '--tone': warning ? 'var(--wt-danger)' : 'var(--chart-' + colors[index] + ')' }" />
+  <component :is="icons[part]" class="plan-icon" aria-hidden="true" :style="{ '--tone': 'var(--chart-' + colors[part] + ')' }" />
 </template>
 
 <style>

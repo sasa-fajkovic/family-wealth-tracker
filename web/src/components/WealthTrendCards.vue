@@ -9,7 +9,6 @@ import type { SummaryResponse } from '../types/index'
 import { monthlyBalances } from '../utils/wealthComparisons'
 import { useTheme } from '../composables/useTheme'
 import ChartCard from './ui/ChartCard.vue'
-import { wealthColors } from '../theme/tokens'
 import { eurFmt } from '../utils/formatters'
 import { plannedSegment, todayIndex } from '../utils/plannedChart'
 import { trendChartOptions, trendLabels } from '../utils/trendChart'
@@ -23,7 +22,7 @@ const { theme } = useTheme()
 const labels = computed(() => trendLabels(props.data))
 const today = computed(() => todayIndex(props.data))
 
-const balances = computed(() => monthlyBalances(props.data, null))
+const balances = computed(() => monthlyBalances(props.data))
 
 function trendData(label: string, values: (number | null)[], color: string): ChartData<'line'> {
   return {
@@ -43,8 +42,8 @@ function trendData(label: string, values: (number | null)[], color: string): Cha
 }
 
 const cards = computed(() => ([
-  { kind: 'assets', type: 'asset', title: tr('assetsTrend'), subtitle: tr('totalAssetValueOverTime'), label: tr('assets'), color: wealthColors.assets.emerald, valueClass: 'text-emerald-700 dark:text-[color:var(--chart-in)]' },
-  { kind: 'liabilities', type: 'liability', title: tr('liabilitiesTrend'), subtitle: tr('totalDebtBalanceOverTime'), label: tr('liabilities'), color: wealthColors.liabilities.rose, valueClass: 'text-red-600 dark:text-[color:var(--chart-out)]' },
+  { kind: 'assets', type: 'asset', title: tr('assetsTrend'), subtitle: tr('totalAssetValueOverTime'), label: tr('assets'), valueClass: 'text-emerald-700 dark:text-[color:var(--chart-in)]' },
+  { kind: 'liabilities', type: 'liability', title: tr('liabilitiesTrend'), subtitle: tr('totalDebtBalanceOverTime'), label: tr('liabilities'), valueClass: 'text-red-600 dark:text-[color:var(--chart-out)]' },
 ] as const).map(card => {
   const values = balances.value.map(month => card.type === 'asset' ? month.assets : month.debts)
   const value = values[today.value]

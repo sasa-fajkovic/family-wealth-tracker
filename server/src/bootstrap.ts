@@ -4,6 +4,8 @@ import { parse, stringify } from 'yaml'
 import writeFileAtomic from 'write-file-atomic'
 import { DB_PATH, CSV_PATH, recoverPendingTransaction, mutateDbAndDataPoints } from './storage/index.js'
 import { decodeDataPoints, encodeDataPoints } from './storage/csv.js'
+import { upgradeHousehold } from './storage/upgradeBudget.js'
+import { deriveMonthBounds } from './util/monthBounds.js'
 import { validateDatabase, validatePoints, duplicateKeys, ValidationError } from './models/validation.js'
 import { SEED_CATEGORIES } from './models/seed.js'
 import type { Database, Category, DataPoint } from './models/index.js'
@@ -86,13 +88,15 @@ export async function bootstrapDatabase(): Promise<void> {
     const { track_only, ...rest } = cat
     return { ...rest, type: cat.type === undefined ? (track_only ? 'cash-inflow' : 'asset') : cat.type }
   })
-  const db = validateDatabase({ ...config, categories })
   const csvRaw = await readFile(CSV_PATH, 'utf8').catch(error => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
     throw error
   })
   const csvPoints = decodeDataPoints(csvRaw)
-  const points = legacyPoints ?? csvPoints
+  const recorded = legacyPoints ?? csvPoints
+  const household = { ...config, categories }
+  const { db: upgraded, points } = upgradeHousehold(household, recorded, deriveMonthBounds([]).currentMonth)
+  const db = validateDatabase(upgraded)
   validatePoints(points, db, true)
   if (legacyPoints !== undefined && csvPoints.length) {
     const canonical = (records: DataPoint[]) => encodeDataPoints([...records].sort((a, b) => a.id.localeCompare(b.id)))
@@ -106,9 +110,9 @@ export async function bootstrapDatabase(): Promise<void> {
     console.warn(`Compatibility report: ${duplicates.length} duplicate asset/month keys, ${orphanCount} orphan data points. Existing records were preserved; repair explicitly before editing conflicts.`)
     await auditLog('database.compatibility', { duplicate_keys: duplicates.length, orphan_data_points: orphanCount })
   }
-  if (legacyPoints !== undefined || current.categories.some(category => category.type === undefined || 'track_only' in category)) {
+  if (upgraded !== household || legacyPoints !== undefined || current.categories.some(category => category.type === undefined || 'track_only' in category)) {
     await mutateDbAndDataPoints(() => ({ db, points }), {
-      action: 'database.migrate', meta: { data_points_migrated: legacyPoints?.length ?? 0 },
+      action: 'database.migrate', meta: { data_points_migrated: legacyPoints?.length ?? 0, budget_upgraded: upgraded !== household, income_points_added: points.length - recorded.length },
     })
   }
 }

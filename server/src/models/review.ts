@@ -8,7 +8,7 @@ export const date = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01
   .refine(value => Number(value.slice(8)) <= daysInMonth(value.slice(0, 7)), 'Invalid civil date')
 const cents = z.int().nonnegative()
 const bucket = z.enum(['income', 'fixed', 'flexible'])
-const occurrenceId = z.string().regex(/^(?:one-off:[a-z0-9][a-z0-9-]*|rule:[a-z0-9][a-z0-9-]*:\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)$/)
+const occurrenceId = z.string().regex(/^(?:income|cost|wealth):[a-z0-9][a-z0-9-]*:\d{4}-(?:0[1-9]|1[0-2])$/)
 const match = z.object({ kind: z.literal('occurrence'), occurrence_id: occurrenceId, plan_month: monthSchema }).strict()
 const expense = z.object({ kind: z.literal('expense'), category: nonempty, bucket: z.enum(['fixed', 'flexible']).optional() }).strict()
 const income = z.object({ kind: z.literal('income'), category: nonempty }).strict()

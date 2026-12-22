@@ -1,19 +1,18 @@
-import { translateApiError } from '../i18n.ts'
+import { tr, translateApiError } from '../i18n.ts'
 import type { RestorePreview, RestoreResult } from '../../../contracts/backup'
 // web/src/api/client.ts
-import type { IncomeReceipt, MonthlyLink, BudgetMonthAction, MonthActionMode, BudgetMonth, BudgetOverview, BudgetSave, BudgetSnapshot, BudgetState } from '../types/budget'
+import type {
+  BudgetMonth, BudgetOverview, BudgetState, MonthCopy, MonthEdit, Movement, MovementInput, Pocket, PocketHistory, PocketInput, PocketPatch,
+} from '../types/budget'
 import type {
   Category,
-  Expense,
   Asset,
   DataPoint,
   BalanceMonth,
   HouseholdMonth,
   Person,
   SummaryResponse,
-  ProjectionsResponse,
   ProjectionComparison,
-  ProjectionScenario,
   SummaryOptions,
   CreateCategoryPayload,
   UpdateCategoryPayload,
@@ -42,7 +41,9 @@ function redirectToLogin(): Promise<never> {
 }
 
 async function send(url: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(url, init)
+  const res = await fetch(url, init).catch(cause => {
+    throw cause instanceof TypeError ? new Error(tr('noConnection')) : cause
+  })
   return res.status === 401 ? redirectToLogin() : res
 }
 
@@ -63,24 +64,16 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 }
 
 // apiFetchRaw returns the parsed body even for non-ok responses (used by safe deletes)
-async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T }> {
+async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
   const res = await send(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   })
   const data = await res.json().catch(() => ({} as T))
-  return { ok: res.ok, status: res.status, data: data as T }
+  return { ok: res.ok, status: res.status, data }
 }
 
 // ── Categories ─────────────────────────────────────────────────────────────────
-
-export function saveExpense(data: Omit<Expense, 'id'>, id?: string): Promise<Expense> {
-  return apiFetch(id ? '/expenses/' + id : '/expenses', { method: id ? 'PUT' : 'POST', body: JSON.stringify(data) })
-}
-
-export function deleteExpense(id: string): Promise<void> {
-  return apiFetch('/expenses/' + id, { method: 'DELETE' })
-}
 
 export function getCategories(): Promise<Category[]> {
   return apiFetch('/categories')
@@ -106,7 +99,7 @@ export async function deleteCategory(id: string, expectedCount: number, reassign
   if (res.status === 409 && res.data.needs_reassign) {
     return { ok: false, needs_reassign: true, assets: res.data.assets ?? [] }
   }
-  throw new ApiError(res.status, 'Failed to delete category')
+  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
 }
 
 // ── Assets ─────────────────────────────────────────────────────────────────────
@@ -115,63 +108,42 @@ export function getAssets(): Promise<Asset[]> {
   return apiFetch('/assets')
 }
 
-export function createAsset(data: CreateAssetPayload, plan?: MonthlyLink): Promise<Asset> {
-  if (plan) return apiFetch('/assets/with-budget', { method: 'POST', body: JSON.stringify({ asset: data, plan }) })
+export function createAsset(data: CreateAssetPayload): Promise<Asset> {
   return apiFetch('/assets', { method: 'POST', body: JSON.stringify(data) })
 }
 
-function assetPath(id: string, revision?: string) {
-  return `/assets/${id}` + (revision ? '?budget_revision=' + encodeURIComponent(revision) : '')
+export function updateAsset(id: string, data: UpdateAssetPayload): Promise<Asset> {
+  return apiFetch(`/assets/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
-export function updateAsset(id: string, data: UpdateAssetPayload, revision?: string): Promise<Asset> {
-  return apiFetch(assetPath(id, revision), { method: 'PUT', body: JSON.stringify(data) })
-}
-
-export function setIncomeArchived(id: string, archived: boolean, revision?: string): Promise<Asset> {
-  return apiFetch(assetPath(id, revision), { method: 'PATCH', body: JSON.stringify({ archived }) })
+export function setIncomeArchived(id: string, archived: boolean): Promise<Asset> {
+  return apiFetch(`/assets/${id}`, { method: 'PATCH', body: JSON.stringify({ archived }) })
 }
 
 export type DeleteAssetResult =
   | { ok: true }
   | { ok: false; needs_confirm: true; data_point_count: number }
 
-export async function deleteAsset(id: string, expectedCount: number, budgetRevision?: string): Promise<DeleteAssetResult> {
+export async function deleteAsset(id: string, expectedCount: number): Promise<DeleteAssetResult> {
   const params = new URLSearchParams({ expected_count: String(expectedCount) })
-  if (expectedCount > 0 || budgetRevision) params.set('force', 'true')
-  if (budgetRevision) params.set('budget_revision', budgetRevision)
+  if (expectedCount > 0) params.set('force', 'true')
   const res = await apiFetchRaw<{ needs_confirm?: boolean; data_point_count?: number }>(`/assets/${id}?${params}`, { method: 'DELETE' })
   if (res.ok) return { ok: true }
   if (res.status === 409 && res.data.needs_confirm) {
     return { ok: false, needs_confirm: true, data_point_count: res.data.data_point_count ?? 0 }
   }
-  throw new ApiError(res.status, 'Failed to delete asset')
+  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
 }
 
 // ── Data Points ────────────────────────────────────────────────────────────────
 
-export interface DataPointsPage {
-  items: DataPoint[]
-  total: number
+export function getDataPoints(): Promise<DataPoint[]> {
+  return apiFetch('/data-points')
 }
 
-export interface DataPointsPageParams {
-  limit: number
-  offset?: number
-  person_id?: string
-  asset_id?: string
-  category_id?: string
-  year_month?: string
-}
-
-export function getDataPointsPage(params: DataPointsPageParams): Promise<DataPointsPage> {
-  const p = new URLSearchParams({ limit: String(params.limit) })
-  if (params.offset !== undefined && params.offset > 0) p.set('offset', String(params.offset))
-  if (params.person_id) p.set('person_id', params.person_id)
-  if (params.asset_id) p.set('asset_id', params.asset_id)
-  if (params.category_id) p.set('category_id', params.category_id)
-  if (params.year_month) p.set('year_month', params.year_month)
-  return apiFetch(`/data-points?${p.toString()}`)
+export async function countDataPoints(assetId: string): Promise<number> {
+  const params = new URLSearchParams({ asset_id: assetId, limit: '1' })
+  return (await apiFetch<{ total: number }>(`/data-points?${params}`)).total
 }
 
 export function getHouseholdMonth(month: string): Promise<HouseholdMonth> {
@@ -225,10 +197,6 @@ export function getProjectionComparison(years: number): Promise<ProjectionCompar
   return apiFetch(`/projections?years=${years}&scenario=all`)
 }
 
-export function getProjections(years: number, scenario: ProjectionScenario = 'base'): Promise<ProjectionsResponse> {
-  return apiFetch(`/projections?years=${years}&scenario=${scenario}`)
-}
-
 // ── Persons ─────────────────────────────────────────────────────────────────
 
 export function getPerson(id: string): Promise<Person> {
@@ -259,7 +227,7 @@ export async function deletePerson(id: string, expectedCount: number, reassignTo
   if (res.status === 409 && res.data.needs_reassign) {
     return { ok: false, needs_reassign: true, assets: res.data.assets ?? [] }
   }
-  throw new ApiError(res.status, 'Failed to delete person')
+  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
 }
 
 // ── Import ─────────────────────────────────────────────────────────────────────
@@ -334,32 +302,54 @@ export async function importFile(target: ImportTarget, file: File, force = false
   throw new ApiError(res.status, (data as { error?: string }).error ?? res.statusText)
 }
 
+const budgetPath = (month: string) => `/budget/months/${encodeURIComponent(month)}`
+
 export function getBudgetState(): Promise<BudgetState> {
   return apiFetch('/budget')
 }
 
-export function recordIncome(receipt: IncomeReceipt): Promise<{ success: true }> {
-  return apiFetch('/budget/receipt', { method: 'POST', body: JSON.stringify(receipt) })
-}
-
-export function getBudgetSnapshot(month: string): Promise<BudgetSnapshot> {
-  return apiFetch(`/budget/months/${encodeURIComponent(month)}?include=state`)
+export function getBudgetMonth(month: string, signal?: AbortSignal): Promise<BudgetMonth> {
+  return apiFetch(budgetPath(month), { signal })
 }
 
 export function getBudgetOverview(month: string): Promise<BudgetOverview> {
-  return apiFetch(`/budget/months/${encodeURIComponent(month)}?include=overview`)
+  return apiFetch(`/budget/overview?month=${encodeURIComponent(month)}`)
 }
 
-export function getBudgetMonth(month: string): Promise<BudgetMonth> {
-  return apiFetch(`/budget/months/${encodeURIComponent(month)}`)
+export function editBudgetMonth(month: string, edit: MonthEdit): Promise<BudgetMonth> {
+  return apiFetch(budgetPath(month), { method: 'PATCH', body: JSON.stringify(edit) })
 }
 
-export function saveBudgetState(state: BudgetSave): Promise<BudgetState> {
-  return apiFetch('/budget', { method: 'PUT', body: JSON.stringify(state) })
+export function copyBudgetMonth(month: string, copy: MonthCopy): Promise<BudgetMonth> {
+  return apiFetch(budgetPath(month) + '/copy', { method: 'POST', body: JSON.stringify(copy) })
 }
 
-export function changeBudgetMonth(action: BudgetMonthAction, mode: MonthActionMode): Promise<BudgetMonth> {
-  return apiFetch('/budget/month-action', { method: 'POST', body: JSON.stringify({ ...action, mode }) })
+export function clearBudgetMonth(month: string, revision: string): Promise<BudgetMonth> {
+  return apiFetch(budgetPath(month) + '/clear', { method: 'POST', body: JSON.stringify({ revision }) })
+}
+
+export function saveMovement(move: MovementInput, id?: string): Promise<Movement> {
+  return apiFetch('/budget/movements' + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body: JSON.stringify(move) })
+}
+
+export function deleteMovement(id: string): Promise<void> {
+  return apiFetch('/budget/movements/' + id, { method: 'DELETE' })
+}
+
+export function createPocket(pocket: PocketInput): Promise<Pocket> {
+  return apiFetch('/budget/pockets', { method: 'POST', body: JSON.stringify(pocket) })
+}
+
+export function updatePocket(id: string, changes: PocketPatch): Promise<Pocket> {
+  return apiFetch('/budget/pockets/' + id, { method: 'PATCH', body: JSON.stringify(changes) })
+}
+
+export function deletePocket(id: string): Promise<void> {
+  return apiFetch('/budget/pockets/' + id, { method: 'DELETE' })
+}
+
+export function getPocketHistory(id: string): Promise<PocketHistory> {
+  return apiFetch(`/budget/pockets/${id}/history`)
 }
 
 export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const

@@ -9,7 +9,7 @@ function numericField(target: EventTarget | null) {
 function allowed(input: HTMLInputElement, text: string) {
   const minus = input.min === '' || Number(input.min) < 0
   if (input.inputMode === 'numeric') return /^\d*$/.test(text)
-  if (input.inputMode === 'decimal' && /^[-−]?\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(text)) {
+  if (input.inputMode === 'decimal' && /^[-−]?\d{1,3}(?:\.\d{3})+,\d{0,2}$/.test(text)) {
     return minus || !/^[-−]/.test(text)
   }
   return (minus ? /^[-−]?\d*(?:[.,]\d*)?$/ : /^\d*(?:[.,]\d*)?$/).test(text)

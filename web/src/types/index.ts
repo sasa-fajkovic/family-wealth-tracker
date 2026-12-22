@@ -1,6 +1,6 @@
 import type { ItemRole } from '../../../server/src/shared/itemRoles.js'
 import type { IconId } from '../../../contracts/household'
-export type { IconId, Expense, HouseholdExpense, Category, Person, AssetDetails as Asset, DataPoint, BalanceMonth, HouseholdMonth } from '../../../contracts/household'
+export type { IconId, Category, Person, AssetDetails as Asset, DataPoint, BalanceMonth, HouseholdMonth } from '../../../contracts/household'
 
 // ── API Request Payloads ───────────────────────────────────────────────────────
 // Used by the API client create/update functions.

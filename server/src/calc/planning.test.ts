@@ -2,22 +2,37 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { simulate } from './planning.js'
 import { defaultPlanning } from '../models/planning.js'
+import type { MonthEntries } from '../models/budget.js'
 import type { Database, DataPoint } from '../models/index.js'
 
 const anchor = '2024-01'
 const db: Database = {
   persons: [{ id: 'a', name: 'Owner A' }, { id: 'b', name: 'Owner B' }],
-  categories: [{ id: 'asset', name: 'Assets', type: 'asset', color: '#123456', projected_yearly_growth: 0 }],
+  categories: [
+    { id: 'asset', name: 'Assets', type: 'asset', color: '#123456', projected_yearly_growth: 0 },
+    { id: 'housing', name: 'Housing', type: 'expense', color: '#345678', projected_yearly_growth: 0 },
+    { id: 'income', name: 'Income', type: 'cash-inflow', color: '#089981', projected_yearly_growth: 0 },
+    { id: 'loan', name: 'Loans', type: 'liability', color: '#654321', projected_yearly_growth: 0 },
+  ],
   assets: ['a', 'b'].map(id => ({ id: 'asset-' + id, person_id: id, category_id: 'asset', name: 'Balance ' + id, projected_yearly_growth: 0, created_at: '2021-01-01T00:00:00Z' })),
 }
 function point(id: string, value: number, month = anchor): DataPoint {
   return { id: id + month, asset_id: 'asset-' + id, year_month: month, value, created_at: '2024-01-01T00:00:00Z', updated_at: '2024-01-01T00:00:00Z' }
 }
 const points = [point('a', 1000), point('b', 500, '2023-12'), point('a', 1300, '2024-05')]
-const terms = { label: 'Rent', category: 'Housing', bucket: 'income' as const, amount_cents: 10000 }
-const withRent: Database = { ...db, budget: { rules: [{ id: 'rent', frequency: 'monthly', revisions: [
-  { effective_from: '2024-01', ...terms }, { ...terms, effective_from: '2024-04', amount_cents: 12000 },
-], exceptions: [{ month: '2024-02', timing: { month: '2024-03' } }, { month: '2024-03', amount_cents: 11000 }] }], one_offs: [] } }
+const rent = { id: 'rent', person_id: 'a', category_id: 'income', name: 'Rent', projected_yearly_growth: null, created_at: '2021-01-01T00:00:00Z' }
+function received(month: string, value: number, asset_id = 'rent'): DataPoint {
+  return { ...point('a', value, month), id: asset_id + month, asset_id }
+}
+function budget(months: Record<string, Partial<MonthEntries>>): Database['budget'] {
+  return { version: 2, pockets: [], movements: [], months: Object.fromEntries(Object.entries(months).map(([month, entries]) =>
+    [month, { costs: [], pockets: [], wealth: [], ...entries }])) }
+}
+function cost(amount_cents: number, id = 'power') {
+  return { id, name: 'Power', category_id: 'housing', amount_cents }
+}
+const withRent: Database = { ...db, assets: [...db.assets, rent], budget: budget({ '2024-03': { income_days: { rent: 1 } }, '2024-04': { income_days: { rent: 1 } } }) }
+const rents = [...points, received('2024-03', 210), received('2024-04', 120)]
 
 test('opening uses recorded and carried owner stocks, excludes future anchors, and transfers conserve household wealth', () => {
   const p = defaultPlanning(anchor)
@@ -53,21 +68,37 @@ test('property deposit, disbursement, price, valuation and rent follow their ind
   assert.ok(simulate(db, points, p).months.every(r => r.net_worth_cents === 150000))
 })
 
-test('linked rent follows effective budget terms, one-off edits and moved months exactly once', () => {
+test('linked rent follows its income source from the rent month and carries on from the last filled month', () => {
   const p = defaultPlanning(anchor)
-  p.property = { ...p.property, enabled: true, owner_id: 'b', rent_rule_id: 'rent', rent_month: '2024-03', monthly_rent_cents: 99999 }
+  p.property = { ...p.property, enabled: true, owner_id: 'b', rent_asset_id: 'rent', rent_month: '2024-03', monthly_rent_cents: 99999 }
   p.cash_pct = 20
   p.investment_pct = 30
-  const m = simulate(withRent, points, p, 'b').months
+  const m = simulate(withRent, rents, p, 'b').months
   assert.ok(m[1].events.every(event => event.kind === undefined))
-  assert.deepEqual([m[0].expected_flow_cents, m[1].expected_flow_cents, m[2].expected_flow_cents], [0, 21000, 12000])
+  assert.deepEqual(m.slice(0, 5).map(row => row.expected_flow_cents), [0, 21000, 12000, 12000, 12000])
   assert.deepEqual([m[1].cash_cents, m[1].investments_cents, m[1].unallocated_cents], [4200, 6300, 10500])
   assert.equal(m[1].net_worth_cents, 60500)
   p.property.enabled = false
-  assert.equal(simulate(withRent, points, p).months[1].expected_flow_cents, 0)
-  p.property.rent_rule_id = null
-  assert.equal(simulate(withRent, points, p, 'b').months[1].expected_flow_cents, 0)
-  assert.equal(simulate(withRent, points, p, null).months[1].expected_flow_cents, 21000)
+  assert.equal(simulate(withRent, rents, p).months[1].expected_flow_cents, 0)
+  p.property.rent_asset_id = null
+  assert.equal(simulate(withRent, rents, p, 'b').months[1].expected_flow_cents, 0)
+  assert.equal(simulate(withRent, rents, p, 'a').months[1].expected_flow_cents, 21000)
+  p.budget_owners = [{ source: 'income:rent', owner_id: null }]
+  assert.equal(simulate(withRent, rents, p, null).months[1].expected_flow_cents, 21000)
+})
+
+test('a filled month uses its own lines, later months repeat the last filled one and closed income stops', () => {
+  const household: Database = { ...withRent, assets: [...db.assets, { ...rent, closed_at: '2024-05' }],
+    budget: budget({ '2024-02': { costs: [cost(3000)] }, '2024-04': { costs: [cost(5000), cost(700, 'water')], pockets: [], wealth: [{ asset_id: 'asset-b', amount_cents: 9900 }] } }) }
+  const incomes = [...points, received('2024-02', 100), received('2024-03', 999), received('2024-04', 200)]
+  const p = defaultPlanning(anchor)
+  assert.deepEqual(simulate(household, incomes, p).months.slice(0, 6).map(row => row.expected_flow_cents), [7000, 7000, 14300, 14300, -5700, -5700])
+  p.excluded_budget_sources = ['cost:power']
+  assert.equal(simulate(household, incomes, p).months[2].expected_flow_cents, 19300)
+  p.budget_owners = [{ source: 'cost:water', owner_id: 'b' }]
+  assert.equal(simulate(household, incomes, p, 'b').months[2].expected_flow_cents, -700)
+  p.include_budget = false
+  assert.ok(simulate(household, incomes, p).months.every(row => !row.expected_flow_cents))
 })
 
 test('VSOP is contingent, negative cash stays visible, interest and principal reconcile without amplifying debt', () => {
@@ -86,55 +117,38 @@ test('VSOP is contingent, negative cash stays visible, interest and principal re
   assert.equal(JSON.stringify([points, db]), snapshots)
 })
 
-test('recorded debt follows later balances, so a budgeted repayment lowers cash and debt together', () => {
-  const debts: Database = { ...db, budget: { rules: [{ id: 'repay', frequency: 'monthly', revisions: [
-    { label: 'Repayment', category: 'Housing', bucket: 'fixed', amount_cents: 20000, effective_from: '2024-02' },
-  ], end_from: '2024-04', exceptions: [] }], one_offs: [] },
-  categories: [...db.categories, { id: 'loan', name: 'Loans', type: 'liability', color: '#654321', projected_yearly_growth: 0 }],
-  assets: [...db.assets, ...['scheduled', 'flat', 'excluded'].map(id => ({ id: 'debt-' + id, person_id: 'a', category_id: 'loan', name: 'Debt ' + id,
-    projected_yearly_growth: 0, created_at: '2021-01-01T00:00:00Z', ...(id === 'excluded' ? { include_in_projections: false } : {}) }))] }
+test('a debt payment lowers cash and the debt until it is paid, unless later balances are recorded', () => {
+  const kinds = ['open', 'scheduled', 'excluded']
+  const debts: Database = { ...db, budget: budget({ '2024-02': { wealth: [{ asset_id: 'debt-open', amount_cents: 20000 }, { asset_id: 'debt-scheduled', amount_cents: 10000 }] } }),
+    assets: [...db.assets, ...kinds.map(id => ({ id: 'debt-' + id, person_id: 'a', category_id: 'loan', name: 'Debt ' + id,
+      projected_yearly_growth: 0, created_at: '2021-01-01T00:00:00Z', ...(id === 'excluded' ? { include_in_projections: false } : {}) }))] }
   const debt = (id: string, value: number, month: string, updated_at = '2024-01-01T00:00:00Z'): DataPoint =>
     ({ id: id + month + updated_at, asset_id: 'debt-' + id, year_month: month, value, created_at: updated_at, updated_at })
-  const recordedDebts = [...points, debt('scheduled', -400, anchor), debt('scheduled', -200, '2024-02'), debt('scheduled', -300, '2024-03'),
-    debt('scheduled', 0, '2024-03', '2024-02-01T00:00:00Z'), debt('flat', -100, anchor), debt('excluded', -50, anchor), debt('excluded', 0, '2024-02')]
+  const recordedDebts = [...points, debt('open', -500, anchor), debt('scheduled', -400, anchor), debt('scheduled', -200, '2024-02'),
+    debt('scheduled', -300, '2024-03'), debt('scheduled', 0, '2024-03', '2024-02-01T00:00:00Z'), debt('excluded', -50, anchor), debt('excluded', 0, '2024-02')]
   const p = defaultPlanning(anchor)
   p.cash_asset_ids = ['asset-a']
   const result = simulate(debts, recordedDebts, p)
-  assert.equal(result.opening.recorded_debt_cents, -55000)
-  assert.deepEqual(result.months.slice(0, 4).map(m => [m.recorded_debt_cents, m.cash_cents, m.net_worth_cents]),
-    [[-35000, 80000, 95000], [-15000, 60000, 95000], [-15000, 60000, 95000], [-15000, 60000, 95000]])
+  assert.equal(result.opening.recorded_debt_cents, -95000)
+  assert.deepEqual(result.months.slice(0, 5).map(m => [m.recorded_debt_cents, m.cash_cents]),
+    [[-55000, 70000], [-15000, 40000], [-5000, 20000], [-5000, 10000], [-5000, 0]])
   assert.equal(result.ignored_future_points, 2)
   assert.equal(simulate(debts, recordedDebts, p, 'b').months[1].recorded_debt_cents, 0)
 })
 
-test('paid-ahead occurrence is omitted and positive investment growth starts after new contributions', () => {
+test('a payment already booked in the review is left out and investment growth starts after new contributions', () => {
   const p = defaultPlanning(anchor)
   p.investment_pct = 100
   p.investment_growth_pct = 12
+  const id = 'income:rent:2024-03'
   const projected: Database = { ...withRent, review: { categories: [], imports: [], sources: [], manual: [{
-    id: 'rule:rent:2024-02', occurrence_id: 'rule:rent:2024-02', plan_month: '2024-03', label: 'Rent', category: 'Housing',
-    bucket: 'income', amount_cents: 10000, date: '2024-01-30',
+    id, occurrence_id: id, plan_month: '2024-03', label: 'Rent', category: 'Income', bucket: 'income', amount_cents: 21000, date: '2024-01-30',
   }] } }
-  const m = simulate(projected, points, p).months
-  assert.deepEqual([m[1].expected_flow_cents, m[1].investments_cents], [11000, 11000])
-  assert.equal(m[2].investments_cents, Math.round(11000 * Math.pow(1.12, 1 / 12)) + 12000)
+  const m = simulate(projected, rents, p).months
+  assert.deepEqual([m[1].expected_flow_cents, m[2].investments_cents], [0, 12000])
+  assert.equal(m[3].investments_cents, Math.round(12000 * Math.pow(1.12, 1 / 12)) + 12000)
 })
-test('weekly income uses the same source through exceptions, skips and gaps', () => {
-  const plan = defaultPlanning(anchor)
-  plan.cash_pct = 100
-  plan.budget_owners.push({ source: 'rule:weekly', owner_id: 'a' })
-  const budget = {
-    rules: [{
-      id: 'weekly', first_date: '2024-02-01', frequency: 'weekly' as const,
-      revisions: [{ effective_from: '2024-02', bucket: 'income' as const, label: 'Weekly', category: 'Work', amount_cents: 500 }],
-      exceptions: [{ month: '2024-03', amount_cents: 100 }, { month: '2024-04', skip: true as const }],
-      pauses: [{ from: '2024-05', until: '2024-06' }],
-    }],
-    one_offs: [],
-  }
-  const owner = simulate({ ...db, budget }, [], plan, 'a')
-  const pool = simulate({ ...db, budget }, [], plan, null)
-  assert.deepEqual(owner.months.slice(0, 5).map(m => m.expected_flow_cents), [2500, 400, 0, 0, 2000])
-  assert.equal(owner.months[4].cash_cents, 4900)
-  assert.ok(pool.months.every(m => !m.events.length && !m.expected_flow_cents))
+
+test('income points in future months are not counted as ignored balances', () => {
+  assert.equal(simulate(withRent, rents, defaultPlanning(anchor)).ignored_future_points, 1)
 })

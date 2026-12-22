@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
-import { useMonthLink } from '../design/month'
+import { householdMonth, useMonthLink } from '../design/month'
 import InsightsHeading from '../design/InsightsHeading.vue'
 import { ref, computed, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
-import { incomeHistory, type IncomePoint, type IncomeGrouping } from '../utils/income'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { incomeHistory, type IncomeGrouping } from '../utils/income'
 import EmptyState from '../components/ui/EmptyState.vue'
 import InsightFilters from '../components/InsightFilters.vue'
 import PageShell from '../components/ui/PageShell.vue'
@@ -23,7 +24,9 @@ const {
 const { personColors } = useTheme()
 const excludedGroups = ref<Set<string>>(new Set())
 const monthLink = useMonthLink()
+const route = useRoute()
 const router = useRouter()
+const groupNames = { person: tr('person'), type: tr('category'), source: tr('source') }
 const grouping = ref<IncomeGrouping>('person')
 const groupOptions = computed<IncomeGrouping[]>(() => person.value ? ['type', 'source'] : ['person', 'type', 'source'])
 watch(person, value => {
@@ -55,15 +58,8 @@ function selectRow(id: string) {
   else sources.add(id)
 }
 
-function onChartPointClick({ monthIndex, series }: IncomePoint) {
-  if (loading.value) return
-  const month = history.value?.chart.months[monthIndex]?.slice(0, 7)
-  if (!month) return
-  const query: Record<string, string> = { month, type: 'cash-inflow' }
-  if (person.value) query.person = person.value
-  if (series?.categoryId) query.category = series.categoryId
-  if (series && grouping.value === 'person') query.person = series.id
-  router.push({ path: '/monthly-update', query })
+function planLink(month: string) {
+  return `/budget?month=${month}&focus=income`
 }
 </script>
 
@@ -88,9 +84,9 @@ function onChartPointClick({ monthIndex, series }: IncomePoint) {
 
       <EmptyState v-else-if="isEmpty" class="wt-card" icon="pi pi-wallet" :title="$t('noIncomeDataYet')">
 
-          <span>{{ $t('addTheAmountYouReceivedOrCreateA') }}</span>
+          <span>{{ $t('typeYourIncomeInThePlan') }}</span>
           <span class="income-next">
-            <RouterLink class="wt-link-button" :to="monthLink('/monthly-update?type=cash-inflow')">{{ $t('recordIncome') }}</RouterLink>
+            <RouterLink class="wt-link-button" :to="planLink(householdMonth(route.query.month))">{{ $t('planIncome') }}</RouterLink>
             <ActionLink class="wt-link-button wt-link-button-secondary" :to="monthLink('/admin?view=income&add=1')">{{ $t('addIncomeSource') }}</ActionLink>
           </span>
 
@@ -99,18 +95,18 @@ function onChartPointClick({ monthIndex, series }: IncomePoint) {
       <template v-else-if="history">
         <div class="income-groups" role="group" :aria-label="$t('groupIncomeBy')">
           <span>{{ $t('groupBy') }}</span>
-          <button v-for="group in groupOptions" :key="group" type="button" :aria-pressed="grouping === group" @click="grouping = group">{{ group === 'type' ? $t('category') : group[0].toUpperCase() + group.slice(1) }}</button>
+          <button v-for="group in groupOptions" :key="group" type="button" :aria-pressed="grouping === group" @click="grouping = group">{{ groupNames[group] }}</button>
         </div>
         <IncomePanel
           :history="history" :period="actualRange"
-          chart-type="trend" :future="showPlanned" :aria-busy="loading"
-          @select="selectRow" @reset="excludedGroups.clear()" @point-click="onChartPointClick"
+          :future="showPlanned" :plan-link="planLink" :aria-busy="loading"
+          @select="selectRow" @reset="excludedGroups.clear()" @open="router.push(planLink($event))"
         />
+        <div class="house-callout">
+          <span>{{ $t('incomeComesFromThePlan') }}</span>
+          <RouterLink :to="planLink(householdMonth(route.query.month))">{{ $t('planIncome') }}</RouterLink>
+        </div>
       </template>
-      <div class="house-callout">
-        <span>{{ $t('incomeHistoryUsesRecordedAmountsManageWhatYou') }}</span>
-        <RouterLink :to="monthLink('/budget?focus=income')">{{ $t('planIncome') }}</RouterLink>
-      </div>
   </PageShell>
 </template>
 
@@ -120,4 +116,5 @@ function onChartPointClick({ monthIndex, series }: IncomePoint) {
 .income-groups button { color:var(--wt-text); padding:.55rem .85rem; border-radius:var(--wt-radius); font-weight:550 }
 .income-groups button:hover { background:var(--wt-hover) }
 .income-groups button[aria-pressed=true] { color:var(--wt-accent); background:var(--wt-selected) }
+@media (max-width: 639px) { .income-groups { gap:.15rem } .income-groups button { padding-inline:.55rem } }
 </style>

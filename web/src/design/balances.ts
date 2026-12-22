@@ -9,7 +9,7 @@ export interface MonthlyRow {
   iconColor?: string | null
   categoryId: string
   categoryName: string
-  categoryType: 'asset' | 'cash-inflow' | 'liability'
+  categoryType: 'asset' | 'liability'
   personId: string
   personName: string
   prevMonth: string | null

@@ -1,163 +1,209 @@
-import type { BudgetIcon, CategoryIcon } from '../server/src/shared/budgetIcons.js'
-export type { BudgetIcon, CategoryIcon } from '../server/src/shared/budgetIcons.js'
+import type { IconId } from '../server/src/shared/icons.js'
 
-export type BudgetBucket = 'income' | 'fixed' | 'flexible'
-export type Frequency = 'weekly' | 'monthly' | 'quarterly' | 'yearly'
-export type Confidence = 'known' | 'estimated'
-export interface DueDay {
-  day: number
-  confidence: Confidence
+export interface CostLine {
+  id: string
+  name: string
+  category_id: string
+  amount_cents: number
+  day?: number
+  icon?: IconId
+  property_id?: string
 }
-export interface Timing {
-  month: string
-  due?: DueDay
-}
-export interface BudgetTerms {
-  property_id?: string | null
-  label: string
-  category: string
-  bucket: BudgetBucket
+export interface PocketLine {
+  pocket_id: string
   amount_cents: number
 }
-export interface BudgetRevision extends BudgetTerms {
-  effective_from: string
-  due?: DueDay
+export interface WealthLine {
+  asset_id: string
+  amount_cents: number
+  day?: number
 }
-export interface BudgetAdjustment extends Partial<BudgetTerms> {
-  month: string
-  timing?: Timing
-  active?: true
+export interface MonthEntries {
+  copied_from?: string
+  costs: CostLine[]
+  pockets: PocketLine[]
+  wealth: WealthLine[]
+  income_days?: Record<string, number>
 }
-export interface BudgetRule {
-  expense_id?: string
-  id: string
-  asset_id?: string
-  icon?: BudgetIcon
-  frequency: Frequency
-  first_date?: string
-  pauses?: { from: string; until: string }[]
-  revisions: BudgetRevision[]
-  exceptions: (BudgetAdjustment | { month: string; skip: true })[]
-  end_from?: string
-}
-export interface OneOff extends BudgetTerms {
-  expense_id?: string
-  id: string
-  icon?: BudgetIcon
-  timing: Timing
-}
-export interface PocketTarget { month: string; amount_cents: number }
-export type PocketOverride = (PocketTarget & { active?: true }) | { month: string; skip: true }
-export interface PocketArchive { from: string; until?: string }
-export interface PocketMovement { id: string; date: string; amount_cents: number; note: string }
 export interface Pocket {
   id: string
   name: string
-  targets: PocketTarget[]
-  overrides: PocketOverride[]
-  movements: PocketMovement[]
-  archives?: PocketArchive[]
+  icon?: IconId
+  icon_color?: string
+  kept_in?: string
+  archived?: boolean
 }
-export interface PocketPlan {
+export type MoveFrom =
+  | { kind: 'available' | 'existing' }
+  | { kind: 'pocket' | 'wealth'; id: string }
+export type MoveTo =
+  | { kind: 'available' }
+  | { kind: 'pocket' | 'wealth'; id: string }
+  | { kind: 'spent'; category_id?: string }
+export interface MovementInput {
+  date: string
+  from: MoveFrom
+  to: MoveTo
+  amount_cents: number
+  note?: string
+}
+export interface Movement extends MovementInput {
   id: string
-  name: string
-  archived_from?: string
-  target_cents: number
-  usual_cents: number
+  note: string
 }
-export interface MonthlyPocket extends PocketPlan {
-  opening_cents: number
-  deposits_cents: number
-  withdrawals_cents: number
-  balance_cents: number
-}
-export interface BudgetCategory {
-  name: string
-  effective_from: string
-  end_from?: string
-}
-export type MonthOrigin =
-  | { kind: 'import' | 'estimate'; detail: string }
-  | { kind: 'copy'; from: string; carry: boolean }
 export interface Budget {
-  origins?: Record<string, MonthOrigin>
-  rules: BudgetRule[]
-  one_offs: OneOff[]
-  pockets?: Pocket[]
-  category_icons?: CategoryIcon[]
-  cost_categories?: BudgetCategory[]
-  income_categories?: BudgetCategory[]
+  version: 2
+  months: Record<string, MonthEntries>
+  pockets: Pocket[]
+  movements: Movement[]
 }
 export interface BudgetState {
   revision: string
   budget: Budget
 }
-export interface BudgetSave extends BudgetState {
-  delete_pocket_id?: string
-  delete_rule_id?: string
+
+interface Dated {
+  day?: number
+  date: string | null
 }
-export interface MonthlyLink {
-  month: string
+interface Compared {
   amount_cents: number
-  initial_value?: number
+  previous_cents: number | null
 }
-export interface IncomeReceipt {
-  revision: string
-  rule_id: string
-  month: string
-  amount_cents: number
-  previous: { id: string; updated_at: string } | null
-}
-export type HouseholdLink = {
+export interface IncomeRow extends Dated, Compared {
   asset_id: string
-  closed_at?: string
   name: string
   owner_id: string
   owner: string
-} & (
-  | { kind: 'income'; expected_cents: number; received_cents: number | null; receipt: IncomeReceipt['previous']; archived: boolean }
-  | { kind: 'debt'; balance_cents: number | null; balance_month: string | null }
-)
-export interface BudgetOccurrence extends BudgetTerms {
-  link?: HouseholdLink
+  category_id: string
+  category: string
+  color: string
+  icon?: IconId
+  icon_color?: string
+}
+export interface CostRow extends CostLine, Dated, Compared {
+  category: string
+  color: string
+  category_icon?: IconId
+}
+export interface PocketRow extends Pocket, Compared {
+  opening_cents: number
+  in_cents: number
+  out_cents: number
+  balance_cents: number
+}
+export interface WealthRow extends Dated, Compared {
+  asset_id: string
+  name: string
+  owner: string
+  kind: 'asset' | 'liability'
+  color: string
+  icon?: IconId
+  icon_color?: string
+}
+export interface LedgerEnd {
+  kind: 'income' | 'available' | 'existing' | 'pocket' | 'wealth' | 'cost' | 'spent'
+  id?: string
+  label?: string
+  category?: string
+}
+export interface LedgerLine {
   id: string
-  icon?: BudgetIcon
-  plan_id: string
-  source_id: string
-  source: 'rule' | 'override' | 'one-off'
-  month: string
-  scheduled_month: string
+  source: 'plan' | 'move'
   date: string | null
-  confidence: Confidence | null
+  from: LedgerEnd
+  to: LedgerEnd
+  amount_cents: number
+  note: string
 }
-export interface MonthlyFigures {
+export type BudgetTotals = Record<
+  'income_cents' | 'costs_cents' | 'pockets_cents' | 'wealth_cents' | 'moved_in_cents' | 'moved_out_cents'
+  | 'left_cents' | 'spent_cents' | 'kept_cents', number>
+export interface BudgetMonth {
+  revision: string
   month: string
-  unallocated_cents: number
-  totals: Record<`${BudgetBucket}_cents` | 'remaining_cents', number>
-}
-export interface MonthPlan<T extends PocketPlan = PocketPlan> extends MonthlyFigures {
-  origin?: MonthOrigin
-  pockets: T[]
-  archived_pockets: (T & { archived_from: string })[]
-  occurrences: BudgetOccurrence[]
-}
-export type BudgetMonth = MonthPlan<MonthlyPocket>
-export interface BudgetSnapshot {
-  state: BudgetState
-  month: BudgetMonth
+  filled: boolean
+  copied_from?: string
   copy_from?: string
+  filled_months: string[]
+  totals: BudgetTotals
+  income: IncomeRow[]
+  costs: CostRow[]
+  pockets: PocketRow[]
+  wealth: WealthRow[]
+  ledger: LedgerLine[]
 }
-export interface PlanSummary extends MonthlyFigures {
-  has_plan: boolean
-  categories: { category: string; amount_cents: number; icon?: BudgetIcon }[]
+
+export interface IncomeEdit {
+  asset_id: string
+  amount_cents: number | null
+  day?: number | null
+}
+export interface CostEdit {
+  id?: string
+  name?: string
+  category_id?: string
+  category?: string
+  amount_cents?: number | null
+  day?: number | null
+  icon?: IconId | null
+  property_id?: string | null
+}
+export interface PocketEdit {
+  pocket_id: string
+  amount_cents: number | null
+}
+export interface WealthEdit {
+  asset_id: string
+  amount_cents?: number | null
+  day?: number | null
+}
+export interface MonthEdit {
+  revision?: string
+  income?: IncomeEdit[]
+  costs?: CostEdit[]
+  pockets?: PocketEdit[]
+  wealth?: WealthEdit[]
+}
+export interface MonthCopy {
+  revision: string
+  from: string
+}
+export interface PocketInput {
+  name: string
+  icon?: IconId
+  icon_color?: string
+  kept_in?: string
+  starting?: { date: string; amount_cents: number }
+}
+export interface PocketPatch {
+  name?: string
+  icon?: IconId | null
+  icon_color?: string | null
+  kept_in?: string | null
+  archived?: boolean
+}
+export interface PocketHistory {
+  pocket: Pocket
+  lines: (LedgerLine & { month: string; delta_cents: number; balance_cents: number })[]
+}
+export interface MonthSummary {
+  month: string
+  filled: boolean
+  totals: BudgetTotals
+  categories: { category_id: string; category: string; color: string; icon?: IconId; amount_cents: number }[]
+}
+export interface UpcomingRow {
+  id: string
+  kind: 'income' | 'cost' | 'wealth'
+  label: string
+  detail: string
+  date: string
+  amount_cents: number
+  icon?: IconId
 }
 export interface BudgetOverview {
-  month: MonthPlan
-  history: PlanSummary[]
-  following: BudgetOccurrence[]
+  month: BudgetMonth
+  history: MonthSummary[]
+  following: UpcomingRow[]
 }
-export type MonthAction = { month: string } & (
-  { kind: 'clear' } | { kind: 'copy'; from: string; carry: boolean; selected?: string[] }
-)
-export type BudgetMonthAction = MonthAction & { revision: string }
-export type MonthActionMode = 'preview' | 'apply'

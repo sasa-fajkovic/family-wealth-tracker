@@ -1,5 +1,5 @@
 import { choose } from './choose'
-import { test, expect } from '@playwright/test'
+import { expect, test } from './household-fixture'
 
 test('hover preserves the selected projection view in both themes', async ({ page }) => {
   await page.goto('/projections')

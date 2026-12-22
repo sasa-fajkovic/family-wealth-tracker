@@ -1,7 +1,6 @@
 import { isValidIBAN } from 'ibantools'
 import { z } from 'zod'
 import { itemRoles, properties, roleOptions } from '../shared/itemRoles.js'
-import { adjacentMonth } from '../calc/utils.js'
 import { ObservationIndex } from '../calc/observations.js'
 import { hasRecordedClosingZero } from '../calc/closure.js'
 import type { Database, DataPoint } from './index.js'
@@ -10,7 +9,7 @@ import { validateReviewVariances } from '../calc/monthReview.js'
 import { validateLedger } from '../calc/ledger.js'
 import { planningSchema, validatePlanningOwners } from './planning.js'
 import { ledgerSchema } from './review.js'
-import { budgetSchema, safeBudgetAmounts } from './budget.js'
+import { budgetSchema } from './budget.js'
 
 export { monthSchema } from './fields.js'
 export { displayName, growthSchema } from './fields.js'
@@ -52,12 +51,7 @@ export const pointSchema = z.object({
   id: z.string().min(1), asset_id: id, year_month: monthSchema,
   value: balanceValue, notes: z.string().optional(), created_at: timestamp, updated_at: timestamp,
 }).strict()
-export const expenseSchema = z.object({
-  id, name, category_id: id, icon: iconSchema.nullable().optional(),
-  icon_color: colorSchema.nullable().optional(),
-}).strict()
 export const databaseSchema = z.object({
-  expenses: z.array(expenseSchema).optional(),
   categories: z.array(categorySchema), assets: z.array(assetSchema),
   persons: z.array(z.object({ id, name, accounts: accountsSchema.optional() }).strict()),
   budget: budgetSchema.optional(),
@@ -90,66 +84,37 @@ export function duplicateKeys(points: DataPoint[]): string[] {
   return [...duplicates].sort()
 }
 
-function validateProperties(db: Database) {
-  const ids = new Set(properties(db.categories, db.assets).map(item => item.id))
-  const check = (record: string, id?: string | null, valid = true) => {
-    if (id && (!valid || !ids.has(id))) {
-      throw new ValidationError([{ field: 'property_id', record, message: 'Choose a property in Assets. Remove existing links before deleting or changing a property.' }])
-    }
-  }
+function validateLinks(db: Database) {
+  const homes = new Set(properties(db.categories, db.assets).map(item => item.id))
   const kinds = new Map(db.categories.map(group => [group.id, group.type]))
-  for (const item of db.assets) check(item.id, item.property_id, kinds.get(item.category_id) !== 'asset')
-  for (const item of db.budget?.one_offs ?? []) check(item.id, item.property_id, item.bucket !== 'income')
-  for (const rule of db.budget?.rules ?? []) {
-    const ordered = [...rule.revisions].reverse()
-    for (const revision of ordered) check(rule.id, revision.property_id, !rule.asset_id && revision.bucket !== 'income')
-    for (const edit of rule.exceptions) {
-      if ('skip' in edit) continue
-      const terms = { ...ordered.find(r => r.effective_from <= edit.month), ...edit }
-      check(rule.id, terms.property_id, !rule.asset_id && terms.bucket !== 'income')
+  const items = new Map(db.assets.map(item => [item.id, kinds.get(item.category_id)]))
+  const check = (valid: boolean, field: string, record: string, message: string) => {
+    if (!valid) throw new ValidationError([{ field, record, message }])
+  }
+  const checkProperty = (record: string, id?: string | null, allowed = true) => check(!id || (allowed && homes.has(id)), 'property_id', record,
+    'Choose a property in Assets. Remove existing links before deleting or changing a property.')
+  for (const item of db.assets) checkProperty(item.id, item.property_id, items.get(item.id) !== 'asset')
+  if (!db.budget) return
+  const pockets = new Set(db.budget.pockets.map(pocket => pocket.id))
+  const checkCategory = (record: string, id: string) => check(kinds.get(id) === 'expense', 'category_id', record, 'Choose an expense category.')
+  const checkWealth = (record: string, id: string) => check(['asset', 'liability'].includes(items.get(id) ?? ''), 'asset_id', record, 'Choose an asset or a debt.')
+  const checkPocket = (record: string, id: string) => check(pockets.has(id), 'pocket_id', record, 'This pocket does not exist.')
+  for (const [month, entries] of Object.entries(db.budget.months)) {
+    for (const line of entries.costs) {
+      checkCategory(line.id, line.category_id)
+      checkProperty(line.id, line.property_id)
+    }
+    for (const line of entries.pockets) checkPocket(month, line.pocket_id)
+    for (const line of entries.wealth) checkWealth(month, line.asset_id)
+    for (const id of Object.keys(entries.income_days ?? {})) check(items.get(id) === 'cash-inflow', 'income_days', month, 'Choose an income source.')
+  }
+  for (const { id, from, to } of db.budget.movements) {
+    for (const end of [from, to]) {
+      if (end.kind === 'pocket') checkPocket(id, end.id)
+      if (end.kind === 'wealth') checkWealth(id, end.id)
+      if (end.kind === 'spent' && end.category_id) checkCategory(id, end.category_id)
     }
   }
-}
-
-export function validateBudgetLinks(db: Database) {
-  validateProperties(db)
-  const expenses = new Set(db.expenses?.map(item => item.id))
-  for (const entry of [...db.budget?.rules ?? [], ...db.budget?.one_offs ?? []]) {
-    if (!entry.expense_id) continue
-    const invalid = 'revisions' in entry ? entry.asset_id || entry.revisions.at(-1)?.bucket === 'income' : entry.bucket === 'income'
-    if (invalid || !expenses.has(entry.expense_id)) {
-      throw new ValidationError([{ field: 'expense_id', record: entry.id, message: 'Choose a household expense for this payment.' }])
-    }
-  }
-  const links = db.budget?.rules.filter(rule => rule.asset_id) ?? []
-  if (!links.length) return
-  const assets = new Map(db.assets.map(asset => [asset.id, asset]))
-  const types = new Map(db.categories.map(category => [category.id, category.type]))
-  const reservedThrough = new Map<string, string>()
-  links.sort((a, b) => a.revisions[0].effective_from.localeCompare(b.revisions[0].effective_from))
-  for (const rule of links) {
-    const fail = (message: string): never => { throw new ValidationError([{ field: 'budget.rules.asset_id', record: rule.id, message }]) }
-    const asset = assets.get(rule.asset_id!)
-    if (!asset) return fail('The linked household item no longer exists.')
-    const first = rule.revisions[0]
-    const kind = first.bucket === 'income' ? 'cash-inflow' : 'liability'
-    if (types.get(asset.category_id) !== kind) fail('Link income to an income source and payments to a debt.')
-    if (asset.archived && !rule.end_from) fail('Restore the archived source before budgeting future income.')
-    const last = rule.end_from ?? '9999-13'
-    const extra = rule.exceptions.filter(e => 'active' in e && e.active && e.month >= last)
-    if (asset.archived && extra.length) fail('Restore the archived source before budgeting future income.')
-    if (asset.closed_at && ((first.effective_from < last && last > nextMonth(asset.closed_at)) || extra.some(e => e.month > asset.closed_at!))) {
-      fail('Budget payments must stop after the closing month.')
-    }
-    const until = extra.reduce((end, e) => end > e.month ? end : nextMonth(e.month), last)
-    if (until <= first.effective_from) continue
-    if ((reservedThrough.get(asset.id) ?? '') > first.effective_from) fail('This item is already linked to a budget rule in that period.')
-    reservedThrough.set(asset.id, until)
-  }
-}
-
-function nextMonth(month: string) {
-  return adjacentMonth(month, 1) ?? '9999-13'
 }
 
 export function validateDatabase(value: unknown): Database {
@@ -158,10 +123,9 @@ export function validateDatabase(value: unknown): Database {
     field: issue.path.map(String).join('.') || 'database', message: issue.message,
   })))
   const db = result.data
-  for (const collection of ['categories', 'assets', 'persons', 'expenses'] as const) {
-    const records = db[collection] ?? []
+  for (const collection of ['categories', 'assets', 'persons'] as const) {
     const seen = new Set<string>()
-    for (const record of records) {
+    for (const record of db[collection]) {
       if (seen.has(record.id)) throw new ValidationError([{ record: record.id, field: `${collection}.id`, message: 'Duplicate entity id' }])
       seen.add(record.id)
     }
@@ -172,13 +136,6 @@ export function validateDatabase(value: unknown): Database {
     }
   }
   const expenseCategories = new Set(db.categories.filter(c => c.type === 'expense').map(c => c.id))
-  const names = new Set<string>()
-  for (const item of db.expenses ?? []) {
-    const key = item.category_id + ':' + item.name.toLowerCase()
-    if (!expenseCategories.has(item.category_id)) throw new ValidationError([{ record: item.id, field: 'category_id', message: 'Choose an expense category.' }])
-    if (names.has(key)) throw new ValidationError([{ record: item.id, field: 'name', message: 'This expense already exists in this category.' }])
-    names.add(key)
-  }
   for (const asset of db.assets) {
     if (expenseCategories.has(asset.category_id)) throw new ValidationError([{ record: asset.id, field: 'category_id', message: 'Expenses cannot have balances.' }])
     const category = db.categories.find(c => c.id === asset.category_id)
@@ -191,11 +148,11 @@ export function validateDatabase(value: unknown): Database {
       throw new ValidationError([{ record: asset.id, field: 'projected_yearly_growth', message: 'Liability growth must be zero or negative' }])
     }
   }
-  validateBudgetLinks(db)
+  validateLinks(db)
   if (db.review) {
     try {
       validateLedger(db.review, db.persons)
-      if (db.budget) validateReviewVariances(db.budget, db.review)
+      if (db.budget) validateReviewVariances(db, db.review)
     }
     catch (error) { throw new ValidationError([{ field: 'review', message: (error as Error).message }]) }
   }
@@ -210,8 +167,6 @@ export function validatePoints(points: DataPoint[], db?: Database, allowOrphans 
   const seen = new Set<string>()
   const assets = new Map(db?.assets.map(asset => [asset.id, asset]))
   const categories = new Map(db?.categories.map(category => [category.id, category]))
-  const linked = new Set(db?.budget?.rules.map(rule => rule.asset_id))
-  const receipts = new Map<string, number>()
   const balanceRanges = new Map<string, { min: number; max: number }>()
   let incomeExposure = 0
   let balanceExposure = 0
@@ -246,15 +201,7 @@ export function validatePoints(points: DataPoint[], db?: Database, allowOrphans 
     if (Math.max(incomeExposure, balanceExposure) >= 2 ** 52) {
       throw new ValidationError([{ row: index + 2, record: point.id, field: 'value', message: 'Combined amounts and changes must fit in exact cents.' }])
     }
-    if (linked.has(point.asset_id)) {
-      const cents = Math.abs(signedCents)
-      if (!Number.isSafeInteger(cents)) throw new ValidationError([{ row: index + 2, record: point.id, field: 'value', message: 'This linked amount exceeds safe cent precision.' }])
-      if (category?.type === 'cash-inflow') receipts.set(point.asset_id, Math.max(receipts.get(point.asset_id) ?? 0, cents))
-    }
     if (category?.type === 'liability' && point.value > 0) throw new ValidationError([{ row: index + 2, record: point.id, field: 'value', message: 'Liability values must be zero or negative' }])
-  }
-  if (db?.budget && receipts.size && !safeBudgetAmounts(db.budget, receipts)) {
-    throw new ValidationError([{ field: 'value', message: 'Recorded income and the monthly plan must fit in safe integer cents.' }])
   }
   let observations: ObservationIndex | undefined
   for (const asset of assets.values()) {

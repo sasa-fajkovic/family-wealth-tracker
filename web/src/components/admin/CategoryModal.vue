@@ -131,8 +131,8 @@ function handleSubmit() {
     modal
     :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
   >
-    <fieldset class="mb-4" :disabled="saving">
-      <legend class="mb-1 text-xs font-medium text-gray-500 dark:text-zinc-400">{{ $t('type') }}</legend>
+    <fieldset v-return-focus class="mb-4" :disabled="saving">
+      <legend class="mb-1">{{ $t('type') }}</legend>
       <div class="category-choices">
         <label v-for="option in categoryOptions" :key="option.value">
           <input v-model="categoryType" type="radio" name="type-category" :value="option.value" required />
@@ -141,26 +141,26 @@ function handleSubmit() {
       </div>
     </fieldset>
     <div class="mb-3 flex items-end gap-3">
-      <IconField v-model="icon" household :disabled="saving"
+      <IconField v-model="icon" :disabled="saving"
         kind="category" :name="name" :color="color"
         :section="categoryType === 'cash-inflow' ? 'income' : categoryType === 'expense' ? 'costs' : categoryType" />
       <div class="min-w-0 flex-1">
-        <label for="category-name" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('categoryName') }}</label>
+        <label for="category-name" class="mb-1 block">{{ $t('categoryName') }}</label>
         <InputText id="category-name" :autofocus="true" @keydown.enter.prevent="!saving && handleSubmit()" v-model="name" class="w-full" />
       </div>
     </div>
     <div v-if="slugConflict" class="mb-3">
-      <label for="category-slug" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('idSlugReadOnly') }}</label>
+      <label for="category-slug" class="mb-1 block">{{ $t('idSlugReadOnly') }}</label>
       <input id="category-slug" type="text" :value="slugPreview" readonly class="wt-field w-full cursor-not-allowed" />
       <p v-if="slugConflict" class="text-xs text-red-600 mt-1">{{ $t('aCategoryWithId') }}{{ slugPreview }}{{ $t('alreadyExists') }}</p>
     </div>
     <div v-if="labels.length > 1" class="mb-3">
-      <label id="item-name-label" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('itemLabel') }}</label>
+      <label id="item-name-label" class="mb-1 block">{{ $t('itemLabel') }}</label>
       <Select v-model="labelChoice" aria-labelledby="item-name-label" :options="labels" option-label="label" option-value="value" class="w-full" />
       <p v-if="labelChoice === 'property'" class="mt-1 text-xs">{{ $t('youCanLinkDebtsIncomeAndExpensesTo') }}</p>
     </div>
     <div class="mb-4">
-      <label class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('color') }}</label>
+      <label class="mb-1 block">{{ $t('color') }}</label>
       <div class="flex items-center gap-3">
         <ColorPicker v-model="colorHex" format="hex" />
         <div class="house-swatches">
@@ -174,12 +174,12 @@ function handleSubmit() {
     </button>
     <div v-if="categoryType === 'asset' || categoryType === 'liability'" v-show="more">
     <div v-if="categoryType === 'asset'" class="mb-3">
-      <label for="category-rate" class="block text-xs font-medium text-gray-500 dark:text-zinc-400 mb-1">{{ $t('annualProjectionRate') }}</label>
+      <label for="category-rate" class="mb-1 block">{{ $t('annualProjectionRate') }}</label>
       <InputNumber v-model="rateInput" input-id="category-rate" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" :min="-100" :max="100" class="w-full" :placeholder="$t('eG8')" />
       <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">{{ $t('anAssumedAnnualRateForFutureBalancesNot') }}</p>
     </div>
     <fieldset class="mb-4 space-y-3 rounded-lg border border-gray-200 p-3 dark:border-zinc-700">
-      <legend class="px-1 text-xs font-semibold text-gray-600 dark:text-zinc-300">{{ $t('inclusionDefaults') }}</legend>
+      <legend class="px-1">{{ $t('inclusionDefaults') }}</legend>
       <div class="flex items-center gap-3"><ToggleSwitch v-model="includeCurrent" input-id="category-include-current" /><label for="category-include-current" class="inline-flex min-h-11 items-center text-sm">{{ $t('includeInCurrentWealth') }}</label></div>
       <div class="flex items-center gap-3"><ToggleSwitch v-model="includeProjection" input-id="category-include-projections" /><label for="category-include-projections" class="inline-flex min-h-11 items-center text-sm">{{ $t('includeInProjections') }}</label></div>
       <p class="m-0 text-xs text-gray-500 dark:text-zinc-400">{{ $t('currentWealthInclusionAlsoAppliesToHistoricalWealth') }}</p>

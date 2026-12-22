@@ -21,7 +21,7 @@ export interface RestoreChange {
 
 export interface RestorePreview {
   changes: Record<RestoreGroup, RestoreChange>
-  other_changes: ('budget_categories' | 'origins' | 'scenario' | 'activity')[]
+  other_changes: ('scenario' | 'activity')[]
   created_at: string
   current: HouseholdContents
   incoming: HouseholdContents

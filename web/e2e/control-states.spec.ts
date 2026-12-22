@@ -1,10 +1,7 @@
 import { expect, test } from './household-fixture'
 
 test('dropdowns and range buttons keep flat hover and selection states in both themes', async ({ page, request }, info) => {
-  const state = await (await request.get('/api/v1/budget')).json()
-  const month = '2047-03'
-  state.budget.one_offs.push({ id: 'controlstates', label: 'Sample', category: 'Sample expense', bucket: 'fixed', amount_cents: 500, timing: { month } })
-  await expect(await request.put('/api/v1/budget', { data: state })).toBeOK()
+  await expect(await request.post('/api/v1/categories', { data: { name: 'Sample cost', type: 'expense', color: '#35736C', projected_yearly_growth: 0 } })).toBeOK()
   await page.goto('/admin?view=categories')
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 })
@@ -32,9 +29,9 @@ test('dropdowns and range buttons keep flat hover and selection states in both t
     await expect(income).toHaveCSS('box-shadow', 'none')
     await category.press('Enter')
     await expect(category).toHaveText('Income')
-    await page.goto('/budget?month=' + month + '&add=cost')
+    await page.goto('/budget?month=2047-03&add=cost')
     await page.getByRole('button', { name: 'Show all categories' }).click()
-    const suggestion = page.getByRole('option', { name: 'Sample expense' })
+    const suggestion = page.getByRole('option', { name: 'Sample cost' })
     await suggestion.hover()
     await expect(suggestion).toHaveCSS('box-shadow', 'none')
     await page.goto('/income')

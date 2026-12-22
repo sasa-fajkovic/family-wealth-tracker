@@ -40,34 +40,35 @@ test.describe('interface language', () => {
       await page.goto('/admin?view=categories')
       await page.getByRole('button', { name: messages.addCategoryLabel, exact: true }).click()
       await expect(page.getByRole('dialog')).toHaveAccessibleName(messages.addCategoryLabel)
-      for (const name of [messages.assets, messages.debts, messages.income, messages.expenses]) {
+      for (const name of [messages.assets, messages.debts, messages.income, messages.costs]) {
         await expect(page.getByRole('radio', { name, exact: true })).toHaveCount(1)
       }
       await page.goto('/calendar?month=2026-12')
       await expect(page.getByRole('link', { name: messages.calendar, exact: true }).first()).toBeVisible()
       await page.goto('/analytics?month=2026-12')
-      await expect(page.locator('.insight-heading h1')).toHaveText(messages.insights)
-      await expect(page.locator('.insight-heading [aria-current="page"]')).toHaveText(messages.wealth)
+      await expect(page.locator('.insight-heading h1')).toHaveText(messages.wealth)
+      await expect(page.locator('.insight-heading [aria-current="page"]')).toHaveText(messages.overview)
     }
     expect(errors).toEqual([])
   })
 })
 
-test('insight tabs stay in place when switching pages', async ({ page }) => {
+test('wealth tabs stay in place when switching pages', async ({ page }) => {
   for (const width of [1366, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 800 })
     if (width === 320) await page.addInitScript(() => localStorage.setItem('willow-language', 'de'))
     await page.goto('/analytics?month=2026-12')
-    const tabs = page.locator('.insight-heading nav a')
-    await expect(tabs).toHaveCount(3)
+    const tabs = page.locator('.wt-section-tabs a')
+    await expect(tabs).toHaveCount(4)
     await page.evaluate(() => document.fonts.ready)
-    const positions = () => tabs.evaluateAll(links => links.map(link => {
-      const { x, y, width } = link.getBoundingClientRect()
-      return [x, y, width].map(Math.round)
+    const strip = page.locator('.wt-section-tabs')
+    const positions = () => strip.evaluate(nav => [nav, ...nav.scrollWidth > nav.clientWidth ? [] : nav.children].flatMap(box => {
+      const { x, y, width } = box.getBoundingClientRect()
+      return [x, y, width]
     }))
-    const title = await page.locator('.insight-heading h1').boundingBox()
-    const nav = await page.locator('.insight-heading nav').boundingBox()
-    if (!title || !nav) throw new Error('Missing Insights header')
+    const title = await page.locator('main h1').boundingBox()
+    const nav = await strip.boundingBox()
+    if (!title || !nav) throw new Error('Missing Wealth header')
     if (width >= 960) {
       expect(nav.x).toBeGreaterThan(title.x + title.width)
       expect(nav.x - title.x - title.width).toBeLessThanOrEqual(20)
@@ -75,10 +76,12 @@ test('insight tabs stay in place when switching pages', async ({ page }) => {
       expect(nav.x).toBeCloseTo(title.x, 0)
     }
     const initial = await positions()
-    for (const index of [1, 2, 0]) {
+    for (const index of [1, 2, 3, 0]) {
       await tabs.nth(index).click()
       await expect(tabs.nth(index)).toHaveAttribute('aria-current', 'page')
-      expect(await positions(), String(width)).toEqual(initial)
+      await expect(tabs.nth(index)).toBeInViewport({ ratio: 1 })
+      const moved = (await positions()).map((value, at) => Math.abs(value - initial[at]))
+      expect(Math.max(...moved), String(width)).toBeLessThan(1)
     }
   }
 })

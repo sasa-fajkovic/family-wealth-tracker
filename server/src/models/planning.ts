@@ -12,10 +12,10 @@ const property = z.object({
   deposit_month: month, deposit_cents: money,
   closing_month: month, price_cents: money, value_cents: money, annual_growth_pct: growth,
   loan_month: month, loan_cents: money, loan_interest_pct: percent, monthly_principal_cents: money,
-  rent_month: month, monthly_rent_cents: money, rent_rule_id: idSchema.nullable(),
+  rent_month: month, monthly_rent_cents: money, rent_asset_id: idSchema.nullable(),
 }).strict().refine(p => !p.enabled || !p.deposit_month || !p.closing_month || (p.deposit_cents <= p.price_cents && p.deposit_month <= p.closing_month),
   'Property deposit must precede or coincide with closing and fit within the price')
-const sourceKey = z.string().regex(/^(rule|one-off):[a-z0-9][a-z0-9-]*$/)
+const sourceKey = z.string().regex(/^(income|cost|wealth):[a-z0-9][a-z0-9-]*$/)
 const sourceOwner = z.object({ source: sourceKey, owner_id: owner }).strict()
 const transfer = z.object({ id: idSchema, month: monthSchema, from_owner: owner, to_owner: owner,
   amount_cents: money, destination: z.enum(['cash', 'investments']) }).strict()
@@ -42,7 +42,7 @@ export type Planning = z.infer<typeof planningSchema>
 export function defaultPlanning(as_of: string): Planning {
   return { as_of, years: 5, include_budget: true, cash_pct: 0, investment_pct: 0, investment_growth_pct: 0, cash_asset_ids: [], excluded_budget_sources: [], budget_owners: [],
     property: { enabled: false, owner_id: null, deposit_month: null, deposit_cents: 0, closing_month: null, price_cents: 0, value_cents: 0,
-      annual_growth_pct: 0, loan_month: null, loan_cents: 0, loan_interest_pct: 0, monthly_principal_cents: 0, rent_month: null, monthly_rent_cents: 0, rent_rule_id: null },
+      annual_growth_pct: 0, loan_month: null, loan_cents: 0, loan_interest_pct: 0, monthly_principal_cents: 0, rent_month: null, monthly_rent_cents: 0, rent_asset_id: null },
     vsop: { enabled: false, owner_id: null, month: null, payout_cents: 0 }, transfers: [] }
 }
 
@@ -52,9 +52,10 @@ export function validatePlanningOwners(p: Planning, db: Pick<Database, 'persons'
   if (ids.some(id => id !== null && !valid.has(id))) throw new RangeError('Scenario references an unknown owner')
 }
 
-export function validateRentSource(p: Planning, db: Pick<Database, 'budget'>) {
-  const id = p.property.rent_rule_id
-  if (id && !db.budget?.rules.some(rule => rule.id === id && rule.revisions.some(r => r.bucket === 'income'))) {
-    throw new RangeError('Linked rent rule is unavailable. Choose a recurring income rule or the scenario monthly amount.')
+export function validateRentSource(p: Planning, db: Pick<Database, 'assets' | 'categories'>) {
+  const id = p.property.rent_asset_id
+  const source = id && db.assets.find(asset => asset.id === id)
+  if (id && (!source || db.categories.find(c => c.id === source.category_id)?.type !== 'cash-inflow')) {
+    throw new RangeError('Linked rent source is unavailable. Choose an income source or the scenario monthly amount.')
   }
 }

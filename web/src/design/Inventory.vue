@@ -3,11 +3,10 @@ import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
 import { computed, inject, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Archive, ArchiveRestore, Banknote, CreditCard, History, CalendarDays, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { Archive, ArchiveRestore, Banknote, CreditCard, History, Pencil, Plus, Trash2 } from '@lucide/vue'
 import Select from 'primevue/select'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
-import { budgetMoney } from '../utils/budget'
 import { isActiveItem } from '../utils/household'
 import { inventoryKey, saveAmount } from './inventory'
 import type { Category, Asset, Person } from '../types'
@@ -65,7 +64,7 @@ function detail(item: Entry) {
   const group = categoryById.value.get(item.category_id)
   const recorded = point?.value != null
   const values = point ? [...point.history, point.value] : []
-  return { item, latest, active, recorded, plan: point?.plan, color: group?.color, icon: item.icon ?? group?.icon, values }
+  return { item, latest, active, recorded, color: group?.color, icon: item.icon ?? group?.icon, values }
 }
 const visible = computed(() => {
   const term = search.value.toLowerCase().trim()
@@ -99,11 +98,19 @@ const sections = computed(() => {
     { title: tr('closedDebts'), closed: true, items: visible.value.filter(row => !row.active) },
   ].filter(group => group.items.length)
 })
+function amountCell({ item, active }: ReturnType<typeof detail>) {
+  const label = tr('updateAmountFor') + ' ' + item.name
+  if (type.value === 'income') {
+    return active
+      ? { is: ActionLink, props: { to: { path: '/budget', query: { month: month.value, item: 'income:' + item.id } }, 'aria-label': label } }
+      : { is: 'div', props: {} }
+  }
+  return { is: 'button', props: { type: 'button', disabled: reading.value || !active, 'aria-label': label } }
+}
 const saving = ref(false)
 const issue = ref('')
 function start(row: ReturnType<typeof detail>) {
-  const expected = type.value === 'income' && row.plan?.status === 'scheduled' ? row.plan.amount_cents / 100 : null
-  text.value = amountText(row.recorded ? row.latest!.value : expected)
+  text.value = amountText(row.recorded ? row.latest!.value : null)
   editor.value = row.item
   issue.value = ''
 }
@@ -152,53 +159,37 @@ async function submit() {
           <span class="inventory-chart">{{ $t(group.closed ? 'recordedPeriod' : 'last12Months') }}</span>
           <span class="inventory-value">{{ $t('lastRecorded') }}</span><span></span>
         </header>
-        <article v-for="({ item, active, recorded, values, latest, color, icon, plan }, index) in group.items" :key="item.id" class="inventory-item"
-          :style="{ '--tint': color }">
-          <button type="button" class="inventory-name" :aria-label="$t('open') + ' ' + item.name" @click="$emit('edit', item)">
-            <Glyph :type="type" :icon="icon" :color="color" :item-color="item.icon_color" :index="index" :name="item.name + ' ' + item.categoryName" />
-            <span><b>{{ item.name }}</b><small v-if="item.archived">{{ $t('archived') }}</small><small v-else-if="item.closed_at">{{ active ? $t('closesAfter') + ' ' : $t('closed') + ' ' }}{{ formatMonth(item.closed_at, 'short') }}</small>
-              <small v-else-if="item.property_id">{{ homes.get(item.property_id)?.name }}</small>
-              <small v-else-if="item.notes" :title="item.notes">{{ item.notes }}</small></span>
+        <article v-for="(row, index) in group.items" :key="row.item.id" class="inventory-item"
+          :style="{ '--tint': row.color }">
+          <button type="button" class="inventory-name" :aria-label="$t('open') + ' ' + row.item.name" @click="$emit('edit', row.item)">
+            <Glyph :type="type" :icon="row.icon" :color="row.color" :item-color="row.item.icon_color" :index="index" :name="row.item.name + ' ' + row.item.categoryName" />
+            <span><b>{{ row.item.name }}</b><small v-if="row.item.archived">{{ $t('archived') }}</small><small v-else-if="row.item.closed_at">{{ row.active ? $t('closesAfter') + ' ' : $t('closed') + ' ' }}{{ formatMonth(row.item.closed_at, 'short') }}</small>
+              <small v-else-if="row.item.property_id">{{ homes.get(row.item.property_id)?.name }}</small>
+              <small v-else-if="row.item.notes" :title="row.item.notes">{{ row.item.notes }}</small></span>
           </button>
-          <span class="inventory-owner">{{ item.personName }}</span>
-          <span class="inventory-group"><i :style="{ background: color }"></i>{{ item.categoryName }}</span>
+          <span class="inventory-owner">{{ row.item.personName }}</span>
+          <span class="inventory-group"><i :style="{ background: row.color }"></i>{{ row.item.categoryName }}</span>
           <div class="inventory-chart">
-            <BalanceTrace :name="item.name" :color="color" :months="months" :values="values" :span="balances.get(item.id)?.span" />
+            <BalanceTrace :name="row.item.name" :color="row.color" :months="months" :values="row.values" :span="balances.get(row.item.id)?.span" />
           </div>
-          <component :is="item.archived ? 'div' : 'button'" class="inventory-value" :type="item.archived ? undefined : 'button'"
-            :aria-label="item.archived ? undefined : $t('updateAmountFor') + ' ' + item.name" :disabled="!item.archived && (reading || !active)" @click="active && start(detail(item))">
-            <b v-if="reading && !latest">—</b>
-            <b v-else-if="active && !recorded && type === 'income' && plan?.status === 'scheduled'" class="inventory-add"><Plus />{{ $t('confirmIncome') }}</b>
-            <b v-else-if="latest" :class="{ 'is-debt': latest.value < 0 }">{{ formatEur(latest.value) }}</b>
-            <b v-else-if="active" class="inventory-add"><Plus />{{ $t('addAmount') }}</b><b v-else>—</b>
-            <small v-if="type === 'income' && plan?.status === 'scheduled' && active && !recorded">{{ formatMonth(month, 'short') }}</small>
-            <small v-else-if="latest">{{ formatMonth(latest.year_month, 'short') }}<template v-if="active && !recorded"> {{ $t('update') }}</template></small>
+          <component :is="amountCell(row).is" v-bind="amountCell(row).props" class="inventory-value" @click="type !== 'income' && row.active && start(row)">
+            <b v-if="reading && !row.latest">—</b>
+            <b v-else-if="row.latest" :class="{ 'is-debt': row.latest.value < 0 }">{{ formatEur(row.latest.value) }}</b>
+            <b v-else-if="row.active" class="inventory-add"><Plus />{{ $t('addAmount') }}</b><b v-else>—</b>
+            <small v-if="row.latest">{{ formatMonth(row.latest.year_month, 'short') + (row.active && !row.recorded ? ' ' + $t('update') : '') }}</small>
           </component>
           <div class="inventory-footer">
-            <template v-if="type !== 'asset' && active && !reading">
-              <ActionLink v-if="plan?.status === 'scheduled'" class="budget-link" :to="{ path: '/budget', query: { month, item: plan.id } }"
-                :aria-label="$t('editBudgetFor') + ' ' + item.name + ' · ' + formatMonth(month)">
-                <CalendarDays aria-hidden="true" :size="16" />{{ type === 'income' ? $t('expectedLabel') : $t('paymentLabel') }} {{ budgetMoney(plan.amount_cents) }}
-              </ActionLink>
-              <RouterLink v-else-if="plan" class="budget-link" :to="{ path: '/budget', query: { month: plan.status === 'upcoming' ? plan.month : month } }">
-                <CalendarDays aria-hidden="true" :size="16" />{{ plan.status === 'upcoming' ? $t('starts') + ' ' + formatMonth(plan.month, 'short') : $t('skippedThisMonth') }}
-              </RouterLink>
-              <ActionLink v-else class="budget-link" :to="{ path: '/budget', query: { month, add: type === 'income' ? 'income' : 'cost', asset: item.id } }"
-                :aria-label="$t('add') + ' ' + item.name + ' ' + $t('toBudget')">
-                <Plus aria-hidden="true" :size="16" />{{ $t('addToBudgetLabel') }}
-              </ActionLink>
-            </template>
-            <button v-if="homes.has(item.id)" class="budget-link" type="button" @click="selectedHome = item.id">{{ $t('propertyDetails') }}</button>
+            <button v-if="homes.has(row.item.id)" class="budget-link" type="button" @click="selectedHome = row.item.id">{{ $t('propertyDetails') }}</button>
             <div class="inventory-actions">
-              <span v-if="debtGroups" class="inventory-status">{{ active ? $t('activeLabel') : $t('closed') }}</span>
-              <RouterLink :to="{path:'/data-points',query:{asset:item.id}}" :aria-label="$t('historyFor') + ' ' + item.name" :title="$t('history')"><History /></RouterLink>
+              <span v-if="debtGroups" class="inventory-status">{{ row.active ? $t('activeLabel') : $t('closed') }}</span>
+              <RouterLink :to="type === 'income' ? '/income' : {path:'/data-points',query:{asset:row.item.id}}" :aria-label="$t('historyFor') + ' ' + row.item.name" :title="$t('history')"><History /><span>{{ $t('history') }}</span></RouterLink>
               <button v-if="type === 'income'" type="button" class="inventory-archive" :disabled="archiving || reading"
-                :title="item.archived ? $t('allowNewEntriesSetUpFutureIncomeSeparately') : $t('keepHistoryAndStopBudgetingThisIncomeAfter')"
-                :aria-label="(item.archived ? $t('restore') + ' ' : $t('archive') + ' ') + item.name" @click="$emit('archive', item)">
-                <ArchiveRestore v-if="item.archived" /><Archive v-else /><span>{{ item.archived ? $t('restore') : $t('archive') }}</span>
+                :title="row.item.archived ? $t('allowNewEntriesSetUpFutureIncomeSeparately') : $t('keepHistoryAndStopBudgetingThisIncomeAfter')"
+                :aria-label="(row.item.archived ? $t('restore') + ' ' : $t('archive') + ' ') + row.item.name" @click="$emit('archive', row.item)">
+                <ArchiveRestore v-if="row.item.archived" /><Archive v-else /><span>{{ row.item.archived ? $t('restore') : $t('archive') }}</span>
               </button>
-              <button type="button" :title="$t('edit')" :aria-label="$t('edit') + ' ' + noun + ' ' + item.name" @click="$emit('edit', item)"><Pencil /></button>
-              <button type="button" :title="$t('deleteLabel')" class="remove" :aria-label="$t('deleteLabel') + ' ' + noun + ' ' + item.name" @click="$emit('remove', item)"><Trash2 /></button>
+              <button type="button" :title="$t('edit')" :aria-label="$t('edit') + ' ' + noun + ' ' + row.item.name" @click="$emit('edit', row.item)"><Pencil /></button>
+              <button type="button" :title="$t('deleteLabel')" class="remove" :aria-label="$t('deleteLabel') + ' ' + noun + ' ' + row.item.name" @click="$emit('remove', row.item)"><Trash2 /></button>
             </div>
           </div>
         </article>
@@ -206,8 +197,8 @@ async function submit() {
     </template>
     <PropertyDetails v-if="home" :property="home" @close="selectedHome = undefined" />
     <Dialog v-if="editor" visible modal :draggable="false" :header="editor.name" :style="{ width: '26rem' }" :closable="!saving" :dismissable-mask="!saving" @update:visible="editor = undefined">
-      <form id="inventory-balance" class="amount-popup" @submit.prevent="submit">
-        <label for="item-balance">{{ type === 'liability' ? $t('amountOwed') : type === 'income' ? $t('receivedLabel') : $t('balance') }} · {{ formatMonth(month) }}</label>
+      <form id="inventory-balance" v-return-focus class="amount-popup" @submit.prevent="submit">
+        <label for="item-balance">{{ type === 'liability' ? $t('amountOwed') : $t('balance') }} · {{ formatMonth(month) }}</label>
         <input id="item-balance" v-model="text" autofocus class="wt-field" type="text" inputmode="decimal" placeholder="0,00 €" @focus="($event.target as HTMLInputElement).select()" />
         <p v-if="type === 'liability'">{{ $t('debtIsSavedAsANegativeBalance') }}</p>
         <button v-if="earlier" class="copy-amount" type="button" @click="text = amountText(earlier.value)">{{ $t('use') }} {{ formatMonth(earlier.year_month, 'short') }} · {{ formatEur(earlier.value) }}</button>

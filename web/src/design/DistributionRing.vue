@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { ArrowUpRight, ChevronDown } from '@lucide/vue'
 import Ring from './Ring.vue'
-import { formatCompactEur } from '../utils/formatters'
+import { formatCompactEur, formatShare } from '../utils/formatters'
 import { formatEur } from '../utils/format'
 
 export interface MixSlice {
@@ -34,8 +34,7 @@ watch(items, () => {
 })
 
 function share(item: MixSlice) {
-  const ratio = item.value / total.value * 100
-  return ratio < 0.1 ? '<0.1%' : parseFloat(ratio.toFixed(1)) + '%'
+  return formatShare(item.value / total.value)
 }
 function select(id: string) {
   if (props.action) {

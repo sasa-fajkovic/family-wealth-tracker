@@ -5,7 +5,7 @@ export const categoryNames = {
   asset: tr('assets'),
   'cash-inflow': tr('income'),
   liability: tr('debts'),
-  expense: tr('expenses'),
+  expense: tr('costs'),
 } satisfies Record<Category['type'], string>
 
 export const categoryOptions = Object.entries(categoryNames).map(([value, label]) => ({ value, label }))

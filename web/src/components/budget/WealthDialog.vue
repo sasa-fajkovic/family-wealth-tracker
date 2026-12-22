@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { isActiveItem } from '../../../../server/src/shared/household'
+import { editBudgetMonth } from '../../api/client'
+import type { BudgetAction } from '../../composables/useActionDialog'
+import { changeBudgetMonth } from '../../composables/useBudgetMonth'
+import type { HouseholdMonth } from '../../types'
+import type { BudgetMonth, WealthEdit } from '../../types/budget'
+import { amountInput } from '../../utils/budget'
+import { inputCents } from '../../utils/budgetAmounts'
+import ChoiceField from '../ui/ChoiceField.vue'
+import AmountField from './AmountField.vue'
+import BudgetForm from './BudgetForm.vue'
+import DayField from './DayField.vue'
+
+const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: HouseholdMonth }>()
+defineEmits<{ close: [] }>()
+const { month } = props.data
+const row = props.data.wealth.find(line => line.asset_id === props.action.id)
+const used = new Set(props.data.wealth.map(line => line.asset_id))
+const kinds = new Set(props.household.categories.filter(({ type }) => type === 'asset' || type === 'liability').map(({ id }) => id))
+const options = props.household.assets
+  .filter(asset => kinds.has(asset.category_id) && !used.has(asset.id) && isActiveItem(asset, month))
+  .map(asset => ({ value: asset.id, label: asset.name }))
+
+const item = ref(options.some(({ value }) => value === props.action.id) ? props.action.id! : '')
+const amount = ref(row ? amountInput(row.amount_cents).replace('.', ',') : '')
+const day = ref(String(row?.day ?? props.action.day ?? ''))
+const name = computed(() => row?.name ?? options.find(({ value }) => value === item.value)?.label)
+
+const send = (line: WealthEdit) => changeBudgetMonth(month, revision => editBudgetMonth(month, { revision, wealth: [line] }))
+const save = () => send({ asset_id: row?.asset_id ?? item.value, amount_cents: inputCents(amount.value), day: Number(day.value) || null })
+const remove = row && (() => send({ asset_id: row.asset_id, amount_cents: null }))
+</script>
+
+<template>
+  <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('investOrPayOff')" :save="save" :remove="remove" @close="$emit('close')">
+    <ChoiceField v-if="!row" v-model="item" :label="$t('assetOrDebt')" :options="options" :placeholder="options.length ? $t('chooseAssetOrDebt') : $t('noAssetsOrDebtsLeft')" required />
+    <div class="form-pair">
+      <AmountField v-model="amount" :label="$t('amount')" :autofocus="!!row" />
+      <DayField v-model="day" />
+    </div>
+    <p class="form-hint">{{ name ? $t('wealthStaysNamed', { name }) : $t('wealthStays') }}</p>
+  </BudgetForm>
+</template>

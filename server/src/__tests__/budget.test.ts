@@ -1,13 +1,13 @@
-import { after, test } from 'node:test'
+import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Hono } from 'hono'
-import { HTTPException } from 'hono/http-exception'
-import { stringify, parse } from 'yaml'
+import { parse, stringify } from 'yaml'
 import type { RestorePreview, RestoreResult } from '../../../contracts/backup.js'
-import type { Budget } from '../models/budget.js'
+import type { BudgetMonth, BudgetOverview, BudgetState, MonthEdit, Movement, MovementInput, Pocket, PocketHistory } from '../../../contracts/budget.js'
+import type { Asset, Database, DataPoint } from '../models/index.js'
 
 const root = await mkdtemp(join(tmpdir(), 'wealth-budget-'))
 const yaml = join(root, 'database.yaml')
@@ -15,323 +15,437 @@ const csv = join(root, 'datapoints.csv')
 process.env.DATA_FILE = yaml
 process.env.DATA_POINTS_FILE = csv
 process.env.LOGS_DIR = join(root, 'logs')
-const { bootstrapDatabase } = await import('../bootstrap.js')
+const { encodeDataPoints } = await import('../storage/csv.js')
+const { api, handleError } = await import('../api.js')
+const { deriveMonthBounds } = await import('../util/monthBounds.js')
 const app = new Hono()
-app.onError((err, c) => err instanceof HTTPException ? err.getResponse() : c.text(err.message, 500))
-app.route('/budget', (await import('../routes/budget.js')).default)
-app.route('/', (await import('../routes/householdBackup.js')).default)
-app.route('/export', (await import('../routes/export.js')).default)
-app.route('/import', (await import('../routes/import.js')).default)
-app.route('/persons', (await import('../routes/persons.js')).default)
+app.onError(handleError)
+app.route('/', api)
 after(() => rm(root, { recursive: true, force: true }))
 
-const terms = { label: 'Pay', category: 'Work', bucket: 'income', amount_cents: 200000 } as const
-const budget: Budget = {
-  pockets: [{
-    id: 'travel', name: 'Travel', targets: [{ month: '2024-01', amount_cents: 5000 }], overrides: [],
-    movements: [{ id: 'deposit', date: '2024-01-03', amount_cents: 2000, note: 'First transfer' }],
-  }],
-  rules: [{ id: 'pay', frequency: 'monthly', revisions: [{ effective_from: '2024-01', ...terms }], exceptions: [] }],
-  one_offs: [{ id: 'bonus', ...terms, timing: { month: '2024-03', due: { day: 2, confidence: 'known' } } }],
+const time = '2024-01-01T00:00:00Z'
+const NOW = deriveMonthBounds([]).currentMonth
+function item(id: string, category_id: string, name: string, extra: Partial<Asset> = {}): Asset {
+  return { id, name, category_id, person_id: 'alex', projected_yearly_growth: null, created_at: time, ...extra }
 }
-const legacy = {
-  persons: [{ id: 'person', name: 'Person' }],
-  assets: [{ id: 'wallet', name: 'Wallet', category_id: 'cash', person_id: 'person', projected_yearly_growth: null, created_at: '2020-01-01T00:00:00Z' }],
-  categories: [{ id: 'cash', name: 'Cash', projected_yearly_growth: 0, color: '#123456', type: 'asset' }],
+const willow: Database = {
+  persons: [{ id: 'alex', name: 'Alex' }, { id: 'sam', name: 'Sam' }],
+  categories: [
+    { id: 'salary', name: 'Salary', type: 'cash-inflow', color: '#089981', projected_yearly_growth: 0 },
+    { id: 'home', name: 'Home', type: 'expense', color: '#387adc', projected_yearly_growth: 0 },
+    { id: 'food', name: 'Food', type: 'expense', color: '#be8119', projected_yearly_growth: 0 },
+    { id: 'funds', name: 'Funds', type: 'asset', color: '#825bce', projected_yearly_growth: 0 },
+    { id: 'homes', name: 'Homes', type: 'asset', item_role: 'property', color: '#7583df', projected_yearly_growth: 0 },
+    { id: 'loans', name: 'Loans', type: 'liability', color: '#dc5d57', projected_yearly_growth: 0 },
+  ],
+  assets: [
+    item('lantern', 'salary', 'Lantern Works'), item('studio', 'salary', 'Willow Studio', { person_id: 'sam' }), item('shop', 'salary', 'Old Shop', { closed_at: '2024-03' }),
+    item('fund', 'funds', 'World Fund'), item('cottage', 'homes', 'Cottage'), item('loan', 'loans', 'Home Loan', { person_id: 'sam' }),
+  ],
 }
-const points = 'id,asset_id,year_month,value,notes,created_at,updated_at\np,wallet,2024-01,75,,2024-01-31T12:00:00Z,2024-01-31T12:00:00Z\n'
-const get = (path: string) => app.request(path)
-const put = (revision: string, value: Budget, deletion?: { delete_pocket_id?: string; delete_rule_id?: string }) => app.request('/budget', {
-  method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ revision, budget: value, ...deletion }),
-})
-const upload = (body: string, query = '') => app.request('/import/database' + query, {
-  method: 'POST', headers: { 'content-type': 'application/yaml' }, body,
-})
-const readBudget = async () => await (await get('/budget')).json() as { revision: string; budget: Budget }
-
-test('legacy boot, concurrent saves, retries, Admin preview and restoring a pre-import backup', async () => {
-  const legacyBytes = stringify(legacy)
-  await writeFile(yaml, legacyBytes)
-  await writeFile(csv, points)
-  await bootstrapDatabase()
-  const initial = await readBudget()
-  assert.deepEqual(initial.budget, { rules: [], one_offs: [] })
-  assert.deepEqual(await readFile(yaml, 'utf8'), legacyBytes)
-  assert.equal((await get('/budget/months/2024-13')).status, 400)
-  const other = structuredClone(budget)
-  other.one_offs[0].amount_cents = 100
-  const responses = await Promise.all([put(initial.revision, budget), put(initial.revision, other)])
-  assert.deepEqual(responses.map(res => res.status).sort(), [200, 409])
-  const accepted = await readBudget()
-  const beforeRetry = await stat(yaml, { bigint: true })
-  assert.equal((await put(initial.revision, accepted.budget)).status, 200)
-  assert.equal((await stat(yaml, { bigint: true })).ino, beforeRetry.ino)
-  const invalidEdit = { ...accepted.budget, rules: [] }
-  assert.equal((await put(accepted.revision, invalidEdit)).status, 400)
-  assert.equal((await put(accepted.revision, { ...accepted.budget, pockets: undefined })).status, 400)
-  const person = await app.request('/persons', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"Another Person"}' })
-  assert.equal(person.status, 201)
-  assert.deepEqual(await readBudget(), accepted)
-  const month = await (await get('/budget/months/2024-03')).json() as { occurrences: {id: string}[] }
-  const snapshot = await (await get('/budget/months/2024-03?include=state')).json()
-  assert.deepEqual(snapshot, { state: accepted, month })
-  const overview = await (await get('/budget/months/2024-03?include=overview')).json() as {
-    month: { occurrences: unknown[] }; history: { month: string }[]
-  }
-  assert.deepEqual(overview.month.occurrences, month.occurrences)
-  assert.equal(overview.history.at(-1)?.month, '2024-03')
-  assert.equal(overview.history.length, 12)
-  assert.ok(!('state' in overview))
-  assert.deepEqual(month.occurrences.map(row => row.id), ['one-off:bonus', 'rule:pay:2024-03'])
-  const exported = await (await get('/export/database')).text()
-  assert.deepEqual(parse(exported).budget, accepted.budget)
-  assert.deepEqual(parse(exported).assets, legacy.assets)
-  assert.equal((await (await get('/export/datapoints')).text()), points)
-  const beforeInvalid = await readdir(root)
-  assert.equal((await upload(stringify({ ...legacy, budget: { rules: [{}], one_offs: [] } }))).status, 400)
-  const tooLarge = structuredClone(accepted.budget)
-  tooLarge.one_offs[0].label = 'x'.repeat(5 * 1024 * 1024)
-  assert.equal((await put(accepted.revision, tooLarge)).status, 413)
-  assert.deepEqual(await readdir(root), beforeInvalid)
-  const preview = await (await upload(legacyBytes, '?preview=true')).json() as { changes: Record<string, { removed: number }> }
-  assert.equal(preview.changes.budget_rules.removed, 1)
-  assert.equal(preview.changes.budget_one_offs.removed, 1)
-  assert.equal(preview.changes.budget_pockets.removed, 1)
-  assert.equal(preview.changes.pocket_movements.removed, 1)
-  assert.equal(await readFile(yaml, 'utf8'), exported)
-  const imported = await (await upload(legacyBytes)).json() as { backup: string }
-  assert.deepEqual(await readBudget(), initial)
-  const backup = await readFile(join(root, imported.backup), 'utf8')
-  assert.equal(backup, exported)
-  assert.equal((await upload(backup)).status, 200)
-  await bootstrapDatabase()
-  assert.deepEqual(await readBudget(), accepted)
-  assert.equal(await readFile(csv, 'utf8'), points)
-})
-
-test('a pocket deletion must be explicit, current, and free of any movements even with a zero balance', async () => {
-  const used = structuredClone(budget.pockets![0])
-  used.movements.push({ id: 'out', date: '2024-04-04', amount_cents: -2000, note: '' })
-  used.archives = [{ from: '2024-03' }]
-  const unused = { ...used, id: 'empty', name: 'Empty', movements: [] }
-  const other = { ...unused, id: 'other', name: 'Other' }
-  const plan = { ...budget, pockets: [used, unused, other] }
-  await writeFile(yaml, stringify({ ...legacy, budget: plan }))
-  await writeFile(csv, points)
-  const original = await readBudget()
-  const removeEmpty = { ...plan, pockets: [used, other] }
-  assert.equal((await put(original.revision, removeEmpty)).status, 400)
-  assert.equal((await put(original.revision, removeEmpty, { delete_pocket_id: 'other' })).status, 400)
-  assert.equal((await put(original.revision, { ...plan, pockets: [used] }, { delete_pocket_id: 'empty' })).status, 400)
-  assert.equal((await put(original.revision, { ...plan, pockets: [unused, other] }, { delete_pocket_id: 'travel' })).status, 400)
-  assert.deepEqual(await readBudget(), original)
-  const changed = structuredClone(original.budget)
-  changed.pockets![2].movements.push({ id: 'in', date: '2024-02-01', amount_cents: 100, note: '' })
-  assert.equal((await put(original.revision, changed)).status, 200)
-  const current = await readBudget()
-  const removeOther = { ...plan, pockets: [used, unused] }
-  assert.equal((await put(original.revision, removeOther, { delete_pocket_id: 'other' })).status, 409)
-  assert.equal((await put(current.revision, removeOther, { delete_pocket_id: 'other' })).status, 400)
-  assert.deepEqual(await readBudget(), current)
-  const confirmed = { ...changed, pockets: changed.pockets!.filter(p => p.id !== 'empty') }
-  assert.equal((await put(current.revision, confirmed, { delete_pocket_id: 'empty' })).status, 200)
-  assert.equal((await put(current.revision, confirmed, { delete_pocket_id: 'empty' })).status, 200)
-  assert.deepEqual((await readBudget()).budget, confirmed)
-  assert.deepEqual(parse(await (await get('/export/database')).text()).budget, confirmed)
-})
-
-test('empty cost categories persist independently of items and do not affect monthly figures', async () => {
-  await writeFile(yaml, stringify({ ...legacy, budget }))
-  await writeFile(csv, points)
-  const { revision } = await readBudget()
-  const month = async () => (await get('/budget/months/2024-01')).json()
-  const previous = await month()
-  const category = { name: 'Subscriptions', effective_from: '2024-01' }
-  for (const invalid of [{ name: '  ' }, { name: ' subscriptions ' }, { name: 'Test', effective_from: '2024-13' }]) {
-    const cost_categories = [category, { ...category, ...invalid }]
-    assert.equal((await put(revision, { ...budget, cost_categories })).status, 400)
-  }
-  const earlier = { ...category, effective_from: '2023-01', end_from: '2024-01' }
-  for (const end_from of ['2022-01', '2023-01', '2024-02']) {
-    assert.equal((await put(revision, { ...budget, income_categories: [{ ...earlier, end_from }, category] })).status, 400)
-  }
-  const plan = { ...budget, cost_categories: [category], income_categories: [earlier, category] }
-  assert.equal((await put(revision, plan)).status, 200)
-  assert.deepEqual((await readBudget()).budget, plan)
-  assert.deepEqual(await month(), previous)
-})
-
-test('permanent deletion accepts only the confirmed recurring rule and its exceptions', async () => {
-  const rule = { ...budget.rules[0], id: 'n26', exceptions: [{ month: '2024-02', skip: true as const }] }
-  const plan = { ...budget, rules: [...budget.rules, rule] }
-  await writeFile(yaml, stringify({ ...legacy, budget: plan }))
-  await writeFile(csv, points)
-  const { revision } = await readBudget()
-  const deletion = { delete_rule_id: 'n26' }
-  assert.equal((await put(revision, budget)).status, 400)
-  assert.equal((await put(revision, budget, { delete_rule_id: 'pay' })).status, 400)
-  assert.equal((await put(revision, { ...budget, rules: [] }, deletion)).status, 400)
-  assert.equal((await put(revision, { ...budget, one_offs: [] }, deletion)).status, 400)
-  assert.equal((await put('0'.repeat(64), budget, deletion)).status, 409)
-  assert.deepEqual((await readBudget()).budget, plan)
-  assert.equal((await put(revision, budget, deletion)).status, 200)
-  assert.equal((await put(revision, budget, deletion)).status, 200)
-  assert.deepEqual((await readBudget()).budget, budget)
-})
-
-test('weekly dates persist through export, and a rule cannot silently move past payments', async () => {
-  await writeFile(yaml, stringify({ ...legacy, budget }))
-  await writeFile(csv, points)
-  const before = await readBudget()
-  const plan = structuredClone(before.budget)
-  plan.rules.push({ id: 'delivery', frequency: 'weekly', first_date: '2024-01-16', exceptions: [],
-    revisions: [{ ...terms, bucket: 'flexible', amount_cents: 2500, effective_from: '2024-01' }] })
-  assert.equal((await put(before.revision, plan)).status, 200)
-  const saved = await readBudget()
-  plan.rules[1].expense_id = 'delivery'
-  assert.deepEqual(saved.budget, plan)
-  const month = await (await get('/budget/months/2024-01')).json() as { totals: { flexible_cents: number } }
-  assert.equal(month.totals.flexible_cents, 7500)
-  const exported = await (await get('/export/database')).text()
-  assert.deepEqual(parse(exported).budget, plan)
-  plan.rules[1].first_date = '2024-01-18'
-  assert.equal((await put(saved.revision, plan)).status, 400)
-  assert.deepEqual(await readBudget(), saved)
-})
-
-test('preview has no write, apply is revision guarded and empty or future sources are rejected', async () => {
-  await writeFile(yaml, stringify({ ...legacy, budget }))
-  await writeFile(csv, points)
-  const before = await readBudget()
-  const initial = await readFile(yaml, 'utf8')
-  const change = (params: Record<string, unknown>) => app.request('/budget/month-action', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ mode: 'apply', revision: before.revision, month: '2024-03', ...params }),
-  })
-  const copy = { kind: 'copy', from: '2024-02', carry: false }
-  for (const from of ['2024-03', '2024-04', '2023-12', '2024-13']) {
-    assert.equal((await change({ ...copy, from })).status, 400)
-  }
-  assert.equal((await change({ kind: 'clear', from: '2024-02' })).status, 400)
-  for (const selected of [[], ['missing'], ['pocket:travel', 'pocket:travel'], ['rule:pay:2024-01', 'pocket:travel']]) {
-    assert.equal((await change({ ...copy, selected })).status, 400)
-  }
-  const partial = await change({ ...copy, selected: ['pocket:travel'], mode: 'preview' })
-  assert.equal(partial.status, 200)
-  const filtered = await partial.json() as { occurrences: unknown[]; pockets: { id: string }[] }
-  assert.deepEqual(filtered.occurrences, [])
-  assert.deepEqual(filtered.pockets.map(p => p.id), ['travel'])
-  const empty = await change({ ...copy, mode: 'preview', from: '2023-12' })
-  assert.equal(empty.status, 200)
-  assert.deepEqual((await empty.json() as { occurrences: unknown[] }).occurrences, [])
-  const preview = await change({ ...copy, mode: 'preview' })
-  assert.equal(preview.status, 200)
-  assert.equal(await readFile(yaml, 'utf8'), initial)
-  const result = await change(copy)
-  assert.equal(result.status, 200)
-  assert.deepEqual(await result.json(), await preview.json())
-  const updated = await readBudget()
-  assert.notEqual(updated.revision, before.revision)
-  assert.equal((await change({ kind: 'clear' })).status, 409)
-  assert.equal((await change({ ...copy, mode: 'preview' })).status, 409)
-  assert.deepEqual(await readBudget(), updated)
-  const cleared = await change({ kind: 'clear', revision: updated.revision })
-  assert.equal(cleared.status, 200)
-  const month = await cleared.json() as { occurrences: unknown[]; pockets: unknown[] }
-  assert.deepEqual(month.occurrences, [])
-  assert.deepEqual(month.pockets, [])
-  assert.deepEqual(await (await get('/budget/months/2024-03')).json(), month)
-  assert.equal(await readFile(csv, 'utf8'), points)
-})
-const restore = (body: string, revision?: string, preview = false) => app.request('/import/household' + (preview ? '?preview=true' : ''), {
-  method: 'POST', body, headers: { 'content-type': 'application/json', ...(revision ? { 'If-Match': `"${revision}"` } : {}) },
-})
-const previewFile = async (body: string) => {
-  const response = await restore(body, undefined, true)
-  assert.equal(response.status, 200)
-  return await response.json() as RestorePreview
+function point(asset_id: string, year_month: string, value: number): DataPoint {
+  return { id: `${asset_id}-${year_month}`, asset_id, year_month, value, notes: 'typed', created_at: time, updated_at: time }
 }
+const points = [point('lantern', '2024-01', 3000), point('studio', '2024-01', 1000), point('shop', '2024-01', 50), point('fund', '2024-01', 9000), point('loan', '2024-01', -5000)]
+
+async function reset(db: Database = willow, recorded = points) {
+  await writeFile(yaml, stringify(db))
+  await writeFile(csv, encodeDataPoints(recorded))
+}
+beforeEach(() => reset())
+
 const files = async () => [await readFile(yaml, 'utf8'), await readFile(csv, 'utf8')]
+const get = (path: string) => app.request('/api/v1' + path)
+function send(method: string, path: string, body?: unknown) {
+  return app.request('/api/v1' + path, { method, headers: { 'content-type': 'application/json' }, ...(body !== undefined && { body: JSON.stringify(body) }) })
+}
+async function ok<T>(pending: Response | Promise<Response>, status = 200) {
+  const res = await pending
+  const text = await res.text()
+  assert.equal(res.status, status, text)
+  return JSON.parse(text) as T
+}
+async function refused(pending: Response | Promise<Response>, status: number, message: RegExp) {
+  const before = await files()
+  const res = await pending
+  const text = await res.text()
+  assert.equal(res.status, status, text)
+  assert.match((JSON.parse(text) as { error: string }).error, message)
+  assert.deepEqual(await files(), before)
+}
+const month = (key: string) => ok<BudgetMonth>(get('/budget/months/' + key))
+const state = () => ok<BudgetState>(get('/budget'))
+const patch = (key: string, edit: MonthEdit) => send('PATCH', '/budget/months/' + key, edit)
+const edited = (key: string, edit: MonthEdit) => ok<BudgetMonth>(patch(key, edit))
+const copy = async (key: string, from: string, revision?: string) => send('POST', `/budget/months/${key}/copy`, { from, revision: revision ?? (await state()).revision })
+const addMove = (move: MovementInput) => send('POST', '/budget/movements', move)
+const readPoints = async () => (await ok<DataPoint[]>(get('/data-points')))
+
+const january: MonthEdit = {
+  costs: [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 120000, day: 31, icon: 'house', property_id: 'cottage' }, { id: 'groceries', name: 'Groceries', category: 'food', amount_cents: 60000 }],
+  wealth: [{ asset_id: 'loan', amount_cents: 50000, day: 5 }, { asset_id: 'fund', amount_cents: 20000 }],
+  income: [{ asset_id: 'lantern', amount_cents: 300000, day: 25 }],
+}
+async function withPocket(name: string, starting?: number) {
+  return ok<Pocket>(send('POST', '/budget/pockets', { name, ...(starting && { starting: { date: '2024-01-01', amount_cents: starting } }) }), 201)
+}
+
+test('an empty household has an empty budget and unknown months are refused', async () => {
+  await reset({ ...willow, assets: [] }, [])
+  assert.deepEqual((await state()).budget, { version: 2, months: {}, pockets: [], movements: [] })
+  const empty = await month('2024-05')
+  assert.deepEqual([empty.filled, empty.copy_from, empty.filled_months, empty.totals.left_cents, empty.ledger], [false, undefined, [], 0, []])
+  assert.equal((await get('/budget/months/2024-13')).status, 400)
+  assert.equal((await send('PUT', '/budget', { budget: {} })).status, 404)
+  for (const path of ['/budget/month-action', '/budget/receipt', '/assets/with-budget', '/expenses']) assert.equal((await send('POST', path, {})).status, 404, path)
+})
+
+test('one edit changes both files at once and answers with the new month', async () => {
+  const result = await edited('2024-01', { ...january, income: [{ asset_id: 'lantern', amount_cents: 310050, day: 25 }] })
+  assert.deepEqual(result, await month('2024-01'))
+  assert.deepEqual([result.totals.income_cents, result.totals.costs_cents, result.totals.wealth_cents, result.totals.left_cents], [310050 + 100000 + 5000, 180000, 70000, 165050])
+  const recorded = (await readPoints()).find(p => p.id === 'lantern-2024-01')
+  assert.deepEqual([recorded?.value, recorded?.notes, recorded?.created_at], [3100.5, 'typed', time])
+  assert.notEqual(recorded?.updated_at, time)
+  const saved = parse((await files())[0]) as Database
+  assert.deepEqual(saved.budget?.months['2024-01'].costs[1], { id: 'groceries', name: 'Groceries', category_id: 'food', amount_cents: 60000 })
+  assert.deepEqual(saved.budget?.months['2024-01'].income_days, { lantern: 25 })
+})
+
+test('an edit touches only the named lines and fields', async () => {
+  await edited('2024-01', january)
+  const before = await month('2024-01')
+  const after = await edited('2024-01', { costs: [{ id: 'rent', amount_cents: 125000 }], wealth: [{ asset_id: 'loan', day: 7 }] })
+  assert.deepEqual(after.costs[0], { ...before.costs[0], amount_cents: 125000 })
+  assert.deepEqual(after.costs[1], before.costs[1])
+  assert.deepEqual([after.wealth[0].amount_cents, after.wealth[0].day, after.wealth[1]], [50000, 7, before.wealth[1]])
+  assert.deepEqual(after.income, before.income)
+
+  const cleared = await edited('2024-01', { costs: [{ id: 'rent', day: null, icon: null, property_id: null, name: 'Flat', category_id: 'food' }], wealth: [{ asset_id: 'loan', day: null }], income: [{ asset_id: 'lantern', amount_cents: 300000, day: null }] })
+  const { day, date, icon, property_id, name, category, amount_cents } = cleared.costs[0]
+  assert.deepEqual([day, date, icon, property_id, name, category, amount_cents], [undefined, null, undefined, undefined, 'Flat', 'Food', 125000])
+  assert.deepEqual([cleared.wealth[0].day, cleared.income[0].day], [undefined, undefined])
+  assert.equal((await edited('2024-01', { income: [{ asset_id: 'lantern', amount_cents: 0 }] })).income[0].amount_cents, 0)
+})
+
+test('null removes a line, its recorded income and finally the month', async () => {
+  await withPocket('Holiday')
+  await edited('2024-01', { ...january, pockets: [{ pocket_id: 'holiday', amount_cents: 100 }] })
+  const less = await edited('2024-01', { costs: [{ id: 'rent', amount_cents: null }, { id: 'gone', amount_cents: null }], income: [{ asset_id: 'lantern', amount_cents: null }] })
+  assert.deepEqual([less.costs.map(row => row.id), less.income.map(row => row.asset_id)], [['groceries'], ['studio', 'shop']])
+  assert.ok(!(await readPoints()).some(p => p.id === 'lantern-2024-01'))
+  assert.equal((await state()).budget.months['2024-01'].income_days, undefined)
+  const empty = await edited('2024-01', { costs: [{ id: 'groceries', amount_cents: null }], pockets: [{ pocket_id: 'holiday', amount_cents: null }], wealth: [{ asset_id: 'loan', amount_cents: null }, { asset_id: 'fund', amount_cents: null }] })
+  assert.equal(empty.filled, false)
+  assert.deepEqual((await state()).budget.months, {})
+})
+
+test('a new cost gets an id and finds or creates its category', async () => {
+  const result = await edited('2024-02', { costs: [
+    { name: 'Vet', category: 'Pets', amount_cents: 3000 }, { name: 'Dog food', category: ' pets ', amount_cents: 2000 }, { name: 'Bakery', category: 'FOOD', amount_cents: 1000 }, { id: 'power', name: 'Power', category_id: 'home', amount_cents: 4000 },
+  ] })
+  assert.deepEqual(result.costs.map(row => [row.name, row.category_id, row.category]), [['Vet', 'pets', 'Pets'], ['Dog food', 'pets', 'Pets'], ['Bakery', 'food', 'Food'], ['Power', 'home', 'Home']])
+  assert.equal(new Set(result.costs.map(row => row.id)).size, 4)
+  const saved = parse((await files())[0]) as Database
+  assert.equal(saved.categories.filter(c => c.type === 'expense').length, 3)
+  for (const cost of [{ amount_cents: 100 }, { name: 'X', amount_cents: 100 }, { name: 'X', category_id: 'home' }, { id: 'unknown', amount_cents: 5 }]) {
+    await refused(patch('2024-02', { costs: [cost] }), 400, /Enter a name, a category and an amount/)
+  }
+  await refused(patch('2024-02', { costs: [{ name: 'X', category_id: 'salary', amount_cents: 1 }] }), 400, /expense category/)
+  await refused(patch('2024-02', { costs: [{ name: 'X', category_id: 'home', amount_cents: 1, property_id: 'fund' }] }), 400, /Choose a property/)
+})
+
+test('a stale revision is refused, also when only income changed', async () => {
+  const { revision } = await edited('2024-01', january)
+  assert.equal((await edited('2024-01', { revision, costs: [{ id: 'rent', amount_cents: 1 }] })).costs[0].amount_cents, 1)
+  await refused(patch('2024-01', { revision, costs: [{ id: 'rent', amount_cents: 2 }] }), 409, /Budget changed/)
+  const current = await month('2024-01')
+  await ok(send('PUT', '/data-points/studio-2024-01', { year_month: '2024-01', value: 1200 }))
+  for (const pending of [patch('2024-01', { revision: current.revision, costs: [] }), copy('2024-02', '2024-01', current.revision), send('POST', '/budget/months/2024-01/clear', { revision: current.revision })]) {
+    await refused(pending, 409, /Budget changed/)
+  }
+  assert.equal((await patch('2024-01', { revision: 'nope' })).status, 400)
+  const race = await Promise.all([1, 2, 3].map(async n => (await patch('2024-01', { costs: [{ id: 'line-' + n, name: 'Line ' + n, category_id: 'home', amount_cents: n }] })).status))
+  assert.deepEqual(race, [200, 200, 200])
+  assert.equal((await month('2024-01')).costs.length, 5)
+})
+
+test('invalid edits leave both files unchanged', async () => {
+  await edited('2024-01', january)
+  const cost = { costs: [{ id: 'rent', amount_cents: 5 }] }
+  await refused(patch('2024-01', { ...cost, income: [{ asset_id: 'fund', amount_cents: 1 }] }), 400, /income source/)
+  await refused(patch('2024-01', { ...cost, wealth: [{ asset_id: 'lantern', amount_cents: 1 }] }), 400, /asset or a debt/)
+  await refused(patch('2024-01', { ...cost, wealth: [{ asset_id: 'cottage', day: 3 }] }), 400, /Enter an amount/)
+  await refused(patch('2024-01', { ...cost, pockets: [{ pocket_id: 'gone', amount_cents: 1 }] }), 400, /Choose a pocket/)
+  await refused(patch('2024-04', { income: [{ asset_id: 'shop', amount_cents: 100 }] }), 400, /"Old Shop" was closed in 2024-03/)
+  await refused(patch('2024-01', { ...cost, income: [{ asset_id: 'lantern', amount_cents: 2 ** 52 }] }), 400, /exact cents/)
+  for (const body of [{ costs: [{ id: 'rent', amount_cents: -1 }] }, { costs: [{ id: 'rent', amount_cents: 1.5 }] }, { costs: [{ id: 'rent', day: 32 }] }, { rules: [] }]) {
+    assert.equal((await send('PATCH', '/budget/months/2024-01', body)).status, 400)
+  }
+  await reset(willow, [...points, { ...point('lantern', '2024-01', 5), id: 'twice' }])
+  await refused(patch('2024-01', { income: [{ asset_id: 'lantern', amount_cents: 1 }] }), 400, /Two amounts exist/)
+})
+
+test('copying a month brings costs, pockets, wealth and only missing income', async () => {
+  await withPocket('Holiday')
+  await withPocket('Old')
+  await edited('2024-01', { ...january, pockets: [{ pocket_id: 'holiday', amount_cents: 700 }] })
+  await ok(addMove({ date: '2024-01-09', from: { kind: 'existing' }, to: { kind: 'pocket', id: 'holiday' }, amount_cents: 5 }), 201)
+  await edited('2024-02', { costs: [{ id: 'old', name: 'Old', category_id: 'home', amount_cents: 1 }], income: [{ asset_id: 'studio', amount_cents: 0 }] })
+  const result = await ok<BudgetMonth>(copy('2024-02', '2024-01'))
+  assert.equal(result.copied_from, '2024-01')
+  assert.deepEqual(result.costs.map(row => [row.id, row.amount_cents, row.date, row.previous_cents]), [['rent', 120000, '2024-02-29', 120000], ['groceries', 60000, null, 60000]])
+  assert.deepEqual(result.income.map(row => [row.asset_id, row.amount_cents, row.date]), [['lantern', 300000, '2024-02-25'], ['studio', 0, null], ['shop', 5000, null]])
+  assert.deepEqual(result.wealth.map(row => [row.asset_id, row.amount_cents]), [['loan', 50000], ['fund', 20000]])
+  assert.deepEqual(result.pockets.map(row => [row.id, row.amount_cents, row.balance_cents]), [['holiday', 700, 1405], ['old', 0, 0]])
+  assert.equal(result.ledger.filter(line => line.source === 'move').length, 0)
+  assert.deepEqual([result.totals.moved_in_cents, (await state()).budget.movements.length], [0, 1])
+  const saved = await readFile(yaml, 'utf8')
+  assert.ok(!/[&*]a\d/.test(saved))
+
+  await edited('2024-02', { costs: [{ id: 'rent', amount_cents: 130000 }] })
+  assert.equal((await month('2024-01')).costs[0].amount_cents, 120000)
+  assert.equal((await ok<BudgetMonth>(copy('2024-01', '2024-02'))).costs[0].amount_cents, 130000)
+  assert.equal((await ok<BudgetMonth>(copy('2023-12', '2024-02'))).income.find(row => row.asset_id === 'studio')?.amount_cents, 0)
+})
+
+test('copying skips closed and archived items, hidden items and archived pockets', async () => {
+  await withPocket('Holiday')
+  await edited('2024-01', { ...january, pockets: [{ pocket_id: 'holiday', amount_cents: 700 }] })
+  await ok(addMove({ date: '2024-01-20', from: { kind: 'pocket', id: 'holiday' }, to: { kind: 'available' }, amount_cents: 700 }), 201)
+  await ok(send('PATCH', '/budget/pockets/holiday', { archived: true }))
+  await ok(send('PATCH', '/assets/lantern', { archived: true }))
+  await ok(send('POST', '/data-points/batch', { items: [{ asset_id: 'loan', year_month: '2024-03', value: 0 }] }))
+  await ok(send('PATCH', '/assets/loan', { closed_at: '2024-03' }))
+  await ok(send('PATCH', '/assets/studio', { show_until: '2024-04' }))
+  const april = await ok<BudgetMonth>(copy('2024-04', '2024-01'))
+  assert.deepEqual([april.income.map(row => row.asset_id), april.wealth.map(row => row.asset_id), april.pockets], [['studio'], ['fund'], []])
+  assert.equal((await state()).budget.months['2024-04'].income_days, undefined)
+  assert.deepEqual((await ok<BudgetMonth>(copy('2024-05', '2024-01'))).income, [])
+  const march = await ok<BudgetMonth>(copy('2024-03', '2024-01'))
+  assert.deepEqual([march.income.map(row => row.asset_id), march.wealth.map(row => row.asset_id)], [['studio', 'shop'], ['loan', 'fund']])
+  await refused(copy('2024-03', '2024-03'), 400, /another month/)
+  await refused(copy('2024-03', '2023-01'), 400, /no entries to copy/)
+})
+
+test('clearing a month keeps income and moves', async () => {
+  await withPocket('Holiday')
+  await edited('2024-01', { ...january, pockets: [{ pocket_id: 'holiday', amount_cents: 700 }] })
+  await ok(addMove({ date: '2024-01-20', from: { kind: 'existing' }, to: { kind: 'pocket', id: 'holiday' }, amount_cents: 300 }), 201)
+  const before = (await files())[1]
+  const result = await ok<BudgetMonth>(send('POST', '/budget/months/2024-01/clear', { revision: (await state()).revision }))
+  assert.deepEqual([result.filled, result.costs, result.wealth, result.totals.income_cents, result.income[0].day], [false, [], [], 405000, undefined])
+  assert.deepEqual(result.pockets.map(row => row.balance_cents), [300])
+  assert.equal((await files())[1], before)
+  assert.equal((await send('POST', '/budget/months/2024-01/clear', {})).status, 400)
+})
+
+test('moves are added, replaced and deleted', async () => {
+  await withPocket('Holiday', 5000)
+  const move = await ok<Movement>(addMove({ date: '2024-02-10', from: { kind: 'pocket', id: 'holiday' }, to: { kind: 'spent', category_id: 'food' }, amount_cents: 2000, note: ' Picnic ' }), 201)
+  assert.equal(move.note, 'Picnic')
+  assert.deepEqual([(await month('2024-02')).pockets[0].balance_cents, (await month('2024-02')).totals.spent_cents], [3000, 2000])
+  const replaced = await ok<Movement>(send('PUT', '/budget/movements/' + move.id, { date: '2024-03-01', from: { kind: 'available' }, to: { kind: 'wealth', id: 'fund' }, amount_cents: 10 }))
+  assert.deepEqual(replaced, { id: move.id, date: '2024-03-01', from: { kind: 'available' }, to: { kind: 'wealth', id: 'fund' }, amount_cents: 10, note: '' })
+  assert.deepEqual([(await month('2024-02')).pockets[0].balance_cents, (await month('2024-03')).totals.moved_out_cents], [5000, 10])
+  await ok(send('DELETE', '/budget/movements/' + move.id))
+  assert.equal((await state()).budget.movements.length, 1)
+  await refused(send('DELETE', '/budget/movements/' + move.id), 404, /Move not found/)
+  await refused(send('PUT', '/budget/movements/' + move.id, { ...replaced, id: undefined }), 404, /Move not found/)
+  const base = { date: '2024-02-10', amount_cents: 1 }
+  await refused(addMove({ ...base, from: { kind: 'pocket', id: 'holiday' }, to: { kind: 'pocket', id: 'holiday' } }), 400, /two different places/)
+  await refused(addMove({ ...base, from: { kind: 'pocket', id: 'gone' }, to: { kind: 'available' } }), 400, /pocket does not exist/)
+  await refused(addMove({ ...base, from: { kind: 'wealth', id: 'lantern' }, to: { kind: 'available' } }), 400, /asset or a debt/)
+  await refused(addMove({ ...base, from: { kind: 'existing' }, to: { kind: 'spent', category_id: 'funds' } }), 400, /expense category/)
+  for (const bad of [{ ...base, amount_cents: 0 }, { ...base, date: '2024-02-30' }, { ...base, from: { kind: 'spent' } }]) {
+    assert.equal((await send('POST', '/budget/movements', { from: { kind: 'existing' }, to: { kind: 'available' }, ...bad })).status, 400)
+  }
+})
+
+test('pockets have unique names, optional starting money and guarded endings', async () => {
+  const holiday = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Holiday', icon: 'beach', icon_color: '#be8119', kept_in: 'Envelope', starting: { date: '2024-01-05', amount_cents: 900 } }), 201)
+  assert.deepEqual(holiday, { id: 'holiday', name: 'Holiday', icon: 'beach', icon_color: '#be8119', kept_in: 'Envelope' })
+  await refused(send('POST', '/budget/pockets', { name: 'HOLIDAY' }), 409, /already exists/)
+  const car = await withPocket('Car')
+  await refused(send('PATCH', '/budget/pockets/car', { name: 'holiday' }), 409, /already exists/)
+  assert.deepEqual(await ok(send('PATCH', '/budget/pockets/holiday', { icon: null, kept_in: null, name: 'Trips' })), { id: 'holiday', name: 'Trips', icon_color: '#be8119' })
+  assert.equal((await send('PATCH', '/budget/pockets/holiday', { kept_in: 'x'.repeat(81) })).status, 400)
+
+  await refused(send('PATCH', '/budget/pockets/holiday', { archived: true }), 400, /Move the money out of this pocket first\./)
+  await refused(send('DELETE', '/budget/pockets/holiday'), 409, /Archive this pocket instead\. It has budget history\./)
+  await edited('2025-01', { pockets: [{ pocket_id: 'holiday', amount_cents: 100 }, { pocket_id: car.id, amount_cents: 0 }] })
+  const out = { from: { kind: 'pocket', id: 'holiday' }, to: { kind: 'available' }, amount_cents: 900 } as const
+  await ok(addMove({ date: '2024-02-01', ...out }), 201)
+  await refused(send('PATCH', '/budget/pockets/holiday', { archived: true }), 400, /Move the money out/)
+  await edited('2025-01', { pockets: [{ pocket_id: 'holiday', amount_cents: null }] })
+  assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/holiday', { archived: true }))).archived, true)
+  await refused(addMove({ date: '2024-02-01', ...out }), 400, /Restore the pocket "Trips"/)
+  await refused(patch('2024-05', { pockets: [{ pocket_id: 'holiday', amount_cents: 1 }] }), 400, /Restore the pocket "Trips"/)
+  assert.deepEqual((await month('2024-06')).pockets.map(row => row.id), ['car'])
+  assert.deepEqual((await ok<PocketHistory>(get('/budget/pockets/holiday/history'))).lines.map(line => [line.date, line.delta_cents, line.balance_cents]), [['2024-02-01', -900, 0], ['2024-01-05', 900, 900]])
+  assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/holiday', { archived: false }))).archived, undefined)
+
+  await ok(send('DELETE', '/budget/pockets/car'))
+  assert.deepEqual((await state()).budget.months, {})
+  for (const [method, path] of [['DELETE', ''], ['PATCH', ''], ['GET', '/history']]) {
+    await refused(send(method, '/budget/pockets/car' + path, method === 'PATCH' ? {} : undefined), 404, /Pocket not found/)
+  }
+})
+
+test('items used in the budget cannot be deleted, income sources take their days with them', async () => {
+  await edited('2024-01', { income: january.income, wealth: [{ asset_id: 'loan', amount_cents: 0 }] })
+  await ok(addMove({ date: '2024-02-01', from: { kind: 'wealth', id: 'fund' }, to: { kind: 'available' }, amount_cents: 5 }), 201)
+  for (const id of ['loan', 'fund']) await refused(send('DELETE', `/assets/${id}?force=true`), 409, /This item is used in your budget\. Close it instead of deleting it\./)
+  assert.equal((await send('DELETE', '/assets/lantern')).status, 409)
+  await ok(send('DELETE', '/assets/lantern?force=true&expected_count=1'))
+  assert.deepEqual((await state()).budget.months['2024-01'], { costs: [], pockets: [], wealth: [{ asset_id: 'loan', amount_cents: 0 }] })
+  await edited('2024-01', { wealth: [{ asset_id: 'loan', amount_cents: null }] })
+  await ok(send('DELETE', '/assets/loan?force=true'))
+  assert.deepEqual((await readPoints()).map(p => p.asset_id).sort(), ['fund', 'shop', 'studio'])
+  await edited('2024-06', { income: [{ asset_id: 'studio', amount_cents: 5 }] })
+  await refused(send('PATCH', '/assets/studio', { closed_at: '2024-05' }), 400, /amount in 2024-06/)
+})
+
+test('replacing or renaming a cost category follows every month and move', async () => {
+  await edited('2024-01', january)
+  await ok(copy('2024-02', '2024-01'))
+  await ok(addMove({ date: '2024-02-02', from: { kind: 'existing' }, to: { kind: 'spent', category_id: 'food' }, amount_cents: 5, note: 'Market' }), 201)
+  await ok(send('PATCH', '/categories/food', { name: 'Groceries' }))
+  assert.equal((await month('2024-02')).costs[1].category, 'Groceries')
+  const before = await files()
+  const blocked = await send('DELETE', '/categories/food')
+  assert.deepEqual([blocked.status, ((await blocked.json()) as { assets: { name: string }[] }).assets.map(row => row.name)], [409, ['Groceries', 'Market']])
+  await refused(send('DELETE', '/categories/food?reassign_to=funds'), 400, /Invalid reassign_to/)
+  await refused(send('PATCH', '/categories/food', { type: 'asset' }), 400, /Move the items out/)
+  assert.deepEqual(await files(), before)
+  await ok(send('DELETE', '/categories/food?reassign_to=home&expected_count=2'))
+  const { budget } = await state()
+  assert.deepEqual(Object.values(budget.months).map(entries => entries.costs.map(line => line.category_id)), [['home', 'home'], ['home', 'home']])
+  assert.deepEqual(budget.movements[0].to, { kind: 'spent', category_id: 'home' })
+  await refused(send('DELETE', '/categories/homes?reassign_to=funds'), 400, /Choose a property/)
+})
+
+test('the overview shows the month, the property only its own costs', async () => {
+  await edited('2024-01', january)
+  const household = await ok<{ property_expenses: { label: string; property_id: string }[] }>(get('/data-points/months/2024-01?include=household'))
+  assert.deepEqual(household.property_expenses.map(row => [row.label, row.property_id]), [['Rent', 'cottage']])
+  const overview = await ok<BudgetOverview>(get('/budget/overview?month=2024-01'))
+  assert.deepEqual(overview.month, await month('2024-01'))
+  assert.deepEqual([overview.history.length, overview.following], [12, []])
+  assert.equal((await get('/budget/overview')).status, 400)
+})
+
+test('planned income in later months never moves the wealth views', async () => {
+  const wealth = [point('fund', NOW, 9000), point('loan', NOW, -5000), point('lantern', NOW, 3000)]
+  await reset(willow, wealth)
+  const paths = ['/summary?range=1y', '/summary?range=max', '/summary?range=ytd&person=alex', '/summary?range=max&planned=true', '/projections', '/data-points/months/' + NOW, `/data-points/months/${NOW}?include=household`]
+  const read = async () => Promise.all(paths.map(async path => {
+    const res = await get(path)
+    return [path, res.status, await res.text()]
+  }))
+  const before = await read()
+  assert.deepEqual(before.map(([, status]) => status), paths.map(() => 200))
+  const later = Array.from({ length: 24 }, (_, i) => point('lantern', `${Number(NOW.slice(0, 4)) + 1 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, 4000))
+  await reset(willow, [...wealth, ...later])
+  assert.deepEqual(await read(), before)
+  const income = await ok<{ months: string[]; current_month: string }>(get('/summary?range=max&tracking=true'))
+  assert.deepEqual([income.months.at(-1), income.current_month], [NOW, NOW])
+})
+
+const restore = (body: string, revision?: string, preview = false) => app.request('/api/v1/import/household' + (preview ? '?preview=true' : ''), {
+  method: 'POST', body, headers: { 'content-type': 'application/json', ...(revision && { 'If-Match': `"${revision}"` }) },
+})
+const previewFile = (body: string) => ok<RestorePreview>(restore(body, undefined, true))
 const archives = async () => (await readdir(root)).filter(name => name.endsWith('_household.json'))
 
-test('a household file round trips plans, movements and balances with a verified private restore point', async () => {
-  await writeFile(yaml, stringify({ ...legacy, budget }))
-  await writeFile(csv, points)
+test('a household file round trips months, pockets and moves with a verified private restore point', async () => {
+  await withPocket('Holiday', 2000)
+  await edited('2024-01', { ...january, pockets: [{ pocket_id: 'holiday', amount_cents: 500 }] })
   const download = await get('/export/household')
-  assert.equal(download.status, 200)
   assert.match(download.headers.get('content-disposition') ?? '', /household-\d{4}-\d{2}-\d{2}\.json/)
   assert.match(download.headers.get('cache-control') ?? '', /no-store/)
   const body = await download.text()
   assert.deepEqual(Object.keys(JSON.parse(body)).sort(), ['created_at', 'data_points', 'database', 'format', 'version'])
   assert.equal((await previewFile(body)).identical, true)
-  await writeFile(yaml, stringify(legacy))
-  await writeFile(csv, points.replace(',75,', ',0,'))
+  const saved = await month('2024-01')
+
+  await reset(willow, points.map(p => p.asset_id === 'fund' ? { ...p, value: 0 } : p))
   const before = await files()
-  const originalCount = (await archives()).length
+  const count = (await archives()).length
   const preview = await previewFile(body)
-  assert.equal(preview.current.budget_items, 0)
-  assert.equal(preview.incoming.budget_items, 2)
-  assert.equal(preview.incoming.movements, 1)
-  assert.deepEqual(preview.changes.entries, { added: 0, updated: 1, removed: 0 })
-  assert.equal(preview.changes.budget_items.added, 2)
-  assert.equal(preview.changes.movements.added, 1)
-  assert.equal(preview.incoming.first_month, '2024-01')
-  assert.equal(preview.identical, false)
-  assert.deepEqual(await files(), before)
-  assert.equal((await archives()).length, originalCount)
-  const response = await restore(body, preview.revision)
-  assert.equal(response.status, 200)
-  const { backup } = await response.json() as RestoreResult
-  const path = join(root, backup)
-  assert.equal((await stat(path)).mode & 0o077, 0)
-  assert.equal((await archives()).length, originalCount + 1)
-  const original = await readFile(path, 'utf8')
-  assert.equal(JSON.parse(original).data_points[0].value, 0)
-  assert.equal((await previewFile(body)).identical, true)
+  assert.deepEqual([preview.current.budget_items, preview.incoming.budget_items, preview.incoming.pockets, preview.incoming.movements], [0, 5, 1, 1])
+  assert.deepEqual([preview.changes.budget_items.added, preview.changes.pockets.added, preview.changes.movements.added], [6, 1, 1])
+  assert.deepEqual([preview.incoming.first_month, preview.identical, preview.other_changes], ['2024-01', false, []])
+  assert.deepEqual([await files(), (await archives()).length], [before, count])
+  const { backup } = await ok<RestoreResult>(restore(body, preview.revision))
+  assert.equal((await stat(join(root, backup))).mode & 0o077, 0)
+  assert.deepEqual(await month('2024-01'), saved)
+  const original = await readFile(join(root, backup), 'utf8')
   const recover = await previewFile(original)
-  assert.equal(recover.changes.pockets.removed, 1)
-  assert.equal((await restore(original, recover.revision)).status, 200)
+  assert.deepEqual([recover.changes.pockets.removed, recover.changes.budget_items.removed], [1, 6])
+  await ok(restore(original, recover.revision))
   assert.equal((await previewFile(original)).identical, true)
 })
 
-test('restoring requires the same previewed file and version of both household stores under the write lock', async () => {
-  await writeFile(yaml, stringify(legacy))
-  await writeFile(csv, points)
+test('restoring needs the previewed file and unchanged household files', async () => {
   const body = await (await get('/export/household')).text()
   const count = (await archives()).length
   assert.equal((await restore(body)).status, 428)
   const first = await previewFile(body)
-  assert.equal((await restore(body.replace('Wallet', 'Bank'), first.revision)).status, 412)
-  await writeFile(csv, points.replace(',75,', ',76,'))
-  assert.equal((await restore(body, first.revision)).status, 412)
-  const second = await previewFile(body)
-  await writeFile(yaml, stringify({ ...legacy, budget }))
-  const before = await files()
-  assert.equal((await restore(body, second.revision)).status, 412)
+  assert.equal((await restore(body.replace('World Fund', 'Moon Fund'), first.revision)).status, 412)
+  await edited('2024-01', january)
+  await refused(restore(body, first.revision), 412, /changed/)
   assert.equal((await archives()).length, count)
-  assert.deepEqual(await files(), before)
   const current = await previewFile(body)
   const results = await Promise.all([restore(body, current.revision), restore(body, current.revision)])
   assert.deepEqual(results.map(result => result.status).sort(), [200, 412])
 })
 
-test('invalid, unlinked or duplicate data cannot be restored as a household', async () => {
-  await writeFile(yaml, stringify(legacy))
-  await writeFile(csv, points)
-  const body = JSON.parse(await (await get('/export/household')).text())
+test('invalid, unlinked or duplicate data cannot be restored', async () => {
+  await edited('2024-01', january)
+  const body = JSON.parse(await (await get('/export/household')).text()) as { database: Database; data_points: DataPoint[] }
   const before = await files()
-  const count = (await archives()).length
-  const point = body.data_points[0]
+  const [first] = body.data_points
+  const months = { '2024-01': { costs: [{ id: 'x', name: 'X', category_id: 'gone', amount_cents: 1 }], pockets: [], wealth: [] } }
   for (const input of [
-    { ...body, version: 2 },
-    { ...body, format: 'other' },
-    { ...body, auth: {} },
-    { ...body, database: { ...body.database, persons: [] } },
-    { ...body, data_points: [{ ...point, asset_id: 'missing' }] },
-    { ...body, data_points: [point, { ...point, id: 'another' }] },
-    { ...body, data_points: [{ ...point, value: null }] },
+    { ...body, version: 2 }, { ...body, auth: {} }, { ...body, database: { ...body.database, persons: [] } }, { ...body, data_points: [{ ...first, asset_id: 'missing' }] },
+    { ...body, data_points: [first, { ...first, id: 'another' }] }, { ...body, database: { ...body.database, budget: { ...body.database.budget, months } } },
   ]) assert.equal((await restore(JSON.stringify(input), undefined, true)).status, 400)
-  assert.equal((await restore('{', undefined, true)).status, 400)
-  assert.equal((await archives()).length, count)
   assert.deepEqual(await files(), before)
+})
+
+const oldBudget = {
+  pockets: [{ id: 'travel', name: 'Travel', targets: [{ month: '2024-01', amount_cents: 5000 }], overrides: [{ month: '2024-02', skip: true }], movements: [{ id: 'first', date: '2024-01-03', amount_cents: 2000, note: 'First transfer' }] }],
+  rules: [
+    { id: 'pay', asset_id: 'lantern', frequency: 'monthly', end_from: '2024-04', exceptions: [], revisions: [{ effective_from: '2024-01', label: 'Pay', category: 'Salary', bucket: 'income', amount_cents: 200000 }] },
+    { id: 'power', frequency: 'monthly', end_from: '2024-03', exceptions: [], revisions: [{ effective_from: '2024-01', label: 'Power', category: 'Home', bucket: 'fixed', amount_cents: 4500, due: { day: 31, confidence: 'known' } }] },
+  ],
+  one_offs: [],
+}
+
+test('a household backup from the older version is upgraded when it is restored', async () => {
+  const body = JSON.stringify({ format: 'wealthtrack-household', version: 1, created_at: '2024-04-01T00:00:00.000Z', database: { ...willow, expenses: [], budget: oldBudget }, data_points: points })
+  const preview = await previewFile(body)
+  assert.deepEqual([preview.incoming.pockets, preview.incoming.entries], [1, points.length + 2])
+  await ok(restore(body, preview.revision))
+  const [january, february] = [await month('2024-01'), await month('2024-02')]
+  assert.deepEqual([january.totals.income_cents, january.pockets[0].balance_cents, january.costs[0].date], [405000, 2000, '2024-01-31'])
+  assert.deepEqual([february.totals.income_cents, february.pockets[0].balance_cents, february.costs[0].date], [200000, 2000, '2024-02-29'])
+  const again = await previewFile(body)
+  assert.equal(again.identical, true)
+})
+
+test('a single database file with an older budget is refused, an empty one is dropped', async () => {
+  const upload = (database: unknown, query = '') => app.request('/api/v1/import/database' + query, { method: 'POST', headers: { 'content-type': 'application/yaml' }, body: stringify(database) })
+  await edited('2024-01', january)
+  await refused(upload({ ...willow, budget: oldBudget }), 400, /This file has a budget from an older version\. Restore a full household backup instead\./)
+  const preview = await ok<{ changes: Record<string, { removed: number }> }>(upload({ ...willow, budget: { rules: [], one_offs: [] }, expenses: [] }, '?preview=true'))
+  assert.deepEqual([preview.changes.budget_months.removed, preview.changes.budget_pockets.removed, preview.changes.budget_moves.removed], [1, 0, 0])
+  const { budget: accepted } = await state()
+  const exported = await (await get('/export/database')).text()
+  await ok(upload({ ...willow, budget: { rules: [], one_offs: [] }, expenses: [] }))
+  assert.deepEqual((await state()).budget.months, {})
+  assert.ok(!('expenses' in (parse((await files())[0]) as object)))
+  await ok(app.request('/api/v1/import/database', { method: 'POST', body: exported }))
+  assert.deepEqual((await state()).budget, accepted)
 })

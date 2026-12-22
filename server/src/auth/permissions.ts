@@ -17,18 +17,20 @@ export const WRITE_ROUTES: Record<string, Requirement> = {
   'POST /api/v1/review/edit': 'review',
   'POST /api/v1/review/statements/preview': 'review',
   'POST /api/v1/review/statements/apply': 'review',
-  'PUT /api/v1/budget': 'budget',
-  'POST /api/v1/budget/month-action': 'budget',
-  'POST /api/v1/budget/receipt': 'balances',
+  'PATCH /api/v1/budget/months/:month': 'budget',
+  'POST /api/v1/budget/months/:month/copy': 'budget',
+  'POST /api/v1/budget/months/:month/clear': 'budget',
+  'POST /api/v1/budget/movements': 'budget',
+  'PUT /api/v1/budget/movements/:id': 'budget',
+  'DELETE /api/v1/budget/movements/:id': 'budget',
+  'POST /api/v1/budget/pockets': 'budget',
+  'PATCH /api/v1/budget/pockets/:id': 'budget',
+  'DELETE /api/v1/budget/pockets/:id': 'budget',
   'POST /api/v1/categories': 'setup',
   'PUT /api/v1/categories/:id': 'setup',
   'PATCH /api/v1/categories/:id': 'setup',
   'DELETE /api/v1/categories/:id': 'setup',
-  'POST /api/v1/expenses': 'setup',
-  'PUT /api/v1/expenses/:id': 'setup',
-  'DELETE /api/v1/expenses/:id': 'setup',
   'POST /api/v1/assets': 'setup',
-  'POST /api/v1/assets/with-budget': 'setup',
   'PUT /api/v1/assets/:id': 'setup',
   'PATCH /api/v1/assets/:id': 'setup',
   'DELETE /api/v1/assets/:id': 'setup',
@@ -64,11 +66,7 @@ export function requiredAccess(method: string, path: string, search = new URLSea
   const matches = new Set(COMPILED.filter(route => route.method === method && route.pattern.test(path)).map(route => route.requirement))
   if (matches.size !== 1) return ['full']
   const required = [...matches]
-  if (method === 'POST' && path === '/api/v1/assets/with-budget') required.push('budget', 'balances')
-  if (ASSET.test(path)) {
-    if (method === 'DELETE' && search.has('force')) required.push('balances')
-    if (search.has('budget_revision')) required.push('budget')
-  }
+  if (method === 'DELETE' && ASSET.test(path) && search.has('force')) required.push('balances')
   return required
 }
 

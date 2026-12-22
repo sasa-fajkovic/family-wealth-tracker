@@ -34,7 +34,6 @@ export function provideInventory(month: Readonly<Ref<string>>) {
   const inventory = {
     month, error, reading, refresh,
     loading: computed(() => !snapshot.value && reading.value),
-    expenses: computed(() => current.value?.expenses ?? []),
     propertyExpenses: computed(() => current.value?.property_expenses ?? []),
     items: computed(() => snapshot.value?.assets ?? []),
     categories: computed(() => snapshot.value?.categories ?? []),

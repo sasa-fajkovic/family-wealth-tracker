@@ -10,12 +10,11 @@ test('visible page headings stay aligned with Your month across navigation', asy
     await page.evaluate(() => document.fonts.ready)
     const home = await title.boundingBox()
     for (const [link, heading] of [
-      ['Budget', 'Budget'], ['Balances', 'Balances'], ['Insights', 'Insights'],
-      [width < 950 ? 'Manage' : 'Household', 'Assets'], ['Home', 'Your month'],
+      ['Budget', 'Budget'], ['Wealth', 'Wealth'], ['Household', 'Assets'], ['Home', 'Your month'],
     ]) {
       await nav.getByRole('link', { name: link, exact: true }).click()
       await expect(title).toHaveText(heading)
-      if (width < 480 && link === 'Budget') continue
+      if (width < 768 && link === 'Budget') continue
       expect(await title.boundingBox(), heading + ' at ' + width).toMatchObject({ x: home!.x, y: home!.y })
     }
   }
@@ -23,7 +22,7 @@ test('visible page headings stay aligned with Your month across navigation', asy
 
 test('hover preserves the selected page text and icon in both themes', async ({ page }) => {
   await page.goto('/monthly-update?month=2027-01')
-  const current = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Balances' })
+  const current = page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Wealth' })
   await expect(current).toHaveAttribute('aria-current', 'page')
   const colors = () => current.evaluate(async link => {
     await Promise.all(link.getAnimations().map(animation => animation.finished))
