@@ -4,7 +4,6 @@ import { computed, ref, watch } from 'vue'
 import { ChevronRight, History, UserRound } from '@lucide/vue'
 import { Line } from './charts'
 import type { ChartData, ChartOptions } from 'chart.js'
-import ChartDataTable from '../components/ChartDataTable.vue'
 import { useTheme } from '../composables/useTheme'
 import { getChartTokens, buildTooltipDefaults } from '../theme/tokens'
 import type { Person, SummaryResponse } from '../types'
@@ -28,11 +27,6 @@ const selected = computed(() => groups.value.find(row => row.id === selection.va
 const latest = computed(() => props.summary.months.slice(-1)[0])
 const previous = computed(() => props.summary.months.slice(-2, -1)[0])
 const trend = computed(() => groupHistory(props.summary.months, selected.value?.series ?? []))
-const rows = computed(() => trend.value.months.map((month, i) => {
-  const value = trend.value.values[i]
-  return [formatMonth(month, 'short'), value === null ? tr('noEntry') : eurFmt.format(value)]
-}))
-
 watch([mode, scope], () => {
   selection.value = ''
   list.value?.scrollTo(0, 0)
@@ -109,7 +103,6 @@ const options = computed((): ChartOptions<'line'> => {
         <div v-if="trend.months.length > 1" class="explorer-chart">
           <Line :aria-label="selected.name + ' ' + $t('balanceHistoryLabel')" :data="chart" :options="options" />
         </div>
-        <ChartDataTable v-if="rows.length" :title="selected.name" :columns="[$t('month'), $t('balance')]" :rows="rows" />
         <div class="explorer-titles">
           <span>{{ $t('itemsCount', selected.items.length) }}</span>
           <span v-if="previous">{{ $t('changeSince') }} {{ formatMonth(previous, 'short') }}</span>

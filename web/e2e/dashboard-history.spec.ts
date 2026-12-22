@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test'
 import { choose } from './choose'
-import { formatMonth } from '../src/utils/format'
+import { chartValue } from './drawn-charts'
 import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -45,13 +45,7 @@ for (const kind of ['closed debt', 'recorded zero'] as const) {
     await expect(card.locator('canvas')).toBeVisible()
     await expect(card.getByText('No data yet', { exact: true })).toHaveCount(0)
     await expect(card.locator('p.tabular-nums')).toHaveText(kind === 'recorded zero' ? '0,00 €' : '—')
-    const tableKind = 'monthly'
-    await page.getByText(`View ${tableKind} data`, { exact: true }).click()
-    const table = page.getByRole('table', { name: `${tableKind} values by month`, exact: true })
-    const historicRow = table.getByRole('row').filter({
-      has: page.getByRole('rowheader', { name: formatMonth(month(-2), 'short'), exact: true }),
-    })
-    await expect(historicRow).toContainText('-500,00')
+    await expect.poll(() => chartValue(page, 'Liabilities Trend chart', month(-2))).toBe(-500)
     const emptyCard = page.getByTestId('trend-assets')
     await expect(emptyCard.getByText('No data yet', { exact: true })).toBeVisible()
     await expect(emptyCard.locator('canvas')).toHaveCount(0)

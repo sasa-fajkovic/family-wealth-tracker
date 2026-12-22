@@ -40,3 +40,12 @@ test('an empty or unextended timeline already represents the recorded view', () 
     assert.equal(recordedSummary(summary), summary)
   }
 })
+
+test('a category is recorded only by its own items, whatever other identifiers look like', () => {
+  const row = (category_id, asset_id, person_id, observation_status) => ({
+    category_id, asset_id, person_id, category_type: 'asset', values: [0], observation_status: [observation_status],
+  })
+  const summary = { months: ['2026-12'], asset_series: [row('sam', 'flat', 'kim', 'missing'), row('homes', 'sam', 'sam', 'observed')] }
+  assert.equal(hasObservation(summary, 0, 'sam'), false)
+  assert.equal(hasObservation(summary, 0, 'homes'), true)
+})

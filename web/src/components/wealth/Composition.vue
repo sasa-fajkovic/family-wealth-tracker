@@ -3,11 +3,9 @@ import { computed } from 'vue'
 import type { CategoryComparison } from '../../utils/wealthComparisons'
 import { eurFmt, formatShare } from '../../utils/formatters'
 import ChartCard from '../ui/ChartCard.vue'
-import ChartDataTable from '../ChartDataTable.vue'
 
 const props = defineProps<{ rows: CategoryComparison[] }>()
 const ordered = computed(() => props.rows.filter(row => row.magnitude > 0).sort((a, b) => b.magnitude - a.magnitude))
-const table = computed(() => ordered.value.map(row => [row.category_name, eurFmt.format(row.value), formatShare(row.share)]))
 </script>
 
 <template>
@@ -28,7 +26,6 @@ const table = computed(() => ordered.value.map(row => [row.category_name, eurFmt
           </div>
         </div>
       </div>
-      <ChartDataTable :title="$t('wealthCompositionLabel')" :columns="[$t('category'), $t('balance'), $t('share')]" :rows="table" />
     </template>
     <p v-else class="text-sm text-gray-500 dark:text-zinc-400">{{ $t('addBalancesToSeeTheBreakdown') }}</p>
   </ChartCard>

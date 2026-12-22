@@ -583,20 +583,6 @@
 .wt-admin-actions .p-button.p-button-text:not(:disabled):hover { color: var(--wt-accent); background: var(--wt-selected); }
 .wt-admin-actions .p-button.p-button-text.p-button-danger:not(:disabled):hover { color: var(--wt-danger); background: var(--wt-danger-bg); }
 
-.wt-data-table {
-  border-collapse: collapse;
-  margin-top: 0.5rem;
-  width: 100%;
-  font-variant-numeric: tabular-nums;
-}
-
-.wt-data-table th, .wt-data-table td {
-  border-bottom: 1px solid var(--wt-surface-border);
-  padding: 0.4rem 0.65rem;
-  text-align: left;
-  white-space: nowrap;
-}
-
 @media (max-width: 639px) {
   .wt-stack-table .p-datatable-table, .wt-stack-table .p-datatable-tbody { display: block; width: 100%; }
   .wt-stack-table .p-datatable-thead {

@@ -12,7 +12,6 @@ const props = defineProps<{
   history: IncomeHistory
   period: string | null
   future: boolean
-  planLink: (month: string) => string
 }>()
 defineEmits<{ select: [id: string]; reset: []; open: [month: string] }>()
 const change = computed(() => {
@@ -46,7 +45,7 @@ const current = computed(() => formatMonth(props.history.chart.current_month, 's
               {{ change === 0 ? $t('unchanged') : (change > 0 ? '+' : '') + formatEur(change) }} {{ $t('vsLastMonth') }}
             </span>
           </div>
-          <IncomeChart :data="history.chart" :plan-link="planLink" @open="$emit('open', $event)" />
+          <IncomeChart :data="history.chart" @open="$emit('open', $event)" />
           <p v-if="future" class="income-future" role="status">
             <template v-if="history.future">{{ $t(history.future === 1 ? 'futureOne' : 'futureMany', { count: history.future }) }}</template>
             <template v-else>{{ $t(history.grouping === 'type' ? 'noFutureByCategory' : 'noFutureBySource') }}</template>

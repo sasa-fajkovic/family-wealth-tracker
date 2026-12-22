@@ -5,7 +5,6 @@ import BalanceExplorer from '../design/BalanceExplorer.vue'
 import InsightsHeading from '../design/InsightsHeading.vue'
 import { ref, computed, defineAsyncComponent } from 'vue'
 import { useRouter } from 'vue-router'
-import SummaryDataTable from '../components/SummaryDataTable.vue'
 import Skeleton from 'primevue/skeleton'
 import Message from 'primevue/message'
 import Button from 'primevue/button'
@@ -85,10 +84,7 @@ const previousMonthLabel = computed(() => {
           <AssetMix :data="data" />
         </div>
 
-        <div class="insight-note">
-          <span>{{ $t('changesIncludeNewAndRemovedItemsAsWell') }}</span>
-          <SummaryDataTable :data="timeline ?? data" />
-        </div>
+        <p class="insight-note">{{ $t('changesIncludeNewAndRemovedItemsAsWell') }}</p>
         <WealthTrendCards :data="timeline ?? data" class="insight-pair mb-4" @point-click="openMonth" />
 
         <BalanceExplorer :summary="data" :people="people" />
