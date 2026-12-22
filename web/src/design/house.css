@@ -134,7 +134,7 @@ html[data-design] :is(.p-button, .wt-link-button) { font-weight: 600; gap: .45re
 html[data-design] :is(.p-button, .wt-link-button) .pi { font-size: .86rem; }
 html[data-design] :is(.p-button-outlined, .p-button-secondary, .wt-link-button-secondary):not(.p-button-text,.p-button-danger) { border-color: color-mix(in srgb, var(--wt-text-muted) 32%, var(--wt-surface)); }
 html[data-design] :is(.p-inputtext,.p-select,.p-textarea, .wt-field) { border-radius: var(--wt-radius); }
-html[data-design] .wt-section-tabs { width: fit-content; max-width: 100%; padding: 3px; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); border-radius: calc(var(--wt-radius) + 3px); gap: .1rem; }
+html[data-design] .wt-section-tabs { font-variant-numeric: normal; width: fit-content; max-width: 100%; padding: 3px; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); border-radius: calc(var(--wt-radius) + 3px); gap: .1rem; }
 html[data-design] .wt-section-tabs a { border: 0; border-radius: var(--wt-radius); padding: .45rem .95rem; min-height: 2.15rem; color: var(--wt-text-muted); font-size: .84rem; font-weight: 600; }
 html[data-design] .wt-section-tabs a:hover { color: var(--wt-text); background: var(--wt-hover); }
 html[data-design] .wt-section-tabs [aria-current=page] { background: var(--wt-selected); color: var(--wt-accent); }
