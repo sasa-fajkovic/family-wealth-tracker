@@ -52,6 +52,6 @@ test('a balance planned for a coming month shows no net worth of today', async (
   await page.goto('/monthly-update?month=2099-01')
   await page.getByRole('textbox', { name: 'Index fund amount' }).fill('5000')
   await page.getByRole('button', { name: 'Save all (1)' }).click()
-  await expect(page.getByRole('status').filter({ hasText: /saved/i })).toBeVisible()
+  await expect(page.getByText('1 saved for January 2099')).toBeVisible()
   await expect(page.locator('.entry-worth')).toHaveCount(0)
 })
