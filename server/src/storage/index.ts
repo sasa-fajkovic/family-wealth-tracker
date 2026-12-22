@@ -64,10 +64,17 @@ async function _pruneSnapshots(dir: string, suffix: string): Promise<void> {
 
 // ── Private helpers (always called inside dbMutex.runExclusive) ────────────────
 
+let lastParsed: { raw: string; db: Database } | undefined
+
+function parseDatabase(raw: string): Database {
+  if (lastParsed?.raw !== raw) lastParsed = { raw, db: parse(raw) }
+  return structuredClone(lastParsed.db)
+}
+
 async function _readYaml(): Promise<Database> {
   const raw = await readFile(DB_PATH, 'utf8')
   try {
-    return parse(raw) as Database
+    return parseDatabase(raw)
   } catch (err) {
     // STOR-01: parse-failure at request time (post-boot) shouldn't kill the
     // server — bootstrap.ts already validates the YAML on startup, so reaching
@@ -82,6 +89,7 @@ async function _writeYaml(db: Database): Promise<void> {
   const raw = encodeDatabase(db)
   await _snapshotPriorState(DB_PATH)
   await writeFileAtomic(DB_PATH, raw)
+  lastParsed = { raw, db: JSON.parse(JSON.stringify(db)) }
 }
 
 async function _readCsv(): Promise<DataPoint[]> {
@@ -190,7 +198,8 @@ export async function mutateDbAndDataPoints(
     validateDatabase(result.db)
     validatePoints(result.points, result.db, true)
     if (beforeWrite) await beforeWrite(db, points)
-    await _writePair(result.db, result.points)
+    if (result.points === points) await _writeYaml(result.db)
+    else await _writePair(result.db, result.points)
     if (audit) await auditLog(audit.action, typeof audit.meta === 'function' ? audit.meta() : audit.meta)
   })
 }
@@ -232,7 +241,7 @@ export async function recoverPendingTransaction(): Promise<void> {
     !(payload.before?.csv === null || typeof payload.before?.csv === 'string') || transactionHash(payload) !== hash) {
     throw new Error('Invalid pending database transaction; manual recovery required')
   }
-  const pending = upgradeHousehold(parse(payload.after.yaml), decodeDataPoints(payload.after.csv), deriveMonthBounds([]).currentMonth)
+  const pending = upgradeHousehold(parseDatabase(payload.after.yaml), decodeDataPoints(payload.after.csv), deriveMonthBounds([]).currentMonth)
   validatePoints(pending.points, validateDatabase(pending.db), true)
   const currentYaml = await readOptional(DB_PATH)
   const currentCsv = await readOptional(CSV_PATH)

@@ -45,9 +45,7 @@
 .insights details summary { color: var(--wt-text-muted); font-weight: 600; font-size: .82rem; }
 .insights details summary:hover { color: var(--wt-accent); }
 .insights details.insight-explore > summary { background: var(--wt-surface); color: var(--wt-accent); padding: 1rem; border: 1px solid var(--wt-surface-border); border-radius: var(--wt-radius); }
-.insights .insight-note { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem; color: var(--wt-text-muted); font-size: .82rem; align-items: baseline; margin-bottom: var(--panel-gap); }
-.insights .insight-note details { margin: 0; min-width: 0; }
-.insights .insight-note details[open] { width: 100%; }
+.insights .insight-note { color: var(--wt-text-muted); font-size: .82rem; margin-bottom: var(--panel-gap); }
 .insights .assumptions #assumptions-panel > * { border-color: var(--wt-surface-border); }
 .insights .scenario :where(input,textarea) { border-radius: var(--wt-radius); }
 .insights .scenario .plan-card { padding: var(--panel-pad); }

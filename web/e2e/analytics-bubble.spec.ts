@@ -1,5 +1,6 @@
 import { choose } from './choose'
 import type { APIRequestContext } from '@playwright/test'
+import { chartSeries } from './drawn-charts'
 import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -40,40 +41,15 @@ test('bubble changes distinguish a missing prior observation from a recorded zer
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await page.getByText('Explore more', { exact: true }).click()
   await page.getByRole('button', { name: 'Monthly change', exact: true }).click()
-  await page.getByText('View portfolio bubble map data', { exact: true }).click()
-  const table = page.getByRole('table', { name: 'portfolio bubble map chart data', exact: true })
-  for (const [index, expected] of [[0, '+100,00'], [1, '—'], [2, '+20,00'], [3, '+15,00']] as const) {
-    const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: rows[index].name, exact: true }) })
-    await expect(row.getByRole('cell').nth(1)).toContainText(expected)
+  const key = page.getByRole('group', { name: 'Highlight a category' })
+  for (const [index, expected] of [[0, '+100,00'], [2, '+20,00'], [3, '+15,00']] as const) {
+    await expect(key.getByRole('button', { name: rows[index].name })).toContainText(expected)
   }
-  await expect.poll(() => page.evaluate(() => {
-    const root = document.getElementById('root')
-    const seen = new Set<object>()
-    const seenCharts = new Set<object>()
-    const datasets: { label: string; data: { x: number; y: number }[] }[] = []
-    function visit(node: unknown): void {
-      if (!node || typeof node !== 'object' || seen.has(node)) return
-      seen.add(node)
-      const component = Reflect.get(node, 'component')
-      if (component && typeof component === 'object') {
-        const exposed = Reflect.get(component, 'exposed')
-        const ref = exposed && Reflect.get(exposed, 'chart')
-        const chart = ref && Reflect.get(ref, 'value')
-        if (chart?.canvas?.isConnected && chart.config.type === 'bubble' && !seenCharts.has(chart)) {
-          seenCharts.add(chart)
-          datasets.push(...chart.data.datasets)
-        }
-        visit(Reflect.get(component, 'subTree'))
-      }
-      const children = Reflect.get(node, 'children')
-      if (Array.isArray(children)) children.forEach(visit)
-    }
-    if (root) visit(Reflect.get(root, '_vnode'))
-    return datasets.map(dataset => ({ label: dataset.label, x: dataset.data[0].x, y: dataset.data[0].y }))
-  })).toEqual([
-    { label: rows[0].name, x: 100, y: 100 },
-    { label: rows[2].name, x: 70, y: 20 },
-    { label: rows[3].name, x: 25, y: 15 },
+  await expect(key.getByRole('button', { name: missingName })).toHaveCount(0)
+  await expect.poll(async () => (await chartSeries(page, 'Portfolio bubble map chart'))?.series).toMatchObject([
+    { label: rows[0].name, data: [{ x: 100, y: 100 }] },
+    { label: rows[2].name, data: [{ x: 70, y: 20 }] },
+    { label: rows[3].name, data: [{ x: 25, y: 15 }] },
   ])
 })
 

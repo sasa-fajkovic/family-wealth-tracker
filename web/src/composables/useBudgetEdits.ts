@@ -42,7 +42,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     running.value++
     try {
       await changeBudgetMonth(period, revision => editBudgetMonth(period, { ...edit, revision }))
-      startedMonths.add(period)
+      if (!edit.income) startedMonths.add(period)
       saved.value = true
       problem.value = undefined
     } catch (cause) {
@@ -87,13 +87,13 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     for (const key of [...failed.keys()]) void save(key)
   }
 
-  async function remove(key: LineKey, name: string, edit: MonthEdit) {
+  async function remove(key: LineKey, name: string, scope: { later?: true }, edit?: MonthEdit) {
     cancel(key)
     undo.value = undefined
     problem.value = undefined
-    const reason = await send(lineEdit(key, null))
-    if (reason) problem.value = { text: reason, again: () => remove(key, name, edit) }
-    else undo.value = { key, name, edit }
+    const reason = await send(lineEdit(key, null, scope))
+    if (reason) problem.value = { text: reason, again: () => remove(key, name, scope, edit) }
+    else if (edit) undo.value = { key, name, edit }
   }
 
   async function restore() {

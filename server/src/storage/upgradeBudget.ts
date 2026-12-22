@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import type { Budget, MonthEntries, Movement } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
-import { finalBalances } from '../calc/budget.js'
 import { withBudget } from '../calc/budgetEdit.js'
+import { pocketBalances } from '../calc/pockets.js'
 import { findOrAddCategory, uniqueId } from '../calc/categories.js'
 import { adjacentMonth, monthRange } from '../calc/utils.js'
 import { daysInMonth } from '../models/budget.js'
@@ -274,7 +274,7 @@ function upgradeBudget(db: LegacyDatabase, budget: LegacyBudget, points: DataPoi
     }
   }
   const next: Budget = { version: 2, months: Object.fromEntries(months), pockets: budget.pockets.map(({ id, name }) => ({ id, name })), movements }
-  const balances = finalBalances(next)
+  const balances = pocketBalances(next)
   for (const pocket of budget.pockets) {
     const archived = pocket.archives?.some(period => covers(period, currentMonth)) && !balances.get(pocket.id)
     if (archived) next.pockets.find(p => p.id === pocket.id)!.archived = true

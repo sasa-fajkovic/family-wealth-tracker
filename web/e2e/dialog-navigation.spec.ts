@@ -38,7 +38,7 @@ test('budget forms open in place from Household and a new category appears in bo
     await expect(page).toHaveURL(types)
     if (name !== 'Cost') await page.keyboard.press('Escape')
     else {
-      await expect(dialog).toContainText('This only changes December 2026.')
+      await expect(dialog).toContainText('This changes December 2026 and later months that are not filled yet.')
       await dialog.getByLabel('Name', { exact: true }).fill('Music')
       await dialog.getByLabel('Category', { exact: true }).fill('Subscriptions')
       await dialog.getByLabel('Amount (€)', { exact: true }).fill('8')

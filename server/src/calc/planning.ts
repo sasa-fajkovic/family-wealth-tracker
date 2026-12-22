@@ -1,11 +1,12 @@
 import type { Simulation, Owner, ScenarioEventKind } from '../../../contracts/planning.js'
 import type { Database, DataPoint } from '../models/index.js'
 import type { Planning } from '../models/planning.js'
-import { entriesOf, incomeRows, lastFilled, readBudget, type BudgetData } from './budget.js'
+import { readBudget, type BudgetData } from './budgetData.js'
 import { payments } from './ledger.js'
 import { resolveInclusion } from './inclusion.js'
 import { ObservationIndex } from './observations.js'
 import { isActiveInMonth } from './closure.js'
+import { plannedMonth } from './repeats.js'
 import { compoundMonthlyRate, resolveGrowthRate } from './projections.js'
 import { toMonthKey } from './utils.js'
 
@@ -28,16 +29,13 @@ function balances() {
 }
 
 function expectedRows(data: BudgetData, month: string) {
-  const carried = !data.filled.includes(month)
-  const source = carried ? lastFilled(data, month) : month
-  if (!source) return []
-  const { costs, wealth } = entriesOf(data, source)
-  const income = incomeRows(data, source).filter(row => !carried || !data.items.get(row.asset_id)!.asset.archived)
+  const { entries: { costs, wealth }, income } = plannedMonth(data, month)
+  const name = (id: string) => data.items.get(id)!.asset.name
   const debts = wealth.filter(line => data.items.get(line.asset_id)!.category.type === 'liability')
   return [
-    ...income.map(row => ({ key: 'income:' + row.asset_id, asset_id: row.asset_id, label: row.name, amount_cents: row.amount_cents })),
+    ...[...income].map(([asset_id, amount_cents]) => ({ key: 'income:' + asset_id, asset_id, label: name(asset_id), amount_cents })),
     ...costs.map(line => ({ key: 'cost:' + line.id, asset_id: null, label: line.name, amount_cents: -line.amount_cents })),
-    ...debts.map(line => ({ key: 'wealth:' + line.asset_id, asset_id: line.asset_id, label: data.items.get(line.asset_id)!.asset.name, amount_cents: -line.amount_cents })),
+    ...debts.map(line => ({ key: 'wealth:' + line.asset_id, asset_id: line.asset_id, label: name(line.asset_id), amount_cents: -line.amount_cents })),
   ].filter(row => !row.asset_id || isActiveInMonth(data.items.get(row.asset_id)!.asset, month))
 }
 

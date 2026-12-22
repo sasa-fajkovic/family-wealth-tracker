@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test'
 import { choose } from './choose'
 import { formatMonth } from '../src/utils/format'
+import { chartValue } from './drawn-charts'
 import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -156,10 +157,7 @@ test('a closed-only portfolio keeps its payoff change and historical analytics v
   const period = page.getByRole('button', { name: /Explain since/i }).locator('../..')
   await expect(period).toContainText('+500,00')
   await expect(period).toContainText(`Since ${baseline}`)
-  await page.getByText('View monthly data', { exact: true }).click()
-  const table = page.getByRole('table', { name: 'monthly values by month', exact: true })
-  const past = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: formatMonth(month(-2), 'short'), exact: true }) })
-  await expect(past).toContainText('-500,00')
+  await expect.poll(() => chartValue(page, 'Net worth trend chart', month(-2))).toBe(-500)
 })
 
 test('closed and archived cards chart the months they were recorded in', async ({ page, request }) => {

@@ -451,15 +451,15 @@ test('a single database file with an older budget is refused, an empty one is dr
   assert.deepEqual((await state()).budget, accepted)
 })
 
-test('a month is not filled when only a day without its income amount is left', async () => {
+test('a payment day follows its income amount and income alone does not fill a month', async () => {
   const income = [{ asset_id: 'lantern', amount_cents: 100000, day: 25 }]
-  const filled = await edited('2028-05', { income })
-  assert.equal(filled.filled, true)
+  const recorded = await edited('2028-05', { income })
+  assert.deepEqual([recorded.filled, recorded.income[0].day], [false, 25])
   const added = (await readPoints()).find(p => p.year_month === '2028-05')!
   await ok(send('PUT', '/data-points/' + added.id, { year_month: '2028-06', value: 1000 }))
-  assert.equal((await month('2028-05')).filled, false)
+  assert.deepEqual((await month('2028-05')).income, [])
   const moved = await month('2028-06')
-  assert.deepEqual([moved.filled_months, moved.income.map(row => [row.amount_cents, row.day])], [['2028-06'], [[100000, 25]]])
+  assert.deepEqual([moved.filled_months, moved.income.map(row => [row.amount_cents, row.day])], [[], [[100000, 25]]])
   await ok(send('DELETE', '/data-points/' + added.id))
   const left = await month('2028-07')
   assert.deepEqual([left.filled_months, left.copy_from], [[], undefined])

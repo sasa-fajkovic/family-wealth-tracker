@@ -99,7 +99,7 @@ function planLink(month: string) {
         </div>
         <IncomePanel
           :history="history" :period="actualRange"
-          :future="showPlanned" :plan-link="planLink" :aria-busy="loading"
+          :future="showPlanned" :aria-busy="loading"
           @select="selectRow" @reset="excludedGroups.clear()" @open="router.push(planLink($event))"
         />
         <div class="house-callout">

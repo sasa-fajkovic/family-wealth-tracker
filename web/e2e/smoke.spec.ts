@@ -714,16 +714,15 @@ test.describe('Analytics page', () => {
     await expect(page.getByText('Wealth composition', { exact: true })).toBeHidden()
     await page.getByText('Explore more', { exact: true }).click()
     await expect(page.getByText('Wealth composition', { exact: true })).toBeVisible()
-    await page.getByText('View wealth composition data', { exact: true }).click()
-    const composition = page.getByRole('table', { name: 'wealth composition chart data', exact: true })
-    await expect(composition.getByRole('rowheader', { name: catA.name, exact: true })).toBeVisible()
-    await expect(composition.getByRole('rowheader', { name: catB.name, exact: true })).toBeVisible()
-    await expect(composition.getByRole('rowheader', { name: 'Income', exact: true })).toHaveCount(0)
+    const composition = page.getByTestId('analytics-explore-grid')
+    await expect(composition.getByText(catA.name, { exact: true })).toBeVisible()
+    await expect(composition.getByText(catB.name, { exact: true })).toBeVisible()
+    await expect(composition.getByText('Income', { exact: true })).toHaveCount(0)
     const comparisons = page.getByRole('group', { name: 'Compare finances' })
     await comparisons.getByRole('button', { name: 'Period change' }).click()
-    await expect(page.getByText('View category balance changes data')).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Balance changes by type' })).toBeVisible()
     await comparisons.getByRole('button', { name: 'Monthly change' }).click()
-    await expect(page.getByText('View portfolio bubble map data')).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Portfolio bubble map chart' })).toBeVisible()
   })
 
   test('drills from category to individual assets', async ({ page, request }) => {
@@ -779,9 +778,9 @@ test.describe('Home this-month cards', () => {
     }
     await expect(panel.getByRole('link', { name: /^Income/ })).toContainText('1.500')
     const next = page.getByRole('heading', { name: 'Up next' }).locator('../..')
-    await expect(next).toContainText('Rent')
     await expect(next).toContainText('900,00')
-    await expect(next).not.toContainText('Phone')
+    await expect(next.locator('.scheduled-rows a')).toContainText(['20 JanRent', '2 FebPhone', '20 FebRent'])
+    await expect(next.locator('.scheduled-rows a')).toHaveCount(3)
     await expect(page.getByRole('link', { name: 'Calendar', exact: true })).toHaveAttribute('href', '/calendar?month=2027-01')
   })
 
@@ -814,6 +813,22 @@ test.describe('Favicon', () => {
     const svg = await response.text()
     expect(svg).toContain(`d="${await mark.locator('path').getAttribute('d')}"`)
     expect(svg).toContain(`fill="${await mark.locator('circle').getAttribute('fill')}"`)
+  })
+})
+
+test.describe('App files', () => {
+  test('arrive compressed and stay in the browser, but the page itself is always fresh', async ({ request }) => {
+    const page = await request.get('/')
+    for (const answer of [page, await request.get('/index.html'), await request.get('/budget')]) {
+      expect(answer.headers()['content-type']).toContain('text/html')
+      expect(answer.headers()['cache-control']).toBe('no-cache')
+    }
+    const script = (await page.text()).match(/\/assets\/index-[^"]+\.js/)?.[0]
+    const file = await request.get(script!)
+    expect(file.headers()['content-encoding']).toBe('gzip')
+    expect(file.headers()['cache-control']).toContain('immutable')
+    const missing = await request.get('/assets/missing.js')
+    expect(missing.headers()['cache-control']).toBe('no-cache')
   })
 })
 

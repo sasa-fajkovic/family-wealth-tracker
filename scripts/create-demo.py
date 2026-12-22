@@ -44,6 +44,7 @@ INCOME = [
     ("lantern", "Lantern Works", "aster", "salary", 25, [3200] * 7 + [3320]),
     ("comet", "Comet Clinic", "briar", "salary", 28, [2450, 2450, 2450, 2450, 2610, 2450, 2450, 2450]),
     ("studio-rent", "Willow Studio rent", "briar", "rental", 4, [480] * 8),
+    ("lantern-bonus", "Lantern Works bonus", "aster", "salary", 25, [0, 0, 0, 900, 0, 0, 0, 0]),
 ]
 COSTS = [
     ("rent", "Rent", "housing", 1, "key", [1250] * 8),
@@ -63,17 +64,24 @@ COSTS = [
     ("streaming", "Lantern streaming", "memberships", 31, "tv", [17] * 8),
     ("pharmacy", "Pharmacy", "health", None, "medicine", [35, 20, 35, 60, 45, 35, 35, 35]),
 ]
+BILLS = [
+    ("broadcast-fee", "Broadcast fee", "housing", 15, "radio", 5508, "bills", 3, -5),
+    ("home-insurance", "Home insurance", "housing", 20, "insurance", 40200, "bills", 12, 4),
+    ("inspection", "Vehicle inspection", "transport", 18, "car", 16500, "car", 24, 2),
+    ("dishwasher", "New dishwasher", "housing", 22, "tools", 38000, "repairs", 0, 0),
+]
 POCKETS = [
     ("emergency", "Emergency fund", "emergency", "#387ADC", "Comet Bank savings", None),
     ("holiday", "Holiday", "beach", "#BE8119", "Comet Bank savings", [350, 350, 350, 350, 400, 400, 400, 400]),
     ("repairs", "Home repairs", "tools", "#825BCE", "Comet Bank savings", [150] * 8),
     ("car", "Car", "car", "#2594B6", "Envelope", [120] * 8),
     ("gifts", "Gifts", "gift", "#C7498D", "Envelope", [60, 60, 60, 120, 60, 60, 60, 60]),
+    ("bills", "Bills", "receipt", "#555AA7", "Comet Bank savings", [52] * 8),
 ]
 WEALTH = [("aster-holdings", 26, [500, 500, 500, 400, 500, 500, 500, 500]), ("briar-loan", 5, [650] * 8), ("clover-holdings", None, [25] * 8), ("reed-holdings", None, [25] * 8)]
 MOVES = [
     (-6, 1, "existing", "pocket:emergency", 4000, "Savings from before"), (-6, 1, "existing", "pocket:holiday", 600, "Savings from before"),
-    (-6, 1, "existing", "pocket:car", 350, "Cash in the envelope"), (-4, 6, "existing", "wealth:aster-holdings", 1000, "Bonus from last year"),
+    (-6, 1, "existing", "pocket:car", 350, "Cash in the envelope"), (-6, 1, "existing", "pocket:bills", 100, "Savings from before"), (-4, 6, "existing", "wealth:aster-holdings", 1000, "Bonus from last year"),
     (-3, 18, "pocket:car", "spent:transport", 420, "New tyres"), (-3, 20, "pocket:gifts", "spent:children", 95, "Clover's birthday"),
     (-2, 14, "pocket:holiday", "spent:transport", 780, "Train tickets to the coast"), (-1, 9, "pocket:repairs", "available", 100, "The boiler repair was cheaper"),
     (-1, 21, "wealth:aster-holdings", "pocket:repairs", 500, "Sold units for the studio roof"), (0, 7, "pocket:emergency", "pocket:holiday", 200, "One more night at the coast"),
@@ -88,6 +96,19 @@ def place(text):
     return {"kind": kind, "category_id" if kind == "spent" else "id": key}
 
 
+def bill(key, name, category, day, icon, amount, pocket, every, _):
+    return dict(id=key, name=name, category_id=category, amount_cents=amount, icon=icon, day=day, pocket_id=pocket, every=every)
+
+
+def bills_due(offset):
+    return [bill(*row) for row in BILLS if offset == row[-1] or (row[-2] and offset > row[-1] and (offset - row[-1]) % row[-2] == 0)]
+
+
+def repeats(when):
+    return dict(costs=[dict(bill(*row), first=when(row[-1])) for row in BILLS if row[-2]],
+                income=[dict(asset_id="lantern-bonus", every=12, first=when(-3), amount_cents=90000, day=25)])
+
+
 def budget_months(when):
     months = {}
     for index, offset in enumerate(FILLED):
@@ -99,9 +120,9 @@ def budget_months(when):
         moved = sum(amount * 100 * ((target == "available") - (source == "available")) for at, _, source, target, amount, _ in MOVES if at == offset)
         left = sum(row[-1][index] * 100 for row in INCOME) + moved - sum(line["amount_cents"] for line in costs + wealth + saved)
         emergency = months[when(0)]["pockets"][0]["amount_cents"] if offset > 0 else left
-        months[when(offset)] = dict(**(dict(copied_from=when(FILLED[index - 1])) if index else {}), costs=costs,
+        months[when(offset)] = dict(**(dict(copied_from=when(FILLED[index - 1])) if index else {}), costs=costs + bills_due(offset),
                                     pockets=[dict(pocket_id="emergency", amount_cents=emergency)] + saved, wealth=wealth,
-                                    income_days={key: day for key, _, _, _, day, _ in INCOME})
+                                    income_days={key: day for key, _, _, _, day, amounts in INCOME if amounts[index]})
     return months
 
 
@@ -116,7 +137,7 @@ def create_demo(target, month):
               for key, name, owner, category, *_ in BALANCES + INCOME]
     points = [["id", "asset_id", "year_month", "value", "notes", "created_at", "updated_at"]]
     observations = [(row[0], offset, value, "Fictional opening history") for row in BALANCES for offset, value in zip(HISTORY, row[-1])]
-    observations += [(row[0], offset, value, "") for row in INCOME for offset, value in zip(FILLED, row[-1])]
+    observations += [(row[0], offset, value, "") for row in INCOME for offset, value in zip(FILLED, row[-1]) if value]
     for key, offset, value, notes in observations:
         stamp = when(min(offset, 0)) + "-25T12:00:00Z"
         points.append([str(uuid5(NAMESPACE_URL, f"urn:wealthtrack:demo:observation:{key}:{when(offset)}")), key, when(offset), value, notes, stamp, stamp])
@@ -125,14 +146,14 @@ def create_demo(target, month):
                   pockets=[dict(id=key, name=name, icon=icon, icon_color=color, kept_in=kept_in) for key, name, icon, color, kept_in, _ in POCKETS],
                   movements=[{"id": str(uuid5(NAMESPACE_URL, f"urn:wealthtrack:demo:move:{month}:{index}")), "date": f"{when(offset)}-{day:02d}",
                               "from": place(source), "to": place(destination), "amount_cents": amount * 100, "note": note}
-                             for index, (offset, day, source, destination, amount, note) in enumerate(MOVES)])
+                             for index, (offset, day, source, destination, amount, note) in enumerate(MOVES)], repeats=repeats(when))
     property_plan = dict(enabled=True, owner_id="briar", deposit_month=when(1), deposit_cents=200000,
                          closing_month=when(3), price_cents=4000000, value_cents=4000000, annual_growth_pct=0,
                          loan_month=when(2), loan_cents=2800000, loan_interest_pct=3, monthly_principal_cents=9000,
                          rent_month=when(4), monthly_rent_cents=30000, rent_asset_id=None)
     planning = dict(as_of=when(-1), years=2, include_budget=True, cash_pct=50, investment_pct=0, investment_growth_pct=0,
                     cash_asset_ids=[row[0] for row in BALANCES if row[3] == "cash"], excluded_budget_sources=[],
-                    budget_owners=[dict(source="cost:" + row[0], owner_id="briar" if row[0] in ("studio-upkeep", "nursery") else "aster") for row in COSTS],
+                    budget_owners=[dict(source="cost:" + row[0], owner_id="briar" if row[0] in ("studio-upkeep", "nursery") else "aster") for row in COSTS + BILLS],
                     property=property_plan, vsop=dict(enabled=False, owner_id="aster", month=when(6), payout_cents=150000),
                     transfers=[dict(id="clover-demo-transfer", month=when(1), from_owner="aster", to_owner="clover",
                                     amount_cents=2500, destination="investments")])

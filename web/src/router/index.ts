@@ -26,21 +26,21 @@ const preloadErrors = new WeakSet<Error>()
 window.addEventListener('vite:preloadError', event => preloadErrors.add(event.payload))
 export const failedPage = shallowRef<string>()
 
-router.onError(async (error, to, from) => {
+export async function recoverLoad(error: Error, href: string) {
   if (!preloadErrors.has(error)) {
     console.error(error)
     return
   }
-  const href = router.resolve(to).href
   failedPage.value = href
   const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src]')
-  if (!from.matched.length || !navigator.onLine || !entry) return
+  if (!router.currentRoute.value.matched.length || !navigator.onLine || !entry) return
   const response = await fetch(entry.src, { method: 'HEAD', cache: 'no-store' }).catch(() => null)
   if (failedPage.value !== href || !response) return
   if (response.status === 404 || response.headers.get('content-type')?.startsWith('text/html')) {
     window.location.assign(href)
   }
-})
+}
+router.onError((error, to) => recoverLoad(error, router.resolve(to).href))
 
 router.afterEach((to, _from, failure) => {
   if (failure) return

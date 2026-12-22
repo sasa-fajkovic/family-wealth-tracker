@@ -4,7 +4,7 @@ import type { BudgetMonth } from '../../types/budget'
 import { budgetMoney } from '../../utils/budget'
 
 const props = defineProps<{ data: BudgetMonth }>()
-const moved = computed(() => props.data.totals.spent_cents - props.data.totals.costs_cents)
+const moved = computed(() => props.data.totals.spent_cents - props.data.totals.costs_cents - props.data.totals.from_pockets_cents)
 </script>
 
 <template>

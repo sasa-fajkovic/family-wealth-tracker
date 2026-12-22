@@ -1,6 +1,5 @@
 import { createApp } from 'vue'
 import PrimeVue from 'primevue/config'
-import Tooltip from 'primevue/tooltip'
 import Aura from '@primeuix/themes/aura'
 import 'primeicons/primeicons.css'
 import './index.css'
@@ -11,8 +10,6 @@ import App from './App.vue'
 import router from './router'
 import { vActiveScroll } from './directives/activeScroll'
 import { vReturnFocus } from './directives/returnFocus'
-import './utils/crispCharts'
-import './design/charts'
 
 installNumericFields(document)
 document.documentElement.lang = language
@@ -30,7 +27,6 @@ app.use(PrimeVue, {
     },
   },
 })
-app.directive('tooltip', Tooltip)
 app.directive('active-scroll', vActiveScroll)
 app.directive('return-focus', vReturnFocus)
 app.use(router)

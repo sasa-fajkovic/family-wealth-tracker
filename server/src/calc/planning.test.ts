@@ -31,7 +31,7 @@ function budget(months: Record<string, Partial<MonthEntries>>): Database['budget
 function cost(amount_cents: number, id = 'power') {
   return { id, name: 'Power', category_id: 'housing', amount_cents }
 }
-const withRent: Database = { ...db, assets: [...db.assets, rent], budget: budget({ '2024-03': { income_days: { rent: 1 } }, '2024-04': { income_days: { rent: 1 } } }) }
+const withRent: Database = { ...db, assets: [...db.assets, rent], budget: budget({ '2024-03': { costs: [cost(0)] }, '2024-04': { costs: [cost(0)] } }) }
 const rents = [...points, received('2024-03', 210), received('2024-04', 120)]
 
 test('opening uses recorded and carried owner stocks, excludes future anchors, and transfers conserve household wealth', () => {
@@ -99,6 +99,18 @@ test('a filled month uses its own lines, later months repeat the last filled one
   assert.equal(simulate(household, incomes, p, 'b').months[2].expected_flow_cents, -700)
   p.include_budget = false
   assert.ok(simulate(household, incomes, p).months.every(row => !row.expected_flow_cents))
+})
+
+test('repeating costs and income count in the months in which they are due and just once never carries on', () => {
+  const plan = budget({ '2024-02': { costs: [cost(5000), { ...cost(700, 'once'), every: 0 }], pockets: [{ pocket_id: 'bills', amount_cents: 1000 }] } })!
+  const household: Database = { ...withRent, budget: { ...plan, pockets: [{ id: 'bills', name: 'Bills' }], repeats: {
+    costs: [{ ...cost(9000, 'insurance'), pocket_id: 'bills', every: 3, first: '2024-04' }], income: [{ asset_id: 'rent', every: 2, first: '2024-02', amount_cents: 20000 }],
+  } } }
+  const p = defaultPlanning(anchor)
+  const flows = () => simulate(household, [...points, received('2024-02', 200)], p).months.slice(0, 6).map(row => row.expected_flow_cents)
+  assert.deepEqual(flows(), [14300, -5000, 6000, -5000, 15000, -14000])
+  p.excluded_budget_sources = ['cost:insurance']
+  assert.deepEqual(flows(), [14300, -5000, 15000, -5000, 15000, -5000])
 })
 
 test('VSOP is contingent, negative cash stays visible, interest and principal reconcile without amplifying debt', () => {

@@ -1,5 +1,7 @@
 import type { IconId } from '../server/src/shared/icons.js'
 
+export type Every = 2 | 3 | 6 | 12 | 24
+
 export interface CostLine {
   id: string
   name: string
@@ -8,6 +10,25 @@ export interface CostLine {
   day?: number
   icon?: IconId
   property_id?: string
+  every?: 0 | Every
+  pocket_id?: string
+}
+export interface CostRepeat extends CostLine {
+  every: Every
+  first: string
+  since?: string
+}
+export interface IncomeRepeat {
+  asset_id: string
+  every: 0 | Every
+  first?: string
+  since?: string
+  amount_cents?: number
+  day?: number
+}
+export interface Repeats {
+  costs: CostRepeat[]
+  income: IncomeRepeat[]
 }
 export interface PocketLine {
   pocket_id: string
@@ -56,6 +77,7 @@ export interface Budget {
   months: Record<string, MonthEntries>
   pockets: Pocket[]
   movements: Movement[]
+  repeats?: Repeats
 }
 export interface BudgetState {
   revision: string
@@ -80,17 +102,55 @@ export interface IncomeRow extends Dated, Compared {
   color: string
   icon?: IconId
   icon_color?: string
+  every?: 0 | Every
+  continued?: true
+  earlier?: string
 }
 export interface CostRow extends CostLine, Dated, Compared {
   category: string
   color: string
   category_icon?: IconId
+  pocket?: string
+  ended?: true
+  continued?: true
+  earlier?: string
+}
+export interface RepeatRow {
+  id: string
+  name: string
+  every: Every
+  next: string
+  change_in: string
+  continued?: true
+  day?: number
+  amount_cents: number
+  category_id: string
+  category: string
+  color: string
+  icon?: IconId
+  category_icon?: IconId
+  icon_color?: string
+  property_id?: string
+  pocket_id?: string
+  pocket?: string
+}
+export interface PocketBill {
+  id: string
+  name: string
+  amount_cents: number
+  every: 1 | Every
+  next: string
+  day?: number
+  share_cents: number
 }
 export interface PocketRow extends Pocket, Compared {
   opening_cents: number
   in_cents: number
   out_cents: number
   balance_cents: number
+  bills?: PocketBill[]
+  needed_cents?: number
+  short?: { month: string; amount_cents: number }
 }
 export interface WealthRow extends Dated, Compared {
   asset_id: string
@@ -117,7 +177,7 @@ export interface LedgerLine {
   note: string
 }
 export type BudgetTotals = Record<
-  'income_cents' | 'costs_cents' | 'pockets_cents' | 'wealth_cents' | 'moved_in_cents' | 'moved_out_cents'
+  'income_cents' | 'costs_cents' | 'from_pockets_cents' | 'pockets_cents' | 'wealth_cents' | 'moved_in_cents' | 'moved_out_cents'
   | 'left_cents' | 'spent_cents' | 'kept_cents', number>
 export interface BudgetMonth {
   revision: string
@@ -132,12 +192,20 @@ export interface BudgetMonth {
   pockets: PocketRow[]
   wealth: WealthRow[]
   ledger: LedgerLine[]
+  later: { costs: RepeatRow[]; income: RepeatRow[] }
+  expected?: ExpectedRow[]
 }
 
+export interface RepeatEdit {
+  every: 0 | 1 | Every
+  first?: string
+}
 export interface IncomeEdit {
   asset_id: string
   amount_cents: number | null
   day?: number | null
+  repeat?: RepeatEdit
+  later?: true
 }
 export interface CostEdit {
   id?: string
@@ -148,9 +216,15 @@ export interface CostEdit {
   day?: number | null
   icon?: IconId | null
   property_id?: string | null
+  repeat?: RepeatEdit
+  pocket_id?: string | null
+  pocket?: string
+  share_cents?: number
+  later?: true
 }
 export interface PocketEdit {
-  pocket_id: string
+  pocket_id?: string
+  pocket?: string
   amount_cents: number | null
 }
 export interface WealthEdit {
@@ -201,6 +275,13 @@ export interface UpcomingRow {
   date: string
   amount_cents: number
   icon?: IconId
+}
+export interface ExpectedRow extends Omit<UpcomingRow, 'date'> {
+  item_id: string
+  day?: number
+  date: string | null
+  color: string
+  repeats: boolean
 }
 export interface BudgetOverview {
   month: BudgetMonth

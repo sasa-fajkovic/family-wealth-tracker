@@ -42,7 +42,10 @@ const pockets = computed(() => {
   return rows.map(row => ({ id: row.id, label: row.name, amount: row.balance_cents, color: color(row), icon: row.icon, iconColor: row.icon_color }))
 })
 const recent = computed(() => points.value.slice(-12))
-const shown = computed(() => payments.value.slice(0, 4))
+const shown = computed(() => payments.value.slice(0, 4).map(row => {
+  const month = row.date.slice(0, 7)
+  return { ...row, to: plan.value?.filled_months.includes(month) ? target('/budget', { month, item: row.id }) : target('/calendar', { month }) }
+}))
 </script>
 
 <template>
@@ -119,7 +122,7 @@ const shown = computed(() => payments.value.slice(0, 4))
           <RouterLink :to="target('/calendar')"><CalendarDays /> {{ $t('calendar') }}</RouterLink>
         </header>
         <div v-if="shown.length" class="scheduled-rows">
-          <ActionLink v-for="row in shown" :key="row.id" :to="target('/budget', { month: row.date.slice(0, 7), item: row.id })">
+          <ActionLink v-for="row in shown" :key="row.id" :to="row.to">
             <time :datetime="row.date">{{ formatDay(row.date) }}</time>
             <span :title="row.label">{{ row.label }}<small>{{ row.detail }}</small></span>
             <b :class="{ receiving: row.kind === 'income' }">{{ signedMoney(row.kind === 'income' ? row.amount_cents : -row.amount_cents) }}</b>

@@ -3,8 +3,8 @@ import { tr } from '../i18n'
 import { areaPaint, trendStyle } from '../design/plot'
 import { getChartTokens } from '../theme/tokens'
 import { computed } from 'vue'
-import { Line } from 'vue-chartjs'
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend, type ChartData } from 'chart.js'
+import { Line } from '../design/charts'
+import type { ChartData } from 'chart.js'
 import type { SummaryResponse } from '../types/index'
 import { monthlyBalances } from '../utils/wealthComparisons'
 import { useTheme } from '../composables/useTheme'
@@ -12,8 +12,6 @@ import ChartCard from './ui/ChartCard.vue'
 import { eurFmt } from '../utils/formatters'
 import { plannedSegment, todayIndex } from '../utils/plannedChart'
 import { trendChartOptions, trendLabels } from '../utils/trendChart'
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend)
 
 const props = defineProps<{ data: SummaryResponse }>()
 const emit = defineEmits<{ 'point-click': [month: string] }>()

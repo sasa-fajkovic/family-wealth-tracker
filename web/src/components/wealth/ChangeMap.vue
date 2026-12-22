@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { computed, ref } from 'vue'
-import { Chart } from 'vue-chartjs'
-import { Chart as ChartJS, LinearScale, PointElement, Tooltip, Legend, BubbleController, ScatterController,
-  type ChartData, type ChartOptions } from 'chart.js'
+import { Chart } from '../../design/charts'
+import type { ChartData, ChartOptions } from 'chart.js'
 import ChartCard from '../ui/ChartCard.vue'
-import ChartDataTable from '../ChartDataTable.vue'
 import { useTheme } from '../../composables/useTheme'
 import { getChartTokens, buildTooltipDefaults } from '../../theme/tokens'
 import type { CategoryComparison } from '../../utils/wealthComparisons'
@@ -13,7 +11,6 @@ import { eurFmt, moneyTick } from '../../utils/formatters'
 import { flatTicks } from '../../utils/chartAxes'
 import { formatShortMonth, formatSignedEur } from '../../utils/format'
 
-ChartJS.register(LinearScale, PointElement, Tooltip, Legend, BubbleController, ScatterController)
 const props = defineProps<{ rows: CategoryComparison[]; previous: string; monthly: boolean }>()
 const { theme } = useTheme()
 const active = ref<string | null>(null)
@@ -22,12 +19,6 @@ const prior = computed(() => props.previous === '—' ? tr('previousMonthLabel')
 const title = computed(() => props.monthly
   ? (tr('changeSince') + ' ' + prior.value)
   : tr('changeAcrossThePeriod'))
-const tableTitle = computed(() => props.monthly ? tr('portfolioBubbleMap') : tr('categoryBalanceChanges'))
-const table = computed(() => props.rows.map(row => {
-  const change = props.monthly ? row.monthlyDelta : row.change
-  const cells = [row.category_name, eurFmt.format(row.magnitude), change === null ? '—' : formatSignedEur(change)]
-  return props.monthly ? cells : [...cells, formatShortMonth(row.baseline)]
-}))
 const points = computed(() => {
   const largest = Math.max(1, ...props.rows.map(row => row.magnitude))
   return props.rows.flatMap(row => {
@@ -118,9 +109,6 @@ const options = computed((): ChartOptions => {
         </button>
       </div>
     </div>
-    <ChartDataTable v-if="rows.length" :title="tableTitle" :columns="monthly
-      ? [$t('category'), $t('balanceSizeLabel'), $t('changeVs') + ' ' + prior]
-      : [$t('category'), $t('balanceSizeLabel'), $t('valueChange'), $t('comparedWith')]" :rows="table" />
   </ChartCard>
 </template>
 

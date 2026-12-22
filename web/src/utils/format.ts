@@ -1,5 +1,5 @@
-import { locale } from '../i18n'
-import { eurFmt } from './formatters'
+import { locale } from '../i18n.ts'
+import { eurFmt } from './formatters.ts'
 
 function dateLabels(options: Intl.DateTimeFormatOptions, count: number) {
   const format = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })

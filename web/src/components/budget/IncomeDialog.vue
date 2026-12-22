@@ -1,33 +1,38 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { isActiveItem } from '../../../../server/src/shared/household'
 import { itemRole } from '../../../../server/src/shared/itemRoles'
 import { createAsset, createCategory, createPerson, editBudgetMonth } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { changeBudgetMonth } from '../../composables/useBudgetMonth'
-import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
+import { useRemoval } from '../../composables/useRemoval'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, IncomeEdit } from '../../types/budget'
-import { amountInput, monthName } from '../../utils/budget'
+import { amountInput } from '../../utils/budget'
 import { inputCents } from '../../utils/budgetAmounts'
 import { palette } from '../../utils/palette'
+import { changedMonths, repeatEdit, type Schedule } from '../../utils/repeats'
 import ChoiceField from '../ui/ChoiceField.vue'
 import SuggestionField from '../ui/SuggestionField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
 import DayField from './DayField.vue'
+import RepeatFields from './RepeatFields.vue'
 
 const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: HouseholdMonth }>()
 defineEmits<{ close: [] }>()
 const { month } = props.data
-const row = props.data.income.find(income => income.asset_id === props.action.id)
+const listed = props.data.income.find(income => income.asset_id === props.action.id)
+const later = props.data.later.income
+const row = listed ? { ...listed, id: listed.asset_id } : later.find(income => income.id === props.action.id)
 const { notifyDataPointsChanged, notifyReferenceDataChanged } = useDataRefresh()
-const confirm = useDangerConfirm()
+const removal = useRemoval()
 const people = props.household.persons
 const categories = ref(props.household.categories.filter(category => category.type === 'cash-inflow'))
-const used = new Set(props.data.income.map(income => income.asset_id))
+const elsewhere = later.filter(({ change_in }) => change_in !== month)
+const used = new Set([...props.data.income.map(income => income.asset_id), ...elsewhere.map(({ id }) => id)])
 const sources = props.household.assets.filter(asset =>
   categories.value.some(category => category.id === asset.category_id) && !used.has(asset.id) && isActiveItem(asset, month))
 
@@ -36,8 +41,16 @@ const source = ref(sources.some(asset => asset.id === props.action.id) ? props.a
 const name = ref('')
 const person = ref(people.length === 1 ? people[0].id : '')
 const category = ref(categories.value.length === 1 ? categories.value[0].name : '')
-const amount = ref(row ? amountInput(row.amount_cents).replace('.', ',') : '')
-const day = ref(String(row?.day ?? props.action.day ?? ''))
+const amount = ref('')
+const day = ref('')
+const schedule = ref<Schedule>({ every: 1, next: month })
+const known = computed(() => row ?? later.find(({ id }) => id === source.value))
+const before = computed<Schedule | undefined>(() => known.value && { every: known.value.every ?? 1, next: 'next' in known.value ? known.value.next : month })
+watch(known, item => {
+  amount.value = item ? amountInput(item.amount_cents).replace('.', ',') : ''
+  day.value = String((item ?? props.action).day ?? '')
+  schedule.value = before.value ?? { every: 1, next: month }
+}, { immediate: true })
 const created = ref('')
 const sourceOptions = computed(() => [
   ...sources.map(asset => {
@@ -74,21 +87,26 @@ async function createSource() {
 async function save() {
   const amount_cents = inputCents(amount.value)
   if (!row && source.value === fresh && !created.value) await createSource()
-  return send({ asset_id: row?.asset_id ?? (created.value || source.value), amount_cents, day: Number(day.value) || null })
+  return send({
+    asset_id: row?.id ?? (created.value || source.value), amount_cents, day: Number(day.value) || null, repeat: repeatEdit(schedule.value, before.value),
+  })
 }
 
-const remove = row && (async () => await confirm({
-  title: tr('removeNameFromMonth', { name: row.name, month: monthName(month) }), message: tr('removeIncomeDetails'), action: tr('remove'),
-}) && send({ asset_id: row.asset_id, amount_cents: null }))
+async function remove() {
+  const { id, name } = row!
+  const { every, next } = before.value!
+  const scope = await removal({ name, month: next, listed: !!listed, income: true, repeats: every > 1, earlier: listed?.earlier })
+  return scope && send({ asset_id: id, amount_cents: null, ...scope })
+}
 </script>
 
 <template>
-  <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addIncome')" :save="save" :remove="remove" @close="$emit('close')">
+  <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addIncome')" :save="save" :remove="row && remove" @close="$emit('close')">
     <template v-if="!row">
       <ChoiceField v-if="sources.length" v-model="source" :label="$t('incomeSourceLabel')" :options="sourceOptions" :placeholder="$t('chooseASource')" :disabled="!!created" required />
       <fieldset v-if="source === fresh" :disabled="!!created">
         <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" autofocus :placeholder="$t('incomeExample')"></label>
-        <div class="form-pair even">
+        <div class="form-pair">
           <ChoiceField v-if="people.length" v-model="person" :label="$t('person')" :options="people.map(item => ({ value: item.id, label: item.name }))" :placeholder="$t('chooseWhere')" required />
           <SuggestionField v-model="category" :label="$t('category')" :options="categories.map(item => item.name)" pattern=".*\S.*" required :placeholder="$t('incomeCategoryExample')" />
         </div>
@@ -98,5 +116,7 @@ const remove = row && (async () => await confirm({
       <AmountField v-model="amount" :label="$t('amount')" :autofocus="!!row || (!!source && source !== fresh)" />
       <DayField v-model="day" />
     </div>
+    <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :before="before" />
+    <p class="form-hint">{{ changedMonths(data, schedule, before, before?.next === month ? known : undefined, true) }}</p>
   </BudgetForm>
 </template>

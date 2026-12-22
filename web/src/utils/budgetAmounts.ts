@@ -1,5 +1,6 @@
-import type { BudgetMonth, BudgetTotals, MonthEdit } from '../types/budget'
+import type { BudgetMonth, BudgetTotals, CostRow, MonthEdit, PocketRow } from '../types/budget'
 import { tr } from '../i18n.ts'
+import { budgetMoney, monthName } from './budget.ts'
 
 export type LineKind = 'income' | 'cost' | 'pocket' | 'wealth'
 export type LineKey = `${LineKind}:${string}`
@@ -27,10 +28,10 @@ export function lineKey(kind: LineKind, id: string): LineKey {
   return `${kind}:${id}`
 }
 
-export function lineEdit(key: LineKey, amount_cents: number | null): MonthEdit {
+export function lineEdit(key: LineKey, amount_cents: number | null, scope: { later?: true } = {}): MonthEdit {
   const [kind, id] = key.split(':')
-  if (kind === 'income') return { income: [{ asset_id: id, amount_cents }] }
-  if (kind === 'cost') return { costs: [{ id, amount_cents }] }
+  if (kind === 'income') return { income: [{ asset_id: id, amount_cents, ...scope }] }
+  if (kind === 'cost') return { costs: [{ id, amount_cents, ...scope }] }
   if (kind === 'pocket') return { pockets: [{ pocket_id: id, amount_cents }] }
   return { wealth: [{ asset_id: id, amount_cents }] }
 }
@@ -42,7 +43,7 @@ export function lineAmount({ income, costs, pockets, wealth }: BudgetMonth, key:
     ?? wealth.find(row => lineKey('wealth', row.asset_id) === key)?.amount_cents
 }
 
-function sumCents(rows: { amount_cents: number }[]) {
+export function sumCents(rows: { amount_cents: number }[]) {
   return rows.reduce((sum, row) => sum + row.amount_cents, 0)
 }
 
@@ -56,25 +57,33 @@ export function withAmounts(month: BudgetMonth, amounts: Amounts): BudgetMonth {
   const income = month.income.map(row => ({ ...row, amount_cents: amounts(lineKey('income', row.asset_id)) ?? row.amount_cents }))
   const costs = month.costs.map(row => ({ ...row, amount_cents: amounts(lineKey('cost', row.id)) ?? row.amount_cents }))
   const wealth = month.wealth.map(row => ({ ...row, amount_cents: amounts(lineKey('wealth', row.asset_id)) ?? row.amount_cents }))
+  const paid = (rows: CostRow[], pocket?: string) => sumCents(rows.filter(row => row.pocket_id === pocket))
   const pockets = month.pockets.map(row => {
     const amount_cents = amounts(lineKey('pocket', row.id)) ?? row.amount_cents
     const change = amount_cents - row.amount_cents
-    return { ...row, amount_cents, in_cents: row.in_cents + change, balance_cents: row.balance_cents + change }
+    const bills = paid(costs, row.id) - paid(month.costs, row.id)
+    return { ...row, amount_cents, in_cents: row.in_cents + change, out_cents: row.out_cents + bills, balance_cents: row.balance_cents + change - bills }
   })
-  const { moved_in_cents, moved_out_cents, spent_cents, costs_cents: savedCosts } = month.totals
+  const { moved_in_cents, moved_out_cents, spent_cents } = month.totals
   const income_cents = sumCents(income)
-  const costs_cents = sumCents(costs)
+  const costs_cents = paid(costs)
   const pockets_cents = sumCents(pockets)
   const wealth_cents = sumCents(wealth)
-  const spent = spent_cents - savedCosts + costs_cents
+  const spent = spent_cents - sumCents(month.costs) + sumCents(costs)
   return {
     ...month, income, costs, pockets, wealth,
     totals: {
-      income_cents, costs_cents, pockets_cents, wealth_cents, moved_in_cents, moved_out_cents,
+      income_cents, costs_cents, from_pockets_cents: sumCents(costs) - costs_cents, pockets_cents, wealth_cents, moved_in_cents, moved_out_cents,
       left_cents: income_cents - costs_cents - pockets_cents - wealth_cents + moved_in_cents - moved_out_cents,
       spent_cents: spent, kept_cents: income_cents - spent,
     },
   }
+}
+
+export function pocketWarning({ short }: Pick<PocketRow, 'short'>, month: string) {
+  if (!short) return
+  const amount = budgetMoney(short.amount_cents)
+  return short.month === month ? tr('addNow', { amount }) : tr('addByMonth', { amount, month: monthName(short.month) })
 }
 
 export function costGroups<T extends { category_id: string; category: string; color: string; amount_cents: number }>(costs: T[]) {

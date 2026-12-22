@@ -1,21 +1,17 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { computed } from 'vue'
-import { Chart } from 'vue-chartjs'
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement,
-  Tooltip, Legend, LineController, BarController, type ChartData, type ChartOptions } from 'chart.js'
+import { Chart } from '../../design/charts'
+import type { ChartData, ChartOptions } from 'chart.js'
 import ChartCard from '../ui/ChartCard.vue'
-import ChartDataTable from '../ChartDataTable.vue'
 import { useTheme } from '../../composables/useTheme'
 import { trendStyle } from '../../design/plot'
 import { plannedBarColor, plannedSegment } from '../../utils/plannedChart'
 import { getChartTokens, buildTooltipDefaults } from '../../theme/tokens'
 import { moneyTick } from '../../utils/formatters'
 import { monthTicks, monthTooltipTitle } from '../../utils/chartAxes'
-import { formatShortMonth, formatEur } from '../../utils/format'
+import { formatEur } from '../../utils/format'
 import type { MonthlyBalance } from '../../utils/wealthComparisons'
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Legend, LineController, BarController)
 
 const props = defineProps<{ rows: MonthlyBalance[]; today: number; view: 'debt' | 'net' }>()
 const { theme } = useTheme()
@@ -25,11 +21,11 @@ const hasDebt = computed(() => props.rows.some(month => month.debts !== null))
 const heading = computed(() => {
   if (props.view === 'net') return {
     title: tr('beforeAndAfterDebt'),
-    table: tr('netWorthComparison'), subtitle: tr('subtractWhatYouOweFromYourAssetsTo'),
+    subtitle: tr('subtractWhatYouOweFromYourAssetsTo'),
   }
   return {
     title: hasDebt.value ? tr('whatYouOwnAndOwe') : tr('whatYouOwn'),
-    table: tr('assetsAndLiabilities'), subtitle: hasDebt.value ? tr('debtsAppearBelowZero') : undefined,
+    subtitle: hasDebt.value ? tr('debtsAppearBelowZero') : undefined,
   }
 })
 
@@ -70,10 +66,6 @@ const chart = computed((): ChartData<'bar' | 'line', Values> => {
   }
 })
 
-const table = computed(() => props.rows.map((row, i) => [
-  formatShortMonth(row.month), ...chart.value.datasets.map(dataset => formatEur(dataset.data[i])),
-]))
-
 const options = computed((): ChartOptions => {
   const t = tokens.value
   return {
@@ -106,6 +98,5 @@ const options = computed((): ChartOptions => {
     <div class="wt-chart-plot">
       <Chart type="bar" :aria-label="heading.title" :data="chart" :options="options" />
     </div>
-    <ChartDataTable :title="heading.table" :columns="[$t('month'), ...chart.datasets.map(dataset => dataset.label ?? '')]" :rows="table" />
   </ChartCard>
 </template>

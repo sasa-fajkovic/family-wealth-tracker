@@ -1,6 +1,7 @@
 import { displayName, growthSchema } from '../models/fields.js'
 import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
+import { withBudget } from '../calc/budgetEdit.js'
 import { withRecordedDays } from '../calc/budgetState.js'
 import { withoutLostRent } from '../models/planning.js'
 import { ValidationError } from '../models/validation.js'
@@ -111,13 +112,17 @@ function wealthMonths({ budget }: Database, id: string) {
   return [...lines.map(([month]) => month), ...moves.map(({ date }) => date.slice(0, 7))].sort()
 }
 
+function repeatsIncome({ budget }: Database, id: string) {
+  return budget?.repeats?.income.some(repeat => repeat.asset_id === id) ?? false
+}
+
 function withAsset(db: Database, idx: number, asset: Asset, points: readonly DataPoint[]): Database {
   const { closed_at } = asset
   const current = db.assets[idx]
   const isIncome = (id: string) => db.categories.find(category => category.id === id)?.type === 'cash-inflow'
   const income = isIncome(asset.category_id)
   const recorded = points.filter(p => p.asset_id === asset.id)
-  if (recorded.length && income !== isIncome(current.category_id)) {
+  if ((recorded.length || repeatsIncome(db, asset.id)) && income !== isIncome(current.category_id)) {
     throw new HTTPException(400, { message: 'This item has recorded amounts. Add a new item instead of moving it between income and wealth.' })
   }
   if (closed_at && closed_at !== current.closed_at) {
@@ -188,9 +193,11 @@ router.delete('/:id', async (c) => {
     }
     const left = points.filter(dp => dp.asset_id !== id)
     removed = points.length - left.length
-    if ((removed > 0 && !force) || (expected !== undefined && String(removed) !== expected)) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed }, 409) })
+    const used = removed > 0 || (expected === undefined && repeatsIncome(db, id))
+    if ((used && !force) || (expected !== undefined && String(removed) !== expected)) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed }, 409) })
     const next = { ...db, assets: db.assets.filter(a => a.id !== id), ...(budget && { budget: withRecordedDays(budget, left) }) }
-    return { db: withoutLostRent(next), points: left }
+    const repeats = budget?.repeats && { ...budget.repeats, income: budget.repeats.income.filter(repeat => repeat.asset_id !== id) }
+    return { db: withoutLostRent(repeats ? withBudget(next, () => ({ repeats })) : next), points: left }
   }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) }).catch(error => {
     if (error instanceof ValidationError) throw validationException(error, 'Cannot delete this item')
     throw error

@@ -12,6 +12,7 @@ import ChoiceField from '../ui/ChoiceField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
 import DayField from './DayField.vue'
+import UnfilledNote from './UnfilledNote.vue'
 
 const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: HouseholdMonth }>()
 defineEmits<{ close: [] }>()
@@ -40,6 +41,7 @@ const remove = row && (() => send({ asset_id: row.asset_id, amount_cents: null }
       <AmountField v-model="amount" :label="$t('amount')" :autofocus="!!row" />
       <DayField v-model="day" />
     </div>
+    <UnfilledNote v-if="!row" :data="data" />
     <p class="form-hint">{{ name ? $t('wealthStaysNamed', { name }) : $t('wealthStays') }}</p>
   </BudgetForm>
 </template>

@@ -1,4 +1,5 @@
 import { choose } from './choose'
+import { chartSeries } from './drawn-charts'
 import { expect, test } from './household-fixture'
 
 test('home ignores an older summary returned after changing month twice', async ({ page }) => {
@@ -37,8 +38,8 @@ for (const path of ['/analytics', '/income']) {
     const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
     await expect(await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: month, value: 100 } })).toBeOK()
     await page.goto(path)
-    const tableSummary = page.getByText(path === '/analytics' ? 'View monthly data' : 'View chart data', { exact: true })
-    await expect(tableSummary).toBeVisible()
+    const chart = path === '/analytics' ? 'Net worth trend chart' : 'Line chart of income by month'
+    await expect(page.getByRole('img', { name: chart })).toBeVisible()
     let release: (() => void) | undefined
     const gate = new Promise<void>(resolve => { release = resolve })
     let seen: (() => void) | undefined
@@ -58,8 +59,8 @@ for (const path of ['/analytics', '/income']) {
     const earlier = page.waitForResponse(response => response.url().includes('/summary?range=2y'))
     release?.()
     await earlier
-    await tableSummary.click()
-    await expect(page.getByRole('table').first().locator('tbody tr')).toHaveCount(6)
+    await page.waitForLoadState('networkidle')
+    await expect.poll(async () => (await chartSeries(page, chart))?.months.length).toBe(6)
   })
 }
 
@@ -164,9 +165,7 @@ test('missing months and explicitly observed zero remain distinct in chart data'
     await route.fulfill({ response, json })
   })
   await page.goto('/analytics')
-  await page.getByText('View monthly data').click()
-  const table = page.getByRole('table', { name: 'monthly values by month' })
-  const rows = table.locator('tbody tr')
-  await expect(rows.nth(0).locator('td').nth(1)).toHaveText('—')
-  await expect(rows.nth(1).locator('td').nth(1)).toContainText('0,00')
+  const chart = 'Net worth trend chart'
+  await expect(page.getByRole('img', { name: chart })).toBeVisible()
+  expect((await chartSeries(page, chart))?.series[0].data.slice(0, 2)).toEqual([null, 0])
 })

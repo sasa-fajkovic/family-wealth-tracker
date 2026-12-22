@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Budget, MonthEntries, MovementInput, MoveFrom, MoveTo } from '../../../contracts/budget.js'
+import type { Budget, MonthEntries, MovementInput, MoveFrom, MoveTo, Repeats } from '../../../contracts/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema } from './fields.js'
 
 export type { Budget, MonthEntries, Movement, Pocket } from '../../../contracts/budget.js'
@@ -22,7 +22,17 @@ function distinct<T>(rows: T[], key: (row: T) => string) {
 const costLine = z.object({
   id: idSchema, name: displayName, category_id: idSchema, amount_cents: centsSchema,
   day: daySchema.optional(), icon: iconSchema.optional(), property_id: idSchema.optional(),
+  every: z.literal([0, 2, 3, 6, 12, 24]).optional(), pocket_id: idSchema.optional(),
 }).strict()
+const repeats = z.object({
+  costs: z.array(costLine.extend({ every: z.literal([2, 3, 6, 12, 24]), first: monthSchema, since: monthSchema.optional() }))
+    .refine(rows => distinct(rows, row => row.id), 'Duplicate repeating cost'),
+  income: z.array(z.object({
+    asset_id: idSchema, every: z.literal([0, 2, 3, 6, 12, 24]), first: monthSchema.optional(), since: monthSchema.optional(),
+    amount_cents: centsSchema.optional(), day: daySchema.optional(),
+  }).strict().refine(row => !row.every || (row.first && row.amount_cents !== undefined), 'Repeating income needs a first month and an amount'))
+    .refine(rows => distinct(rows, row => row.asset_id), 'Duplicate repeating income'),
+}).strict() satisfies z.ZodType<Repeats>
 const entries = z.object({
   copied_from: monthSchema.optional(),
   costs: z.array(costLine).refine(rows => distinct(rows, row => row.id), 'Each cost needs its own id in a month'),
@@ -68,9 +78,10 @@ export const budgetSchema = z.object({
   pockets: z.array(pocket).refine(rows => distinct(rows, p => p.id) && distinct(rows, p => p.name.toLowerCase()),
     'Each pocket needs a unique id and name'),
   movements: z.array(movement).refine(rows => distinct(rows, m => m.id), 'Duplicate move id'),
-}).strict().refine(({ months, movements }) =>
+  repeats: repeats.optional(),
+}).strict().refine(({ months, movements, repeats: { costs, income } = { costs: [], income: [] } }) =>
   Object.values(months).reduce((sum, month) => sum + plannedCents(month), 0)
-    + movements.reduce((sum, move) => sum + move.amount_cents, 0) < 2 ** 52,
+    + [...movements, ...costs, ...income].reduce((sum, { amount_cents = 0 }) => sum + amount_cents, 0) < 2 ** 52,
 'Combined budget amounts must fit in exact cents') satisfies z.ZodType<Budget>
 
 export const emptyBudget = (): Budget => ({ version: 2, months: {}, pockets: [], movements: [] })

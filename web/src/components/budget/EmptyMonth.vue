@@ -9,15 +9,16 @@ import { tr } from '../../i18n'
 import type { BudgetMonth } from '../../types/budget'
 import { monthName } from '../../utils/budget'
 
-const props = defineProps<{ data: BudgetMonth }>()
+const props = defineProps<{ data: BudgetMonth; expected?: boolean }>()
 const { show } = useActionDialog()
 const copying = ref(false)
 const error = ref('')
 const others = computed(() => props.data.filled_months.some(month => month !== props.data.month && month !== props.data.copy_from))
 
 function focusFirstAmount() {
-  const target = window.matchMedia('(pointer: fine)').matches ? '.amount-cell input' : '[data-month-trigger]'
-  document.querySelector<HTMLElement>(target)?.focus()
+  const amount = window.matchMedia('(pointer: fine)').matches && document.querySelector<HTMLElement>('.amount-cell input')
+  const target = amount || document.querySelector<HTMLElement>('[data-month-trigger]')
+  target?.focus()
 }
 async function copy(from: string) {
   copying.value = true
@@ -41,7 +42,14 @@ function choose(event: Event) {
 </script>
 
 <template>
-  <section class="wt-card empty-month" aria-labelledby="empty-month-title">
+  <section v-if="expected" class="wt-card copy-note">
+    <p>{{ data.copy_from && data.copy_from < data.month ? $t('monthNotFilled', { month: monthName(data.month), from: monthName(data.copy_from) }) : $t('monthNotFilledRepeats', { month: monthName(data.month) }) }}</p>
+    <Button v-if="data.copy_from" :loading="copying" @click="copy(data.copy_from)">
+      <Copy aria-hidden="true" />{{ $t('copyMonth', { month: monthName(data.copy_from) }) }}
+    </Button>
+    <p v-if="error" role="alert">{{ error }}</p>
+  </section>
+  <section v-else class="wt-card empty-month" aria-labelledby="empty-month-title">
     <Season />
     <h2 id="empty-month-title">{{ $t('nameIsEmpty', { month: monthName(data.month) }) }}</h2>
     <p>{{ data.copy_from ? $t('emptyMonthDetails') : $t('firstMonthDetails') }}</p>

@@ -107,8 +107,10 @@ function plans({ budget }: Database) {
     ...pockets.map(item => ({ id: `pocket:${item.pocket_id}:${month}`, item })),
     ...wealth.map(item => ({ id: `wealth:${item.asset_id}:${month}`, item })),
   ])
+  const { costs = [], income = [] } = budget?.repeats ?? {}
+  const repeats = [...costs.map(item => ({ id: `repeat:cost:${item.id}`, item })), ...income.map(item => ({ id: `repeat:income:${item.asset_id}`, item }))]
   const days = months.flatMap(([month, { income_days }]) => Object.entries(income_days ?? {}).map(([id, item]) => ({ id: `day:${id}:${month}`, item })))
-  return { lines, days, pockets: budget?.pockets ?? [], movements: budget?.movements ?? [] }
+  return { lines, details: [...days, ...repeats], pockets: budget?.pockets ?? [], movements: budget?.movements ?? [] }
 }
 
 export function previewRestore(current: Household, incoming: Household, raw: string, created_at: string): RestorePreview {
@@ -126,7 +128,7 @@ export function previewRestore(current: Household, incoming: Household, raw: str
       categories: compare(current.db.categories, incoming.db.categories),
       accounts: compare(current.db.assets, incoming.db.assets),
       entries: compare(current.points, incoming.points),
-      budget_items: compare([...before.lines, ...before.days], [...after.lines, ...after.days]),
+      budget_items: compare([...before.lines, ...before.details], [...after.lines, ...after.details]),
       pockets: compare(before.pockets, after.pockets),
       movements: compare(before.movements, after.movements),
     },

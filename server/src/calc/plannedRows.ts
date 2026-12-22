@@ -1,6 +1,7 @@
 import type { Database, DataPoint } from '../models/index.js'
 import type { Match } from '../models/review.js'
-import { payments, readBudget } from './budget.js'
+import { payments } from './budget.js'
+import { readBudget } from './budgetData.js'
 
 export interface PlannedRow {
   id: string

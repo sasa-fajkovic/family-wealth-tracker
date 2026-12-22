@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { itemRoles, properties, roleOptions } from '../shared/itemRoles.js'
 import { ObservationIndex } from '../calc/observations.js'
 import { hasRecordedClosingZero } from '../calc/closure.js'
+import type { CostLine } from '../../../contracts/budget.js'
 import type { Database, DataPoint } from './index.js'
 import { balanceValue, colorSchema, displayName, growthSchema, iconSchema, monthSchema, idSchema as id } from './fields.js'
 import { validateReviewVariances } from '../calc/monthReview.js'
@@ -99,14 +100,19 @@ function validateLinks(db: Database) {
   const checkCategory = (record: string, id: string) => check(kinds.get(id) === 'expense', 'category_id', record, 'Choose an expense category.')
   const checkWealth = (record: string, id: string) => check(['asset', 'liability'].includes(items.get(id) ?? ''), 'asset_id', record, 'Choose an asset or a debt.')
   const checkPocket = (record: string, id: string) => check(pockets.has(id), 'pocket_id', record, 'This pocket does not exist.')
+  const checkIncome = (record: string, field: string, id: string) => check(items.get(id) === 'cash-inflow', field, record, 'Choose an income source.')
+  const checkCost = (line: CostLine) => {
+    checkCategory(line.id, line.category_id)
+    checkProperty(line.id, line.property_id)
+    if (line.pocket_id) checkPocket(line.id, line.pocket_id)
+  }
+  db.budget.repeats?.costs.forEach(checkCost)
+  for (const { asset_id } of db.budget.repeats?.income ?? []) checkIncome(asset_id, 'asset_id', asset_id)
   for (const [month, entries] of Object.entries(db.budget.months)) {
-    for (const line of entries.costs) {
-      checkCategory(line.id, line.category_id)
-      checkProperty(line.id, line.property_id)
-    }
+    entries.costs.forEach(checkCost)
     for (const line of entries.pockets) checkPocket(month, line.pocket_id)
     for (const line of entries.wealth) checkWealth(month, line.asset_id)
-    for (const id of Object.keys(entries.income_days ?? {})) check(items.get(id) === 'cash-inflow', 'income_days', month, 'Choose an income source.')
+    for (const id of Object.keys(entries.income_days ?? {})) checkIncome(month, 'income_days', id)
   }
   for (const { id, from, to } of db.budget.movements) {
     for (const end of [from, to]) {

@@ -1,11 +1,11 @@
 import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, writeFile, rm, access } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, writeFile, rm, access, stat } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { stringify } from 'yaml'
+import { parse, stringify } from 'yaml'
 import type { Database, DataPoint } from '../models/index.js'
 
 const root = await mkdtemp(join(tmpdir(), 'wt-transaction-'))
@@ -15,7 +15,7 @@ process.env.DATA_FILE = yamlPath
 process.env.DATA_POINTS_FILE = csvPath
 process.env.LOGS_DIR = join(root, 'logs')
 const { encodeDataPoints } = await import('./csv.js')
-const { mutateDbAndDataPoints, readDbAndDataPoints, recoverPendingTransaction, TRANSACTION_PATH } = await import('./index.js')
+const { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints, recoverPendingTransaction, TRANSACTION_PATH } = await import('./index.js')
 const { bootstrapDatabase } = await import('../bootstrap.js')
 const db: Database = {
   categories: [{ id: 'stock', name: 'Stock', projected_yearly_growth: 0, color: '#123456', type: 'asset' }],
@@ -62,6 +62,13 @@ test('regular paired mutation persists consistent files and removes its durable 
   await mutateDbAndDataPoints(() => ({ db: nextDb, points: [] }))
   await assertPair(afterPair)
   await assert.rejects(access(TRANSACTION_PATH), { code: 'ENOENT' })
+})
+
+test('a change without new balances leaves their file alone', async () => {
+  const { ino } = await stat(csvPath)
+  await mutateDbAndDataPoints((_db, points) => ({ db: nextDb, points }))
+  assert.deepEqual([await readFile(yamlPath, 'utf8'), await readFile(csvPath, 'utf8')], [afterPair.yaml, before.csv])
+  assert.equal((await stat(csvPath)).ino, ino)
 })
 
 test('corrupt manifest checksum leaves both existing files and recovery evidence intact', async () => {
@@ -111,6 +118,18 @@ test('a consistent read completes an interrupted transaction before returning', 
   const result = await readDbAndDataPoints()
   assert.deepEqual(result.db, nextDb)
   assert.deepEqual(result.dataPoints, [])
+})
+
+test('a read returns what the file says now after a change in memory, a save and an edit by hand', async () => {
+  const first = await readDb()
+  first.persons[0].name = 'Only in memory'
+  assert.deepEqual(await readDb(), db)
+  await mutateDb(current => ({ ...current, assets: [{ ...current.assets[0], name: 'Saved', closed_at: undefined }] }))
+  const saved = await readDb()
+  assert.equal(saved.assets[0].name, 'Saved')
+  assert.deepEqual(saved, parse(await readFile(yamlPath, 'utf8')))
+  await writeFile(yamlPath, afterPair.yaml)
+  assert.deepEqual(await readDb(), nextDb)
 })
 
 async function runMutationChild(interruption: 'crash' | 'staging-failure') {

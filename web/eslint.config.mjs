@@ -5,12 +5,12 @@ import vueParser from 'vue-eslint-parser'
 import globals from 'globals'
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'playwright-report/**', 'test-results/**', '.visual/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/recommended'],
   {
-    files: ['e2e-target.mjs'],
+    files: ['e2e-target.mjs', 'visual/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {

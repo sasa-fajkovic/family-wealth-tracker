@@ -1,4 +1,5 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
+import { compress } from 'hono/compress'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { readFile } from 'node:fs/promises'
@@ -22,6 +23,7 @@ const app = new Hono()
 // Catches HTTPException thrown from all mounted sub-routers (Pitfall F: parent onError handles sub-routers)
 app.onError(handleError)
 
+app.use('*', compress())
 app.use('*', sameOrigin)
 app.use('*', requireSession)
 
@@ -34,13 +36,19 @@ app.route('/', mcpRoutes())
 // STEP 3: Static file serving — after API routes, before SPA catch-all
 // serveStatic calls next() when file not found — falls through to SPA catch-all naturally
 // Import is @hono/node-server/serve-static (NOT hono/middleware — that is edge-runtime only)
-app.use('*', serveStatic({ root: WEB_DIST }))
+app.use('/assets/*', serveStatic({
+  root: WEB_DIST,
+  onFound: (_path, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable'),
+}))
+const alwaysCheck = (c: Context) => c.header('Cache-Control', 'no-cache')
+app.use('*', serveStatic({ root: WEB_DIST, onFound: (path, c) => { if (path.endsWith('.html')) alwaysCheck(c) } }))
 
 // STEP 4: SPA catch-all — MUST be last, MUST be app.get (not app.use)
 // app.use would serve index.html for POST/PUT/DELETE to unknown paths — incorrect behavior
 app.get('*', async (c) => {
   try {
     const html = await readFile(resolve(WEB_DIST, 'index.html'), 'utf-8')
+    alwaysCheck(c)
     return c.html(html)
   } catch {
     return c.json({ error: 'Not found' }, 404)

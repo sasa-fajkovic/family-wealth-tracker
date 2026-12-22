@@ -6,9 +6,9 @@ import type { BudgetTotals } from '../../types/budget'
 import { budgetMoney } from '../../utils/budget'
 import { leftState } from '../../utils/budgetAmounts'
 
-const props = defineProps<{ totals: BudgetTotals; edits: BudgetEdits }>()
+const props = defineProps<{ totals?: BudgetTotals; edits: BudgetEdits }>()
 const { error, status, undo, retry, restore } = props.edits
-const state = computed(() => leftState(props.totals))
+const state = computed(() => props.totals ? leftState(props.totals) : 'none')
 const undoButton = ref<HTMLButtonElement>()
 const keyboard = ref(0)
 
@@ -35,7 +35,7 @@ defineExpose({ focusUndo: () => undoButton.value?.focus({ preventScroll: true })
 
 <template>
   <div class="plan-bar" :class="state" :style="{ '--keyboard': keyboard + 'px' }">
-    <p class="bar-left">
+    <p v-if="totals" class="bar-left">
       <CircleCheck v-if="state === 'done'" aria-hidden="true" />
       <span>{{ state === 'over' ? $t('tooMuchAllocated') : $t('leftToAllocate') }}</span>
       <strong>{{ budgetMoney(totals.left_cents) }}</strong>

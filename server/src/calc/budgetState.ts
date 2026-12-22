@@ -10,6 +10,13 @@ export function filledMonths(months: Budget['months']): Budget['months'] {
     .sort(([a], [b]) => a.localeCompare(b)))
 }
 
+export function plannedMonths(months: Budget['months']) {
+  return Object.keys(months).filter(month => {
+    const { costs, pockets, wealth } = months[month]
+    return costs.length || pockets.length || wealth.length
+  }).sort()
+}
+
 export function withRecordedDays(budget: Budget, points: readonly DataPoint[], previous: readonly DataPoint[] = []): Budget {
   const recorded = new Set(points.map(p => p.asset_id + ':' + p.year_month))
   const stale = Object.entries(budget.months).flatMap(([month, { income_days }]) =>

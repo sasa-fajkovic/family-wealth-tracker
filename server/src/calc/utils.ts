@@ -8,9 +8,13 @@ export function toMonthKey(year: number, month: number): string {
   return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0')
 }
 
-export function adjacentMonth(month: string, offset: number) {
+export function monthIndex(month: string) {
   const [year, part] = month.split('-').map(Number)
-  const index = year * 12 + part - 1 + offset
+  return year * 12 + part - 1
+}
+
+export function adjacentMonth(month: string, offset: number) {
+  const index = monthIndex(month) + offset
   if (index < 0 || index >= 120000) return
   return toMonthKey(Math.floor(index / 12), index % 12 + 1)
 }

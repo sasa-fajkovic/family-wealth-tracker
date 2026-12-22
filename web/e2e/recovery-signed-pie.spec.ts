@@ -1,5 +1,6 @@
 import { choose } from './choose'
 import type { APIRequestContext, Page } from '@playwright/test'
+import { chartValue } from './drawn-charts'
 import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -107,12 +108,11 @@ test('income totals, source shares and the timeline include signed amounts', asy
   await expect(total).toContainText('800,00')
   await expect(deduction).toContainText('-200,00')
   await expect(pay).toContainText('1.000,00')
-  await page.getByText('View chart data').click()
-  const recorded = page.getByRole('table', { name: 'Chart values by month' }).getByRole('row').last()
-  await expect(recorded).toContainText('-200,00')
-  await expect(recorded).toContainText('1.000,00')
+  const latest = () => chartValue(page, 'Line chart of income by month', month())
+  await expect.poll(latest).toBe(800)
   await pay.click()
   await expect(total).toContainText('-200,00')
+  await expect.poll(latest).toBe(-200)
   await expect(deduction).toHaveAttribute('aria-pressed', 'true')
   await deduction.click()
   await expect(page.getByText('No sources selected')).toBeVisible()
