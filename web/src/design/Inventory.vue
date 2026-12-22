@@ -155,7 +155,7 @@ async function submit() {
         <article v-for="({ item, active, recorded, values, latest, color, icon, plan }, index) in group.items" :key="item.id" class="inventory-item"
           :style="{ '--tint': color }">
           <button type="button" class="inventory-name" :aria-label="$t('open') + ' ' + item.name" @click="$emit('edit', item)">
-            <Glyph :type="type" :icon="icon" :color="color" :index="index" :name="item.name + ' ' + item.categoryName" />
+            <Glyph :type="type" :icon="icon" :color="color" :item-color="item.icon_color" :index="index" :name="item.name + ' ' + item.categoryName" />
             <span><b>{{ item.name }}</b><small v-if="item.archived">{{ $t('archived') }}</small><small v-else-if="item.closed_at">{{ active ? $t('closesAfter') + ' ' : $t('closed') + ' ' }}{{ formatMonth(item.closed_at, 'short') }}</small>
               <small v-else-if="item.property_id">{{ homes.get(item.property_id)?.name }}</small>
               <small v-else-if="item.notes" :title="item.notes">{{ item.notes }}</small></span>

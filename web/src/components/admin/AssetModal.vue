@@ -45,6 +45,7 @@ function initial(records: Person[] | undefined, preferred: string | undefined) {
   return records?.find(r => r.id === preferred)?.id ?? records?.[0]?.id ?? ''
 }
 const icon = ref(props.item?.icon ?? undefined)
+const iconColor = ref(props.item?.icon_color ?? undefined)
 const name = ref(props.mode === 'edit' ? props.item!.name : '')
 const categoryId = ref(props.mode === 'edit' ? props.item!.category_id : initial(props.categories, props.preferredCategory))
 const personId = ref(props.mode === 'edit' ? props.item!.person_id : initial(props.persons, props.preferredPerson))
@@ -133,6 +134,7 @@ function handleSubmit() {
   }
   validationError.value = null
   const iconChange = icon.value === (props.item?.icon ?? undefined) ? {} : { icon: icon.value ?? null }
+  const colorChange = iconColor.value === (props.item?.icon_color ?? undefined) ? {} : { icon_color: iconColor.value ?? null }
   const storedRate = rateInput.value !== null ? rateInput.value / 100 : null
   if (props.mode === 'create') {
     const firstAmount = value === null ? undefined : props.kind === 'liability' ? -Math.abs(value) : value
@@ -154,6 +156,7 @@ function handleSubmit() {
     }
     props.onSave({
       ...iconChange,
+      ...colorChange,
       name: name.value.trim(),
       category_id: categoryId.value,
       property_id: propertyId.value,
@@ -169,6 +172,7 @@ function handleSubmit() {
     props.onSave({
       closed_at: isClosed.value ? closeMonth.value : null,
       ...iconChange,
+      ...colorChange,
       name: name.value.trim(),
       category_id: categoryId.value,
       property_id: propertyId.value,
@@ -195,7 +199,7 @@ function handleSubmit() {
     :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
   >
     <div class="mb-3 flex items-end gap-3">
-      <IconField v-model="icon" household :disabled="saving"
+      <IconField v-model="icon" v-model:item-color="iconColor" household :disabled="saving"
         kind="item" :name="name" :color="selectedCategory?.color" :category="selectedCategory?.name"
         :fallback="selectedCategory?.icon" :section="kind === 'cash-inflow' ? 'income' : kind === 'expense' ? 'costs' : kind ?? 'asset'" />
       <div class="min-w-0 flex-1">

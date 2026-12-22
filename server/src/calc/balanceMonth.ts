@@ -93,6 +93,7 @@ export function balanceMonth(db: Database, points: readonly DataPoint[], month: 
       ...read(asset),
       name: asset.name,
       ...(asset.icon && { icon: asset.icon }),
+      ...(asset.icon_color && { icon_color: asset.icon_color }),
       category_id: asset.category_id,
       person_id: asset.person_id,
     })),

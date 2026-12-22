@@ -5,7 +5,7 @@ import { adjacentMonth } from '../calc/utils.js'
 import { ObservationIndex } from '../calc/observations.js'
 import { hasRecordedClosingZero } from '../calc/closure.js'
 import type { Database, DataPoint } from './index.js'
-import { balanceValue, displayName, growthSchema, iconSchema, monthSchema, idSchema as id } from './fields.js'
+import { balanceValue, colorSchema, displayName, growthSchema, iconSchema, monthSchema, idSchema as id } from './fields.js'
 import { validateReviewVariances } from '../calc/monthReview.js'
 import { validateLedger } from '../calc/ledger.js'
 import { planningSchema, validatePlanningOwners } from './planning.js'
@@ -31,13 +31,14 @@ export const categorySchema = z.object({
   icon: iconSchema.nullable().optional(),
   include_in_current_wealth: z.boolean().optional(),
   include_in_projections: z.boolean().optional(),
-  color: z.string().regex(/^#[0-9a-fA-F]{6}$/), type: z.enum(['asset', 'cash-inflow', 'liability', 'expense']),
+  color: colorSchema, type: z.enum(['asset', 'cash-inflow', 'liability', 'expense']),
 }).strict().refine(c => c.type !== 'liability' || c.projected_yearly_growth <= 0, {
   message: 'Liability growth must be zero or negative', path: ['projected_yearly_growth'],
 })
 export const assetSchema = z.object({
   id, name, category_id: id, person_id: id, property_id: id.nullable().optional(),
   icon: iconSchema.nullable().optional(),
+  icon_color: colorSchema.nullable().optional(),
   archived: z.boolean().optional(),
   include_in_current_wealth: z.boolean().nullable().optional(),
   include_in_projections: z.boolean().nullable().optional(),
@@ -53,6 +54,7 @@ export const pointSchema = z.object({
 }).strict()
 export const expenseSchema = z.object({
   id, name, category_id: id, icon: iconSchema.nullable().optional(),
+  icon_color: colorSchema.nullable().optional(),
 }).strict()
 export const databaseSchema = z.object({
   expenses: z.array(expenseSchema).optional(),
