@@ -15,6 +15,8 @@ process.env.DATA_POINTS_FILE = csvPath
 process.env.LOGS_DIR = join(root, 'logs')
 const { bootstrapDatabase } = await import('../bootstrap.js')
 const { budgetMonth, pocketHistory, readBudget } = await import('../calc/budget.js')
+const { monthReview } = await import('../calc/monthReview.js')
+const { plannedRows } = await import('../calc/plannedRows.js')
 const { simulate } = await import('../calc/planning.js')
 const { defaultPlanning } = await import('../models/planning.js')
 const { validateDatabase, validatePoints } = await import('../models/validation.js')
@@ -22,6 +24,7 @@ const { digest } = await import('../util/digest.js')
 const { decodeDataPoints, encodeDataPoints } = await import('./csv.js')
 const { readDbAndDataPoints, TRANSACTION_PATH } = await import('./index.js')
 const { hasOldBudget, upgradeHousehold } = await import('./upgradeBudget.js')
+const { encodeDatabase, MAX_YAML_BYTES } = await import('./yaml.js')
 after(() => rm(root, { recursive: true, force: true }))
 
 const time = '2026-01-01T00:00:00Z'
@@ -224,6 +227,29 @@ test('a very long plan is limited to 600 months around today', () => {
   const far = { ...willow, planning: undefined, review: undefined, budget: { rules: [{ ...rule, first_date: '1930-01-03', pauses: [], revisions: [{ ...rule.revisions[0], effective_from: '1930-01' }] }], one_offs: [] } }
   const keys = Object.keys(upgraded(far).db.budget!.months)
   assert.deepEqual([keys.length, keys.at(-1)], [600, NOW])
+})
+
+test('a payment far in the future adds only its own month', () => {
+  const costs = Array.from({ length: 60 }, (_, i) => ({ id: 'cost-' + i, frequency: 'monthly', exceptions: [], revisions: [{ effective_from: '2024-01', label: 'Monthly cost ' + i, category: 'Home', bucket: 'fixed', amount_cents: 1000 + i, ...known(5) }] }))
+  const roof = { ...willow.budget.one_offs[0], id: 'roof', timing: { month: '2073-12' } }
+  const { db } = upgraded({ ...willow, planning: undefined, review: undefined, budget: { rules: costs, one_offs: [roof] } })
+  assert.deepEqual(Object.keys(db.budget!.months).slice(-2), ['2036-08', '2073-12'])
+  assert.equal(db.budget!.months['2073-12'].costs.at(-1)?.id, 'roof')
+  assert.ok(Buffer.byteLength(encodeDatabase(db)) < MAX_YAML_BYTES)
+})
+
+test('reviewed categories take the spelling of the category in the budget', () => {
+  const pets = { month: '2026-02', mode: 'items', total_cents: null }
+  const review = {
+    ...willow.review, manual: [...willow.review.manual, { id: 'snack', label: 'Snack', category: 'food', bucket: 'flexible', amount_cents: 300, date: '2026-03-02' }],
+    categories: [{ month: '2026-01', category: 'food', mode: 'total', total_cents: 40000 }, { ...pets, category: 'pets' }, { ...pets, category: 'PETS' }],
+    sources: [{ ...loanPayment, matches: loanPayment.matches.map(row => ({ ...row, category: row.category.toUpperCase() })) }],
+  }
+  const { db, points: all } = upgraded({ ...willow, review })
+  assert.deepEqual(db.review!.categories.map(row => row.category), ['Food', 'pets', 'PETS'])
+  assert.deepEqual([db.review!.manual.at(-1)?.category, db.review!.sources[0].matches.map(row => row.category)], ['Food', ['LOANS', 'Food']])
+  const { categories } = monthReview(plannedRows(db, all), db.review!, '2026-01')
+  assert.deepEqual(categories.map(row => [row.category, row.actual_cents, row.planned_cents]), [['Food', 40000, 45000]])
 })
 
 test('startup upgrades both files once and keeps the result', async () => {

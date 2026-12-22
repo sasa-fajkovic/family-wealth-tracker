@@ -11,6 +11,7 @@ import { databaseSchema, ValidationError } from '../models/validation.js'
 import { toSlug } from '../util/slug.js'
 
 const MAX_MONTHS = 600
+const MAX_AHEAD = 120
 const interval = { monthly: 1, quarterly: 3, yearly: 12 }
 
 const money = z.int().nonnegative()
@@ -48,10 +49,10 @@ const planningSchema = z.looseObject({
   budget_owners: z.array(z.object({ source: z.string(), owner_id: z.string().nullable() })),
   property: z.looseObject({ owner_id: z.string().nullable().optional(), rent_rule_id: z.string().nullable().optional() }),
 })
-const allocation = z.looseObject({ kind: z.string(), occurrence_id: z.string().optional(), plan_month: monthSchema.optional() })
+const allocation = z.looseObject({ kind: z.string(), category: z.string().optional(), occurrence_id: z.string().optional(), plan_month: monthSchema.optional() })
 const reviewSchema = z.looseObject({
-  manual: z.array(z.looseObject({ id: z.string(), bucket: z.string(), occurrence_id: z.string().optional(), plan_month: monthSchema.optional() })),
-  categories: z.array(z.looseObject({ month: monthSchema, covered_occurrence_ids: z.array(z.string()).optional() })),
+  manual: z.array(z.looseObject({ id: z.string(), category: z.string(), bucket: z.string(), occurrence_id: z.string().optional(), plan_month: monthSchema.optional() })),
+  categories: z.array(z.looseObject({ month: monthSchema, category: z.string(), covered_occurrence_ids: z.array(z.string()).optional() })),
   sources: z.array(z.looseObject({
     decision: allocation.extend({ parts: z.array(z.looseObject({ target: allocation })).optional() }),
     matches: z.array(z.looseObject({ occurrence_id: z.string(), plan_month: monthSchema, category: z.string(), bucket: z.string() })),
@@ -124,14 +125,16 @@ function plannedMonths({ rules, one_offs, pockets }: LegacyBudget, currentMonth:
   const edits = rules.flatMap(rule => rule.exceptions)
   const timings = [...edits.flatMap(edit => 'timing' in edit && edit.timing ? [edit.timing.month] : []), ...one_offs.map(item => item.timing.month)]
   const first = [...rules.map(rule => rule.revisions[0].effective_from), ...pockets.map(p => p.targets[0].month), ...timings].sort()[0]
-  const last = [
+  const named = new Set([
     currentMonth, ...timings, ...edits.map(edit => edit.month), ...rules.flatMap(rule => rule.revisions.map(r => r.effective_from)),
     ...pockets.flatMap(p => [...p.targets, ...p.overrides].map(t => t.month)),
-  ].sort().at(-1)!
-  if (monthNumber(last) - monthNumber(first) < MAX_MONTHS) return monthRange(first, last)
+  ])
+  const last = [...named].sort().at(-1)!
   const center = first > currentMonth ? first : currentMonth
+  const near = (month: string) => named.has(month) || monthNumber(month) - monthNumber(center) <= MAX_AHEAD
+  if (monthNumber(last) - monthNumber(first) < MAX_MONTHS) return monthRange(first, last).filter(near)
   const end = [last, adjacentMonth(center, MAX_MONTHS / 2) ?? last].sort()[0]
-  return monthRange([first, adjacentMonth(end, 1 - MAX_MONTHS) ?? first].sort().at(-1)!, end)
+  return monthRange([first, adjacentMonth(end, 1 - MAX_MONTHS) ?? first].sort().at(-1)!, end).filter(near)
 }
 
 function pocketTarget(pocket: LegacyPocket, month: string) {
@@ -295,11 +298,15 @@ function upgradePlanning(planning: Planning, keys: ReadonlyMap<string, string>) 
   }
 }
 
-function upgradeReview(review: Review, occurrences: ReadonlyMap<string, string>) {
+function upgradeReview(review: Review, occurrences: ReadonlyMap<string, string>, groups: Database['categories']) {
   const items = new Set(review.manual.map(row => row.id))
   const recorded = new Set(review.manual.flatMap(row => row.occurrence_id ?? []))
   const owners = new Map<string, string>()
   const separate = new Map<string, string>()
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+  function nameOf(name: string, bucket: string) {
+    return groups.find(c => c.type === (bucket === 'income' ? 'cash-inflow' : 'expense') && same(c.name, name))?.name ?? name
+  }
   function planned(old: string, month: string, bucket: string) {
     return occurrences.get(old) ?? `${bucket === 'income' ? 'income' : 'cost'}:${old.split(':')[1]}:${month}`
   }
@@ -314,15 +321,18 @@ function upgradeReview(review: Review, occurrences: ReadonlyMap<string, string>)
     items.add(item)
     return { item }
   }
-  const manual = review.manual.map(({ occurrence_id, plan_month, ...row }) => {
+  const manual = review.manual.map(({ occurrence_id, plan_month, ...entry }) => {
+    const row = { ...entry, category: nameOf(entry.category, entry.bucket) }
     if (!occurrence_id || !plan_month) return row
     const { id, item, plan_month: month } = resolve(occurrence_id, plan_month, row.bucket)
     return id ? { ...row, id, occurrence_id: id, plan_month: month } : { ...row, id: item }
   })
-  const sources = review.sources.map(({ matches: confirmed, decision, ...source }) => {
+  const sources = review.sources.map(({ matches: before, decision, ...source }) => {
+    const confirmed = before.map(row => ({ ...row, category: nameOf(row.category, row.bucket) }))
     const matches: typeof confirmed = []
     function retarget<T extends z.infer<typeof allocation>>(target: T) {
       const match = confirmed.find(row => row.occurrence_id === target.occurrence_id)
+      if (target.category) return { ...target, category: nameOf(target.category, target.kind) }
       if (target.kind !== 'occurrence' || !match) return target
       const { id, item, plan_month } = resolve(match.occurrence_id, match.plan_month, match.bucket)
       if (id) {
@@ -336,7 +346,8 @@ function upgradeReview(review: Review, occurrences: ReadonlyMap<string, string>)
     return { ...source, decision: parts ? { ...decision, parts } : retarget(decision), matches }
   })
   const categories = review.categories.map(row => ({
-    ...row, ...(row.covered_occurrence_ids && { covered_occurrence_ids: [...new Set(row.covered_occurrence_ids.map(id => planned(id, row.month, 'flexible')))] }),
+    ...row, category: review.categories.some(other => other !== row && other.month === row.month && same(other.category, row.category)) ? row.category : nameOf(row.category, 'flexible'),
+    ...(row.covered_occurrence_ids && { covered_occurrence_ids: [...new Set(row.covered_occurrence_ids.map(id => planned(id, row.month, 'flexible')))] }),
   }))
   return { ...review, manual, sources, categories }
 }
@@ -371,7 +382,7 @@ export function upgradeHousehold(source: unknown, points: DataPoint[], currentMo
   const db = {
     ...rest,
     ...(planning && { planning: upgradePlanning(planning, upgraded?.keys ?? new Map()) }),
-    ...(review && { review: upgradeReview(review, upgraded?.occurrences ?? new Map()) }),
+    ...(review && { review: upgradeReview(review, upgraded?.occurrences ?? new Map(), legacy.categories) }),
   }
   if (!upgraded) return { db, points }
   return { db: withBudget(db as unknown as Database, () => upgraded.budget), points: upgraded.points }

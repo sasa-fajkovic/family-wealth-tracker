@@ -10,6 +10,7 @@ import type { Database, DataPoint } from '../models/index.js'
 import { auditLog } from '../audit/index.js'
 import { encodeDataPoints, decodeDataPoints } from './csv.js'
 import { validateDatabase, validatePoints } from '../models/validation.js'
+import { withRecordedDays } from '../calc/budgetState.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { upgradeHousehold } from './upgradeBudget.js'
 
@@ -151,6 +152,12 @@ export async function readDataPoints(): Promise<DataPoint[]> {
   return dbMutex.runExclusive(async () => { await recoverPendingTransaction(); return _readCsv() })
 }
 
+export async function saveDataPoints(db: Database, points: DataPoint[], previous?: DataPoint[]): Promise<void> {
+  const budget = db.budget && withRecordedDays(db.budget, points, previous)
+  if (budget === db.budget) return _writeCsv(points)
+  await _writePair(validateDatabase({ ...db, budget }), points)
+}
+
 // Apply a pure mutation to the CSV data points under the mutex.
 export async function mutateDataPoints(
   fn: (points: DataPoint[], db: Database) => DataPoint[],
@@ -163,7 +170,7 @@ export async function mutateDataPoints(
     const updated = fn(points, db)
     try { validatePoints(updated, db, true) }
     catch (error) { throw validationException(error, 'Invalid state') }
-    await _writeCsv(updated)
+    await saveDataPoints(db, updated, points)
     if (audit) await auditLog(audit.action, typeof audit.meta === 'function' ? audit.meta() : audit.meta)
   })
 }

@@ -18,7 +18,8 @@ const { show } = useActionDialog()
 const id = useId()
 const open = ref(false)
 const all = ref(false)
-const history = ref<PocketHistory['lines']>()
+const lines = ref<PocketHistory['lines']>()
+const history = computed(() => lines.value?.filter(line => line.month <= props.month))
 const error = ref('')
 const visible = computed(() => all.value ? history.value : history.value?.slice(0, shortHistory))
 const changes = computed(() => {
@@ -41,7 +42,7 @@ function describe({ source, from, to, delta_cents, note }: PocketHistory['lines'
 async function load() {
   error.value = ''
   try {
-    history.value = (await getPocketHistory(props.row.id)).lines
+    lines.value = (await getPocketHistory(props.row.id)).lines
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')
   }

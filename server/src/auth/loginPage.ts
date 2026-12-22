@@ -11,6 +11,7 @@ const labels = {
     intro: 'Choose the username and password for your household.',
     username: 'Username', password: 'Password', repeat: 'Repeat password',
     minimum: `At least ${MIN_PASSWORD_LENGTH} characters.`,
+    unsaved: 'Your last change was not saved. Sign in and enter it again.',
     incorrect: 'Incorrect username or password.',
     invalidName: 'Use 1-64 letters, digits or . _ @ - for the username.',
     mismatch: 'The passwords do not match.',
@@ -22,6 +23,7 @@ const labels = {
     intro: 'Wähle einen Benutzernamen und ein Passwort für deinen Haushalt.',
     username: 'Benutzername', password: 'Passwort', repeat: 'Passwort wiederholen',
     minimum: `Mindestens ${MIN_PASSWORD_LENGTH} Zeichen.`,
+    unsaved: 'Deine letzte Änderung wurde nicht gespeichert. Melde dich an und gib sie erneut ein.',
     incorrect: 'Benutzername oder Passwort falsch.',
     invalidName: 'Verwende 1–64 Buchstaben, Ziffern oder . _ @ - für den Benutzernamen.',
     mismatch: 'Die Passwörter stimmen nicht überein.',
@@ -33,6 +35,7 @@ const labels = {
     intro: 'Odaberi korisničko ime i lozinku za svoje kućanstvo.',
     username: 'Korisničko ime', password: 'Lozinka', repeat: 'Ponovi lozinku',
     minimum: `Najmanje ${MIN_PASSWORD_LENGTH} znaka.`,
+    unsaved: 'Tvoja zadnja promjena nije spremljena. Prijavi se i unesi je ponovno.',
     incorrect: 'Netočno korisničko ime ili lozinka.',
     invalidName: 'Za korisničko ime koristi 1–64 slova, znamenke ili . _ @ -',
     mismatch: 'Lozinke se ne podudaraju.',
@@ -41,7 +44,7 @@ const labels = {
   },
 }
 
-type LoginProblem = 'incorrect' | 'invalidName' | 'mismatch' | 'weak' | number
+type LoginProblem = 'unsaved' | 'incorrect' | 'invalidName' | 'mismatch' | 'weak' | number
 
 export function loginPage({ mode, next, username = '', message, language }: {
   mode: 'setup' | 'sign-in'; next: string; username?: string; message?: LoginProblem; language?: string

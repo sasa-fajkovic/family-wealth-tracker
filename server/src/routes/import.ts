@@ -27,9 +27,9 @@ import { writeBackupAndVerify } from '../storage/backup.js'
 import { parse } from 'yaml'
 import { encodeDatabase, MAX_YAML_BYTES } from '../storage/yaml.js'
 import writeFileAtomic from 'write-file-atomic'
-import { DB_PATH, CSV_PATH, recoverPendingTransaction } from '../storage/index.js'
+import { DB_PATH, CSV_PATH, recoverPendingTransaction, saveDataPoints } from '../storage/index.js'
 import { dbMutex } from '../storage/mutex.js'
-import { decodeDataPoints, encodeDataPoints, MAX_CSV_BYTES } from '../storage/csv.js'
+import { decodeDataPoints, MAX_CSV_BYTES } from '../storage/csv.js'
 import { hasOldBudget, upgradeHousehold } from '../storage/upgradeBudget.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { auditLog } from '../audit/index.js'
@@ -262,8 +262,7 @@ router.post('/datapoints', async (c) => {
     const original = await readOriginal(CSV_PATH)
     const backup = original.length > 0 ? await writeBackupAndVerify(CSV_PATH, original) : null
 
-    // Re-encode through encoder for canonical output.
-    await writeFileAtomic(CSV_PATH, encodeDataPoints(parsed))
+    await saveDataPoints(currentDb, parsed)
 
     const summary: ImportSummary = {
       ok: true,

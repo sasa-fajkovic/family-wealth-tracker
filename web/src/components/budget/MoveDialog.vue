@@ -9,7 +9,7 @@ import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth } from '../../types/budget'
 import { amountInput, budgetMoney, currentMonth, isMonth, today } from '../../utils/budget'
 import { inputCents, typedCents } from '../../utils/budgetAmounts'
-import { balancePreview, endKey, endLabel, moveFrom, moveTo } from '../../utils/budgetMoves'
+import { balancePreview, endKey, endLabel, moveFrom, moveTo, withoutMove } from '../../utils/budgetMoves'
 import ChoiceField from '../ui/ChoiceField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
@@ -27,13 +27,14 @@ const date = ref(line?.date ?? (month === currentMonth() ? today() : month + '-0
 const note = ref(line?.note ?? '')
 const category = ref(line?.to.kind === 'spent' ? line.to.id ?? '' : '')
 
-const balances = shallowRef(props.data)
+const shown = shallowRef(props.data)
+const balances = computed(() => withoutMove(shown.value, old))
 watch(() => date.value.slice(0, 7), async (period, _, invalidate) => {
   let current = true
   invalidate(() => { current = false })
   if (!isMonth(period)) return
   const next = period === month ? props.data : await getBudgetMonth(period).catch(() => props.data)
-  if (current) balances.value = next
+  if (current) shown.value = next
 })
 
 const kinds = new Set(props.household.categories.filter(({ type }) => type === 'asset' || type === 'liability').map(({ id }) => id))
@@ -51,7 +52,7 @@ const categories = [{ value: '', label: tr('noCategory') },
   ...props.household.categories.filter(({ type }) => type === 'expense').map(({ id, name }) => ({ value: id, label: name }))]
 
 const cents = computed(() => typedCents(amount.value) ?? 0)
-const preview = computed(() => balancePreview(balances.value, { month: date.value.slice(0, 7), from: from.value, to: to.value, amount: cents.value }, old))
+const preview = computed(() => balancePreview(balances.value, { month: date.value.slice(0, 7), from: from.value, to: to.value, amount: cents.value }))
 const all = computed(() => preview.value.find(({ key, before }) => key === from.value && key !== 'available' && before > 0)?.before)
 const places = computed(() => [from.value, to.value].flatMap(key => {
   if (!key) return []

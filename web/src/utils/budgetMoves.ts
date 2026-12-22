@@ -38,14 +38,19 @@ function effect(move: MoveSketch | undefined, key: string, month: string) {
   return (move.to === key ? move.amount : 0) - (move.from === key ? move.amount : 0)
 }
 
-export function balancePreview(data: BudgetMonth, move: MoveSketch, old?: MoveSketch) {
+export function withoutMove(data: BudgetMonth, move?: MoveSketch): BudgetMonth {
+  return {
+    ...data,
+    pockets: data.pockets.map(row => ({ ...row, balance_cents: row.balance_cents - effect(move, 'pocket:' + row.id, data.month) })),
+    totals: { ...data.totals, left_cents: data.totals.left_cents - effect(move, 'available', data.month) },
+  }
+}
+
+export function balancePreview(data: BudgetMonth, move: MoveSketch) {
   return [move.from, move.to].flatMap(key => {
     const pocket = data.pockets.find(row => endKey({ kind: 'pocket', id: row.id }) === key)
     if (!pocket && key !== 'available') return []
     const before = pocket ? pocket.balance_cents : data.totals.left_cents
-    return [{
-      key, name: pocket?.name ?? tr('leftToAllocate'), before,
-      after: before - effect(old, key, data.month) + effect(move, key, data.month),
-    }]
+    return [{ key, name: pocket?.name ?? tr('leftToAllocate'), before, after: before + effect(move, key, data.month) }]
   })
 }

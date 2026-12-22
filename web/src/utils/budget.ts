@@ -13,7 +13,7 @@ export function budgetMoney(cents: number) {
   const euros = magnitude / 100n
   const whole = cents < 0 ? (euros === 0n ? -0 : -euros) : euros
   return eurFmt.formatToParts(whole).map(part =>
-    part.type === 'fraction' ? String(magnitude % 100n).padStart(2, '0') : part.value,
+    part.type === 'fraction' ? String(magnitude % 100n).padStart(2, '0') : part.type === 'minusSign' ? '−' : part.value,
   ).join('')
 }
 

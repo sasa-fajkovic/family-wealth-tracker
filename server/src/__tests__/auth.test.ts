@@ -148,6 +148,14 @@ describe('with a configured sign-in', () => {
     assert.equal(login.headers.get('location'), '/admin')
   })
 
+  test('says that the last change was not saved when the session ended while saving', async () => {
+    const page = async (query: string, language: string) => (await app.request(`${BASE}/login?next=%2Fbudget${query}`, { headers: { Cookie: `willow-language=${language}` } })).text()
+    assert.match(await page('&unsaved=1', 'en'), /role="alert">Your last change was not saved\./)
+    assert.match(await page('&unsaved=1', 'de'), /role="alert">Deine letzte Änderung wurde nicht gespeichert\./)
+    assert.match(await page('&unsaved=1', 'hr'), /role="alert">Tvoja zadnja promjena nije spremljena\./)
+    assert.doesNotMatch(await page('', 'en'), /role="alert"/)
+  })
+
   test('marks the cookie Secure behind an HTTPS proxy', async () => {
     const res = await form({ username: USER, password: PASSWORD }, { 'X-Forwarded-Proto': 'https' })
     assert.match(res.headers.get('set-cookie') ?? '', /Secure/)

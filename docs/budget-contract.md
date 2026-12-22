@@ -26,7 +26,7 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
 }
 ```
 
-- **Income** amounts are not part of the budget. They are the data points of `cash-inflow` items in `datapoints.csv`. The budget keeps only an optional payment day in `income_days`.
+- **Income** amounts are not part of the budget. They are the data points of `cash-inflow` items in `datapoints.csv`. The budget keeps only an optional payment day in `income_days`. A day without a recorded amount in its month is removed.
 - **Costs** use a category of type `expense`. The `id` is unique in its month and stays the same when a month is copied, so the same `id` in two months is the same cost. `property_id` links a cost to a property.
 - **Pockets** are money with a purpose. `kept_in` is a free note about where the money is. It is never checked against a balance.
 - **Wealth lines** are money to invest or to pay off a debt. They reference an item in an `asset` or `liability` category and never change a recorded balance.
@@ -95,13 +95,15 @@ Clear removes the costs, pocket lines, wealth lines and days. Income and moves s
 - A pocket with an amount or a move cannot be deleted. Archive it instead.
 - An asset or debt in a wealth line or a move cannot be deleted. Close it instead. Deleting an income source also removes its amounts and days.
 - Deleting a cost category needs `reassign_to` when it is in use. All months and moves follow.
-- An income source with later amounts can be closed only after those amounts are removed.
+- An income source with later amounts, or an asset or debt with later budget amounts or moves, can be closed only after those are removed.
+- An item with recorded amounts cannot move between an income category and an asset or debt category. Add a new item instead.
+- Deleting the income source used as rent in the planning scenario also removes that link.
 
 ## Older data
 
 A budget from an earlier version is converted at startup, or when a full household backup is restored. The code is in [`upgradeBudget.ts`](../server/src/storage/upgradeBudget.ts).
 
-- Every payment becomes a line in each month it was due. A weekly payment becomes one line with the sum of the month.
+- Every payment becomes a line in each month it was due. A weekly payment becomes one line with the sum of the month. Months more than ten years ahead are filled only when a payment, a change or a target names them.
 - Planned income becomes a data point only where none was recorded. Income without a household item gets a new income source.
 - Payments for a debt become wealth lines.
 - Pocket deposits up to the target become pocket lines, other deposits become moves from `existing`, and withdrawals become moves to `spent`. From the current month on, the line is the full target.

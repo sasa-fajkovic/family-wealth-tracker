@@ -20,6 +20,7 @@ export interface PlanLine {
   date: string | null
   cents: number
   previous: number | null
+  was?: 'lastSetAside'
   restore: MonthEdit
 }
 
@@ -43,7 +44,7 @@ export function pocketLine(row: PocketRow, color: string): PlanLine {
   const { id, name, icon, icon_color, amount_cents, previous_cents, balance_cents } = row
   return {
     key: lineKey('pocket', id), kind: 'pocket', id, name, detail: tr('balanceIs', { amount: budgetMoney(balance_cents) }), type: 'pocket', icon, color, itemColor: icon_color, date: null,
-    cents: amount_cents, previous: previous_cents, restore: { pockets: [{ pocket_id: id, amount_cents }] },
+    cents: amount_cents, previous: previous_cents, was: 'lastSetAside', restore: { pockets: [{ pocket_id: id, amount_cents }] },
   }
 }
 

@@ -1,8 +1,8 @@
 import { displayName, growthSchema } from '../models/fields.js'
 import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
-import { withBudget } from '../calc/budgetEdit.js'
-import type { Budget } from '../models/budget.js'
+import { withRecordedDays } from '../calc/budgetState.js'
+import { withoutLostRent } from '../models/planning.js'
 import { ValidationError } from '../models/validation.js'
 import { validationException } from '../util/validationException.js'
 import { HTTPException } from 'hono/http-exception'
@@ -105,14 +105,28 @@ function assetIndex(db: Database, id: string): number {
   return idx
 }
 
+function wealthMonths({ budget }: Database, id: string) {
+  const lines = Object.entries(budget?.months ?? {}).filter(([, { wealth }]) => wealth.some(line => line.asset_id === id && line.amount_cents))
+  const moves = (budget?.movements ?? []).filter(({ from, to }) => [from, to].some(end => end.kind === 'wealth' && end.id === id))
+  return [...lines.map(([month]) => month), ...moves.map(({ date }) => date.slice(0, 7))].sort()
+}
+
 function withAsset(db: Database, idx: number, asset: Asset, points: readonly DataPoint[]): Database {
   const { closed_at } = asset
-  const income = db.categories.find(category => category.id === asset.category_id)?.type === 'cash-inflow'
-  const later = income && closed_at && points.find(p => p.asset_id === asset.id && p.year_month > closed_at && p.value !== 0)
-  if (later) throw new HTTPException(400, { message: `This income source has an amount in ${later.year_month}. Remove its amounts after ${closed_at} before closing it.` })
+  const current = db.assets[idx]
+  const isIncome = (id: string) => db.categories.find(category => category.id === id)?.type === 'cash-inflow'
+  const income = isIncome(asset.category_id)
+  const recorded = points.filter(p => p.asset_id === asset.id)
+  if (recorded.length && income !== isIncome(current.category_id)) {
+    throw new HTTPException(400, { message: 'This item has recorded amounts. Add a new item instead of moving it between income and wealth.' })
+  }
+  if (closed_at && closed_at !== current.closed_at) {
+    const later = income ? recorded.find(p => p.year_month > closed_at && p.value !== 0)?.year_month : wealthMonths(db, asset.id).find(month => month > closed_at)
+    if (later) throw new HTTPException(400, { message: `This ${income ? 'income source has an' : 'item has a budget'} amount in ${later}. Remove its amounts after ${closed_at} before closing it.` })
+  }
   const assets = [...db.assets]
   assets[idx] = asset
-  return { ...db, assets }
+  return withoutLostRent({ ...db, assets })
 }
 
 // ASSET-03: PUT — full update; reject id changes; preserve created_at
@@ -157,15 +171,6 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
   return c.json(updated)
 })
 
-function dropIncomeDays(id: string) {
-  return ({ months }: Budget) => ({
-    months: Object.fromEntries(Object.entries(months).map(([month, { income_days, ...entries }]) => {
-      const days = Object.entries(income_days ?? {}).filter(([source]) => source !== id)
-      return [month, { ...entries, ...(days.length && { income_days: Object.fromEntries(days) }) }]
-    })),
-  })
-}
-
 // ASSET-04: DELETE /assets/:id?force=true
 // With force=true, deletes the asset AND all its data points.
 // Without force, returns 409 with the data point count so the frontend can confirm.
@@ -181,10 +186,11 @@ router.delete('/:id', async (c) => {
     if (ends.some(end => end.kind === 'wealth' && end.id === id) || Object.values(budget?.months ?? {}).some(({ wealth }) => wealth.some(line => line.asset_id === id))) {
       throw new HTTPException(409, { message: 'This item is used in your budget. Close it instead of deleting it.' })
     }
-    removed = points.filter(dp => dp.asset_id === id).length
+    const left = points.filter(dp => dp.asset_id !== id)
+    removed = points.length - left.length
     if ((removed > 0 && !force) || (expected !== undefined && String(removed) !== expected)) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed }, 409) })
-    const next = { ...db, assets: db.assets.filter(a => a.id !== id) }
-    return { db: budget ? withBudget(next, dropIncomeDays(id)) : next, points: points.filter(dp => dp.asset_id !== id) }
+    const next = { ...db, assets: db.assets.filter(a => a.id !== id), ...(budget && { budget: withRecordedDays(budget, left) }) }
+    return { db: withoutLostRent(next), points: left }
   }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) }).catch(error => {
     if (error instanceof ValidationError) throw validationException(error, 'Cannot delete this item')
     throw error

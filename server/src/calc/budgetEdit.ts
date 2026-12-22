@@ -4,6 +4,7 @@ import type { Asset, Database, DataPoint } from '../models/index.js'
 import { emptyBudget, type Budget } from '../models/budget.js'
 import { acceptsMonthlyEntry } from '../shared/household.js'
 import { finalBalances } from './budget.js'
+import { filledMonths } from './budgetState.js'
 import { findOrAddCategory } from './categories.js'
 
 export interface Household {
@@ -14,9 +15,7 @@ export interface Household {
 export function withBudget(db: Database, change: (budget: Budget) => Partial<Budget>): Database {
   const budget = db.budget ?? emptyBudget()
   const next = { ...budget, ...change(budget) }
-  const months = Object.entries(next.months).filter(([, { costs, pockets, wealth, income_days }]) =>
-    costs.length || pockets.length || wealth.length || Object.keys(income_days ?? {}).length)
-  next.months = Object.fromEntries(months.sort(([a], [b]) => a.localeCompare(b)))
+  next.months = filledMonths(next.months)
   const balances = finalBalances(next)
   const locked = next.pockets.find(pocket => pocket.archived && balances.get(pocket.id))
   if (locked) throw new RangeError(`Restore the pocket "${locked.name}" before changing its money.`)
@@ -127,9 +126,7 @@ export function patchMonth(household: Household, month: string, { income = [], c
   editCosts(db, entries.costs, costs)
   editPockets(budget, entries.pockets, pockets)
   editWealth(db, month, entries.wealth, wealth)
-  if (Object.keys(days).length) entries.income_days = days
-  else delete entries.income_days
-  return { db: withBudget(db, ({ months }) => ({ months: { ...months, [month]: entries } })), points }
+  return { db: withBudget(db, ({ months }) => ({ months: { ...months, [month]: { ...entries, income_days: days } } })), points }
 }
 
 export function copyMonth({ db, points }: Household, month: string, from: string): Household {

@@ -12,8 +12,8 @@ const props = defineProps<{ line: PlanLine; edits: BudgetEdits; actions: LineAct
 defineEmits<{ edit: [opener: HTMLElement] }>()
 const { typed, failed, invalid, commit, cancel } = props.edits
 const details = computed(() => {
-  const { date, detail, previous, cents } = props.line
-  const was = previous !== null && previous !== cents ? tr('wasAmount', { amount: budgetMoney(previous) }) : ''
+  const { date, detail, previous, cents, was: text = 'wasAmount' } = props.line
+  const was = previous !== null && previous !== cents ? tr(text, { amount: budgetMoney(previous) }) : ''
   return [date && dayLabel(date), detail, was].filter(Boolean).join(' · ')
 })
 </script>

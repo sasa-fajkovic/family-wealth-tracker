@@ -17,6 +17,7 @@ process.env.DATA_POINTS_FILE = csv
 process.env.LOGS_DIR = join(root, 'logs')
 const { encodeDataPoints } = await import('../storage/csv.js')
 const { api, handleError } = await import('../api.js')
+const { defaultPlanning } = await import('../models/planning.js')
 const { deriveMonthBounds } = await import('../util/monthBounds.js')
 const app = new Hono()
 app.onError(handleError)
@@ -448,4 +449,69 @@ test('a single database file with an older budget is refused, an empty one is dr
   assert.ok(!('expenses' in (parse((await files())[0]) as object)))
   await ok(app.request('/api/v1/import/database', { method: 'POST', body: exported }))
   assert.deepEqual((await state()).budget, accepted)
+})
+
+test('a month is not filled when only a day without its income amount is left', async () => {
+  const income = [{ asset_id: 'lantern', amount_cents: 100000, day: 25 }]
+  const filled = await edited('2028-05', { income })
+  assert.equal(filled.filled, true)
+  const added = (await readPoints()).find(p => p.year_month === '2028-05')!
+  await ok(send('PUT', '/data-points/' + added.id, { year_month: '2028-06', value: 1000 }))
+  assert.equal((await month('2028-05')).filled, false)
+  const moved = await month('2028-06')
+  assert.deepEqual([moved.filled_months, moved.income.map(row => [row.amount_cents, row.day])], [['2028-06'], [[100000, 25]]])
+  await ok(send('DELETE', '/data-points/' + added.id))
+  const left = await month('2028-07')
+  assert.deepEqual([left.filled_months, left.copy_from], [[], undefined])
+  assert.deepEqual((await state()).budget.months, {})
+
+  await edited('2028-05', { income, costs: [{ id: 'rent', name: 'Rent', category: 'Home', amount_cents: 90000 }] })
+  await edited('2028-08', { income })
+  await ok(app.request('/api/v1/import/datapoints', { method: 'POST', headers: { 'content-type': 'text/csv' }, body: encodeDataPoints(points) }))
+  assert.deepEqual((await state()).budget.months, { '2028-05': { costs: [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 90000 }], pockets: [], wealth: [] } })
+  assert.equal((parse((await files())[0]) as Database).budget?.months['2028-08'], undefined)
+
+  await reset({ ...willow, budget: { version: 2, months: { '2028-05': { costs: [], pockets: [], wealth: [], income_days: { lantern: 25 } } }, pockets: [], movements: [] } })
+  assert.deepEqual([(await month('2028-05')).filled, (await month('2028-06')).copy_from], [false, undefined])
+})
+
+test('an income source used as rent leaves the scenario when it is deleted or becomes an asset', async () => {
+  const plan = defaultPlanning('2024-01')
+  const linked = { ...willow, planning: { ...plan, property: { ...plan.property, rent_asset_id: 'studio', monthly_rent_cents: 65000 } } }
+  for (const [method, path, body] of [['DELETE', '/assets/studio?force=true', undefined], ['PATCH', '/assets/studio', { category_id: 'funds' }]] as const) {
+    await reset(linked, method === 'DELETE' ? points : points.filter(p => p.asset_id !== 'studio'))
+    await ok(send(method, path, body))
+    const { planning } = parse((await files())[0]) as Database
+    assert.deepEqual([planning?.property.rent_asset_id, planning?.property.monthly_rent_cents], [null, 65000])
+    const backup = await ok<object>(get('/export/household'))
+    await ok(send('POST', '/import/household?preview=true', backup))
+    await ok(send('POST', '/projection-plan/preview', { plan: planning }))
+  }
+})
+
+test('a broken rent link of the current household does not block a restore', async () => {
+  const backup = await ok<object>(get('/export/household'))
+  const plan = defaultPlanning('2024-01')
+  await reset({ ...willow, planning: { ...plan, property: { ...plan.property, rent_asset_id: 'gone' } } })
+  const { revision } = await ok<RestorePreview>(send('POST', '/import/household?preview=true', backup))
+  await ok(app.request('/api/v1/import/household', { method: 'POST', headers: { 'content-type': 'application/json', 'If-Match': `"${revision}"` }, body: JSON.stringify(backup) }))
+  assert.equal((parse((await files())[0]) as Database).planning, undefined)
+})
+
+test('an item with amounts stays on its side of income and wealth', async () => {
+  for (const [id, category_id] of [['fund', 'salary'], ['loan', 'salary'], ['lantern', 'funds']]) {
+    await refused(send('PATCH', '/assets/' + id, { category_id }), 400, /Add a new item/)
+  }
+  await ok(send('PATCH', '/assets/cottage', { category_id: 'salary' }))
+})
+
+test('an asset or debt with later budget amounts cannot be closed', async () => {
+  await reset(willow, [...points, point('fund', '2024-02', 0), point('loan', '2024-02', 0)])
+  await edited('2024-04', { wealth: [{ asset_id: 'fund', amount_cents: 50000 }] })
+  const move = await ok<Movement>(addMove({ date: '2024-03-10', from: { kind: 'available' }, to: { kind: 'wealth', id: 'loan' }, amount_cents: 1000, note: '' }), 201)
+  await refused(send('PATCH', '/assets/fund', { closed_at: '2024-02' }), 400, /budget amount in 2024-04\. Remove its amounts after 2024-02/)
+  await refused(send('PATCH', '/assets/loan', { closed_at: '2024-02' }), 400, /budget amount in 2024-03/)
+  await edited('2024-04', { wealth: [{ asset_id: 'fund', amount_cents: 0 }] })
+  await ok(send('DELETE', '/budget/movements/' + move.id))
+  for (const id of ['fund', 'loan']) await ok(send('PATCH', '/assets/' + id, { closed_at: '2024-02' }))
 })

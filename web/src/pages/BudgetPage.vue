@@ -11,6 +11,7 @@ import PlanBar from '../components/budget/PlanBar.vue'
 import PlanRow from '../components/budget/PlanRow.vue'
 import PlanSection from '../components/budget/PlanSection.vue'
 import PlanTiles from '../components/budget/PlanTiles.vue'
+import SpentLine from '../components/budget/SpentLine.vue'
 import { useActionDialog, type BudgetAction } from '../composables/useActionDialog'
 import { useBudgetEdits } from '../composables/useBudgetEdits'
 import { changeBudgetMonth, isEmptyMonth, startedMonths, useBudgetMonth } from '../composables/useBudgetMonth'
@@ -83,6 +84,7 @@ async function clear() {
   try {
     await changeBudgetMonth(period, revision => clearBudgetMonth(period, revision))
     startedMonths.delete(period)
+    edits.dropLines()
     void nextTick(() => document.querySelector<HTMLElement>('[data-month-trigger]')?.focus())
   } catch (cause) {
     clearError.value = cause instanceof Error ? cause.message : tr('couldNotSaveYourChange')
@@ -125,6 +127,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
       <EmptyMonth v-if="isEmptyMonth(view)" :data="view" />
       <div v-if="started" class="plan" @keydown="moveBetweenAmounts">
         <PlanTiles :totals="view.totals" @select="jump" />
+        <SpentLine class="plan-spent" :data="view" />
         <BudgetFlow :data="view" :pocket-color="pocketColor" @select="jump" />
         <div class="plan-columns">
           <PlanSection part="income" :title="$t('income')" :total="view.totals.income_cents" :add-label="$t('addIncome')" @add="add('income', $event)">

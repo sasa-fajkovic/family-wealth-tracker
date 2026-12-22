@@ -3,9 +3,10 @@ import { tr } from '../../i18n'
 import ActionLink from '../../components/ui/ActionLink.vue'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowRight, ArrowUpRight, Copy, CalendarDays, Plus, TrendingDown, TrendingUp } from '@lucide/vue'
+import { ArrowLeftRight, ArrowRight, ArrowUpRight, Copy, CalendarDays, Plus, TrendingDown, TrendingUp } from '@lucide/vue'
 import PageShell from '../../components/ui/PageShell.vue'
 import MonthPicker from '../../components/ui/MonthPicker.vue'
+import SpentLine from '../../components/budget/SpentLine.vue'
 import { budgetMoney, currentMonth, signedMoney } from '../../utils/budget'
 import { formatDay, formatEur, formatMonth, formatSignedEur } from '../../utils/format'
 import { useHousehold } from '../useHousehold'
@@ -25,6 +26,7 @@ const empty = computed(() => !!plan.value && !plan.value.filled && !plan.value.i
 const target = (path: string, query: Record<string,string> = {}) => ({ path, query: { month: month.value, ...query } })
 const totals = computed(() => plan.value?.totals)
 const left = computed(() => totals.value?.left_cents ?? 0)
+const moved = computed(() => totals.value ? totals.value.moved_in_cents - totals.value.moved_out_cents : 0)
 const available = computed(() => totals.value ? totals.value.income_cents + totals.value.moved_in_cents : 0)
 const slices = computed(() => [
   { label: tr('costs'), value: totals.value?.costs_cents ?? 0, color: 'var(--chart-out)' },
@@ -77,11 +79,15 @@ const shown = computed(() => payments.value.slice(0, 4))
               <span><PlanIcon :part="part" />{{ $t(part) }}</span>
               <b>{{ totals ? budgetMoney(totals[`${part}_cents`]) : '—' }}</b>
             </RouterLink>
+            <RouterLink v-if="moved" :to="target('/ledger')">
+              <span><ArrowLeftRight class="plan-icon" aria-hidden="true" />{{ $t('otherMoney') }}</span>
+              <b>{{ signedMoney(moved) }}</b>
+            </RouterLink>
             <RouterLink class="money-left" :class="{ warning: left < 0 }" :to="target('/budget')">
               <span><PlanIcon part="left" />{{ left < 0 ? $t('tooMuchAllocated') : $t('leftToAllocate') }}</span>
               <b>{{ totals ? budgetMoney(left) : '—' }}</b>
             </RouterLink>
-            <p v-if="totals">{{ $t('spentAndKept', { spent: budgetMoney(totals.spent_cents), kept: budgetMoney(totals.kept_cents) }) }}</p>
+            <SpentLine v-if="plan" :data="plan" />
           </div>
         </div>
       </section>

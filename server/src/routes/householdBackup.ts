@@ -3,6 +3,8 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import type { RestoreResult } from '../../../contracts/backup.js'
+import type { Database, DataPoint } from '../models/index.js'
+import { withoutLostRent } from '../models/planning.js'
 import { writeBackupAndVerify } from '../storage/backup.js'
 import { DB_PATH, mutateDbAndDataPoints, readDbAndDataPoints } from '../storage/index.js'
 import {
@@ -11,9 +13,11 @@ import {
 
 const router = new Hono()
 
+const checkedCurrent = (db: Database, points: DataPoint[]) => checkedHousehold(withoutLostRent(db), points)
+
 async function currentHousehold() {
   const { db, dataPoints } = await readDbAndDataPoints()
-  return checkedHousehold(db, dataPoints)
+  return checkedCurrent(db, dataPoints)
 }
 
 router.get('/export/household', async c => {
@@ -47,7 +51,7 @@ router.post('/import/household', uploadLimit, async c => {
     () => household,
     { action: 'household.import', meta: () => ({ backup, ...contents(household) }) },
     async (db, points) => {
-      const current = checkedHousehold(db, points)
+      const current = checkedCurrent(db, points)
       if (revision !== `"${restoreRevision(current, raw)}"`) {
         throw new HTTPException(412, { message: 'The household or backup changed. Review the latest preview before restoring.' })
       }

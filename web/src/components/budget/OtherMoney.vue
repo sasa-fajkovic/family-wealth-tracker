@@ -6,7 +6,7 @@ import { dayLabel, signedMoney } from '../../utils/budget'
 import { endLabel } from '../../utils/budgetMoves'
 
 const props = defineProps<{ data: BudgetMonth }>()
-const moves = computed(() => props.data.ledger.filter(({ source, from, to }) => source === 'move' && [from.kind, to.kind].includes('available')))
+const moves = computed(() => props.data.ledger.filter(({ source, from, to }) => source === 'move' && (to.kind === 'spent' || [from.kind, to.kind].includes('available'))))
 </script>
 
 <template>

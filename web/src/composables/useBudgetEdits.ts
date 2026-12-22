@@ -1,11 +1,11 @@
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, watch, type Ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { editBudgetMonth } from '../api/client'
+import { editBudgetMonth, isSigningIn } from '../api/client'
 import { householdMonth } from '../design/month'
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import { lineAmount, lineEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
-import { changeBudgetMonth, startedMonths } from './useBudgetMonth'
+import { changeBudgetMonth, monthCopies, startedMonths } from './useBudgetMonth'
 import { useDangerConfirm } from './useDangerConfirm'
 
 const patience = 4000
@@ -19,7 +19,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const running = ref(0)
   const problem = shallowRef<{ text: string; again: () => unknown }>()
   const saved = ref(false)
-  const undo = shallowRef<{ name: string; edit: MonthEdit }>()
+  const undo = shallowRef<{ key: LineKey; name: string; edit: MonthEdit }>()
   const confirm = useDangerConfirm()
 
   const recorded = (key: LineKey) => waiting.get(key)?.amount ?? (data.value && lineAmount(data.value, key)) ?? 0
@@ -33,6 +33,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const status = computed(() => {
     if (running.value) return 'saving'
     if (error.value) return 'error'
+    if ([...typed.keys()].some(invalid)) return 'invalid'
     return saved.value ? 'saved' : 'idle'
   })
 
@@ -92,7 +93,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     problem.value = undefined
     const reason = await send(lineEdit(key, null))
     if (reason) problem.value = { text: reason, again: () => remove(key, name, edit) }
-    else undo.value = { name, edit }
+    else undo.value = { key, name, edit }
   }
 
   async function restore() {
@@ -106,12 +107,26 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     problem.value = { text: reason, again: restore }
   }
 
+  function dropLines() {
+    for (const key of [...typed.keys(), ...waiting.keys()].filter(key => !key.startsWith('income:'))) {
+      typed.delete(key)
+      waiting.delete(key)
+      failed.delete(key)
+    }
+    problem.value = undefined
+    undo.value = undefined
+  }
+  watch(monthCopies, dropLines)
+  watch(data, next => {
+    for (const key of typed.keys()) if (next && lineAmount(next, key) === undefined) typed.delete(key)
+  })
+
   async function mayLeave() {
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
     const end = Date.now() + patience
     while (running.value && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 20))
     if (unsaved.value && !await confirm({
-      title: tr('leaveWithoutSaving'), message: tr('someAmountsAreNotSaved'), action: tr('leave'),
+      title: tr('leaveWithoutSaving'), message: tr('someAmountsAreNotSaved'), action: tr('leave'), settled: () => !unsaved.value,
     })) return false
     typed.clear()
     waiting.clear()
@@ -123,12 +138,12 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   }
 
   function warn(event: BeforeUnloadEvent) {
-    if (unsaved.value) event.preventDefault()
+    if (unsaved.value && !isSigningIn()) event.preventDefault()
   }
   onBeforeRouteLeave(mayLeave)
   onBeforeRouteUpdate(to => householdMonth(to.query.month) === month.value || mayLeave())
   onMounted(() => window.addEventListener('beforeunload', warn))
   onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
 
-  return { view, typed, waiting, failed, error, status, undo, invalid, commit, cancel, setAmount, retry, remove, restore }
+  return { view, typed, waiting, failed, error, status, undo, invalid, commit, cancel, setAmount, retry, remove, restore, dropLines }
 }

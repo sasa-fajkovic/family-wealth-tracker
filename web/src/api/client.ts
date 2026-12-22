@@ -35,8 +35,13 @@ export class ApiError extends Error {
 
 const BASE = '/api/v1'
 
-function redirectToLogin(): Promise<never> {
-  window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)
+let signingIn = false
+export const isSigningIn = () => signingIn
+
+function redirectToLogin(method = 'GET'): Promise<never> {
+  signingIn ||= method !== 'GET'
+  const next = encodeURIComponent(window.location.pathname + window.location.search)
+  window.location.assign(`/login?next=${next}${signingIn ? '&unsaved=1' : ''}`)
   return new Promise<never>(() => {})
 }
 
@@ -44,7 +49,7 @@ async function send(url: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(url, init).catch(cause => {
     throw cause instanceof TypeError ? new Error(tr('noConnection')) : cause
   })
-  return res.status === 401 ? redirectToLogin() : res
+  return res.status === 401 ? redirectToLogin(init?.method) : res
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {

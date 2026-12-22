@@ -9,6 +9,7 @@ import { useDataRefresh } from './useDataRefresh'
 
 export const budgetVersion = ref(0)
 export const startedMonths = reactive(new Set<string>())
+export const monthCopies = ref(0)
 const loaded = shallowRef<BudgetMonth>()
 let queue: Promise<unknown> = Promise.resolve()
 
@@ -62,6 +63,7 @@ export function changeBudgetMonth(month: string, change: (revision: string) => P
 
 export async function copyMonth(month: string, from: string) {
   await changeBudgetMonth(month, revision => copyBudgetMonth(month, { revision, from }))
+  monthCopies.value++
   useDataRefresh().notifyDataPointsChanged()
 }
 

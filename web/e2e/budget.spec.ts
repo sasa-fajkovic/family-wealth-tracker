@@ -2,6 +2,7 @@ import type { Locator, Page, Request, Route } from '@playwright/test'
 import { addMove, addPocket, editMonth, getMonth, monthFromNow, willowHousehold, willowMonth } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
+import { E2E_CREDENTIALS } from '../e2e-target.mjs'
 import en from '../src/locales/en.json' with { type: 'json' }
 import de from '../src/locales/de.json' with { type: 'json' }
 import hr from '../src/locales/hr.json' with { type: 'json' }
@@ -141,7 +142,7 @@ test('amounts save on blur and on Enter, and Escape brings the saved amount back
 
   await amount(page, 'Lantern Works').fill('0')
   await amount(page, 'Lantern Works').blur()
-  await expect(left(page)).toHaveText('-2.750,50 €')
+  await expect(left(page)).toHaveText('−2.750,50 €')
   await expect(status(page)).toHaveText('Saved')
   expect(edits).toHaveLength(3)
   expect((await getMonth(request, '2031-01')).income[0].amount_cents).toBe(0)
@@ -248,6 +249,209 @@ test('a change from another device is loaded before the amount is saved again', 
   expect((await getMonth(request, '2031-01')).costs.map(row => row.amount_cents)).toEqual([100000, 65000])
 })
 
+test('a focused amount is replaced when it is clicked before typing', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
+  await page.goto('/budget?month=2031-02')
+  await page.getByRole('button', { name: 'Copy January 2031' }).click()
+  const salary = amount(page, 'Lantern Works')
+  await expect(salary).toBeFocused()
+  await salary.click()
+  await page.keyboard.type('3200')
+  await page.keyboard.press('Enter')
+  await expect(status(page)).toHaveText('Saved')
+  expect((await getMonth(request, '2031-02')).income[0].amount_cents).toBe(320000)
+
+  const rent = amount(page, 'Rent')
+  await expect(rent).toBeFocused()
+  await page.keyboard.type('12')
+  await rent.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('50')
+  await expect(rent).toHaveValue('1250')
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  test('a second tap keeps the whole amount selected', async ({ page, request }) => {
+    const ids = await willowHousehold(request)
+    await editMonth(request, '2031-01', { costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 330000 }] })
+    await page.goto('/budget?month=2031-01')
+    const rent = amount(page, 'Rent')
+    await rent.tap()
+    await rent.tap()
+    await page.keyboard.type('3200')
+    await expect(rent).toHaveValue('3200')
+  })
+})
+
+test('an amount that is not valid is explained and never counts as saved', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
+  await editMonth(request, '2031-02', willowMonth(ids, holidays.id))
+  await page.goto('/budget?month=2031-02')
+  const rent = amount(page, 'Rent')
+  const problem = 'Enter a valid amount with at most two decimal places.'
+  await amount(page, 'Groceries').fill('650')
+  await page.keyboard.press('Enter')
+  await expect(status(page)).toHaveText('Saved')
+  await rent.fill('1,234')
+  await page.keyboard.press('Tab')
+  await expect(status(page)).toHaveText('Not saved' + problem)
+  await expect(rent).toHaveAccessibleDescription('Not saved ' + problem)
+  await rent.fill('1234')
+  await page.keyboard.press('Tab')
+  await expect(status(page)).toHaveText('Saved')
+  await expect(rent).toHaveAccessibleDescription('')
+
+  await rent.fill('1,234')
+  await menu(page, 'February 2031', 'Clear month')
+  await confirmation(page).getByRole('button', { name: 'Clear month' }).click()
+  await expect(rent).toHaveCount(0)
+  await expect(status(page)).not.toContainText('Not saved')
+  await page.getByRole('button', { name: 'Copy January 2031' }).click()
+
+  await rent.fill('1,234')
+  await page.getByRole('button', { name: 'Copy from…' }).click()
+  await dialog(page, 'Copy into February 2031').getByRole('button', { name: 'Replace', exact: true }).click()
+  await expect(rent).toHaveValue('1100,00')
+  await expect(status(page)).not.toContainText('Not saved')
+
+  await rent.fill('1,234')
+  await page.getByRole('button', { name: 'Edit Rent', exact: true }).click()
+  await dialog(page, 'Edit Rent').getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(rent).toHaveCount(0)
+  await expect(status(page)).not.toContainText('Not saved')
+})
+
+test('amounts are pasted in common formats and other text stays visible', async ({ page, request, context }) => {
+  const ids = await willowHousehold(request)
+  await editMonth(request, '2031-01', willowMonth(ids, (await addPocket(request, { name: 'Holidays' })).id))
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/budget?month=2031-01')
+  const rent = amount(page, 'Rent')
+  for (const [text, value] of [
+    ['1.234,56 €', '1234,56'], ['€ 1,234.56', '1234.56'], ['1.234.567,89', '1234567,89'], ['1\u00a0234,50\u00a0EUR', '1234,50'], ['850', '850'], ['1,234', '1,234'],
+  ]) {
+    await page.evaluate(copied => navigator.clipboard.writeText(copied), text)
+    await rent.focus()
+    await rent.selectText()
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(rent).toHaveValue(value)
+  }
+  await expect(status(page)).toContainText('Not saved')
+  for (const [text, value] of [['1.234.567,89', '1234567,89'], ['1,234.56', '1234.56'], ['20+15', '20+15'], ['12x', '12']]) {
+    await rent.selectText()
+    await page.keyboard.type(text)
+    await expect(rent).toHaveValue(value)
+  }
+  await rent.selectText()
+  await page.keyboard.type('20+15')
+  await page.keyboard.press('Enter')
+  await expect(status(page)).toContainText('Not saved')
+  expect((await getMonth(request, '2031-01')).costs[0].amount_cents).toBe(110000)
+})
+
+test('a month with income but no budget does not say what was spent or kept', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  await editMonth(request, '2031-01', { income: [{ asset_id: ids.salary, amount_cents: 613000 }] })
+  for (const path of ['/budget', '/']) {
+    await page.goto(path + '?month=2031-01')
+    await expect(page.getByText('6.130,00 €').first()).toBeVisible()
+    await expect(page.getByText(/Kept/)).toHaveCount(0)
+  }
+  await editMonth(request, '2031-01', { costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 110000 }] })
+  for (const path of ['/budget', '/']) {
+    await page.goto(path + '?month=2031-01')
+    await expect(page.getByText('Spent 1.100,00 € · Kept 5.030,00 €')).toBeVisible()
+  }
+})
+
+test('money that was moved explains the difference between the parts, what is spent and what is left', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
+  await addMove(request, { date: '2031-01-10', from: { kind: 'wealth', id: ids.fund }, to: { kind: 'spent', category_id: ids.food }, amount_cents: 150000, note: 'Dentist' })
+  await addMove(request, { date: '2031-01-11', from: { kind: 'available' }, to: { kind: 'spent' }, amount_cents: 4500 })
+  await page.goto('/budget?month=2031-01')
+  await expect(page.locator('.plan-spent')).toHaveText('Spent 3.245,00 € · Kept −245,00 € · 1.545,00 € spent through moves')
+  await expect(page.locator('.plan-tile.left')).toContainText('−45,00 € other money')
+  const other = page.getByRole('region', { name: 'Other money' })
+  await expect(other.getByRole('listitem')).toHaveText([/Index fund\s+Spent · Food.*Dentist.*−1\.500,00/s, /To allocate\s+Spent.*−45,00/s])
+  await page.goto('/?month=2031-01')
+  await expect(page.locator('.money-lines')).toContainText('Other money−45,00 €')
+  await page.getByRole('link', { name: '1.545,00 € spent through moves' }).click()
+  await expect(page).toHaveURL('/ledger?month=2031-01')
+})
+
+test('Escape closes an open list before the form and Tab goes from the category to the amount', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  await editMonth(request, '2031-01', willowMonth(ids, (await addPocket(request, { name: 'Holidays' })).id))
+  await page.goto('/budget?month=2031-01')
+  await page.getByRole('button', { name: 'Add cost', exact: true }).click()
+  const form = dialog(page, 'Add cost')
+  await form.getByLabel('Name', { exact: true }).fill('Swimming')
+  await page.keyboard.press('Tab')
+  const category = form.getByLabel('Category', { exact: true })
+  await expect(category).toBeFocused()
+  await expect(page.getByRole('option')).toHaveText(['Housing', 'Food'])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('option')).toHaveCount(0)
+  await expect(form).toBeVisible()
+  await expect(form.getByLabel('Name', { exact: true })).toHaveValue('Swimming')
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('option')).toHaveText(['Housing', 'Food'])
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(category).toHaveValue('Housing')
+  await page.keyboard.press('Tab')
+  await expect(form.getByLabel('Amount (€)', { exact: true })).toBeFocused()
+  await category.focus()
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('option')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(form).toBeHidden()
+})
+
+test('an ended session says on the sign-in page that the last change was not saved', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  await editMonth(request, '2031-01', willowMonth(ids, (await addPocket(request, { name: 'Holidays' })).id))
+  await page.goto('/budget?month=2031-01')
+  await expect(amount(page, 'Rent')).toHaveValue('1100,00')
+  const prompts: string[] = []
+  page.on('dialog', prompt => { prompts.push(prompt.type()); void prompt.accept() })
+  await page.context().clearCookies()
+  await amount(page, 'Rent').click()
+  await page.keyboard.type('1200')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveText('Your last change was not saved. Sign in and enter it again.')
+  expect(prompts).toEqual([])
+  await page.getByLabel('Username').fill(E2E_CREDENTIALS.username)
+  await page.getByLabel('Password').fill(E2E_CREDENTIALS.password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page).toHaveURL('/budget?month=2031-01')
+  await expect(amount(page, 'Rent')).toHaveValue('1100,00')
+})
+
+test('the leave question goes away when a slow save finishes', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  await editMonth(request, '2031-01', willowMonth(ids, (await addPocket(request, { name: 'Holidays' })).id))
+  await page.goto('/budget?month=2031-01')
+  const { release, requested } = await hold(page, '**/api/v1/budget/months/2031-01', isEdit)
+  await amount(page, 'Rent').fill('1010')
+  await page.getByRole('link', { name: 'Pockets', exact: true }).click()
+  await requested
+  await expect(confirmation(page)).toContainText('Leave without saving?')
+  release()
+  await expect(page).toHaveURL('/pockets?month=2031-01')
+  await expect(confirmation(page)).toHaveCount(0)
+  expect((await getMonth(request, '2031-01')).costs[0].amount_cents).toBe(101000)
+})
+
 test('left to allocate reaches zero, goes below zero and can be added to a pocket', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
@@ -266,10 +470,10 @@ test('left to allocate reaches zero, goes below zero and can be added to a pocke
   await expect(page.getByRole('menuitem')).toHaveText(['Move money', 'Edit pocket'])
   await page.keyboard.press('Escape')
   await amount(page, 'Groceries').fill('600,01')
-  await expect(tile).toContainText('-0,01 €')
+  await expect(tile).toContainText('−0,01 €')
   await expect(tile).toContainText('Too much allocated')
   await amount(page, 'Groceries').blur()
-  await expect(bar).toContainText('Too much allocated-0,01 €')
+  await expect(bar).toContainText('Too much allocated−0,01 €')
   expect((await getMonth(request, '2031-01')).totals.left_cents).toBe(-1)
 })
 
@@ -322,6 +526,7 @@ test('a cost is added with a new category, edited, removed and brought back', as
   await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.locator(`[data-group="${ids.food}"]`)).toContainText('Vet and food')
+  await expect(amount(page, 'Vet and food')).toBeFocused()
   await expect(left(page)).toHaveText('354,10 €')
 
   await page.getByRole('button', { name: 'Edit Vet and food', exact: true }).click()
@@ -571,7 +776,7 @@ test('money moves between pockets and is spent from one, with a history that add
   await spent.getByRole('button', { name: 'Use all 150,00 €' }).click()
   await expect(spent.getByLabel('Amount (€)', { exact: true })).toHaveValue('150,00')
   await spent.getByLabel('Amount (€)', { exact: true }).fill('160')
-  await expect(spent.locator('.move-preview .short')).toHaveText('-10,00 €')
+  await expect(spent.locator('.move-preview .short')).toHaveText('−10,00 €')
   await spent.getByLabel('Amount (€)', { exact: true }).fill('0')
   await spent.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(spent.getByRole('alert')).toHaveText('Enter a nonzero amount.')
@@ -586,8 +791,13 @@ test('money moves between pockets and is spent from one, with a history that add
   await expect(history).toHaveText([
     /Date\s*What happened/, /To Repairs · Boiler.*−150,00\s€.*450,00\s€/s, /Set aside in the plan.*\+400,00\s€.*600,00\s€/s, /Money you already had.*\+200,00\s€.*200,00\s€/s,
   ])
+  await editMonth(request, '2031-02', { pockets: [{ pocket_id: holidays.id, amount_cents: 1000 }] })
+  await page.reload()
+  await holidayRow.locator('.pocket-open').click()
+  await expect(history).toHaveCount(4)
   await holidayRow.getByRole('button', { name: 'To Repairs · Boiler' }).click()
   const edit = dialog(page, 'Edit move')
+  await expect(edit.getByRole('button', { name: 'Use all 600,00 €' })).toBeVisible()
   await edit.getByLabel('Amount (€)', { exact: true }).fill('100')
   await save(edit)
   await expect(history.nth(1)).toContainText('500,00 €')
@@ -596,7 +806,7 @@ test('money moves between pockets and is spent from one, with a history that add
   const january = await getMonth(request, '2031-01')
   expect(january.totals).toMatchObject({ left_cents: 40000, spent_cents: 179000, kept_cents: 121000 })
   await page.goto('/budget?month=2031-01')
-  await expect(page.locator('.plan-spent')).toHaveText('Spent 1.790,00 € · Kept 1.210,00 €')
+  await expect(page.locator('.plan-spent')).toHaveText('Spent 1.790,00 € · Kept 1.210,00 € · 90,00 € spent through moves')
 })
 
 test('money taken back from a pocket shows in the plan as other money', async ({ page, request }) => {
@@ -640,6 +850,14 @@ test('a pocket is archived only when it is empty and keeps its history', async (
   await expect(dialog(page, 'Edit Holidays').getByRole('alert')).toHaveText('Move the money out of this pocket first.')
   await page.keyboard.press('Escape')
   await addMove(request, { date: '2031-01-31', from: { kind: 'pocket', id: holidays.id }, to: { kind: 'spent' }, amount_cents: 40000 })
+  await editMonth(request, '2031-03', { pockets: [{ pocket_id: holidays.id, amount_cents: 6000 }] })
+  const later = await addMove(request, { date: '2031-04-02', from: { kind: 'pocket', id: holidays.id }, to: { kind: 'spent' }, amount_cents: 1000 })
+  await page.reload()
+  await remove('Holidays')
+  await expect(dialog(page, 'Edit Holidays').getByRole('alert')).toHaveText('Holidays still has amounts or moves in March 2031, April 2031. Remove them there first.')
+  await page.keyboard.press('Escape')
+  await editMonth(request, '2031-03', { pockets: [{ pocket_id: holidays.id, amount_cents: null }] })
+  await expect(await request.delete('/api/v1/budget/movements/' + later.id)).toBeOK()
   await page.reload()
   await remove('Holidays')
   await expect(dialog(page)).toHaveCount(0)

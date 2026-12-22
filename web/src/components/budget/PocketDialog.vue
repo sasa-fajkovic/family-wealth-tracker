@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ApiError, createPocket, deletePocket, updatePocket } from '../../api/client'
+import { ApiError, createPocket, deletePocket, getPocketHistory, updatePocket } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { tr } from '../../i18n'
 import type { IconId } from '../../types'
 import type { BudgetMonth } from '../../types/budget'
-import { currentMonth, today } from '../../utils/budget'
+import { currentMonth, monthName, today } from '../../utils/budget'
 import { inputCents } from '../../utils/budgetAmounts'
 import IconField from '../ui/IconField.vue'
 import SuggestionField from '../ui/SuggestionField.vue'
@@ -41,8 +41,14 @@ async function discard(id: string) {
     await deletePocket(id)
   } catch (cause) {
     if (!(cause instanceof ApiError) || cause.status !== 409) throw cause
-    await updatePocket(id, { archived: true })
+    await updatePocket(id, { archived: true }).catch(async (locked: unknown) => { throw await laterMoney(id) ?? locked })
   }
+}
+async function laterMoney(id: string) {
+  if (!pocket || pocket.balance_cents) return
+  const { lines } = await getPocketHistory(id)
+  const months = [...new Set(lines.map(line => line.month).filter(later => later > month))].sort()
+  if (months.length) return new Error(tr('pocketUsedLater', { name: pocket.name, months: months.map(monthName).join(', ') }))
 }
 const remove = pocket && (async () => await confirm({
   title: tr('removeName', { name: pocket.name }), message: tr('removePocketDetails'), action: tr('remove'),

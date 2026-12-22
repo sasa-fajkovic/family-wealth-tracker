@@ -52,10 +52,18 @@ export function validatePlanningOwners(p: Planning, db: Pick<Database, 'persons'
   if (ids.some(id => id !== null && !valid.has(id))) throw new RangeError('Scenario references an unknown owner')
 }
 
+function hasRentSource({ property: { rent_asset_id } }: Planning, db: Pick<Database, 'assets' | 'categories'>) {
+  const source = db.assets.find(asset => asset.id === rent_asset_id)
+  return !rent_asset_id || db.categories.find(c => c.id === source?.category_id)?.type === 'cash-inflow'
+}
+
+export function withoutLostRent(db: Database): Database {
+  if (!db.planning || hasRentSource(db.planning, db)) return db
+  return { ...db, planning: { ...db.planning, property: { ...db.planning.property, rent_asset_id: null } } }
+}
+
 export function validateRentSource(p: Planning, db: Pick<Database, 'assets' | 'categories'>) {
-  const id = p.property.rent_asset_id
-  const source = id && db.assets.find(asset => asset.id === id)
-  if (id && (!source || db.categories.find(c => c.id === source.category_id)?.type !== 'cash-inflow')) {
+  if (!hasRentSource(p, db)) {
     throw new RangeError('Linked rent source is unavailable. Choose an income source or the scenario monthly amount.')
   }
 }

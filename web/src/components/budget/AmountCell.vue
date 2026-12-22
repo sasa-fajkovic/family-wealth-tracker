@@ -10,6 +10,11 @@ function focus(event: Event) {
   focused.value = true
   if (!props.invalid) (event.target as HTMLInputElement).select()
 }
+function press(event: MouseEvent) {
+  if (!focused.value || props.draft !== undefined || event.button) return
+  event.preventDefault()
+  ;(event.target as HTMLInputElement).select()
+}
 function blur() {
   focused.value = false
   emit('commit')
@@ -24,8 +29,8 @@ function cancel(event: KeyboardEvent) {
 <template>
   <label class="amount-cell" :class="{ invalid, unsaved }">
     <span v-if="!focused">{{ invalid ? draft : budgetMoney(cents) }}</span>
-    <input :aria-label="label + ' (€)'" inputmode="decimal" autocomplete="off" :aria-invalid="invalid" enterkeyhint="next"
-      :value="draft ?? amountInput(cents).replace('.', ',')" @focus="focus" @blur="blur"
+    <input :aria-label="label + ' (€)'" inputmode="decimal" autocomplete="off" :aria-invalid="invalid" :aria-describedby="invalid ? 'plan-status' : undefined" enterkeyhint="next"
+      :value="draft ?? amountInput(cents).replace('.', ',')" @focus="focus" @mousedown="press" @mouseup="press" @blur="blur"
       @input="emit('type', ($event.target as HTMLInputElement).value)" @keydown.esc.stop.prevent="cancel">
   </label>
 </template>

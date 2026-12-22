@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { balancePreview, endKey, endLabel, moveFrom, moveTo } from '../src/utils/budgetMoves.ts'
+import { balancePreview, endKey, endLabel, moveFrom, moveTo, withoutMove } from '../src/utils/budgetMoves.ts'
 
 const data = {
   month: '2026-11',
@@ -8,7 +8,7 @@ const data = {
   totals: { left_cents: 20000 },
 }
 const move = (from, to, amount = 10000, month = '2026-11') => ({ from, to, amount, month })
-const after = (next, old) => balancePreview(data, next, old).map(row => [row.name, row.before, row.after])
+const after = (next, old) => balancePreview(withoutMove(data, old), next).map(row => [row.name, row.before, row.after])
 
 test('both ends of a move survive the way through the form', () => {
   for (const end of [{ kind: 'pocket', id: 'holidays' }, { kind: 'wealth', id: 'etf' }]) {
@@ -39,8 +39,9 @@ test('a move shows both balances before it is saved', () => {
 
 test('editing a move takes its old amount back first', () => {
   const old = move('pocket:holidays', 'pocket:gadgets')
-  assert.deepEqual(after(move('pocket:holidays', 'pocket:gadgets', 4000), old), [['Holidays', 83100, 89100], ['Gadgets', 15000, 9000]])
-  assert.deepEqual(after(move('pocket:holidays', 'spent'), old), [['Holidays', 83100, 83100]])
+  assert.deepEqual(after(move('pocket:holidays', 'pocket:gadgets', 4000), old), [['Holidays', 93100, 89100], ['Gadgets', 5000, 9000]])
+  assert.deepEqual(after(move('pocket:holidays', 'spent', 93100), old), [['Holidays', 93100, 0]])
+  assert.deepEqual(after(move('available', 'spent', 5000), move('available', 'spent')), [['Left to allocate', 30000, 25000]])
 })
 
 test('moves of other months change pocket balances from then on, and left to allocate only in their own month', () => {
