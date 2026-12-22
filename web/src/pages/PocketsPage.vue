@@ -59,7 +59,7 @@ async function restore(id: string) {
       <section v-for="place in places" :key="place.name" class="wt-card pocket-place" :aria-label="place.name || $t('pockets')">
         <h2 v-if="places.length > 1 || place.name"><span>{{ place.name ? $t('keptIn', { name: place.name }) : $t('noPlaceSet') }}</span><b>{{ budgetMoney(place.total) }}</b></h2>
         <ul>
-          <PocketRow v-for="row in place.rows" :key="row.id" :row="row" :month="data.month" :color="color(row)" />
+          <PocketRow v-for="row in place.rows" :key="row.id" :row="row" :data="data" :color="color(row)" />
         </ul>
       </section>
       <details v-if="archived.length" class="archived-pockets">

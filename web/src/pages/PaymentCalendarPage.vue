@@ -9,16 +9,23 @@ import EmptyMonth from '../components/budget/EmptyMonth.vue'
 import { useActionDialog } from '../composables/useActionDialog'
 import { isEmptyMonth, useBudgetMonth } from '../composables/useBudgetMonth'
 import { useCalendarCapacity } from '../composables/useCalendarCapacity'
-import { costLine, incomeLine, wealthLine, type PlanLine } from '../design/plan'
+import { costLine, expectedLine, incomeLine, wealthLine, type PlanLine } from '../design/plan'
 import { locale } from '../i18n'
 import { monthName, today as currentDay } from '../utils/budget'
 import { formatDay } from '../utils/format'
 
 const { show } = useActionDialog()
 const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
-const lines = computed<PlanLine[]>(() => data.value
-  ? [...data.value.income.map(incomeLine), ...data.value.costs.map(costLine), ...data.value.wealth.map(wealthLine)] : [])
 const empty = computed(() => !!data.value && isEmptyMonth(data.value))
+const expected = computed(() => empty.value && data.value?.expected?.length ? data.value.expected : undefined)
+const lines = computed<PlanLine[]>(() => {
+  if (!data.value) return []
+  const { month, income, costs, wealth } = data.value
+  return [
+    ...income.map(row => incomeLine(row, month)), ...costs.map(row => costLine(row, month)), ...wealth.map(wealthLine),
+    ...expected.value?.map(expectedLine) ?? [],
+  ]
+})
 const shown = computed(() => data.value?.month ?? month.value)
 const today = currentDay()
 const expanded = reactive(new Set<string>())
@@ -94,12 +101,12 @@ function visible(day: number) {
     </template>
     <p v-if="error" role="alert" class="plan-error">{{ error }} <Button :label="$t('retry')" text @click="reload" /></p>
     <p v-if="!data && !error" role="status">{{ $t('loadingCalendar') }}</p>
-    <EmptyMonth v-if="data && empty" :data="data" />
+    <EmptyMonth v-if="data && empty" :data="data" :expected="!!expected" />
     <template v-if="data && (!empty || lines.length)">
       <p v-if="!hasDated" class="calendar-note" role="status">{{ $t('noPaymentsHaveADateThisMonth') }}</p>
       <div class="calendar-frame" :class="{ 'agenda-frame': agenda }">
         <CalendarMap v-model="selected" :class="{ 'beside-agenda': agenda }" :days="days" :leading="leadingDays" :weekdays="weekdayNames"
-          :today="today" :unscheduled="undated.length" @add="add" />
+          :today="today" :unscheduled="undated.length" :locked="!!expected" @add="add" />
         <section class="month-calendar" :class="{ 'as-agenda': agenda }" aria-labelledby="calendar-title">
           <h2 id="calendar-title" class="sr-only">{{ $t('paymentsIn', { month: monthName(shown) }) }}</h2>
           <div class="weekday-labels" aria-hidden="true">
@@ -111,10 +118,10 @@ function visible(day: number) {
               :data-date="day.iso">
               <div class="day-header">
                 <h3 class="day-heading" :aria-label="day.title">
-                  <button class="calendar-add" type="button" :aria-label="$t('addCostOn', { day: day.title })" :title="$t('addCostOn', { day: day.title })" @click="add(day.number, $event.currentTarget as HTMLElement)">
+                  <button class="calendar-add" type="button" :disabled="!!expected" :aria-label="expected ? undefined : $t('addCostOn', { day: day.title })" :title="expected ? undefined : $t('addCostOn', { day: day.title })" @click="add(day.number, $event.currentTarget as HTMLElement)">
                     <time :datetime="day.iso"><span class="desktop-number">{{ day.number }}</span><span class="agenda-date">{{ day.title }}</span></time>
                     <span v-if="day.iso === today" class="day-now">{{ $t('todayLabel') }}</span>
-                    <Plus :size="14" aria-hidden="true" />
+                    <Plus v-if="!expected" :size="14" aria-hidden="true" />
                   </button>
                 </h3>
                 <button v-if="day.rows.length > visible(day.number)" type="button" class="expand-day" :aria-expanded="expanded.has(day.iso)" @click="toggle(day.iso)">
@@ -160,7 +167,7 @@ function visible(day: number) {
 .expand-day:focus-visible { outline-offset: -2px; }
 .outside-month { background: var(--wt-bg); }
 .calendar-note { margin-bottom: .5rem; color: var(--wt-text-muted); font-size: .86rem; }
-.empty-month + .calendar-note, .empty-month + .calendar-frame > :first-child { margin-top: var(--budget-gap); }
+.empty-month, .copy-note { margin-bottom: var(--budget-gap); }
 .unscheduled { display: grid; gap: .75rem; margin-top: var(--budget-gap); padding: .75rem; }
 .unscheduled h2 { font-size: .875rem; font-weight: 650; }
 .undated-payments { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(12rem,100%),1fr)); gap: 0 .5rem; }

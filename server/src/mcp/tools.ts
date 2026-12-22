@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ApiKeyGroup } from '../auth/credentials.js'
-import { monthTotals, readBudget } from '../calc/budget.js'
+import { monthTotals } from '../calc/budget.js'
+import { readBudget } from '../calc/budgetData.js'
 import { movementInput, type Budget } from '../models/budget.js'
 import { idSchema, monthSchema } from '../models/fields.js'
 import type { Asset, Category, Database, DataPoint, Person } from '../models/index.js'
@@ -95,6 +96,10 @@ function strip(record: Json, keys: string[]): Json {
 
 function stripColors(rows: unknown): unknown {
   return Array.isArray(rows) ? rows.map(row => strip(row as Json, ['color', 'asset_icon_color'])) : rows
+}
+
+function usedBy({ data_point_count }: Json) {
+  return data_point_count ? `The asset has ${data_point_count} recorded balance(s)` : 'The income source has a repeating amount'
 }
 
 function defined<T extends Json>(record: T): Partial<T> {
@@ -347,14 +352,14 @@ function registerReadTools(tool: Tool, has: Has) {
 
   tool('get_budget_month', {
     title: 'Budget for a month',
-    description: `One month of the budget in cents with its revision: income, costs, pocket lines, wealth lines (money to invest or to pay off debts), pocket balances, totals and the ledger. totals.left_cents is income without a purpose yet and should be 0; kept_cents is income minus spending. previous_cents is the same line in the last filled month. When filled is false the month has no lines yet and copy_from names the month to start from. Income amounts are the recorded balances of income sources in that month. Wealth lines and money moves never change a recorded balance.${has('budget') ? ' Change lines with update_budget_month.' : ''}`,
+    description: `One month of the budget in cents with its revision: income, costs, pocket lines, wealth lines (money to invest or to pay off debts), pocket balances, totals and the ledger. totals.left_cents is income without a purpose yet and should be 0; kept_cents is income minus spending. previous_cents is the same line in the last filled month. When filled is false the month has no planned lines yet and copy_from names the month to start from; expected then lists what a copy would bring. every is the number of months between two payments (absent: every month, 0: just once), later lists the repeating items that are due in another month, and a cost with pocket_id is paid from that pocket and counts in from_pockets_cents instead of costs_cents. Income amounts are the recorded balances of income sources in that month. Wealth lines and money moves never change a recorded balance.${has('budget') ? ' Change lines with update_budget_month.' : ''}`,
     inputSchema: z.object({ month: month.optional().describe('Defaults to the current month') }),
     annotations: READ,
   }, async ({ month: selected }) => result(await callApi<Json>('GET', `/api/v1/budget/months/${selected ?? currentMonth()}`)))
 
   tool('get_budget_plan', {
     title: 'Whole budget',
-    description: 'Every filled month with its cost, pocket and wealth lines, the pockets and all money moves with their ids, and the revision. Limit the months and moves with from and to. The same cost id in two months is the same cost. Income amounts are in get_budget_month.',
+    description: 'Every filled month with its cost, pocket and wealth lines, the pockets and all money moves with their ids, and the revision. Limit the months and moves with from and to. The same cost id in two months is the same cost. repeats holds the costs and income that are not due every month. Income amounts are in get_budget_month.',
     inputSchema: z.object({
       from: month.optional().describe('First month, inclusive'),
       to: month.optional().describe('Last month, inclusive'),
@@ -613,7 +618,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
       annotations: DELETE,
     }, async ({ id: assetId, delete_balances }) => {
       await onConflict(callApi('DELETE', `/api/v1/assets/${assetId}${query({ force: delete_balances ? 'true' : undefined })}`), body => body.needs_confirm
-        ? `The asset has ${body.data_point_count} recorded balance(s). Call again with delete_balances: true to delete them too, or close the asset with update_asset instead.` : undefined)
+        ? `${usedBy(body)}. Call again with delete_balances: true to delete the asset with its history, or close the asset with update_asset instead.` : undefined)
       return result({ deleted: assetId })
     })
   } else {
@@ -624,14 +629,14 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
       annotations: DELETE,
     }, async ({ id: assetId }) => {
       await onConflict(callApi('DELETE', `/api/v1/assets/${assetId}`), body => body.needs_confirm
-        ? `The asset has ${body.data_point_count} recorded balance(s), and deleting them needs the Balances permission. Close the asset with update_asset instead.` : undefined)
+        ? `${usedBy(body)}, and deleting it needs the Balances permission. Close the asset with update_asset instead.` : undefined)
       return result({ deleted: assetId })
     })
   }
 
   budget('update_budget_month', {
     title: 'Change a budget month',
-    description: 'Add, change or remove single lines of one month; all other lines stay. Amounts are nonnegative cents and amount_cents: null removes the line. income sets the recorded income of an income source. A cost with an id from get_budget_month changes only the given fields; a new cost needs name, amount_cents and category (a name, created when missing) or category_id. pockets sets the amount put into a pocket this month. wealth sets the amount for an asset or a debt. day is the payment day 1 to 31; null clears it. Send revision to refuse the change when the budget changed meanwhile.',
+    description: 'Add, change or remove single lines of one month; all other lines stay. Amounts are nonnegative cents and amount_cents: null removes the line. income sets the recorded income of an income source. A cost with an id from get_budget_month changes only the given fields; a new cost needs name, amount_cents and category (a name, created when missing) or category_id. pockets sets the amount put into a pocket this month. wealth sets the amount for an asset or a debt. day is the payment day 1 to 31; null clears it. A cost or income repeats every month unless repeat sets every to 2, 3, 6, 12 or 24 months with first as its next due month, or to 0 for just once; its other due months then follow by themselves when a month is copied. pocket_id or pocket (a name, created when missing) pays a cost from that pocket, and later: true with amount_cents: null also stops the repeating and removes the line from later months. Send revision to refuse the change when the budget changed meanwhile.',
     inputSchema: monthEdit.extend({ month }),
     annotations: UPSERT,
   }, async ({ month: selected, ...edit }) =>
@@ -639,7 +644,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   budget('copy_budget_month', {
     title: 'Copy a budget month',
-    description: 'Fill a month from another filled month: replaces its costs, pocket lines, wealth lines and payment days. Income recorded in the month stays; missing income is added with the amount of the source month. Closed or archived items and archived pockets are skipped, and money moves are not copied. Needs the revision from get_budget_month.',
+    description: 'Fill a month from another filled month: replaces its costs, pocket lines and wealth lines. Monthly lines are copied, repeating items are added only when they are due and just once is left out. Income recorded in the month stays; missing income is added with the amount of the source month. Closed or archived items and archived pockets are skipped, and money moves are not copied. Needs the revision from get_budget_month.',
     inputSchema: monthCopy.extend({ month, from: month.describe('The filled month to copy') }),
     annotations: CHANGE,
   }, async ({ month: selected, ...body }) =>

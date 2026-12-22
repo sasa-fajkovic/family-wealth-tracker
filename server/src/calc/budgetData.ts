@@ -1,0 +1,60 @@
+import type { Database, DataPoint } from '../models/index.js'
+import type { MonthEntries, Movement } from '../models/budget.js'
+import { deriveMonthBounds } from '../util/monthBounds.js'
+import { budgetState, plannedMonths } from './budgetState.js'
+import { ObservationIndex } from './observations.js'
+
+export const emptyMonth: MonthEntries = { costs: [], pockets: [], wealth: [] }
+
+export function readBudget(db: Database, points: readonly DataPoint[], current = deriveMonthBounds([]).currentMonth) {
+  const { revision, budget } = budgetState(db, points)
+  const categories = new Map(db.categories.map(c => [c.id, c]))
+  const people = new Map(db.persons.map(p => [p.id, p.name]))
+  const items = new Map(db.assets.map(asset => {
+    const category = categories.get(asset.category_id)!
+    const icon = asset.icon ?? category.icon
+    return [asset.id, {
+      asset, category, owner: people.get(asset.person_id) ?? asset.person_id,
+      style: { color: category.color, ...(icon && { icon }), ...(asset.icon_color && { icon_color: asset.icon_color }) },
+    }]
+  }))
+  const observations = new ObservationIndex(points)
+  const income = new Map<string, Map<string, number>>()
+  for (const { asset, category } of items.values()) {
+    if (category.type !== 'cash-inflow') continue
+    for (const point of observations.history(asset.id)) {
+      const amounts = income.get(point.year_month) ?? new Map<string, number>()
+      income.set(point.year_month, amounts.set(asset.id, Math.round(point.value * 100)))
+    }
+  }
+  const moves = new Map<string, Movement[]>()
+  for (const move of budget.movements) {
+    const rows = moves.get(move.date.slice(0, 7))
+    if (rows) rows.push(move)
+    else moves.set(move.date.slice(0, 7), [move])
+  }
+  return { revision, budget, categories, items, income, moves, current, filled: plannedMonths(budget.months) }
+}
+
+export type BudgetData = ReturnType<typeof readBudget>
+export interface MonthContent {
+  entries: MonthEntries
+  income: ReadonlyMap<string, number>
+}
+
+export function entriesOf({ budget }: BudgetData, month: string) {
+  return budget.months[month] ?? emptyMonth
+}
+
+export function contentOf(data: BudgetData, month: string): MonthContent {
+  return { entries: entriesOf(data, month), income: data.income.get(month) ?? new Map<string, number>() }
+}
+
+export function lastFilled({ filled }: BudgetData, before: string) {
+  return filled.filter(month => month < before).at(-1)
+}
+
+export function pocketName({ budget }: BudgetData, id?: string) {
+  const pocket = budget.pockets.find(p => p.id === id)
+  return pocket && { pocket: pocket.name }
+}

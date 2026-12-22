@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { computed, ref } from 'vue'
-import { Chart } from 'vue-chartjs'
-import { Chart as ChartJS, LinearScale, PointElement, Tooltip, Legend, BubbleController, ScatterController,
-  type ChartData, type ChartOptions } from 'chart.js'
+import { Chart } from '../../design/charts'
+import type { ChartData, ChartOptions } from 'chart.js'
 import ChartCard from '../ui/ChartCard.vue'
 import ChartDataTable from '../ChartDataTable.vue'
 import { useTheme } from '../../composables/useTheme'
@@ -13,7 +12,6 @@ import { eurFmt, moneyTick } from '../../utils/formatters'
 import { flatTicks } from '../../utils/chartAxes'
 import { formatShortMonth, formatSignedEur } from '../../utils/format'
 
-ChartJS.register(LinearScale, PointElement, Tooltip, Legend, BubbleController, ScatterController)
 const props = defineProps<{ rows: CategoryComparison[]; previous: string; monthly: boolean }>()
 const { theme } = useTheme()
 const active = ref<string | null>(null)

@@ -1,5 +1,5 @@
 import { tr } from '../i18n'
-import { Chart as ChartJS, type ChartType, type Plugin, type ScriptableContext, type ScriptableLineSegmentContext } from 'chart.js'
+import type { ChartType, Plugin, ScriptableContext, ScriptableLineSegmentContext } from 'chart.js'
 import type { SummaryResponse } from '../types/index'
 
 export interface PlannedMarkerOptions {
@@ -62,5 +62,3 @@ export const plannedMarkerPlugin: Plugin = {
     ctx.restore()
   },
 }
-
-ChartJS.register(plannedMarkerPlugin)

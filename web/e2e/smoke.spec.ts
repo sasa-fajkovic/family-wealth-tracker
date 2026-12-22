@@ -779,9 +779,9 @@ test.describe('Home this-month cards', () => {
     }
     await expect(panel.getByRole('link', { name: /^Income/ })).toContainText('1.500')
     const next = page.getByRole('heading', { name: 'Up next' }).locator('../..')
-    await expect(next).toContainText('Rent')
     await expect(next).toContainText('900,00')
-    await expect(next).not.toContainText('Phone')
+    await expect(next.locator('.scheduled-rows a')).toContainText(['20 JanRent', '2 FebPhone', '20 FebRent'])
+    await expect(next.locator('.scheduled-rows a')).toHaveCount(3)
     await expect(page.getByRole('link', { name: 'Calendar', exact: true })).toHaveAttribute('href', '/calendar?month=2027-01')
   })
 
@@ -814,6 +814,19 @@ test.describe('Favicon', () => {
     const svg = await response.text()
     expect(svg).toContain(`d="${await mark.locator('path').getAttribute('d')}"`)
     expect(svg).toContain(`fill="${await mark.locator('circle').getAttribute('fill')}"`)
+  })
+})
+
+test.describe('App files', () => {
+  test('arrive compressed and stay in the browser, but the page itself is always fresh', async ({ request }) => {
+    const page = await request.get('/')
+    expect(page.headers()['cache-control']).toBeUndefined()
+    const script = (await page.text()).match(/\/assets\/index-[^"]+\.js/)?.[0]
+    const file = await request.get(script!)
+    expect(file.headers()['content-encoding']).toBe('gzip')
+    expect(file.headers()['cache-control']).toContain('immutable')
+    const missing = await request.get('/assets/missing.js')
+    expect(missing.headers()['cache-control']).toBeUndefined()
   })
 })
 

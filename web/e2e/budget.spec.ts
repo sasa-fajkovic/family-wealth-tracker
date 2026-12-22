@@ -95,7 +95,14 @@ test('the very first month can start empty and income alone does not fill it', a
   await page.reload()
   await expect(page.getByRole('heading', { name: 'January 2031 is empty' })).toBeVisible()
   await expect(amount(page, 'Lantern Works')).toHaveValue('2000,00')
-  await expect(left(page)).toHaveText('2.000,00 €')
+  await expect(left(page)).toHaveCount(0)
+  await expect(page.locator('.budget-flow, .plan-bar')).toHaveCount(0)
+  await amount(page, 'Lantern Works').fill('2100')
+  await amount(page, 'Lantern Works').blur()
+  await expect(status(page)).toHaveText('Saved')
+  await expect(page.getByRole('heading', { name: 'January 2031 is empty' })).toBeVisible()
+  await page.getByRole('button', { name: 'Start empty' }).click()
+  await expect(left(page)).toHaveText('2.100,00 €')
 })
 
 test('amounts save on blur and on Enter, and Escape brings the saved amount back', async ({ page, request }) => {

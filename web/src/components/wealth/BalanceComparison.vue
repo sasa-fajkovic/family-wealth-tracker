@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { computed } from 'vue'
-import { Chart } from 'vue-chartjs'
-import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement,
-  Tooltip, Legend, LineController, BarController, type ChartData, type ChartOptions } from 'chart.js'
+import { Chart } from '../../design/charts'
+import type { ChartData, ChartOptions } from 'chart.js'
 import ChartCard from '../ui/ChartCard.vue'
 import ChartDataTable from '../ChartDataTable.vue'
 import { useTheme } from '../../composables/useTheme'
@@ -14,8 +13,6 @@ import { moneyTick } from '../../utils/formatters'
 import { monthTicks, monthTooltipTitle } from '../../utils/chartAxes'
 import { formatShortMonth, formatEur } from '../../utils/format'
 import type { MonthlyBalance } from '../../utils/wealthComparisons'
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Legend, LineController, BarController)
 
 const props = defineProps<{ rows: MonthlyBalance[]; today: number; view: 'debt' | 'net' }>()
 const { theme } = useTheme()

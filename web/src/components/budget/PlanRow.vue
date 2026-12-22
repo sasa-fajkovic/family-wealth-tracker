@@ -24,6 +24,7 @@ const details = computed(() => {
     <div class="plan-name">
       <button type="button" :aria-label="$t('editName', { name: line.name })" @click="$emit('edit', $event.currentTarget as HTMLElement)">{{ line.name }}</button>
       <small v-if="details">{{ details }}</small>
+      <small v-if="line.warning" class="short">{{ line.warning }}</small>
     </div>
     <AmountCell :label="line.name" :cents="line.cents" :draft="typed.get(line.key)" :invalid="invalid(line.key)" :unsaved="failed.has(line.key)"
       @type="typed.set(line.key, $event)" @commit="commit(line.key)" @cancel="cancel(line.key)" />

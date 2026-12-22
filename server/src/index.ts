@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { compress } from 'hono/compress'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { readFile } from 'node:fs/promises'
@@ -22,6 +23,7 @@ const app = new Hono()
 // Catches HTTPException thrown from all mounted sub-routers (Pitfall F: parent onError handles sub-routers)
 app.onError(handleError)
 
+app.use('*', compress())
 app.use('*', sameOrigin)
 app.use('*', requireSession)
 
@@ -34,6 +36,10 @@ app.route('/', mcpRoutes())
 // STEP 3: Static file serving — after API routes, before SPA catch-all
 // serveStatic calls next() when file not found — falls through to SPA catch-all naturally
 // Import is @hono/node-server/serve-static (NOT hono/middleware — that is edge-runtime only)
+app.use('/assets/*', serveStatic({
+  root: WEB_DIST,
+  onFound: (_path, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable'),
+}))
 app.use('*', serveStatic({ root: WEB_DIST }))
 
 // STEP 4: SPA catch-all — MUST be last, MUST be app.get (not app.use)

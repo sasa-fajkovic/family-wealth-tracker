@@ -5,7 +5,7 @@ import Dialog from 'primevue/dialog'
 import { refreshBudget } from '../../composables/useBudgetMonth'
 import { tr } from '../../i18n'
 
-const props = defineProps<{ title: string; action?: string; removeLabel?: string; ready?: boolean; save: () => Promise<unknown>; remove?: () => Promise<unknown> }>()
+const props = defineProps<{ title: string; action?: string; ready?: boolean; save: () => Promise<unknown>; remove?: () => Promise<unknown> }>()
 const emit = defineEmits<{ close: [] }>()
 const id = useId()
 const saving = ref(false)
@@ -26,17 +26,21 @@ function escape(event: KeyboardEvent) {
 }
 async function run(task?: () => Promise<unknown>) {
   if (saving.value || !task) return
+  const focused = document.activeElement as HTMLElement | null
   saving.value = true
   error.value = ''
   try {
-    if (await task() === false) return
-    await refreshBudget()
-    emit('close')
+    if (await task() !== false) {
+      await refreshBudget()
+      return emit('close')
+    }
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : tr('couldNotSaveYourChange')
   } finally {
     saving.value = false
   }
+  await nextTick()
+  focused?.focus()
 }
 </script>
 
@@ -49,7 +53,7 @@ async function run(task?: () => Promise<unknown>) {
       <p v-if="error" role="alert">{{ error }}</p>
     </form>
     <template #footer>
-      <Button v-if="remove" class="form-remove" type="button" severity="danger" text :label="removeLabel ?? $t('remove')" :disabled="saving" @click="run(props.remove)" />
+      <Button v-if="remove" class="form-remove" type="button" severity="danger" text :label="$t('remove')" :disabled="saving" @click="run(props.remove)" />
       <Button type="button" :label="$t('cancel')" severity="secondary" outlined :disabled="saving" @click="emit('close')" />
       <Button type="submit" :form="id" :label="action ?? $t('save')" :loading="saving" :autofocus="ready" />
     </template>

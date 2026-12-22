@@ -284,9 +284,9 @@ test('retries of identical manual and category edits preserve independent later 
   assert.equal((await edit(category, initial.revision)).status, 200)
 })
 
-test('review rows come from the month: income, undated and dated costs, debt payments', async () => {
+test('review rows come from the month: income, undated and dated costs, also from a pocket, debt payments', async () => {
   await send('PATCH', '/b/months/' + month, {
-    costs: [{ id: 'internet', name: 'Internet', category_id: 'food', amount_cents: 4500, day: 31 }], wealth: [{ asset_id: 'car-loan', amount_cents: 20000, day: 5 }],
+    costs: [{ id: 'internet', name: 'Internet', category_id: 'food', amount_cents: 4500, day: 31, pocket: 'Bills', repeat: { every: 3, first: month } }], wealth: [{ asset_id: 'car-loan', amount_cents: 20000, day: 5 }],
   })
   const rows = (await report()).occurrences.map(({ id, bucket, category, amount_cents, date }) => ({ id, bucket, category, amount_cents, date }))
   assert.deepEqual(rows, [

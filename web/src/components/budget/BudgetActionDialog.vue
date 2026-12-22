@@ -25,7 +25,7 @@ const slow = ref(false)
 
 function missing(data: BudgetMonth) {
   if (!id) return false
-  if (form === 'cost') return !data.costs.some(row => row.id === id)
+  if (form === 'cost') return ![...data.costs, ...data.later.costs].some(row => row.id === id)
   if (form === 'pocket') return !data.pockets.some(row => row.id === id)
   return form === 'move' && !data.ledger.some(line => line.source === 'move' && line.id === id)
 }

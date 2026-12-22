@@ -24,8 +24,8 @@ const noun = kind ? tr('categoryNoun') : tr('personNoun')
 const budget = shallowRef<Budget>()
 const costs = computed(() => {
   if (!budget.value) return []
-  const { months, movements } = budget.value
-  const lines = Object.values(months).flatMap(month => month.costs).filter(cost => cost.category_id === id)
+  const { months, movements, repeats } = budget.value
+  const lines = [...Object.values(months).flatMap(month => month.costs), ...repeats?.costs ?? []].filter(cost => cost.category_id === id)
   const spent = movements.filter(({ to }) => to.kind === 'spent' && to.category_id === id)
   return [...new Map(lines.map(({ id, name }) => [id, { id, name }])).values(), ...spent.map(({ id, note, date }) => ({ id, name: note || formatDay(date) }))]
 })

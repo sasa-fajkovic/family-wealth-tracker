@@ -1,6 +1,6 @@
 # Monthly budget contract
 
-The budget gives every euro of income a purpose. Each month has its own explicit lines, and nothing repeats by itself. To start a month, copy another one and change a few numbers. The shared types are in [`contracts/budget.d.ts`](../contracts/budget.d.ts), the calculation in [`calc/budget.ts`](../server/src/calc/budget.ts).
+The budget gives every euro of income a purpose. Each filled month stands alone with its own explicit lines. To start a month, copy another one and change a few numbers: monthly lines come along, and an item that repeats less often is added in the months in which it is due. The shared types are in [`contracts/budget.d.ts`](../contracts/budget.d.ts), the calculation in [`calc/budget.ts`](../server/src/calc/budget.ts), [`calc/repeats.ts`](../server/src/calc/repeats.ts) and [`calc/pockets.ts`](../server/src/calc/pockets.ts).
 
 ## Data
 
@@ -12,40 +12,70 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
   "months": {
     "2024-02": {
       "copied_from": "2024-01",
-      "costs": [{"id": "rent", "name": "Rent", "category_id": "housing", "amount_cents": 125000, "day": 31}],
-      "pockets": [{"pocket_id": "holiday", "amount_cents": 40000}],
+      "costs": [
+        {"id": "rent", "name": "Rent", "category_id": "housing", "amount_cents": 125000, "day": 31},
+        {"id": "dishwasher", "name": "New dishwasher", "category_id": "housing", "amount_cents": 38000, "every": 0}
+      ],
+      "pockets": [{"pocket_id": "holiday", "amount_cents": 40000}, {"pocket_id": "bills", "amount_cents": 1836}],
       "wealth": [{"asset_id": "home-loan", "amount_cents": 65000, "day": 5}],
       "income_days": {"lantern-works": 25}
     }
   },
-  "pockets": [{"id": "holiday", "name": "Holiday", "icon": "beach", "kept_in": "Comet Bank savings"}],
+  "pockets": [{"id": "holiday", "name": "Holiday", "icon": "beach", "kept_in": "Comet Bank savings"}, {"id": "bills", "name": "Bills"}],
   "movements": [{
     "id": "coast", "date": "2024-02-14", "amount_cents": 7800, "note": "Train tickets",
     "from": {"kind": "pocket", "id": "holiday"}, "to": {"kind": "spent", "category_id": "transport"}
-  }]
+  }],
+  "repeats": {
+    "costs": [{
+      "id": "broadcast-fee", "name": "Broadcast fee", "category_id": "housing", "amount_cents": 5508, "day": 15,
+      "pocket_id": "bills", "every": 3, "first": "2024-03"
+    }],
+    "income": [{"asset_id": "lantern-bonus", "every": 12, "first": "2024-11", "amount_cents": 90000, "day": 25}]
+  }
 }
 ```
 
 - **Income** amounts are not part of the budget. They are the data points of `cash-inflow` items in `datapoints.csv`. The budget keeps only an optional payment day in `income_days`. A day without a recorded amount in its month is removed.
-- **Costs** use a category of type `expense`. The `id` is unique in its month and stays the same when a month is copied, so the same `id` in two months is the same cost. `property_id` links a cost to a property.
+- **Costs** use a category of type `expense`. The `id` is unique in its month and stays the same when a month is copied, so the same `id` in two months is the same cost. `property_id` links a cost to a property. `pocket_id` means the cost is paid from that pocket and not from the income of the month.
+- **Repeats** are the costs and income that are not due every month. See [repeating items](#repeating-items).
 - **Pockets** are money with a purpose. `kept_in` is a free note about where the money is. It is never checked against a balance.
 - **Wealth lines** are money to invest or to pay off a debt. They reference an item in an `asset` or `liability` category and never change a recorded balance.
 - **Moves** are dated and have a positive amount. `from` is `available`, `existing`, `pocket` or `wealth`. `to` is `available`, `pocket`, `wealth` or `spent`. `available` is the money of that month without a purpose yet. `existing` is money you already had, so it is not income.
 - `day` is 1 to 31. It is stored as entered and shown on the last day of a shorter month.
-- A month is filled when it is in `months`. A month without lines and days is removed.
+- A month is filled when it has a cost, a pocket line or a wealth line. Income and its days alone do not fill a month. A month without lines and days is removed.
+
+### Repeating items
+
+A line without `every` repeats every month. `every: 0` is just once. 2, 3, 6, 12 and 24 are the months between two payments, and the item then also has an entry in `repeats`. The `id` of a repeating cost is the `id` of its lines.
+
+- An item is due in a month when that month is `first` or a multiple of `every` months after it.
+- A repeating item appears in a month only as an explicit line, which a copy or a changed schedule writes. Until then the month shows it as expected.
+- A changed amount counts for its month and for later months that are not filled yet. The entry in `repeats` therefore follows an edit only when no later month has the line.
+- Income in `repeats` needs `first` and `amount_cents` unless `every` is 0, which only keeps a copy from repeating it.
+- `repeats` is removed when it is empty.
 
 ## Calculation
 
 | Figure | Sum |
 | --- | --- |
 | `left_cents` | income − costs − pocket lines − wealth lines + moves into `available` − moves out of `available` |
-| `spent_cents` | costs + moves to `spent` |
+| `costs_cents` | costs paid from income, so without `pocket_id` |
+| `from_pockets_cents` | costs paid from pockets |
+| `spent_cents` | `costs_cents` + `from_pockets_cents` + moves to `spent` |
 | `kept_cents` | income − `spent_cents` |
-| `balance_cents` of a pocket | all its lines and moves up to the end of the month |
+| `balance_cents` of a pocket | all its lines and moves minus the costs paid from it, up to the end of the month |
 
-`left_cents` should be 0. A negative value means too much is allocated. A pocket balance can be negative too.
+In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already set aside. `left_cents` should be 0. A negative value means too much is allocated. A pocket balance can be negative too.
 
-`previous_cents` is the same line in the last filled month before, for income the month before. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. The ledger lists the plan lines without a day first, then everything by date. Pocket lines of zero are not in the ledger.
+`previous_cents` is the same line in the last filled month before, for income the month before. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. The ledger lists the plan lines without a day first, then everything by date. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost.
+
+### What comes next
+
+- `later` lists the repeating items without a line in the month. `next` is the first month from then on that has the line, or in which it is due and which is not filled.
+- `expected` is what a copy of the last filled month would bring. Only a month from the current one on has it, and only until it is filled. Income that is already recorded is left out. Without an earlier filled month it holds only the repeating items.
+- A pocket with monthly or repeating costs has `bills`, each with `share_cents`, the amount divided by `every` and rounded up. `needed_cents` is the sum of the shares. `short` is the first month within the next 24 in which the pocket would go below zero, and by how much. Months that are not filled count as copies of the last filled month.
+- The scenario [What if?](planning-scenario.md) uses the same rules for months that are not filled. A cost paid from a pocket lowers the cash of the household too.
 
 ## API
 
@@ -54,11 +84,11 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 | Request | Result |
 | --- | --- |
 | `GET /` | `{revision,budget}` |
-| `GET /months/YYYY-MM` | The month with its totals, income, costs, pockets, wealth lines and ledger |
+| `GET /months/YYYY-MM` | The month with its totals, income, costs, pockets, wealth lines, ledger, `later` and `expected` |
 | `PATCH /months/YYYY-MM` | Changes only the named lines, returns the new month |
 | `POST /months/YYYY-MM/copy` | `{revision,from}`, returns the new month |
 | `POST /months/YYYY-MM/clear` | `{revision}`, returns the new month |
-| `GET /overview?month=YYYY-MM` | The month, the totals of the last twelve months and the first six dated lines of the next month |
+| `GET /overview?month=YYYY-MM` | The month, the totals of the last twelve months and the first six dated lines of the next month, expected ones included |
 | `POST /movements`, `PUT` or `DELETE /movements/:id` | Adds, replaces or deletes a move |
 | `POST /pockets`, `PATCH` or `DELETE /pockets/:id` | Adds, changes or deletes a pocket. `starting: {date,amount_cents}` adds a move from `existing` |
 | `GET /pockets/:id/history` | The lines and moves of a pocket with its running balance, newest first |
@@ -70,33 +100,49 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 ```json
 {
   "income": [{"asset_id": "lantern-works", "amount_cents": 320000, "day": 25}],
-  "costs": [{"id": "rent", "amount_cents": 127000}, {"name": "Vet", "category": "Pets", "amount_cents": 4500}],
-  "pockets": [{"pocket_id": "holiday", "amount_cents": null}],
+  "costs": [
+    {"id": "rent", "amount_cents": 127000},
+    {"name": "Home insurance", "category": "Housing", "amount_cents": 40200, "pocket": "Bills", "repeat": {"every": 12, "first": "2024-06"}}
+  ],
+  "pockets": [{"pocket_id": "holiday", "amount_cents": null}, {"pocket": "Bills", "amount_cents": 5186}],
   "wealth": [{"asset_id": "home-loan", "amount_cents": 65000}]
 }
 ```
 
 - `amount_cents: null` removes the line. For income it deletes the data point.
-- An existing cost or wealth line changes only in the given fields. `null` clears `day`, `icon` and `property_id`.
-- A new cost needs a name, an amount and `category_id` or `category`. A `category` name is matched ignoring case and created when it is missing.
+- An existing cost or wealth line changes only in the given fields. `null` clears `day`, `icon`, `property_id` and `pocket_id`.
+- A new cost needs a name, an amount and `category_id` or `category`. A `category` or `pocket` name is matched ignoring case and created when it is missing.
 - An income amount updates the data point of that month and keeps its id and notes.
 - Income and budget lines are saved together or not at all.
 - An amount after an item was closed returns 400.
+- A cost id that repeats but has no line in the month changes only the coming months. Income does the same in a month in which it is not due.
+
+`repeat` changes how often a cost or an income repeats from that month on. Earlier months never change.
+
+| `every` | Effect |
+| --- | --- |
+| 2, 3, 6, 12, 24 | `first` is required, from this month up to `every` − 1 months later. Later filled months get the line where it is due, keep its values where it exists and lose it where it is not due |
+| 1 | Every month again. Later lines stay |
+| 0 | Just once. Later lines are removed |
+
+Income changes in the same way, but later amounts up to the current month stay, and `every` 0 or 1 removes no amounts. A schedule that is already in place counts as an edit of the other fields. A new schedule for an existing cost does not fill a month that is still empty: the copy adds the line there.
+
+`later: true` together with `amount_cents: null` stops the repeating and removes the line from this and all later months. Later income up to the current month stays.
 
 ### Copy or clear one month
 
-Copy replaces the costs, pocket lines, wealth lines and days of the month with those of `from`, which can be any other filled month. It skips archived pockets and items that are closed, archived or hidden in the target month. Income without an entry in the target month gets the amount of the source month. Recorded income is never overwritten. Moves are not copied.
+Copy replaces the costs, pocket lines and wealth lines of the month with those of `from`, which can be any other filled month, earlier or later. A repeating item is added only when it is due in the target month, also when `from` does not have it, and just once is left out. Copy skips archived pockets and items that are closed, archived or hidden in the target month. Income without an entry in the target month gets the amount of the source month. Recorded income is never overwritten and keeps its day unless the copy brings one. A cost keeps its pocket unless that pocket is archived. Moves are not copied.
 
 Clear removes the costs, pocket lines, wealth lines and days. Income and moves stay.
 
 ### Guards
 
-- A pocket can be archived only when its balance over all months is 0. Restore it before changing its money again.
-- A pocket with an amount or a move cannot be deleted. Archive it instead.
-- An asset or debt in a wealth line or a move cannot be deleted. Close it instead. Deleting an income source also removes its amounts and days.
-- Deleting a cost category needs `reassign_to` when it is in use. All months and moves follow.
+- A pocket can be archived only when no repeating cost is paid from it and its balance over all months is 0. Restore it before changing its money again.
+- A pocket with an amount, a move or a cost cannot be deleted. Archive it instead.
+- An asset or debt in a wealth line or a move cannot be deleted. Close it instead. Deleting an income source also removes its amounts, days and repeats, and needs a confirmation when it has any amount or repeat.
+- Deleting a cost category needs `reassign_to` when it is in use. All months, moves and repeats follow.
 - An income source with later amounts, or an asset or debt with later budget amounts or moves, can be closed only after those are removed.
-- An item with recorded amounts cannot move between an income category and an asset or debt category. Add a new item instead.
+- An item with recorded or repeating amounts cannot move between an income category and an asset or debt category. Add a new item instead.
 - Deleting the income source used as rent in the planning scenario also removes that link.
 
 ## Older data

@@ -40,6 +40,7 @@ function budgetSources(db: Database, plan: Planning): PlanState['sources'] {
       if (key && label) sources.set(key, { key, label, income: false, current: month >= base })
     }
   }
+  for (const { id, name } of db.budget?.repeats?.costs ?? []) sources.set('cost:' + id, { key: 'cost:' + id, label: name, income: false, current: true })
   const chosen = new Set([...plan.excluded_budget_sources, ...plan.budget_owners.map(entry => entry.source), 'income:' + plan.property.rent_asset_id])
   return [...sources.values()].flatMap(({ current, ...source }) => current || chosen.has(source.key) ? [source] : [])
 }

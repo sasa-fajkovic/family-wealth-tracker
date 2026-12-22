@@ -13,7 +13,7 @@ const month = {
   pockets: [{ id: 'holidays', amount_cents: 30000, in_cents: 35000, out_cents: 2000, balance_cents: 83000 }],
   wealth: [{ asset_id: 'etf', amount_cents: 60000 }],
   totals: {
-    income_cents: 300000, costs_cents: 111500, pockets_cents: 30000, wealth_cents: 60000, moved_in_cents: 5000, moved_out_cents: 1000,
+    income_cents: 300000, costs_cents: 111500, from_pockets_cents: 0, pockets_cents: 30000, wealth_cents: 60000, moved_in_cents: 5000, moved_out_cents: 1000,
     left_cents: 102500, spent_cents: 113500, kept_cents: 186500,
   },
 }
@@ -42,6 +42,7 @@ test('one changed line produces an edit for only that line', () => {
   assert.deepEqual(lineEdit('cost:c1', 0), { costs: [{ id: 'c1', amount_cents: 0 }] })
   assert.deepEqual(lineEdit('pocket:holidays', 2), { pockets: [{ pocket_id: 'holidays', amount_cents: 2 }] })
   assert.deepEqual(lineEdit('wealth:etf', null), { wealth: [{ asset_id: 'etf', amount_cents: null }] })
+  assert.deepEqual(lineEdit('cost:c1', null, { later: true }), { costs: [{ id: 'c1', amount_cents: null, later: true }] })
   assert.equal(lineAmount(month, 'pocket:holidays'), 30000)
   assert.equal(lineAmount(month, 'cost:gone'), undefined)
 })
@@ -54,12 +55,21 @@ test('typed amounts update the totals and the pocket balance before they are sav
   const typed = { 'income:lantern': 310000, 'cost:c2': 0, 'pocket:holidays': 172500, 'wealth:etf': 70000 }
   const { totals, pockets, costs } = withAmounts(month, key => typed[key])
   assert.deepEqual(totals, {
-    income_cents: 310000, costs_cents: 49500, pockets_cents: 172500, wealth_cents: 70000, moved_in_cents: 5000, moved_out_cents: 1000,
+    income_cents: 310000, costs_cents: 49500, from_pockets_cents: 0, pockets_cents: 172500, wealth_cents: 70000, moved_in_cents: 5000, moved_out_cents: 1000,
     left_cents: 22000, spent_cents: 51500, kept_cents: 258500,
   })
   assert.deepEqual(pockets[0], { id: 'holidays', amount_cents: 172500, in_cents: 177500, out_cents: 2000, balance_cents: 225500 })
   assert.equal(costs[1].amount_cents, 0)
   assert.equal(month.costs[1].amount_cents, 62000)
+})
+
+test('a bill paid from a pocket changes the balance of the pocket and never what is left', () => {
+  const ferry = { id: 'ferry', category_id: 'travel', category: 'Travel', color: '#8a63c7', pocket_id: 'holidays', amount_cents: 20000 }
+  const paid = { ...month, costs: [...month.costs, ferry], totals: { ...month.totals, from_pockets_cents: 20000, spent_cents: 133500, kept_cents: 166500 } }
+  assert.deepEqual(withAmounts(paid, () => undefined), paid)
+  const { totals, pockets } = withAmounts(paid, key => key === 'cost:ferry' ? 25000 : undefined)
+  assert.deepEqual(totals, { ...paid.totals, from_pockets_cents: 25000, spent_cents: 138500, kept_cents: 161500 })
+  assert.deepEqual(pockets[0], { id: 'holidays', amount_cents: 30000, in_cents: 35000, out_cents: 7000, balance_cents: 78000 })
 })
 
 test('the left amount is over, open, done or not started', () => {

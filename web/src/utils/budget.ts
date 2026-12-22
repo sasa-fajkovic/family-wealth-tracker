@@ -1,7 +1,6 @@
-import { language, locale } from '../i18n'
-import { formatMonth } from './format'
-import { eurFmt } from './formatters'
-export { inputCents } from './budgetAmounts'
+import { language, locale } from '../i18n.ts'
+import { formatMonth } from './format.ts'
+import { eurFmt } from './formatters.ts'
 
 export function amountInput(cents: number) {
   const magnitude = BigInt(Math.abs(cents))
@@ -34,9 +33,13 @@ export function isMonth(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
 }
 
-export function shiftMonth(month: string, delta: number) {
+export function monthIndex(month: string) {
   const [year, part] = month.split('-').map(Number)
-  const index = year * 12 + part - 1 + delta
+  return year * 12 + part - 1
+}
+
+export function shiftMonth(month: string, delta: number) {
+  const index = monthIndex(month) + delta
   return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String(index % 12 + 1).padStart(2, '0')}`
 }
 

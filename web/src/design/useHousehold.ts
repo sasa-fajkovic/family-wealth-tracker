@@ -9,11 +9,12 @@ import { currentMonth, today } from '../utils/budget'
 import { hasObservation } from '../utils/observations'
 import { useSharedFilters } from '../composables/useSharedFilters'
 
-function datedRows({ income, costs, wealth }: BudgetMonth) {
+function datedRows({ income, costs, wealth, expected = [] }: BudgetMonth) {
   const rows = [
     ...income.map(row => ({ id: row.asset_id, kind: 'income' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents })),
     ...costs.map(row => ({ id: row.id, kind: 'cost' as const, label: row.name, detail: row.category, date: row.date, amount_cents: row.amount_cents })),
     ...wealth.map(row => ({ id: row.asset_id, kind: 'wealth' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents })),
+    ...expected.map(({ item_id, kind, label, detail, date, amount_cents }) => ({ id: item_id, kind, label, detail, date, amount_cents })),
   ]
   return rows.flatMap(({ date, id, ...row }): UpcomingRow[] => date ? [{ ...row, date, id: `${row.kind}:${id}` }] : [])
     .sort((a, b) => a.date.localeCompare(b.date))

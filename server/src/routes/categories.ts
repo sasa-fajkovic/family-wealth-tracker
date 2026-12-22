@@ -70,8 +70,12 @@ function categoryIndex(db: Database, id: string): number {
   return idx
 }
 
+function costLines({ budget }: Database) {
+  return [...Object.values(budget?.months ?? {}).flatMap(entries => entries.costs), ...budget?.repeats?.costs ?? []]
+}
+
 function budgetUses(db: Database, id: string) {
-  const costs = Object.values(db.budget?.months ?? {}).flatMap(entries => entries.costs).filter(line => line.category_id === id)
+  const costs = costLines(db).filter(line => line.category_id === id)
   const spent = (db.budget?.movements ?? []).filter(({ to }) => to.kind === 'spent' && to.category_id === id)
   return [...new Map(costs.map(({ id, name }) => [id, { id, name }])).values(), ...spent.map(({ id, note, date }) => ({ id, name: note || date }))]
 }
@@ -149,7 +153,7 @@ router.delete('/:id', async (c) => {
     const affected = [...db.assets.filter(a => a.category_id === id), ...budgetUses(db, id)]
     if ((affected.length && !reassignTo) || (expected !== undefined && String(affected.length) !== expected)) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected }, 409) })
     if (reassignTo && (reassignTo === id || target?.type !== current.type)) throw new HTTPException(400, { message: 'Invalid reassign_to category' })
-    for (const line of [...Object.values(db.budget?.months ?? {}).flatMap(entries => entries.costs), ...(db.budget?.movements ?? []).map(({ to }) => to)]) {
+    for (const line of [...costLines(db), ...(db.budget?.movements ?? []).map(({ to }) => to)]) {
       if ('category_id' in line && line.category_id === id) line.category_id = reassignTo
     }
     return { ...db, categories: db.categories.filter(record => record.id !== id),

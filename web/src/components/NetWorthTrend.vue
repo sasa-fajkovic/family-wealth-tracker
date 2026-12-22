@@ -2,11 +2,9 @@
 import { tr } from '../i18n'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ChevronLeft, ChevronRight, ArrowUpRight } from '@lucide/vue'
-import { Line, type ChartComponentRef } from 'vue-chartjs'
-import {
-  Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement,
-  LineController, Filler, Tooltip, type ChartData, type ChartOptions, type TooltipItem,
-} from 'chart.js'
+import type { ChartComponentRef } from 'vue-chartjs'
+import { Line } from '../design/charts'
+import type { ChartData, ChartOptions, TooltipItem } from 'chart.js'
 import ChartCard from './ui/ChartCard.vue'
 import { areaPaint, trendStyle } from '../design/plot'
 import ChangeBreakdown from '../design/ChangeBreakdown.vue'
@@ -19,8 +17,6 @@ import { formatEur, formatMonth } from '../utils/format'
 import { eurFmt, moneyTick } from '../utils/formatters'
 import { hasObservation } from '../utils/observations'
 import { plannedSegment, todayIndex } from '../utils/plannedChart'
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, LineController, Filler, Tooltip)
 
 const props = defineProps<{ timeline: SummaryResponse }>()
 const emit = defineEmits<{ open: [month: string] }>()

@@ -2,7 +2,7 @@
 import { tr } from '../i18n'
 import { computed, ref, watch } from 'vue'
 import { ChevronRight, History, UserRound } from '@lucide/vue'
-import { Line } from 'vue-chartjs'
+import { Line } from './charts'
 import type { ChartData, ChartOptions } from 'chart.js'
 import ChartDataTable from '../components/ChartDataTable.vue'
 import { useTheme } from '../composables/useTheme'

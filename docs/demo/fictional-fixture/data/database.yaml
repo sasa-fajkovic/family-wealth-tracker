@@ -213,6 +213,14 @@
       "projected_yearly_growth": null,
       "created_at": "2023-06-01T12:00:00Z",
       "property_id": "briar-studio"
+    },
+    {
+      "id": "lantern-bonus",
+      "name": "Lantern Works bonus",
+      "person_id": "aster",
+      "category_id": "salary",
+      "projected_yearly_growth": null,
+      "created_at": "2023-06-01T12:00:00Z"
     }
   ],
   "budget": {
@@ -348,7 +356,7 @@
         "pockets": [
           {
             "pocket_id": "emergency",
-            "amount_cents": 120200
+            "amount_cents": 115000
           },
           {
             "pocket_id": "holiday",
@@ -365,6 +373,10 @@
           {
             "pocket_id": "gifts",
             "amount_cents": 6000
+          },
+          {
+            "pocket_id": "bills",
+            "amount_cents": 5200
           }
         ],
         "wealth": [
@@ -519,12 +531,22 @@
             "category_id": "health",
             "amount_cents": 2000,
             "icon": "medicine"
+          },
+          {
+            "id": "broadcast-fee",
+            "name": "Broadcast fee",
+            "category_id": "housing",
+            "amount_cents": 5508,
+            "icon": "radio",
+            "day": 15,
+            "pocket_id": "bills",
+            "every": 3
           }
         ],
         "pockets": [
           {
             "pocket_id": "emergency",
-            "amount_cents": 111900
+            "amount_cents": 106700
           },
           {
             "pocket_id": "holiday",
@@ -541,6 +563,10 @@
           {
             "pocket_id": "gifts",
             "amount_cents": 6000
+          },
+          {
+            "pocket_id": "bills",
+            "amount_cents": 5200
           }
         ],
         "wealth": [
@@ -700,7 +726,7 @@
         "pockets": [
           {
             "pocket_id": "emergency",
-            "amount_cents": 115000
+            "amount_cents": 109800
           },
           {
             "pocket_id": "holiday",
@@ -717,6 +743,10 @@
           {
             "pocket_id": "gifts",
             "amount_cents": 6000
+          },
+          {
+            "pocket_id": "bills",
+            "amount_cents": 5200
           }
         ],
         "wealth": [
@@ -876,7 +906,7 @@
         "pockets": [
           {
             "pocket_id": "emergency",
-            "amount_cents": 96800
+            "amount_cents": 181600
           },
           {
             "pocket_id": "holiday",
@@ -893,6 +923,10 @@
           {
             "pocket_id": "gifts",
             "amount_cents": 12000
+          },
+          {
+            "pocket_id": "bills",
+            "amount_cents": 5200
           }
         ],
         "wealth": [
@@ -918,7 +952,8 @@
         "income_days": {
           "lantern": 25,
           "comet": 28,
-          "studio-rent": 4
+          "studio-rent": 4,
+          "lantern-bonus": 25
         }
       },
       "2023-12": {
@@ -1047,12 +1082,22 @@
             "category_id": "health",
             "amount_cents": 4500,
             "icon": "medicine"
+          },
+          {
+            "id": "broadcast-fee",
+            "name": "Broadcast fee",
+            "category_id": "housing",
+            "amount_cents": 5508,
+            "icon": "radio",
+            "day": 15,
+            "pocket_id": "bills",
+            "every": 3
           }
         ],
         "pockets": [
           {
             "pocket_id": "emergency",
-            "amount_cents": 119200
+            "amount_cents": 114000
           },
           {
             "pocket_id": "holiday",
@@ -1069,6 +1114,10 @@
           {
             "pocket_id": "gifts",
             "amount_cents": 6000
+          },
+          {
+            "pocket_id": "bills",
+            "amount_cents": 5200
           }
         ],
         "wealth": [
@@ -1228,7 +1277,7 @@
         "pockets": [
           {
             "pocket_id": "emergency",
-            "amount_cents": 114100
+            "amount_cents": 108900
           },
           {
             "pocket_id": "holiday",
@@ -1245,6 +1294,10 @@
           {
             "pocket_id": "gifts",
             "amount_cents": 6000
+          },
+          {
+            "pocket_id": "bills",
+            "amount_cents": 5200
           }
         ],
         "wealth": [
@@ -1399,12 +1452,22 @@
             "category_id": "health",
             "amount_cents": 3500,
             "icon": "medicine"
+          },
+          {
+            "id": "dishwasher",
+            "name": "New dishwasher",
+            "category_id": "housing",
+            "amount_cents": 38000,
+            "icon": "tools",
+            "day": 22,
+            "pocket_id": "repairs",
+            "every": 0
           }
         ],
         "pockets": [
           {
             "pocket_id": "emergency",
-            "amount_cents": 102000
+            "amount_cents": 96800
           },
           {
             "pocket_id": "holiday",
@@ -1421,6 +1484,10 @@
           {
             "pocket_id": "gifts",
             "amount_cents": 6000
+          },
+          {
+            "pocket_id": "bills",
+            "amount_cents": 5200
           }
         ],
         "wealth": [
@@ -1575,12 +1642,22 @@
             "category_id": "health",
             "amount_cents": 3500,
             "icon": "medicine"
+          },
+          {
+            "id": "inspection",
+            "name": "Vehicle inspection",
+            "category_id": "transport",
+            "amount_cents": 16500,
+            "icon": "car",
+            "day": 18,
+            "pocket_id": "car",
+            "every": 24
           }
         ],
         "pockets": [
           {
             "pocket_id": "emergency",
-            "amount_cents": 102000
+            "amount_cents": 96800
           },
           {
             "pocket_id": "holiday",
@@ -1597,6 +1674,10 @@
           {
             "pocket_id": "gifts",
             "amount_cents": 6000
+          },
+          {
+            "pocket_id": "bills",
+            "amount_cents": 5200
           }
         ],
         "wealth": [
@@ -1661,6 +1742,13 @@
         "icon": "gift",
         "icon_color": "#C7498D",
         "kept_in": "Envelope"
+      },
+      {
+        "id": "bills",
+        "name": "Bills",
+        "icon": "receipt",
+        "icon_color": "#555AA7",
+        "kept_in": "Comet Bank savings"
       }
     ],
     "movements": [
@@ -1705,6 +1793,19 @@
       },
       {
         "id": "6b9c59c6-03bb-5eaf-b1d0-4006a6761584",
+        "date": "2023-08-01",
+        "from": {
+          "kind": "existing"
+        },
+        "to": {
+          "kind": "pocket",
+          "id": "bills"
+        },
+        "amount_cents": 10000,
+        "note": "Savings from before"
+      },
+      {
+        "id": "ea2aa0be-6c56-59a7-aa8c-7f020d476cf7",
         "date": "2023-10-06",
         "from": {
           "kind": "existing"
@@ -1717,7 +1818,7 @@
         "note": "Bonus from last year"
       },
       {
-        "id": "ea2aa0be-6c56-59a7-aa8c-7f020d476cf7",
+        "id": "e7c0e5d7-e7ea-500a-bf27-dc9fe8e3abbd",
         "date": "2023-11-18",
         "from": {
           "kind": "pocket",
@@ -1731,7 +1832,7 @@
         "note": "New tyres"
       },
       {
-        "id": "e7c0e5d7-e7ea-500a-bf27-dc9fe8e3abbd",
+        "id": "c42d206a-1b0e-58b1-b27c-9474c5fec97b",
         "date": "2023-11-20",
         "from": {
           "kind": "pocket",
@@ -1745,7 +1846,7 @@
         "note": "Clover's birthday"
       },
       {
-        "id": "c42d206a-1b0e-58b1-b27c-9474c5fec97b",
+        "id": "02a712b3-9eba-56b7-bc89-f66fe79c9316",
         "date": "2023-12-14",
         "from": {
           "kind": "pocket",
@@ -1759,7 +1860,7 @@
         "note": "Train tickets to the coast"
       },
       {
-        "id": "02a712b3-9eba-56b7-bc89-f66fe79c9316",
+        "id": "e3d10bf4-6a9b-5f32-af78-b2c8d50d064e",
         "date": "2024-01-09",
         "from": {
           "kind": "pocket",
@@ -1772,7 +1873,7 @@
         "note": "The boiler repair was cheaper"
       },
       {
-        "id": "e3d10bf4-6a9b-5f32-af78-b2c8d50d064e",
+        "id": "2079ea81-b3b2-533c-8ba3-51a619e61436",
         "date": "2024-01-21",
         "from": {
           "kind": "wealth",
@@ -1786,7 +1887,7 @@
         "note": "Sold units for the studio roof"
       },
       {
-        "id": "2079ea81-b3b2-533c-8ba3-51a619e61436",
+        "id": "a59e085b-d6f0-5f9d-8eb2-b8bfc73ffab1",
         "date": "2024-02-07",
         "from": {
           "kind": "pocket",
@@ -1800,7 +1901,7 @@
         "note": "One more night at the coast"
       },
       {
-        "id": "a59e085b-d6f0-5f9d-8eb2-b8bfc73ffab1",
+        "id": "99f626d4-00f2-5c15-b626-540ee610a366",
         "date": "2024-02-16",
         "from": {
           "kind": "available"
@@ -1812,7 +1913,53 @@
         "amount_cents": 4500,
         "note": "School trip"
       }
-    ]
+    ],
+    "repeats": {
+      "costs": [
+        {
+          "id": "broadcast-fee",
+          "name": "Broadcast fee",
+          "category_id": "housing",
+          "amount_cents": 5508,
+          "icon": "radio",
+          "day": 15,
+          "pocket_id": "bills",
+          "every": 3,
+          "first": "2023-09"
+        },
+        {
+          "id": "home-insurance",
+          "name": "Home insurance",
+          "category_id": "housing",
+          "amount_cents": 40200,
+          "icon": "insurance",
+          "day": 20,
+          "pocket_id": "bills",
+          "every": 12,
+          "first": "2024-06"
+        },
+        {
+          "id": "inspection",
+          "name": "Vehicle inspection",
+          "category_id": "transport",
+          "amount_cents": 16500,
+          "icon": "car",
+          "day": 18,
+          "pocket_id": "car",
+          "every": 24,
+          "first": "2024-04"
+        }
+      ],
+      "income": [
+        {
+          "asset_id": "lantern-bonus",
+          "every": 12,
+          "first": "2023-11",
+          "amount_cents": 90000,
+          "day": 25
+        }
+      ]
+    }
   },
   "planning": {
     "as_of": "2024-01",
@@ -1891,6 +2038,22 @@
       },
       {
         "source": "cost:pharmacy",
+        "owner_id": "aster"
+      },
+      {
+        "source": "cost:broadcast-fee",
+        "owner_id": "aster"
+      },
+      {
+        "source": "cost:home-insurance",
+        "owner_id": "aster"
+      },
+      {
+        "source": "cost:inspection",
+        "owner_id": "aster"
+      },
+      {
+        "source": "cost:dishwasher",
         "owner_id": "aster"
       }
     ],

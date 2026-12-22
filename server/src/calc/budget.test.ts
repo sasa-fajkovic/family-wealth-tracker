@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { budgetMonth, budgetOverview, pocketHistory, readBudget } from './budget.js'
+import { budgetMonth, budgetOverview, pocketHistory } from './budget.js'
+import { readBudget } from './budgetData.js'
 import { clearMonth, copyMonth, patchMonth, type Household } from './budgetEdit.js'
 import { emptyBudget, type Budget, type MonthEntries, type Movement } from '../models/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
@@ -60,7 +61,7 @@ test('every euro of income gets a purpose and left is what remains', () => {
     }) },
   }, [point('lantern', '2024-05', 3500.1), point('studio', '2024-05', 700.2), point('fund', '2024-05', 9000), point('lantern', '2024-06', 1)])
   assert.deepEqual(show(plan, '2024-05').totals, {
-    income_cents: 420030, costs_cents: 180050, pockets_cents: 40000, wealth_cents: 130000, moved_in_cents: 0, moved_out_cents: 0,
+    income_cents: 420030, costs_cents: 180050, from_pockets_cents: 0, pockets_cents: 40000, wealth_cents: 130000, moved_in_cents: 0, moved_out_cents: 0,
     left_cents: 69980, spent_cents: 180050, kept_cents: 239980,
   })
   const complete = patchMonth(plan, '2024-05', { pockets: [{ pocket_id: 'car', amount_cents: 69980 }] })

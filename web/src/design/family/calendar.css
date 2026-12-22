@@ -1,6 +1,6 @@
 html[data-family] .day-now { color: var(--wt-accent); font-weight: 640; font-size: .73rem; margin-right: auto; }
 html[data-family] .calendar-payment { font-weight: 570; }
-html[data-family] .calendar-payment.calendar-income { color: var(--wt-positive); font-weight: 655; }
+html[data-family] .calendar-payment.calendar-income:where(:not(.expected)) { color: var(--wt-positive); font-weight: 655; }
 html[data-family] .calendar-map .date-grid { gap: .15rem; }
 html[data-family] .calendar-map .map-day[aria-pressed=false]:not(:hover) { background: var(--wt-bg); }
 html[data-family] .calendar-map .map-day:not([aria-pressed]) { color: var(--wt-text-muted); }

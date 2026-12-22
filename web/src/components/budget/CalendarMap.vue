@@ -10,13 +10,14 @@ const props = defineProps<{
   weekdays: string[]
   today: string
   unscheduled: number
+  locked: boolean
 }>()
 const selected = defineModel<string>({ required: true })
 defineEmits<{ add: [day: number, opener: HTMLElement] }>()
 const items = computed(() => props.days.map(day => ({
   ...day,
   colors: Array.from(new Set(day.rows.map(row => row.kind === 'income' ? 'var(--chart-in)' : row.color))).slice(0, 3),
-  label: day.rows.length ? tr(day.rows.length === 1 ? 'showPaymentOn' : 'showPaymentsOn', { count: day.rows.length, day: day.title }) : tr('addCostOn', { day: day.title }),
+  label: day.rows.length ? tr(day.rows.length === 1 ? 'showPaymentOn' : 'showPaymentsOn', { count: day.rows.length, day: day.title }) : props.locked ? day.title : tr('addCostOn', { day: day.title }),
 })))
 function select(key: string) {
   selected.value = selected.value === key ? '' : key
@@ -30,7 +31,7 @@ function select(key: string) {
       <button v-for="day in items" :key="day.iso" type="button" class="map-day"
         :style="day.number === 1 ? { gridColumnStart: leading + 1 } : undefined"
         :aria-current="today === day.iso ? 'date' : undefined"
-        :aria-pressed="day.rows.length ? selected === day.iso : undefined" :aria-label="day.label"
+        :aria-pressed="day.rows.length ? selected === day.iso : undefined" :aria-label="day.label" :disabled="locked && !day.rows.length"
         @click="day.rows.length ? select(day.iso) : $emit('add', day.number, $event.currentTarget as HTMLElement)">
         {{ day.number }}
         <span class="date-dots" aria-hidden="true">

@@ -2,11 +2,8 @@
 import { tr } from '../i18n'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Line } from 'vue-chartjs'
-import {
-  Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip,
-  type ActiveElement, type ChartData, type ChartEvent, type ChartOptions, type TooltipItem,
-} from 'chart.js'
+import { Line } from '../design/charts'
+import type { ActiveElement, ChartData, ChartEvent, ChartOptions, TooltipItem } from 'chart.js'
 import type { IncomeTimeline } from '../utils/income'
 import { areaPaint, trendStyle } from '../design/plot'
 import { useTheme } from '../composables/useTheme'
@@ -15,8 +12,6 @@ import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
 import { eurFmt, moneyTick } from '../utils/formatters'
 import { formatEur, formatMonth } from '../utils/format'
 import { plannedSegment, todayIndex } from '../utils/plannedChart'
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip)
 
 const props = defineProps<{ data: IncomeTimeline; planLink: (month: string) => string }>()
 const emit = defineEmits<{ open: [month: string] }>()

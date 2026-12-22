@@ -7,19 +7,20 @@ import { budgetVersion } from '../../composables/useBudgetMonth'
 import BudgetActions from '../../design/family/BudgetActions.vue'
 import Glyph from '../../design/Glyph.vue'
 import { tr } from '../../i18n'
-import type { PocketHistory, PocketRow } from '../../types/budget'
-import { budgetMoney, signedMoney } from '../../utils/budget'
+import type { BudgetMonth, PocketBill, PocketHistory, PocketRow } from '../../types/budget'
+import { budgetMoney, monthName, signedMoney } from '../../utils/budget'
 import { endLabel } from '../../utils/budgetMoves'
 import { formatDate, formatShortMonth } from '../../utils/format'
+import { everyText, repeatMonth } from '../../utils/repeats'
 
-const props = defineProps<{ row: PocketRow; month: string; color: string }>()
+const props = defineProps<{ row: PocketRow; data: BudgetMonth; color: string }>()
 const shortHistory = 12
 const { show } = useActionDialog()
 const id = useId()
 const open = ref(false)
 const all = ref(false)
 const lines = ref<PocketHistory['lines']>()
-const history = computed(() => lines.value?.filter(line => line.month <= props.month))
+const history = computed(() => lines.value?.filter(line => line.month <= props.data.month))
 const error = ref('')
 const visible = computed(() => all.value ? history.value : history.value?.slice(0, shortHistory))
 const changes = computed(() => {
@@ -30,10 +31,13 @@ const changes = computed(() => {
 const actions = [{ label: tr('editPocket'), icon: 'pencil', run: (opener: HTMLElement) => openForm({ form: 'pocket', id: props.row.id }, opener) }]
 
 function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: string }, opener: EventTarget | null) {
-  show({ kind: 'budget', month: props.month, ...request }, opener as HTMLElement)
+  show({ kind: 'budget', month: props.data.month, ...request }, opener as HTMLElement)
+}
+function editBill({ id, every, next }: PocketBill, opener: EventTarget | null) {
+  openForm({ form: 'cost', id, month: every > 1 ? repeatMonth(props.data, next) : props.data.month }, opener)
 }
 function describe({ source, from, to, delta_cents, note }: PocketHistory['lines'][number]) {
-  if (source === 'plan') return tr('setAsideInPlan')
+  if (source === 'plan') return to.kind === 'cost' ? endLabel(to) : tr('setAsideInPlan')
   const place = delta_cents > 0 ? from : to
   const name = endLabel(place)
   const outside = place.kind === 'spent' || place.kind === 'existing'
@@ -66,6 +70,19 @@ watch([open, budgetVersion], ([opened]) => { if (opened) void load() })
       <BudgetActions v-if="!row.archived" :name="row.name" :actions="actions" />
     </div>
     <div v-if="open" :id="id" class="pocket-history">
+      <section v-if="row.bills" class="pocket-bills" :aria-labelledby="id + '-bills'">
+        <h3 :id="id + '-bills'">{{ $t('billsFromPocket') }}</h3>
+        <ul>
+          <li v-for="bill in row.bills" :key="bill.id">
+            <span>
+              <button type="button" :disabled="bill.every === 1 && !data.filled" :aria-label="$t('editName', { name: bill.name })" @click="editBill(bill, $event.currentTarget)">{{ bill.name }}</button>
+              <small>{{ everyText(bill.every) }}<template v-if="bill.every > 1">, {{ $t('nextIn', { month: monthName(bill.next) }) }}</template></small>
+            </span>
+            <span><b>{{ budgetMoney(bill.amount_cents) }}</b><small v-if="bill.every > 1">{{ $t('amountAMonth', { amount: budgetMoney(bill.share_cents) }) }}</small></span>
+          </li>
+        </ul>
+        <p><span>{{ $t('billsTotal') }}</span><b>{{ budgetMoney(row.needed_cents!) }}</b></p>
+      </section>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-else-if="!history" role="status">{{ $t('loading') }}…</p>
       <p v-else-if="!history.length">{{ $t('noPocketHistory') }}</p>
@@ -107,6 +124,18 @@ watch([open, budgetVersion], ([opened]) => { if (opened) void load() })
 .pocket-history { margin-bottom: .8rem; padding: .5rem .9rem .7rem; border-radius: 1rem; background: var(--wt-bg); font-size: .86rem; }
 .pocket-history p { padding-block: .3rem; color: var(--wt-text-muted); }
 .pocket-history p[role=alert] { color: var(--wt-danger); }
+.pocket-bills { margin-bottom: .6rem; padding-bottom: .3rem; border-bottom: 1px solid var(--wt-surface-border); }
+.pocket-bills h3 { padding-block: .35rem .2rem; font-size: .83rem; font-weight: 650; }
+.pocket-bills :is(li,p) { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-block: .35rem; font-variant-numeric: tabular-nums; }
+.pocket-bills li { position: relative; }
+.pocket-bills li > span { display: grid; justify-items: start; min-width: 0; line-height: 1.35; }
+.pocket-bills li > span:last-child { flex: none; justify-items: end; }
+.pocket-bills small { color: var(--wt-text-muted); font-size: .78rem; }
+.pocket-bills b { font-weight: 620; }
+.pocket-bills button { text-align: left; font-weight: 570; overflow-wrap: anywhere; }
+.pocket-bills button:enabled::after { content: ''; position: absolute; inset: 0; }
+.pocket-bills button:enabled:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .2em; }
+.pocket-bills p b { color: var(--wt-text); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { padding: .35rem 0; color: var(--wt-text-muted); font-size: .77rem; font-weight: 570; text-align: left; }
 td { padding: .42rem 0; border-top: 1px solid var(--wt-surface-border); vertical-align: top; }

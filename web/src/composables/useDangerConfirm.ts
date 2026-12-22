@@ -6,16 +6,18 @@ export interface DangerPrompt {
   review?: string
   message: string
   action: string
+  other?: string
   settled?: () => boolean
 }
 
-type Question = DangerPrompt & { resolve: (accepted: boolean) => void }
+export type Answer = boolean | 'other'
+type Question = DangerPrompt & { resolve: (answer: Answer) => void }
 const dangerKey: InjectionKey<ReturnType<typeof createConfirmation>> = Symbol('danger')
 
 function createConfirmation() {
   const question = shallowRef<Question>()
   const route = useRoute()
-  function answer(accepted: boolean) {
+  function answer(accepted: Answer) {
     const current = question.value
     question.value = undefined
     current?.resolve(accepted)
@@ -39,7 +41,7 @@ export function useDangerConfirm() {
     disposed = true
     if (pending && pending === question.value) answer(false)
   })
-  return (prompt: DangerPrompt) => new Promise<boolean>(resolve => {
+  return (prompt: DangerPrompt) => new Promise<Answer>(resolve => {
     if (disposed || question.value) return resolve(false)
     pending = { ...prompt, resolve }
     question.value = pending

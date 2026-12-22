@@ -3,16 +3,16 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import type { MonthCopy, MonthEdit, Movement, Pocket, PocketInput, PocketPatch } from '../../../contracts/budget.js'
-import { budgetMonth, budgetOverview, finalBalances, pocketHistory, readBudget } from '../calc/budget.js'
-import { checkMove, clearMonth, copyMonth, patchMonth, withBudget, type Household } from '../calc/budgetEdit.js'
+import type { CostEdit, MonthCopy, MonthEdit, Movement, Pocket, PocketInput, PocketPatch } from '../../../contracts/budget.js'
+import { budgetMonth, budgetOverview, pocketHistory } from '../calc/budget.js'
+import { readBudget } from '../calc/budgetData.js'
+import { checkMove, clearMonth, copyMonth, newPocket, patchMonth, withBudget, type Household } from '../calc/budgetEdit.js'
 import { budgetState } from '../calc/budgetState.js'
-import { uniqueId } from '../calc/categories.js'
+import { pocketBalances } from '../calc/pockets.js'
 import { centsSchema, dateSchema, daySchema, emptyBudget, keptInSchema, movementInput } from '../models/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema } from '../models/fields.js'
 import { ValidationError } from '../models/validation.js'
 import { mutateDb, mutateDbAndDataPoints, readDbAndDataPoints } from '../storage/index.js'
-import { toSlug } from '../util/slug.js'
 import { validationException } from '../util/validationException.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
@@ -22,15 +22,23 @@ const monthParam = zValidator('param', z.object({ month: monthSchema }), hook)
 const idParam = zValidator('param', z.object({ id: idSchema }), hook)
 const amount = centsSchema.nullable()
 const day = daySchema.nullable().optional()
+const repeat = z.object({ every: z.literal([0, 1, 2, 3, 6, 12, 24]), first: monthSchema.optional() }).strict().optional()
+const later = z.literal(true).optional()
+
+function changesSchedule({ amount_cents, repeat, later }: Pick<CostEdit, 'amount_cents' | 'repeat' | 'later'>) {
+  return amount_cents === null ? !repeat : !later
+}
+const wrongSchedule = 'Use later only to remove a line, and repeat only to keep it.'
 
 export const monthEdit = z.object({
   revision: revision.optional(),
-  income: z.array(z.object({ asset_id: idSchema, amount_cents: amount, day }).strict()).optional(),
+  income: z.array(z.object({ asset_id: idSchema, amount_cents: amount, day, repeat, later }).strict().refine(changesSchedule, wrongSchedule)).optional(),
   costs: z.array(z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
     amount_cents: amount.optional(), day, icon: iconSchema.nullable().optional(), property_id: idSchema.nullable().optional(),
-  }).strict()).optional(),
-  pockets: z.array(z.object({ pocket_id: idSchema, amount_cents: amount }).strict()).optional(),
+    repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), later,
+  }).strict().refine(changesSchedule, wrongSchedule)).optional(),
+  pockets: z.array(z.object({ pocket_id: idSchema.optional(), pocket: displayName.optional(), amount_cents: amount }).strict()).optional(),
   wealth: z.array(z.object({ asset_id: idSchema, amount_cents: amount.optional(), day }).strict()).optional(),
 }).strict() satisfies z.ZodType<MonthEdit>
 export const monthCopy = z.object({ revision, from: monthSchema }).strict() satisfies z.ZodType<MonthCopy>
@@ -147,7 +155,7 @@ router.post('/pockets', zValidator('json', pocketInput, hook), async c => {
   const { starting, ...fields } = c.req.valid('json')
   let pocket!: Pocket
   await mutateDb(db => withBudget(db, ({ pockets, movements }) => {
-    pocket = { id: uniqueId(toSlug(fields.name).replace(/^-+/, '') || 'pocket', new Set(pockets.map(p => p.id))), ...fields }
+    pocket = newPocket(pockets, fields)
     checkName(pockets, pocket)
     const saved: Movement[] = starting?.amount_cents
       ? [{ id: randomUUID(), date: starting.date, from: { kind: 'existing' }, to: { kind: 'pocket', id: pocket.id }, amount_cents: starting.amount_cents, note: '' }] : []
@@ -163,7 +171,10 @@ router.patch('/pockets/:id', idParam, zValidator('json', pocketPatch, hook), asy
   await mutateDb(db => {
     const budget = db.budget ?? emptyBudget()
     const current = pocketOf(budget.pockets, id)
-    if (patch.archived && !current.archived && finalBalances(budget).get(id)) {
+    if (patch.archived && budget.repeats?.costs.some(line => line.pocket_id === id)) {
+      throw new HTTPException(400, { message: 'Bills are paid from this pocket. Change them first.' })
+    }
+    if (patch.archived && !current.archived && pocketBalances(budget).get(id)) {
       throw new HTTPException(400, { message: 'Move the money out of this pocket first.' })
     }
     const fields = Object.entries({ ...current, ...patch }).filter(([, value]) => value !== null && value !== false)
@@ -176,10 +187,12 @@ router.patch('/pockets/:id', idParam, zValidator('json', pocketPatch, hook), asy
 
 router.delete('/pockets/:id', idParam, async c => {
   const { id } = c.req.valid('param')
-  await mutateDb(db => withBudget(db, ({ pockets, months, movements }) => {
+  await mutateDb(db => withBudget(db, ({ pockets, months, movements, repeats }) => {
     pocketOf(pockets, id)
-    const lines = Object.values(months).flatMap(entries => entries.pockets.filter(line => line.pocket_id === id))
-    if (lines.some(line => line.amount_cents) || movements.some(({ from, to }) => [from, to].some(end => end.kind === 'pocket' && end.id === id))) {
+    const entries = Object.values(months)
+    const lines = entries.flatMap(({ pockets }) => pockets.filter(line => line.amount_cents))
+    const bills = [...entries.flatMap(({ costs }) => costs), ...repeats?.costs ?? []]
+    if ([...lines, ...bills].some(line => line.pocket_id === id) || movements.some(({ from, to }) => [from, to].some(end => end.kind === 'pocket' && end.id === id))) {
       throw new HTTPException(409, { message: 'Archive this pocket instead. It has budget history.' })
     }
     return {
