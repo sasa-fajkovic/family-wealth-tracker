@@ -49,8 +49,8 @@ test('an empty month starts from the last filled month', async ({ page, request 
   await page.goto('/budget?month=2031-02')
   const months = page.getByRole('navigation', { name: 'Budget months' })
   await expect(page.getByRole('heading', { name: 'February 2031 is empty' })).toBeVisible()
-  await expect(months.getByRole('button', { name: 'January 2031' })).toHaveAttribute('title', 'Has entries')
-  await expect(months.getByRole('button', { name: 'February 2031' })).toHaveAttribute('title', 'Empty')
+  await expect(months.getByRole('button', { name: 'January 2031' })).toHaveAccessibleName('January 2031, 400,00 € left')
+  await expect(months.getByRole('button', { name: 'February 2031' })).toHaveAccessibleName('February 2031 is empty')
   await expect(page.getByRole('button', { name: 'Choose another month' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Copy from…' })).toHaveCount(0)
 
@@ -58,8 +58,7 @@ test('an empty month starts from the last filled month', async ({ page, request 
   await expect(amount(page, 'Lantern Works')).toBeFocused()
   await expect(amount(page, 'Lantern Works')).toHaveValue('3000,00')
   await expect(left(page)).toHaveText('400,00 €')
-  await expect(page.locator('.plan-spent')).toHaveText('Spent 1.700,00 € · Kept 1.300,00 €')
-  await expect(months.getByRole('button', { name: 'February 2031' })).toHaveAttribute('title', 'Has entries')
+  await expect(months.getByRole('button', { name: 'February 2031' })).toHaveAccessibleName('February 2031, 400,00 € left')
   await expect(page.locator('[data-line="cost:rent"]')).toContainText('28th')
   await expect(page.locator('[data-line="cost:rent"]')).not.toContainText('was')
 
@@ -212,7 +211,7 @@ test('typing continues while an earlier amount is being saved', async ({ page, r
   await expect(status(page)).toHaveText('Saving…')
   await page.keyboard.type('70')
   release()
-  await expect(status(page)).toHaveText('Saved')
+  await expect(status(page)).toHaveText('Not saved yet')
   await expect(groceries).toBeFocused()
   await page.keyboard.type('0')
   await expect(groceries).toHaveValue('700')
@@ -274,7 +273,7 @@ test('a focused amount is replaced when it is clicked before typing', async ({ p
   await expect(rent).toBeFocused()
   await page.keyboard.type('12')
   await rent.click()
-  await page.keyboard.press('End')
+  for (let digit = 0; digit < 2; digit++) await page.keyboard.press('ArrowRight')
   await page.keyboard.type('50')
   await expect(rent).toHaveValue('1250')
 })
@@ -349,48 +348,46 @@ test('amounts are pasted in common formats and other text stays visible', async 
     await expect(rent).toHaveValue(value)
   }
   await expect(status(page)).toContainText('Not saved')
-  for (const [text, value] of [['1.234.567,89', '1234567,89'], ['1,234.56', '1234.56'], ['20+15', '20+15'], ['12x', '12']]) {
+  for (const [text, value] of [['1.234.567,89', '1234567,89'], ['1,234.56', '1234.56'], ['20+15', '20+15'], ['-50', '-50'], ['12x', '12']]) {
     await rent.selectText()
     await page.keyboard.type(text)
     await expect(rent).toHaveValue(value)
   }
   await rent.selectText()
-  await page.keyboard.type('20+15')
-  await page.keyboard.press('Enter')
-  await expect(status(page)).toContainText('Not saved')
+  for (const text of ['20+15', '-50']) {
+    await rent.fill(text)
+    await rent.press('Enter')
+    await expect(status(page)).toContainText('Enter a valid amount')
+    await expect(rent).toHaveValue(text)
+  }
   expect((await getMonth(request, '2031-01')).costs[0].amount_cents).toBe(110000)
+  await rent.fill('')
+  await rent.press('Enter')
+  await expect(rent).toHaveValue('1100,00')
+  await expect(status(page)).not.toContainText('Not saved')
+  await rent.fill('0')
+  await rent.press('Enter')
+  await expect(status(page)).toHaveText('Saved')
+  expect((await getMonth(request, '2031-01')).costs[0].amount_cents).toBe(0)
 })
 
-test('a month with income but no budget does not say what was spent or kept', async ({ page, request }) => {
-  const ids = await willowHousehold(request)
-  await editMonth(request, '2031-01', { income: [{ asset_id: ids.salary, amount_cents: 613000 }] })
-  for (const path of ['/budget', '/']) {
-    await page.goto(path + '?month=2031-01')
-    await expect(page.getByText('6.130,00 €').first()).toBeVisible()
-    await expect(page.getByText(/Kept/)).toHaveCount(0)
-  }
-  await editMonth(request, '2031-01', { costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 110000 }] })
-  for (const path of ['/budget', '/']) {
-    await page.goto(path + '?month=2031-01')
-    await expect(page.getByText('Spent 1.100,00 € · Kept 5.030,00 €')).toBeVisible()
-  }
-})
-
-test('money that was moved explains the difference between the parts, what is spent and what is left', async ({ page, request }) => {
+test('money that was moved explains the difference between the parts and what is left', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
   await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
   await addMove(request, { date: '2031-01-10', from: { kind: 'wealth', id: ids.fund }, to: { kind: 'spent', category_id: ids.food }, amount_cents: 150000, note: 'Dentist' })
   await addMove(request, { date: '2031-01-11', from: { kind: 'available' }, to: { kind: 'spent' }, amount_cents: 4500 })
   await page.goto('/budget?month=2031-01')
-  await expect(page.locator('.plan-spent')).toHaveText('Spent 3.245,00 € · Kept −245,00 € · 1.545,00 € spent through moves')
-  await expect(page.locator('.plan-tile.left')).toContainText('−45,00 € other money')
-  const other = page.getByRole('region', { name: 'Other money' })
-  await expect(other.getByRole('listitem')).toHaveText([/Index fund\s+Spent · Food.*Dentist.*−1\.500,00/s, /To allocate\s+Spent.*−45,00/s])
+  await expect(page.locator('.plan-tile.left')).toContainText('−45,00 € moved out')
+  const moves = page.getByRole('region', { name: 'Moves this month' })
+  await expect(moves.getByRole('listitem')).toHaveText([/Index fund\s+Spent · Food.*Dentist\s*1\.500,00/s, /To allocate\s+Spent.*−45,00/s])
   await page.goto('/?month=2031-01')
-  await expect(page.locator('.money-lines')).toContainText('Other money−45,00 €')
-  await page.getByRole('link', { name: '1.545,00 € spent through moves' }).click()
-  await expect(page).toHaveURL('/ledger?month=2031-01')
+  await page.locator('.money-lines').getByRole('link', { name: 'Moved out −45,00 €' }).click()
+  await expect(page).toHaveURL('/ledger?month=2031-01&show=moves')
+  await expect(page.getByRole('button', { name: 'Moves', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.ledger')).not.toContainText('Rent')
+  await page.getByRole('button', { name: 'Invest & pay off', exact: true }).click()
+  await expect(page).toHaveURL('/ledger?month=2031-01&show=wealth')
 })
 
 test('Escape closes an open list before the form and Tab goes from the category to the amount', async ({ page, request }) => {
@@ -469,8 +466,10 @@ test('left to allocate reaches zero, goes below zero and can be added to a pocke
   const bar = page.locator('.plan-bar')
   await expect(tile).toContainText('Still needs a purpose')
   await expect(bar).toContainText('Left to allocate400,00 €')
+  await amount(page, 'Holidays').fill('12-')
   await menu(page, 'Holidays', 'Add the rest (400,00 €)')
   await expect(amount(page, 'Holidays')).toHaveValue('800,00')
+  await expect(status(page)).toHaveText('Saved')
   await expect(tile).toContainText('0,00 €')
   await expect(tile).toContainText('Everything has a purpose')
   await expect(page.locator('[data-line^="pocket:"]')).toContainText('Balance 800,00 €')
@@ -482,7 +481,16 @@ test('left to allocate reaches zero, goes below zero and can be added to a pocke
   await expect(tile).toContainText('Too much allocated')
   await amount(page, 'Groceries').blur()
   await expect(bar).toContainText('Too much allocated−0,01 €')
+  await expect(bar).toContainText('January 2031')
   expect((await getMonth(request, '2031-01')).totals.left_cents).toBe(-1)
+  const month = page.locator('.months [aria-current]')
+  await expect(month).toHaveAccessibleName('January 2031, 0,01 € too much')
+  await expect(month).toHaveClass('over')
+  await menu(page, 'Index fund', 'Plan 0,01 € less here')
+  await expect(amount(page, 'Index fund')).toHaveValue('499,99')
+  await expect(left(page)).toHaveText('0,00 €')
+  await expect(month).toHaveAccessibleName('January 2031, nothing left to allocate')
+  await expect(month).toHaveClass('filled')
 })
 
 test('a cost is added with a new category, edited, removed and brought back', async ({ page, request }) => {
@@ -544,18 +552,25 @@ test('a cost is added with a new category, edited, removed and brought back', as
   expect((await getMonth(request, '2031-02')).costs).toHaveLength(2)
 })
 
-test('many costs can be searched by name and category', async ({ page, request }) => {
+test('many costs can be searched by name, category and pocket, also when they come later', async ({ page, request }) => {
   const { housing, food } = await willowHousehold(request)
   await editMonth(request, '2031-01', { costs: [
     ...Array.from({ length: 15 }, (_, index) => ({ name: 'Bill ' + (index + 1), category_id: housing, amount_cents: 1000 })),
     { name: 'Bakery', category_id: food, amount_cents: 1000 },
+    { name: 'Vehicle inspection', category_id: housing, amount_cents: 16500, pocket: 'Yearly costs', repeat: { every: 12, first: '2031-04' } },
   ] })
   await page.goto('/budget?month=2031-01')
   const search = page.getByRole('searchbox', { name: 'Find a cost' })
   const rows = part(page, 'Costs').getByRole('listitem')
   await expect(rows).toHaveCount(16)
-  await search.fill('foo')
-  await expect(rows).toHaveCount(1)
+  for (const [text, found] of [['foo', 'Bakery'], ['yea co', 'Vehicle inspection']] as const) {
+    await search.fill(text)
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toContainText(found)
+    await expect(rows).toBeVisible()
+  }
+  await search.fill('spection')
+  await expect(page.getByText('No cost matches your search')).toBeVisible()
   await search.fill('bill 1')
   await expect(rows).toHaveCount(7)
   await expect(page.locator('#plan-costs header strong')).toHaveText('160,00 €')
@@ -563,6 +578,11 @@ test('many costs can be searched by name and category', async ({ page, request }
   await expect(page.getByText('No cost matches your search')).toBeVisible()
   await search.press('Escape')
   await expect(rows).toHaveCount(16)
+  await page.getByText('Coming later (1)').click()
+  await expect(rows).toHaveCount(17)
+  await search.fill('spare')
+  await search.press('Escape')
+  await expect(rows).toHaveCount(17)
 })
 
 test('income is added from a known or a new source, edited and removed', async ({ page, request }) => {
@@ -631,7 +651,7 @@ test('investments and debt payments are planned without changing recorded balanc
   const wealth = part(page, 'Invest & pay off')
   await expect(wealth.getByRole('listitem')).toHaveCount(2)
   await expect(left(page)).toHaveText('490,00 €')
-  await expect(page.locator('.plan-spent')).toHaveText('Spent 10,00 € · Kept 990,00 €')
+  await expect(page.locator('.plan-tile').filter({ hasText: 'Invest & pay off' })).toContainText(/Invest\s[\d.,]+\s€ · Pay\soff\s[\d.,]+\s€/)
   await add.click()
   await expect(dialog(page).getByRole('combobox', { name: 'Asset or debt' })).toContainText('All assets and debts are already here')
   await dialog(page).getByRole('button', { name: 'Cancel' }).click()
@@ -694,7 +714,7 @@ test('a whole year can be filled ahead, one copy after the other', async ({ page
       await page.getByRole('button', { name: 'Next month' }).click()
       await page.getByRole('button', { name: 'Copy ' + names[index - 1], exact: true }).click()
     }
-    await expect(page.locator('.months [aria-current]')).toHaveAccessibleName(name)
+    await expect(page.locator('.months [aria-current]')).toHaveAccessibleName(`${name}, nothing left to allocate`)
     await expect(left(page)).toHaveText('0,00 €')
     await expect(page.locator('[data-line^="pocket:"]')).toContainText(`Balance ${(index + 1) * 800}`.replace(/(\d)(\d{3})$/, '$1.$2'))
   }
@@ -813,11 +833,9 @@ test('money moves between pockets and is spent from one, with a history that add
 
   const january = await getMonth(request, '2031-01')
   expect(january.totals).toMatchObject({ left_cents: 40000, spent_cents: 179000, kept_cents: 121000 })
-  await page.goto('/budget?month=2031-01')
-  await expect(page.locator('.plan-spent')).toHaveText('Spent 1.790,00 € · Kept 1.210,00 € · 90,00 € spent through moves')
 })
 
-test('money taken back from a pocket shows in the plan as other money', async ({ page, request }) => {
+test('money taken back from a pocket shows in the plan as a move', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays', starting: { date: '2030-12-31', amount_cents: 20000 } })
   await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
@@ -830,11 +848,50 @@ test('money taken back from a pocket shows in the plan as other money', async ({
   await move.getByRole('button', { name: 'Move', exact: true }).click()
   await expect(move).toBeHidden()
   await expect(left(page)).toHaveText('450,00 €')
-  const other = page.getByRole('region', { name: 'Other money' })
-  await expect(other).toContainText('+50,00 €')
-  await other.getByRole('link', { name: 'Open ledger' }).click()
-  await expect(page).toHaveURL('/ledger?month=2031-01')
+  const note = page.locator('.saved-note')
+  await expect(note).toContainText('50,00 € moved: Holidays → To allocate')
+  await expect(note.getByRole('link', { name: 'View move' })).toHaveAttribute('href', '/ledger?month=2031-01&show=moves')
+  await expect(page.locator('.plan-tile.left')).toContainText('+50,00 € moved in')
+  const moves = page.getByRole('region', { name: 'Moves this month' })
+  await expect(moves).toContainText('+50,00 €')
+  await moves.getByRole('link', { name: 'Open ledger' }).click()
+  await expect(page).toHaveURL('/ledger?month=2031-01&show=moves')
   await expect(page.getByRole('row').filter({ hasText: 'To allocate' }).filter({ hasText: '50,00 €' }).first()).toBeVisible()
+})
+
+test('investments with the same name show whose they are', async ({ page, request }) => {
+  const { savings, aster, briar } = await willowHousehold(request)
+  const [mine, yours] = await Promise.all([aster, briar].map(async person_id => {
+    const response = await request.post('/api/v1/assets', { data: { name: 'World fund', category_id: savings, person_id, projected_yearly_growth: null } })
+    await expect(response).toBeOK()
+    return (await response.json()).id
+  }))
+  await editMonth(request, '2031-01', { wealth: [mine, yours].map(asset_id => ({ asset_id, amount_cents: 10000 })) })
+  await page.goto('/budget?month=2031-01&add=move')
+  const move = dialog(page, 'Move money')
+  await move.getByLabel('Amount (€)', { exact: true }).fill('20')
+  await choose(move.getByRole('combobox', { name: 'From', exact: true }), 'World fund · Briar Willow')
+  await choose(move.getByRole('combobox', { name: 'To', exact: true }), 'Index fund')
+  await expect(move.locator('.move-preview')).toContainText('World fund · Briar Willow')
+  await move.getByRole('button', { name: 'Move', exact: true }).click()
+  await expect(move).toBeHidden()
+  await page.goto('/ledger?month=2031-01')
+  for (const name of ['Aster Willow', 'Briar Willow']) await expect(page.locator('.ledger tbody')).toContainText(`World fund · ${name}`)
+})
+
+test('a copied month says that moves stay in the month they belong to', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays', starting: { date: '2030-12-31', amount_cents: 20000 } })
+  await editMonth(request, '2031-01', { ...willowMonth(ids, holidays.id), wealth: [{ asset_id: ids.fund, amount_cents: 95000 }] })
+  await addMove(request, { date: '2031-01-03', from: { kind: 'pocket', id: holidays.id }, to: { kind: 'available' }, amount_cents: 5000 })
+  await page.goto('/budget?month=2031-02')
+  await page.getByRole('button', { name: 'Copy January 2031' }).click()
+  await expect(left(page)).toHaveText('−50,00 €')
+  const hint = page.getByText('Moves from January 2031 are not copied.')
+  await expect(hint).toBeVisible()
+  await menu(page, 'Holidays', 'Plan 50,00 € less here')
+  await expect(left(page)).toHaveText('0,00 €')
+  await expect(hint).toHaveCount(0)
 })
 
 test('a pocket is archived only when it is empty and keeps its history', async ({ page, request }) => {
@@ -851,7 +908,7 @@ test('a pocket is archived only when it is empty and keeps its history', async (
   }
   await remove('Unused')
   await expect(dialog(page)).toHaveCount(0)
-  await expect(page.getByText('Unused')).toHaveCount(0)
+  await expect(page.getByRole('main').getByText('Unused')).toHaveCount(0)
   await expect(page.locator('.archived-pockets')).toHaveCount(0)
 
   await remove('Holidays')
@@ -892,7 +949,7 @@ test('the ledger lists the plan and every move, filters them and edits a move', 
   await expect(rows).toHaveCount(7)
   const filters = page.getByRole('group', { name: 'Show', exact: true })
   await expect(filters.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  for (const [name, count] of [['Income', 1], ['Costs', 3], ['Pockets', 3], ['Wealth', 1], ['Moves', 2]] as const) {
+  for (const [name, count] of [['Income', 1], ['Costs', 3], ['Pockets', 3], ['Invest & pay off', 1], ['Moves', 2]] as const) {
     await filters.getByRole('button', { name, exact: true }).click()
     await expect(filters.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(rows).toHaveCount(count)
@@ -1122,7 +1179,13 @@ test('selected month stays legible on hover in both themes', async ({ page }) =>
   await page.goto('/budget?month=2027-06')
   const strip = page.getByRole('navigation', { name: 'Budget months' })
   const picker = page.getByRole('dialog', { name: 'Choose budget month' })
-  await expect(strip).toBeVisible()
+  const opener = strip.getByRole('button', { name: /^Jun/ })
+  await expect(opener).toHaveAttribute('aria-expanded', 'false')
+  await opener.click()
+  await expect(picker).toBeVisible()
+  await expect(opener).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect(opener).toHaveAttribute('aria-expanded', 'false')
   for (const theme of ['dark', 'light']) {
     const toggle = page.getByRole('button', { name: `Switch to ${theme} mode` })
     if (await toggle.isVisible()) await toggle.click()
@@ -1237,8 +1300,8 @@ test('a slow month never replaces the month that was chosen later', async ({ pag
     const { release, requested } = await hold(page, '**/api/v1/budget/months/2031-02')
     await page.goto(path + '?month=2031-02')
     await requested
-    await page.getByRole('button', { name: 'Next month' }).click()
     const finished = page.waitForResponse('**/api/v1/budget/months/2031-03')
+    await page.getByRole('button', { name: 'Next month' }).click()
     release()
     await finished
     await expect(page.getByRole('button', { name: 'Budget month: March 2031' })).toBeVisible()
@@ -1261,6 +1324,16 @@ test('every budget page offers a retry when its month does not load', async ({ p
     if (path === '/ledger') await expect(page.getByRole('row').filter({ hasText: 'Rent' })).toBeVisible()
     else await expect(page.getByRole('button', { name: new RegExp('^' + text) }).first()).toBeVisible()
   }
+})
+
+test('a pocket saved from a link says so in an empty month', async ({ page }) => {
+  await page.goto('/budget?month=2031-01&add=pocket')
+  const form = dialog(page, 'New pocket')
+  await form.getByLabel('Name', { exact: true }).fill('Holidays')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(form).toBeHidden()
+  await expect(status(page)).toHaveText('Saved')
+  await expect(page.getByRole('heading', { name: 'January 2031 is empty' })).toBeVisible()
 })
 
 test('links from elsewhere open the right form once', async ({ page, request }) => {

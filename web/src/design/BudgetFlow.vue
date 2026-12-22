@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import { ChevronDown } from '@lucide/vue'
-import { usePhoneLayout } from '../composables/usePhoneLayout'
 import { tr } from '../i18n'
 import type { BudgetMonth } from '../types/budget'
 import Distribution from './family/Distribution.vue'
@@ -13,12 +12,10 @@ const props = defineProps<{ data: BudgetMonth; pocketColor: (row: BudgetMonth['p
 defineEmits<{ select: [part: PlanPart] }>()
 const storage = 'wealthtrack-budget-flow'
 const uid = 'allocations-' + useId()
-const phone = usePhoneLayout()
-const choice = ref(localStorage.getItem(storage))
-const expanded = computed(() => choice.value ? choice.value === 'open' : !phone.value)
+const expanded = ref(localStorage.getItem(storage) === 'open')
 function toggle() {
-  choice.value = expanded.value ? 'closed' : 'open'
-  localStorage.setItem(storage, choice.value)
+  expanded.value = !expanded.value
+  localStorage.setItem(storage, expanded.value ? 'open' : 'closed')
 }
 
 const left = computed(() => props.data.totals.left_cents)
@@ -28,7 +25,7 @@ const sources = computed(() => present([
   ...props.data.income.map(row => ({
     id: 'income-' + row.asset_id, label: row.name, value: row.amount_cents, color: incomeColor.value(row.name), target: 'income' as const,
   })),
-  { id: 'moved-in', label: tr('otherMoney'), value: props.data.totals.moved_in_cents, color: 'var(--chart-gold)' },
+  { id: 'moved-in', label: tr('movedIn'), value: props.data.totals.moved_in_cents, color: 'var(--chart-gold)' },
   { id: 'gap', label: tr('shortfall'), value: -left.value, color: 'var(--wt-danger)' },
 ]))
 const destinations = computed(() => present([
@@ -39,7 +36,7 @@ const destinations = computed(() => present([
   ...props.data.wealth.map(row => ({
     id: 'wealth-' + row.asset_id, label: row.name, value: row.amount_cents, color: row.color, target: 'wealth' as const,
   })),
-  { id: 'moved-out', label: tr('otherMoney'), value: props.data.totals.moved_out_cents, color: 'var(--chart-gold)' },
+  { id: 'moved-out', label: tr('movedOut'), value: props.data.totals.moved_out_cents, color: 'var(--chart-gold)' },
   { id: 'left', label: tr('leftToAllocate'), value: left.value, color: 'var(--chart-rest)' },
 ]))
 </script>

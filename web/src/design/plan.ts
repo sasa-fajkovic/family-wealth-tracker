@@ -3,10 +3,11 @@ import type { IconId } from '../types'
 import { tr } from '../i18n'
 import { budgetMoney } from '../utils/budget'
 import { lineKey, pocketWarning, type LineKey, type LineKind } from '../utils/budgetAmounts'
-import { everyText } from '../utils/repeats'
+import { everyText, type Interval } from '../utils/repeats'
 
 export const planParts = ['income', 'costs', 'pockets', 'wealth'] as const
 export type PlanPart = typeof planParts[number]
+export const partLabels = { income: 'income', costs: 'costs', pockets: 'pockets', wealth: 'investAndPayOff' } as const
 
 export interface PlanLine {
   key: LineKey
@@ -24,13 +25,11 @@ export interface PlanLine {
   previous: number | null
   was?: 'lastSetAside'
   repeats?: boolean
+  every?: Interval
+  pocket?: string
   earlier?: string
   expected?: boolean
   restore?: MonthEdit
-}
-
-function once(every: CostRow['every']) {
-  return every === 0 ? { every } : undefined
 }
 
 function joined(...parts: (string | false | undefined)[]) {
@@ -41,7 +40,8 @@ export function incomeLine(row: IncomeRow): PlanLine {
   const { asset_id, name, owner, icon, color, icon_color, date, day, amount_cents, previous_cents, every, earlier } = row
   return {
     key: lineKey('income', asset_id), kind: 'income', id: asset_id, name, detail: joined(owner, every !== undefined && everyText(every)), type: 'income', icon, color, itemColor: icon_color, date,
-    cents: amount_cents, previous: previous_cents, repeats: !!every, earlier, restore: every ? undefined : { income: [{ asset_id, amount_cents, day, repeat: once(every) }] },
+    cents: amount_cents, previous: previous_cents, repeats: !!every, every, earlier,
+    restore: every ? undefined : { income: [{ asset_id, amount_cents, day, repeat: every === 0 ? { every } : undefined }] },
   }
 }
 
@@ -50,8 +50,8 @@ export function costLine(row: CostRow): PlanLine {
   const next = ended ? 0 : every
   return {
     key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), every !== undefined && everyText(every)), type: 'costs', icon: icon ?? category_icon, color, date,
-    cents: amount_cents, previous: previous_cents, repeats: !!next, earlier,
-    restore: next ? undefined : { costs: [{ id, name, category_id, amount_cents, day, icon, property_id, pocket_id, repeat: once(next) }] },
+    cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, pocket, earlier,
+    restore: next ? undefined : { costs: [{ id, name, category_id, amount_cents, day, icon, property_id, pocket_id, repeat: next === 0 ? { every: next } : undefined }] },
   }
 }
 

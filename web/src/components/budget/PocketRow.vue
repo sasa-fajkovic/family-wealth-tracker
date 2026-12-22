@@ -29,6 +29,10 @@ const changes = computed(() => {
   const amount = [in_cents, -out_cents].filter(Boolean).map(signedMoney).join(' · ')
   return [archived && tr('archived'), amount ? tr('amountThisMonth', { amount }) : tr('noChangeThisMonth')].filter(Boolean).join(' · ')
 })
+const next = computed(() => {
+  const bill = props.row.bills?.find(({ every }) => every > 1)
+  return bill && tr('nextBill', { name: bill.name, month: monthName(bill.next), amount: budgetMoney(bill.amount_cents) })
+})
 const warning = computed(() => pocketWarning(props.row, props.data.month))
 const actions = [{ label: tr('editPocket'), icon: 'pencil', run: (opener: HTMLElement) => openForm({ form: 'pocket', id: props.row.id }, opener) }]
 
@@ -58,7 +62,7 @@ watch([open, budgetVersion], ([opened]) => { if (opened) void load() })
     <div class="pocket-row">
       <button type="button" class="pocket-open" :aria-expanded="open" :aria-controls="id" :title="$t('showHistory')" @click="open = !open">
         <Glyph :name="row.name" :icon="row.icon" type="pocket" :color="color" :item-color="row.icon_color" />
-        <span><b>{{ row.name }}</b><small>{{ changes }} <em v-if="warning" class="short">{{ warning }}</em></small></span>
+        <span><b>{{ row.name }}</b><small>{{ changes }} <em v-if="warning" class="short">{{ warning }}</em></small><small v-if="next && !open">{{ next }}</small></span>
         <ChevronDown aria-hidden="true" />
       </button>
       <strong :class="{ short: row.balance_cents < 0 }">{{ budgetMoney(row.balance_cents) }}</strong>
@@ -154,7 +158,7 @@ td button:hover { color: var(--wt-accent); text-decoration-color: currentColor; 
   .pocket-open em::before { content: none; }
   .pocket-actions { gap: .5rem; padding-left: 2.8rem; }
   .pocket-actions button { min-height: 2.6rem; }
-  .pocket-row > :deep(.more) { justify-self: end; margin-right: -.6rem; }
+  .pocket-row > :deep(.line-menu) { justify-self: end; margin-right: -.6rem; }
   .pocket-history { padding: .2rem .8rem .5rem; font-size: .84rem; }
   thead { display: none; }
   tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .05rem .8rem; padding-block: .5rem; }

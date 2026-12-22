@@ -1,24 +1,21 @@
 import type { BudgetMonth, BudgetTotals, CostRow, MonthEdit, PocketRow } from '../types/budget'
 import { tr } from '../i18n.ts'
 import { budgetMoney, monthName } from './budget.ts'
+import { amountCents } from './typedAmount.ts'
 
 export type LineKind = 'income' | 'cost' | 'pocket' | 'wealth'
 export type LineKey = `${LineKind}:${string}`
 type Amounts = (key: LineKey) => number | undefined
 
 export function inputCents(amount: string) {
-  const text = amount.trim()
-  const plain = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text) ? text.replace(/\./g, '') : text
-  const match = /^(\d+)(?:[.,](\d{1,2})?)?$/.exec(plain)
-  if (!match) throw new Error(tr('enterANonnegativeAmountWithUpToTwo'))
-  const cents = Number(match[1] + (match[2] ?? '').padEnd(2, '0'))
-  if (!Number.isSafeInteger(cents)) throw new Error(tr('amountExceedsTheSupportedRange'))
+  const cents = amountCents(amount)
+  if (!(cents >= 0)) throw new Error(tr(/\d{16}/.test(amount) ? 'amountExceedsTheSupportedRange' : 'enterANonnegativeAmountWithUpToTwo'))
   return cents
 }
 
 export function typedCents(amount: string) {
   try {
-    return amount.trim() ? inputCents(amount) : 0
+    return inputCents(amount)
   } catch {
     return undefined
   }
@@ -28,7 +25,12 @@ export function lineKey(kind: LineKind, id: string): LineKey {
   return `${kind}:${id}`
 }
 
-export function lineEdit(key: LineKey, amount_cents: number | null, scope: { later?: true } = {}): MonthEdit {
+export interface LineScope {
+  later?: true
+  repeat?: { every: 0 }
+}
+
+export function lineEdit(key: LineKey, amount_cents: number | null, scope: LineScope = {}): MonthEdit {
   const [kind, id] = key.split(':')
   if (kind === 'income') return { income: [{ asset_id: id, amount_cents, ...scope }] }
   if (kind === 'cost') return { costs: [{ id, amount_cents, ...scope }] }

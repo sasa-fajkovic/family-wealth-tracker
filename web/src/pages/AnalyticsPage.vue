@@ -3,7 +3,6 @@ import AssetMix from '../design/AssetMix.vue'
 import NetWorthTrend from '../components/NetWorthTrend.vue'
 import BalanceExplorer from '../design/BalanceExplorer.vue'
 import InsightsHeading from '../design/InsightsHeading.vue'
-import { ref, computed, defineAsyncComponent } from 'vue'
 import { useRouter } from 'vue-router'
 import Skeleton from 'primevue/skeleton'
 import Message from 'primevue/message'
@@ -13,14 +12,6 @@ import InsightFilters from '../components/InsightFilters.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import WealthTrendCards from '../components/WealthTrendCards.vue'
 import { useInsights } from '../composables/useInsights'
-import { formatShortMonth as monthLabel } from '../utils/format'
-
-const WealthDetails = defineAsyncComponent(() => import('../components/WealthDetails.vue'))
-const exploring = ref(false)
-
-function toggleDetails(event: Event) {
-  exploring.value = (event.currentTarget as HTMLDetailsElement).open
-}
 
 const {
   person, people, peopleError, peopleLoading, loadPeople,
@@ -31,12 +22,6 @@ const router = useRouter()
 function openMonth(month: string) {
   router.push({ path: '/monthly-update', query: person.value ? { month, person: person.value } : { month } })
 }
-
-const previousMonthLabel = computed(() => {
-  const months = data.value?.months ?? []
-  return monthLabel(months[months.length - 2])
-})
-
 </script>
 
 <template>
@@ -66,15 +51,11 @@ const previousMonthLabel = computed(() => {
           <Skeleton height="320px" border-radius="8px" />
           <Skeleton height="320px" border-radius="8px" />
         </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+          <Skeleton height="320px" border-radius="8px" />
+          <Skeleton height="320px" border-radius="8px" />
+        </div>
         <Skeleton height="320px" border-radius="8px" class="mb-4" />
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-          <Skeleton height="320px" border-radius="8px" />
-          <Skeleton height="320px" border-radius="8px" />
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-          <Skeleton height="320px" border-radius="8px" />
-          <Skeleton height="320px" border-radius="8px" />
-        </div>
       </template>
 
       <template v-else-if="data">
@@ -88,11 +69,6 @@ const previousMonthLabel = computed(() => {
         <WealthTrendCards :data="timeline ?? data" class="insight-pair mb-4" @point-click="openMonth" />
 
         <BalanceExplorer :summary="data" :people="people" />
-
-        <details class="mb-4 insight-explore" @toggle="toggleDetails">
-          <summary class="cursor-pointer font-semibold mb-3">{{ $t('exploreMore') }}</summary>
-          <WealthDetails v-if="exploring" :key="person ?? undefined" :data="data" :timeline="timeline ?? data" :previous-month-label="previousMonthLabel" />
-        </details>
 
         <!-- Empty state -->
         <EmptyState v-if="data.series.length === 0" icon="pi pi-chart-line" :title="$t('noDataAvailable')" :message="$t('addAssetsAndDataPointsToSeeAnalytics')" />

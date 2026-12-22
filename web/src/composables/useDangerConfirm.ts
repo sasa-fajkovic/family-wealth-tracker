@@ -6,11 +6,11 @@ export interface DangerPrompt {
   review?: string
   message: string
   action: string
-  other?: string
+  others?: string[]
   settled?: () => boolean
 }
 
-export type Answer = boolean | 'other'
+export type Answer = boolean | number
 type Question = DangerPrompt & { resolve: (answer: Answer) => void }
 const dangerKey: InjectionKey<ReturnType<typeof createConfirmation>> = Symbol('danger')
 

@@ -5,9 +5,9 @@ import type { BudgetAction } from '../../composables/useActionDialog'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { tr } from '../../i18n'
 import type { IconId } from '../../types'
-import type { BudgetMonth } from '../../types/budget'
+import type { BudgetMonth, Pocket } from '../../types/budget'
 import { currentMonth, monthName, today } from '../../utils/budget'
-import { inputCents } from '../../utils/budgetAmounts'
+import { inputCents, lineKey } from '../../utils/budgetAmounts'
 import IconField from '../ui/IconField.vue'
 import SuggestionField from '../ui/SuggestionField.vue'
 import AmountField from './AmountField.vue'
@@ -27,14 +27,15 @@ const icon = ref<IconId | undefined>(pocket?.icon)
 const place = ref(pocket?.kept_in ?? '')
 const amount = ref('')
 
-function save() {
+const saved = ({ id }: Pick<Pocket, 'id'>) => ({ key: lineKey('pocket', id) })
+async function save() {
   const fields = { name: name.value.trim(), icon: icon.value, kept_in: place.value.trim() }
-  if (pocket) return updatePocket(pocket.id, { ...fields, icon: fields.icon ?? null, kept_in: fields.kept_in || null })
+  if (pocket) return saved(await updatePocket(pocket.id, { ...fields, icon: fields.icon ?? null, kept_in: fields.kept_in || null }))
   const amount_cents = amount.value.trim() ? inputCents(amount.value) : 0
-  return createPocket({
+  return saved(await createPocket({
     ...fields, kept_in: fields.kept_in || undefined,
     ...(amount_cents && { starting: { date: month === currentMonth() ? today() : month + '-01', amount_cents } }),
-  })
+  }))
 }
 
 async function discard(id: string) {
@@ -51,9 +52,12 @@ async function laterMoney(id: string) {
   const months = [...new Set(lines.map(line => line.month).filter(later => later > month))].sort()
   if (months.length) return new Error(tr('pocketUsedLater', { name: pocket.name, months: months.map(monthName).join(', ') }))
 }
-const remove = pocket && (async () => await confirm({
-  title: tr('removeName', { name: pocket.name }), message: tr('removePocketDetails'), action: tr('remove'),
-}) && discard(pocket.id))
+const remove = pocket && (async () => {
+  const { id, name } = pocket
+  if (!await confirm({ title: tr('removeName', { name }), message: tr('removePocketDetails'), action: tr('remove') })) return false
+  await discard(id)
+  return { note: tr('nameRemoved', { name }) }
+})
 </script>
 
 <template>

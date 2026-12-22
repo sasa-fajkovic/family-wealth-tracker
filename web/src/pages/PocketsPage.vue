@@ -40,7 +40,7 @@ async function restore(id: string) {
 </script>
 
 <template>
-  <BudgetLayout :month="month" :switching="switching" :filled="data?.filled_months ?? []" @select="selectMonth">
+  <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
     <template v-if="data" #tools>
       <Button v-if="rows.length" severity="secondary" outlined @click="openForm('move', $event)"><ArrowLeftRight aria-hidden="true" />{{ $t('moveMoney') }}</Button>
       <Button @click="openForm('pocket', $event)"><Plus aria-hidden="true" />{{ $t('newPocket') }}</Button>

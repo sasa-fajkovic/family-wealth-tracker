@@ -104,7 +104,7 @@
     }
     .wt-native-select:hover::after { border-color: var(--wt-accent); }
   }
-  :is(.wt-field, .wt-fields :is(input, textarea))::placeholder { color: var(--wt-text-muted); opacity: 1; }
+  :is(input, textarea)::placeholder { color: var(--wt-text-muted); opacity: 1; }
   :is(.wt-field, .wt-fields :is(input, textarea)):focus { border-color: var(--wt-accent); }
   :is(.wt-field, .wt-fields :is(input:not([type="checkbox"], [type="radio"]), textarea)):is(:disabled, [readonly]) {
     background-color: var(--wt-hover);

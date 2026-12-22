@@ -107,8 +107,24 @@ html[data-family=willow] .balance-group .entry-cell { grid-area: cell; }
 html[data-family=willow] .balance-group .entry-previous button { margin-right: -.2rem; text-align: right; }
 html[data-family=willow] .balance-group .entry-cell input.wt-field { font-size: 1.18rem; padding-left: .72rem; }
 @media (max-width: 770px) {
+  .balance-group { gap: .5rem; }
+  html[data-family=willow] .balance-group .entry-row { grid-template: 'icon name name name' 'icon old cell actions' / 2.2rem minmax(min-content,1fr) minmax(0,8.2rem) 2.25rem; gap: .3rem .5rem; padding: .6rem .35rem .6rem .75rem; }
+  html[data-family=willow] .balance-group .balance-trace, .entry-category, .entry-actions > svg, .entry-row.changed .entry-actions > a { display: none; }
+  .entry-item { display: contents; }
+  .balance-group .entry-item .house-glyph { grid-area: icon; width: 2.2rem; height: 2.2rem; }
+  .entry-item > div { grid-area: name; min-width: 0; padding-right: .5rem; }
+  .entry-item :is(b,p) { display: inline; }
+  .entry-item p::before { content: '\a0· '; }
+  html[data-family=willow] .balance-group .entry-previous { text-align: left; }
+  html[data-family=willow] .balance-group .entry-previous button { margin: 0; padding: 0; gap: .5rem; font-weight: 500; text-align: left; }
+  .balance-group .entry-previous button span { white-space: nowrap; }
+  html[data-family=willow] .balance-amount { font-size: clamp(.8rem, 13cqi, 1.17rem); }
   html[data-family] .balance-group .entry-group-label { gap: .55rem; }
   html[data-family] .balance-group .entry-count { padding-inline: .45rem; }
+}
+@media (max-width: 359px) {
+  html[data-family=willow] .balance-group .entry-row { grid-template: 'name name name' 'old cell actions' / minmax(min-content,1fr) minmax(0,8rem) 2.25rem; }
+  .balance-group .entry-item .house-glyph, .entry-previous button svg { display: none; }
 }
 @media (max-width: 380px) {
   .balance-kinds button, html[data-family] .entry-book .wt-link-button { font-size: .82rem; padding-inline: .45rem; }

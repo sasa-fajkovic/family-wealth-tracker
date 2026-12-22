@@ -17,7 +17,7 @@ test('monthly mobile cards wrap long asset and metadata names without overflow',
   await page.goto('/monthly-update')
   const card = page.locator('.entry-row').filter({ hasText: assetName }).first()
   const name = card.getByText(assetName, { exact: true })
-  const metadata = card.getByText(`${personName} · ${categoryName}`, { exact: true })
+  const metadata = card.getByText(personName)
   for (let theme = 0; theme < 2; theme++) {
     for (const text of [name, metadata]) {
       await expect(text).toBeVisible()

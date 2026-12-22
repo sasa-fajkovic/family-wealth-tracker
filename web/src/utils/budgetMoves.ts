@@ -26,11 +26,11 @@ export function moveTo(key: string, category_id: string): MoveTo {
   return owned(key) ?? (key === 'spent' ? { kind: 'spent', ...(category_id && { category_id }) } : { kind: 'available' })
 }
 
-export function endLabel({ kind, label, category }: LedgerEnd) {
+export function endLabel({ kind, label, owner, category }: LedgerEnd) {
   if (kind === 'available') return tr('toAllocate')
   if (kind === 'existing') return tr('moneyYouAlreadyHad')
   if (kind === 'spent') return category ? `${tr('spent')} · ${category}` : tr('spent')
-  return label ?? ''
+  return [label, owner].filter(Boolean).join(' · ')
 }
 
 function effect(move: MoveSketch | undefined, key: string, month: string) {

@@ -9,7 +9,7 @@ async function create(request: APIRequestContext, path: string, data: unknown) {
   return response.json()
 }
 
-test('analytics drilldown and advanced charts use available space at desktop and mobile widths', async ({ page, request }) => {
+test('analytics drilldown and trend charts use available space at desktop and mobile widths', async ({ page, request }) => {
   const suffix = randomUUID()
   const people = []
   const categories = []
@@ -42,36 +42,11 @@ test('analytics drilldown and advanced charts use available space at desktop and
   await drilldown.getByRole('button', { name: new RegExp(`Layout Category ${suffix} 0`) }).click()
   const detail = page.getByTestId('analytics-drilldown-detail')
   for (let i = 0; i < 5; i++) await expect(detail.getByText(i === 0 ? longName : `Layout Asset ${suffix} ${String(i).padStart(2, '0')}`, { exact: true })).toBeVisible()
-  await page.getByText('Explore more', { exact: true }).click()
   for (const width of [1440, 1024, 768, 390]) {
     await page.setViewportSize({ width, height: 900 })
     const drillBox = await drilldown.boundingBox()
     expect(drillBox).not.toBeNull()
     expect(drillBox!.width).toBeGreaterThanOrEqual(Math.min(width - 70, 1280))
-    const grid = page.getByTestId('analytics-explore-grid')
-    const choices = grid.getByRole('group', { name: 'Compare finances' })
-    await expect(choices.getByRole('button')).toHaveCount(5)
-    for (const name of ['Categories', 'Net worth', 'Period change', 'Monthly change', 'Balances']) {
-      const control = choices.getByRole('button', { name, exact: true })
-      await control.click()
-      await expect(control).toHaveAttribute('aria-pressed', 'true')
-      const card = grid.locator('.wt-chart-card')
-      await expect(card).toHaveCount(1)
-      await expect.poll(async () => (await card.boundingBox())?.width).toBeCloseTo(drillBox!.width, 0)
-      if (name === 'Categories') {
-        const subtitle = card.getByText(/^Each share counts/)
-        await expect(subtitle).toBeVisible()
-        expect(await subtitle.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-      } else {
-        await expect(card.locator('canvas')).toBeVisible()
-        await expect.poll(() => card.locator('canvas').evaluate(canvas => {
-          const box = canvas.getBoundingClientRect()
-          return Math.abs(canvas.width / window.devicePixelRatio - box.width) <= 2
-            && Math.abs(canvas.height / window.devicePixelRatio - box.height) <= 2
-            && box.width <= canvas.parentElement!.getBoundingClientRect().width + 1
-        })).toBe(true)
-      }
-    }
     expect(await detail.evaluate(element => [element, ...element.querySelectorAll('*')].some(child => {
       const style = getComputedStyle(child)
       return ['auto', 'scroll'].includes(style.overflowY) && child.scrollHeight > child.clientHeight
@@ -92,8 +67,8 @@ test('analytics drilldown and advanced charts use available space at desktop and
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
   await page.setViewportSize({ width: 1024, height: 900 })
-  const firstCard = page.getByTestId('analytics-explore-grid').locator('.wt-chart-card')
-  await firstCard.getByRole('button', { name: /What you own and owe/ }).click()
+  const firstCard = page.getByTestId('trend-assets')
+  await firstCard.getByRole('button', { name: /^Assets Trend/ }).click()
   await expect(firstCard.getByRole('button', { name: 'Close fullscreen' })).toBeVisible()
   const fullscreenMatchesBitmap = () => firstCard.locator('canvas').evaluate(canvas => {
     const rect = canvas.getBoundingClientRect()
@@ -110,10 +85,6 @@ test('analytics drilldown and advanced charts use available space at desktop and
   await expect.poll(fullscreenMatchesBitmap).toBe(true)
   await firstCard.getByRole('button', { name: 'Close fullscreen' }).click()
   await expect(firstCard.getByRole('button', { name: 'Close fullscreen' })).toHaveCount(0)
-  await page.getByText('Explore more', { exact: true }).click()
-  await expect(firstCard.locator('canvas')).toBeHidden()
-  await page.getByText('Explore more', { exact: true }).click()
-  await page.getByRole('group', { name: 'Compare finances' }).getByRole('button', { name: 'Balances', exact: true }).click()
   await expect.poll(fullscreenMatchesBitmap).toBe(true)
 })
 
@@ -142,7 +113,7 @@ test('analytics shows period baseline from the summary contract', async ({ page 
   await page.unrouteAll({ behavior: 'wait' })
 })
 
-test('analytics includes observed zero balances in drilldown and scatter baselines', async ({ page, request }) => {
+test('analytics includes observed zero balances in drilldown and period changes', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Zero layout person ${suffix}` })
   const first = await create(request, 'categories', { name: `Zero baseline ${suffix}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
@@ -168,11 +139,4 @@ test('analytics includes observed zero balances in drilldown and scatter baselin
   await expect(page.getByTestId('analytics-drilldown-detail')).toContainText('Change since')
   await drilldown.getByRole('button', { name: new RegExp(`Zero only ${suffix}`) }).click()
   await expect(page.getByTestId('analytics-drilldown-detail').getByText(zero.name, { exact: true })).toBeVisible()
-  await page.getByText('Explore more', { exact: true }).click()
-  await page.getByRole('button', { name: 'Period change', exact: true }).click()
-  const change = page.getByRole('group', { name: 'Highlight a category' }).getByRole('button', { name: first.name })
-  await expect(change.locator('strong')).toHaveText('+150,00 €')
-  await change.click()
-  const baseline = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(new Date(now.getFullYear(), now.getMonth() - 2, 1))
-  await expect(change.locator('small')).toHaveText(`150,00 € · Since ${baseline}`)
 })

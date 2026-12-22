@@ -197,21 +197,6 @@ test.describe('Willow', () => {
     await expect(changes).not.toContainText(examples[1].item)
     await page.getByRole('button', { name: 'Show net worth trend' }).click()
     await expect(page.getByLabel('Net worth trend chart')).toBeVisible()
-    await page.getByText('Explore more', { exact: true }).click()
-    const comparison = page.getByTestId('analytics-explore-grid')
-    const controls = comparison.getByRole('group', { name: 'Compare finances' })
-    await expect(comparison.locator('.wt-chart-card')).toHaveCount(1)
-    await expect(comparison).toContainText(examples[0].category)
-    await expect(comparison).not.toContainText(examples[1].category)
-    await expect(controls.getByRole('button', { name: 'Income', exact: true })).toHaveCount(0)
-    await controls.getByRole('button', { name: 'Monthly change' }).click()
-    await expect(comparison.locator('canvas')).toHaveCount(1)
-    const category = comparison.getByRole('button').filter({ hasText: examples[0].category })
-    await category.press('Space')
-    await expect(category).toHaveAttribute('aria-pressed', 'true')
-    await expect(category).toContainText('+319,75')
-    await page.getByText('Explore more', { exact: true }).click()
-    await expect(comparison).toHaveCount(0)
     const panel = page.getByRole('region', { name: 'Explore balances' })
     const button = (name: string) => panel.getByRole('button', { name, exact: true })
     await expect(button('Income')).toHaveCount(0)
@@ -328,7 +313,7 @@ test.describe('Willow', () => {
       const pending = page.waitForRequest(february)
       await next.click()
       await pending
-      await expect(months.nth(3)).toHaveAttribute('aria-label', 'February 2018')
+      await expect(months.nth(3)).toHaveAttribute('aria-label', /^February 2018/)
       await expect(months.nth(3)).toHaveAttribute('aria-current', 'date')
       await expect(body).toHaveJSProperty('inert', true)
       await expect(page.locator('.budget-tools')).toHaveJSProperty('inert', true)
@@ -339,7 +324,7 @@ test.describe('Willow', () => {
       await expect(body).toContainText('Cinema 03')
       resume()
       await expect(body).toHaveJSProperty('inert', false)
-      await expect(months.nth(3)).toHaveAttribute('aria-label', 'March 2018')
+      await expect(months.nth(3)).toHaveAttribute('aria-label', /^March 2018/)
       await expect(body).toContainText('Cinema 03')
       await page.route('**/budget/months/2018-04', route =>
         route.fulfill({ status: 503, json: { error: 'Could not load April.' } }), { times: 1 })
@@ -729,7 +714,7 @@ test.describe('Willow', () => {
     const envelopes = (part: string) => page.locator('.envelopes.' + part)
     await expect(page.locator('.money-summary')).toContainText('87%')
     await expect(lines.getByRole('link')).toHaveText([
-      /Income\s*3.000,00/, /Costs\s*1.700,00/, /Pockets\s*400,00/, /Wealth\s*500,00/, /Left to allocate\s*400,00/,
+      /Income\s*3.000,00/, /Costs\s*1.700,00/, /Pockets\s*400,00/, /Invest & pay off\s*500,00/, /Left to allocate\s*400,00/,
     ])
     await expect(envelopes('costs').locator('.envelope-rows a')).toHaveText([/Housing\s*1.100,00/, /Food\s*600,00/])
     await expect(envelopes('pockets').locator('.envelope-rows a')).toHaveText([/Holidays\s*400,00/])

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftRight, ArrowRight, Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import { deleteMovement } from '../api/client'
@@ -8,7 +9,7 @@ import { useActionDialog } from '../composables/useActionDialog'
 import { refreshBudget, useBudgetMonth } from '../composables/useBudgetMonth'
 import { useDangerConfirm } from '../composables/useDangerConfirm'
 import BudgetActions, { type LineAction } from '../design/family/BudgetActions.vue'
-import { planParts, type PlanPart } from '../design/plan'
+import { partLabels, planParts, type PlanPart } from '../design/plan'
 import PlanIcon from '../design/PlanIcon.vue'
 import { tr } from '../i18n'
 import type { LedgerLine } from '../types/budget'
@@ -17,11 +18,15 @@ import { endLabel } from '../utils/budgetMoves'
 import { formatDay } from '../utils/format'
 
 const filters = ['all', ...planParts, 'moves'] as const
+const labels = { all: 'all', ...partLabels, moves: 'moves' } as const
+const route = useRoute()
+const router = useRouter()
 const { show } = useActionDialog()
 const confirm = useDangerConfirm()
 const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
-const filter = ref<typeof filters[number]>('all')
+const filter = computed(() => filters.find(name => name === route.query.show) ?? 'all')
 const problem = ref('')
+const choose = (show: typeof filters[number]) => router.replace({ query: { ...route.query, show: show === 'all' ? undefined : show } })
 const filterBar = ref<HTMLElement>()
 const partKinds = { income: ['income'], costs: ['cost', 'spent'], pockets: ['pocket'], wealth: ['wealth'] }
 const inPart = ({ from, to }: LedgerLine, part: PlanPart) => [from.kind, to.kind].some(kind => partKinds[part].includes(kind))
@@ -57,7 +62,7 @@ const describe = (line: LedgerLine) => `${endLabel(line.from)} ${tr('movedTo')} 
 </script>
 
 <template>
-  <BudgetLayout :month="month" :switching="switching" :filled="data?.filled_months ?? []" @select="selectMonth">
+  <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
     <template v-if="data" #tools>
       <Button @click="add"><Plus aria-hidden="true" />{{ $t('addAMove') }}</Button>
     </template>
@@ -65,7 +70,7 @@ const describe = (line: LedgerLine) => `${endLabel(line.from)} ${tr('movedTo')} 
     <p v-if="!data && !error" role="status">{{ $t('loadingBudget') }}</p>
     <template v-if="data">
       <div ref="filterBar" class="ledger-filters" role="group" :aria-label="$t('show')">
-        <button v-for="name in filters" :key="name" type="button" :aria-pressed="filter === name" @click="filter = name">{{ $t(name) }}</button>
+        <button v-for="name in filters" :key="name" type="button" :aria-pressed="filter === name" @click="choose(name)">{{ $t(labels[name]) }}</button>
       </div>
       <section class="wt-card ledger">
         <p v-if="!lines.length" class="wt-empty">{{ $t('nothingHereIn', { month: monthName(data.month) }) }}</p>

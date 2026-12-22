@@ -10,7 +10,7 @@ function numericField(target: EventTarget | null) {
 function allowed(input: HTMLInputElement, text: string) {
   if (input.inputMode === 'numeric') return /^\d*$/.test(text)
   if (input.min !== '' && Number(input.min) >= 0 && /^[-−]/.test(text)) return false
-  return (input.type === 'number' ? /^[-−]?\d*(?:[.,]\d*)?$/ : /^[-−]?[\d.,+]*$/).test(text)
+  return (input.type === 'number' ? /^[-−]?\d*(?:[.,]\d*)?$/ : /^[-−+\d.,]*$/).test(text)
 }
 
 export function installNumericFields(root: Document) {

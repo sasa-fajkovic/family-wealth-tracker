@@ -10,6 +10,7 @@ import type { BudgetMonth } from '../../types/budget'
 import { amountInput, budgetMoney, currentMonth, isMonth, today } from '../../utils/budget'
 import { inputCents, typedCents } from '../../utils/budgetAmounts'
 import { balancePreview, endKey, endLabel, moveFrom, moveTo, withoutMove } from '../../utils/budgetMoves'
+import { itemNames } from '../../utils/itemNames'
 import ChoiceField from '../ui/ChoiceField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
@@ -37,13 +38,14 @@ watch(() => date.value.slice(0, 7), async (period, _, invalidate) => {
   if (current) shown.value = next
 })
 
+const itemName = itemNames(props.household)
 const kinds = new Set(props.household.categories.filter(({ type }) => type === 'asset' || type === 'liability').map(({ id }) => id))
 const kept = computed(() => [
   ...balances.value.pockets.filter(({ id, archived }) => !archived || [old?.from, old?.to].includes('pocket:' + id))
     .map(pocket => ({ value: endKey({ kind: 'pocket', id: pocket.id }), label: `${pocket.name} · ${budgetMoney(pocket.balance_cents)}` })),
   ...props.household.assets
     .filter(asset => kinds.has(asset.category_id) && (isActiveItem(asset, month) || [old?.from, old?.to].includes('wealth:' + asset.id)))
-    .map(asset => ({ value: endKey({ kind: 'wealth', id: asset.id }), label: asset.name })),
+    .map(asset => ({ value: endKey({ kind: 'wealth', id: asset.id }), label: itemName(asset) })),
 ])
 const available = computed(() => ({ value: 'available', label: `${tr('toAllocate')} · ${budgetMoney(balances.value.totals.left_cents)}` }))
 const sources = computed(() => [available.value, ...kept.value, { value: 'existing', label: tr('moneyYouAlreadyHad') }].filter(({ value }) => value !== to.value))
@@ -57,7 +59,8 @@ const all = computed(() => preview.value.find(({ key, before }) => key === from.
 const places = computed(() => [from.value, to.value].flatMap(key => {
   if (!key) return []
   const [kind, id] = key.split(':')
-  const name = kind === 'pocket' ? balances.value.pockets.find(pocket => pocket.id === id)?.name : props.household.assets.find(asset => asset.id === id)?.name
+  const item = props.household.assets.find(asset => asset.id === id)
+  const name = kind === 'pocket' ? balances.value.pockets.find(pocket => pocket.id === id)?.name : item && itemName(item)
   return [{ key, kind, name: id ? name ?? '' : endLabel({ kind: kind === 'spent' ? 'spent' : kind === 'existing' ? 'existing' : 'available' }) }]
 }))
 const title = computed(() => {
@@ -67,12 +70,18 @@ const title = computed(() => {
 })
 const wealth = computed(() => places.value.find(({ kind }) => kind === 'wealth')?.name)
 
-function save() {
+async function save() {
   const amount_cents = inputCents(amount.value)
   if (!amount_cents) throw new Error(tr('enterANonzeroAmount'))
-  return saveMovement({ date: date.value, from: moveFrom(from.value), to: moveTo(to.value, category.value), amount_cents, note: note.value.trim() }, line?.id)
+  await saveMovement({ date: date.value, from: moveFrom(from.value), to: moveTo(to.value, category.value), amount_cents, note: note.value.trim() }, line?.id)
+  const [source, target] = places.value
+  const moved = line ? undefined : tr('movedFromTo', { amount: budgetMoney(amount_cents), from: source.name, to: target.name })
+  return { note: moved, movedIn: date.value.slice(0, 7) }
 }
-const remove = line && (() => deleteMovement(line.id))
+const remove = line && (async () => {
+  await deleteMovement(line.id)
+  return { note: tr('moveDeleted') }
+})
 </script>
 
 <template>

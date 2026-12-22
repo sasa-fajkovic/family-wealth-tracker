@@ -6,12 +6,11 @@ import { useRouter } from 'vue-router'
 import { ArrowLeftRight, ArrowRight, ArrowUpRight, Copy, CalendarDays, Plus, TrendingDown, TrendingUp } from '@lucide/vue'
 import PageShell from '../../components/ui/PageShell.vue'
 import MonthPicker from '../../components/ui/MonthPicker.vue'
-import SpentLine from '../../components/budget/SpentLine.vue'
 import { budgetMoney, currentMonth, signedMoney } from '../../utils/budget'
 import { formatDay, formatEur, formatMonth, formatSignedEur } from '../../utils/format'
 import { useHousehold } from '../useHousehold'
 import { allocationLabel } from '../flow'
-import { planParts } from '../plan'
+import { partLabels, planParts } from '../plan'
 import { pocketColors } from '../planColors'
 import PlanIcon from '../PlanIcon.vue'
 import Ring from '../Ring.vue'
@@ -31,8 +30,8 @@ const available = computed(() => totals.value ? totals.value.income_cents + tota
 const slices = computed(() => [
   { label: tr('costs'), value: totals.value?.costs_cents ?? 0, color: 'var(--chart-out)' },
   { label: tr('pockets'), value: totals.value?.pockets_cents ?? 0, color: 'var(--chart-fund)' },
-  { label: tr('wealth'), value: totals.value?.wealth_cents ?? 0, color: 'var(--chart-blue)' },
-  { label: tr('otherMoney'), value: totals.value?.moved_out_cents ?? 0, color: 'var(--chart-gold)' },
+  { label: tr('investAndPayOff'), value: totals.value?.wealth_cents ?? 0, color: 'var(--chart-blue)' },
+  { label: tr('movedOut'), value: totals.value?.moved_out_cents ?? 0, color: 'var(--chart-gold)' },
   { label: tr('leftToAllocate'), value: left.value, color: 'var(--wt-surface-border)' },
 ])
 const costs = computed(() => categories.value.map(row => ({ id: row.category_id, label: row.category, amount: row.amount_cents, color: row.color, icon: row.icon })))
@@ -79,18 +78,17 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
           </Ring>
           <div class="money-lines">
             <RouterLink v-for="part in planParts" :key="part" :to="target('/budget', { focus: part })">
-              <span><PlanIcon :part="part" />{{ $t(part) }}</span>
+              <span><PlanIcon :part="part" />{{ $t(partLabels[part]) }}</span>
               <b>{{ totals ? budgetMoney(totals[`${part}_cents`]) : '—' }}</b>
             </RouterLink>
-            <RouterLink v-if="moved" :to="target('/ledger')">
-              <span><ArrowLeftRight class="plan-icon" aria-hidden="true" />{{ $t('otherMoney') }}</span>
+            <RouterLink v-if="moved" :to="target('/ledger', { show: 'moves' })">
+              <span><ArrowLeftRight class="plan-icon" aria-hidden="true" />{{ $t(moved > 0 ? 'movedIn' : 'movedOut') }}</span>
               <b>{{ signedMoney(moved) }}</b>
             </RouterLink>
             <RouterLink class="money-left" :class="{ warning: left < 0 }" :to="target('/budget')">
               <span><PlanIcon part="left" />{{ left < 0 ? $t('tooMuchAllocated') : $t('leftToAllocate') }}</span>
               <b>{{ totals ? budgetMoney(left) : '—' }}</b>
             </RouterLink>
-            <SpentLine v-if="plan" :data="plan" />
           </div>
         </div>
       </section>

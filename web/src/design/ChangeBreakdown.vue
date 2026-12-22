@@ -10,6 +10,8 @@ const props = defineProps<{ timeline: SummaryResponse; start: number; end: numbe
 const groups = computed(() => balanceChanges(props.timeline, props.start, props.end))
 const expanded = ref(false)
 const visible = computed(() => expanded.value ? groups.value : groups.value.slice(0, 4))
+const oneSided = computed(() => groups.value.flatMap(group => group.items).filter(item => item.before === null || item.after === null))
+const oneSidedSum = computed(() => oneSided.value.reduce((sum, item) => sum + item.delta, 0))
 const largest = computed(() => Math.max(.01, ...groups.value.map(row => Math.abs(row.delta))))
 const month = (index: number) => formatMonth(props.timeline.months[index], 'short')
 function status(item: ItemChange) {
@@ -45,10 +47,11 @@ function status(item: ItemChange) {
         </RouterLink>
       </details>
       <button v-if="groups.length > 4" type="button" class="more" :aria-expanded="expanded" @click="expanded = !expanded">
-        {{ expanded ? $t('showFewer') : $t('showAll') + ' ' + groups.length + ' categories' }}
+        {{ expanded ? $t('showFewer') : $t('showAllCategoriesCount', { count: groups.length }) }}
       </button>
     </div>
-    <p v-else>{{ $t('noBalancesChangedBetweenTheseMonths') }}</p>
+    <p v-else class="none">{{ $t('noBalancesChangedBetweenTheseMonths') }}</p>
+    <p v-if="oneSided.length">{{ $t('onlyAtOneDate', { count: oneSided.length, amount: formatSignedEur(oneSidedSum) }, oneSided.length) }}</p>
     <footer>
       <span>{{ month(start) }}<strong>{{ formatEur(timeline.totals[start]) }}</strong></span>
       <ArrowRight :size="16" aria-hidden="true" />
@@ -85,7 +88,8 @@ details[open] .caption svg { transform: rotate(90deg); }
 .item b { font-weight: 500; }
 .item small { display: block; margin-top: .12rem; }
 strong { font-weight: 650; text-align: right; overflow-wrap: anywhere; }
-p { padding-block: 2.5rem; text-align: center; }
+p { padding: .6rem .5rem 0; }
+.none { padding-block: 2.5rem; text-align: center; }
 footer { margin-top: .85rem; padding-top: .65rem; border-top: 1px solid var(--wt-surface-border); }
 footer span { display: flex; align-items: baseline; gap: .25rem .65rem; flex-wrap: wrap; }
 footer strong { text-align: inherit; color: var(--wt-text); font-size: .92rem; }

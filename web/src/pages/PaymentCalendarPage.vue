@@ -22,7 +22,7 @@ const lines = computed<PlanLine[]>(() => {
   if (!data.value) return []
   const { income, costs, wealth } = data.value
   return [
-    ...income.map(incomeLine), ...costs.map(costLine), ...wealth.map(wealthLine),
+    ...income.map(row => incomeLine(row)), ...costs.map(row => costLine(row)), ...wealth.map(wealthLine),
     ...expected.value?.map(expectedLine) ?? [],
   ]
 })
@@ -91,7 +91,7 @@ function visible(day: number) {
 </script>
 
 <template>
-  <BudgetLayout :month="month" :switching="switching" :filled="data?.filled_months ?? []" @select="selectMonth">
+  <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
     <template v-if="hasDated" #tools>
       <button type="button" class="calendar-view" :aria-pressed="agenda" :aria-label="$t('agendaView')" :title="agenda ? $t('showCalendar') : $t('showAllNamesInAList')"
         @click="agenda = !agenda">

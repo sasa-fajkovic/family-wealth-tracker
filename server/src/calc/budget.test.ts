@@ -70,6 +70,29 @@ test('every euro of income gets a purpose and left is what remains', () => {
   assert.equal(show(over, '2024-05').totals.left_cents, -20)
 })
 
+test('filled months that are not at zero are listed with what is left', () => {
+  const costs = [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 120000 }]
+  const plan = household({ months: { '2024-05': month({ costs }), '2024-06': month({ costs }), '2024-07': month({ costs }) } },
+    [point('lantern', '2024-05', 1200), point('lantern', '2024-06', 1250), point('lantern', '2024-07', 1100), point('lantern', '2024-08', 10)])
+  assert.deepEqual(show(plan, '2024-01').unbalanced_months, [{ month: '2024-06', left_cents: 5000 }, { month: '2024-07', left_cents: -10000 }])
+})
+
+test('a copied month tells how much the moves of its source month explain', () => {
+  const costs = [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 120000 }]
+  const plan = household({ pockets, months: { '2024-05': month({ costs }) }, movements: [
+    move('trip', '2024-05-03', available, spent, 7000), move('back', '2024-05-09', holiday, available, 2000), move('start', '2024-05-01', existing, holiday, 9000),
+  ] }, [point('lantern', '2024-05', 1250)])
+  const june = show(copyMonth(plan, '2024-06', '2024-05'), '2024-06')
+  assert.deepEqual([show(plan, '2024-05').totals.left_cents, june.totals.left_cents, june.uncopied_moves_cents, show(plan, '2024-05').uncopied_moves_cents], [0, 5000, 5000, undefined])
+})
+
+test('the ledger names the owner of items that share their name', () => {
+  const plan = household({ months: { '2024-05': month({ wealth: [{ asset_id: 'fund', amount_cents: 100 }, { asset_id: 'loan', amount_cents: 100 }] }) },
+    movements: [move('extra', '2024-05-02', existing, { kind: 'wealth', id: 'fund-sam' }, 100)] })
+  plan.db.assets = [...base.assets, item('fund-sam', 'funds', 'World Fund', 'sam'), item('loan-two', 'loans', 'Home Loan', 'sam')]
+  assert.deepEqual(show(plan, '2024-05').ledger.map(line => [line.to.id, line.to.owner]), [['fund', 'Alex'], ['loan', undefined], ['fund-sam', 'Sam']])
+})
+
 test('moves between every pair of places change only the figures they touch', () => {
   const cases: [Movement['from'], Movement['to'], Partial<Record<'moved_in' | 'moved_out' | 'left' | 'spent' | 'kept' | 'holiday' | 'car', number>>][] = [
     [available, holiday, { moved_out: 700, left: -700, holiday: 700 }],

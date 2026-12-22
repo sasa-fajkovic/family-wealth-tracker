@@ -152,6 +152,7 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, repeat: schedul
   const { every, first } = schedule
   if (every === 0 || every === 1) {
     record(month)
+    if (stop) ahead.filter(key => key > current).forEach(clear)
     if (every) remove(repeats.income, saved)
     else put(repeats.income, saved, change<IncomeRepeat>({ asset_id, every: 0 }, { since }))
     return
@@ -215,19 +216,15 @@ function editCost(draft: Draft, edit: CostEdit) {
   return created.id
 }
 
-function addShare({ budget, repeats, month, later }: Draft, id: string | undefined, share: number) {
+function addShare({ budget, repeats, month }: Draft, id: string | undefined, share: number) {
   const repeat = repeats.costs.find(row => row.id === id)
-  const { pocket_id, amount_cents } = entriesIn(budget, month).costs.find(row => row.id === id) ?? repeat ?? {}
+  const { costs, pockets } = entriesIn(budget, month)
+  const { pocket_id, amount_cents } = costs.find(row => row.id === id) ?? repeat ?? {}
   if (!repeat || !pocket_id) throw new RangeError('A monthly share needs a pocket and a repeat of 2 months or more.')
   change(repeat, { pocket_id, amount_cents })
-  for (const key of [month, ...later]) {
-    const { costs, pockets } = entriesIn(budget, key)
-    const bill = costs.find(row => row.id === id)
-    if (bill) change(bill, { pocket_id, amount_cents })
-    const line = pockets.find(row => row.pocket_id === pocket_id)
-    if (line) line.amount_cents += share
-    else pockets.push({ pocket_id, amount_cents: share })
-  }
+  const line = pockets.find(row => row.pocket_id === pocket_id)
+  if (line) line.amount_cents += share
+  else pockets.push({ pocket_id, amount_cents: share })
 }
 
 function editPocket({ budget, month }: Draft, { pocket_id, pocket, amount_cents }: PocketEdit) {

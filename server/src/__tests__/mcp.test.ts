@@ -580,9 +580,6 @@ describe('MCP write tools', () => {
     assert.deepEqual(stopped.later.costs, [])
     assert.deepEqual((await storage.readDb()).budget!.months['2026-07'].costs.map(row => row.id), ['garage'])
     for (const month of ['2026-05', '2026-07']) data(await call(client, 'clear_budget_month', { month, revision: data<Month>(await call(client, 'get_budget_month', { month })).revision }))
-    const shared = Object.entries((await storage.readDb()).budget!.months).filter(([, { pockets }]) => pockets.some(line => line.pocket_id === 'bills'))
-    assert.ok(shared.length)
-    for (const [month] of shared) data(await call(client, 'update_budget_month', { month, pockets: [{ pocket_id: 'bills', amount_cents: null }] }))
     data(await call(client, 'delete_pocket', { id: 'bills' }))
   })
 

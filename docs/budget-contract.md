@@ -69,7 +69,7 @@ A line without `every` repeats every month. `every: 0` is just once. 2, 3, 6, 12
 
 In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already set aside. `left_cents` should be 0. A negative value means too much is allocated. A pocket balance can be negative too.
 
-`previous_cents` is the same line in the last filled month before, for income the month before. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. The ledger lists the plan lines without a day first, then everything by date. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost.
+`previous_cents` is the same line in the last filled month before, for income the month before. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. `unbalanced_months` lists the filled months with a `left_cents` other than 0. `uncopied_moves_cents` is what the moves of the month in `copied_from` took out of `available` minus what they brought in: the copy has that much left, because moves are not copied. The ledger lists the plan lines without a day first, then everything by date. An item that shares its name with an item of someone else has its `owner` there. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost.
 
 ### What comes next
 
@@ -121,7 +121,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 - Income and budget lines are saved together or not at all.
 - An amount after an item was closed returns 400.
 - A cost id that repeats but has no line in the month changes only the coming months. Income does the same in a month in which it is not due.
-- `share_cents` on a cost sets money aside for it: the amount is added to the line of its pocket in this month and in every later filled month, and the line is created where it is missing. Every later line of the cost gets the pocket and the amount of this month, so that the share fits all its payments. It must be positive, and the cost needs a pocket and a repeat of 2 months or more.
+- `share_cents` on a cost sets money aside for it: the amount is added to the line of its pocket in this month, and the line is created when it is missing. Copies of the month keep it, and months that are already filled do not change. It must be positive, and the cost needs a pocket and a repeat of 2 months or more.
 - The first cost, pocket or wealth line in a month that is not filled, from the current month on, also brings the other repeating items that are due there, costs and income, as a copy would. Monthly lines come only with a copy.
 
 `repeat` changes how often a cost or an income repeats from that month on. Earlier months stay as they are. The exception is an item that already repeats every 2 months or more: earlier months that are not filled follow its only entry in `repeats`.
@@ -134,7 +134,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 
 Income changes in the same way, but later amounts up to the current month stay, and `every` 0 or 1 removes no amounts. A schedule that is already in place counts as an edit of the other fields. When it brings a missing line back to a filled month and a later filled month has the line, only this month gets the values. A new schedule for an existing cost does not fill a month that is still empty: the copy adds the line there.
 
-`later: true` together with `amount_cents: null` stops the repeating and removes the line from this and all later months. Later income up to the current month stays.
+`later: true` together with `amount_cents: null` stops the repeating and removes the line from this and all later months. Together with `repeat: {"every": 0}` the line stays in this month and is removed from all later ones. Later income up to the current month stays.
 
 ### Copy or clear one month
 

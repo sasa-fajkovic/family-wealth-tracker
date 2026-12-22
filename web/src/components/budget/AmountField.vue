@@ -7,7 +7,7 @@ const model = defineModel<string>({ required: true })
 
 function check(event: Event) {
   const input = event.target as HTMLInputElement
-  input.setCustomValidity(typedCents(input.value) === undefined ? tr('invalidMoney') : '')
+  input.setCustomValidity(input.value.trim() && typedCents(input.value) === undefined ? tr('invalidMoney') : '')
 }
 </script>
 

@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError, copyBudgetMonth, getBudgetMonth } from '../api/client'
 import { tr } from '../i18n'
 import type { BudgetMonth } from '../types/budget'
+import type { LineKey } from '../utils/budgetAmounts'
 import { isMonth } from '../utils/budget'
 import { householdMonth } from '../design/month'
 import { useDataRefresh } from './useDataRefresh'
@@ -10,6 +11,12 @@ import { useDataRefresh } from './useDataRefresh'
 export const budgetVersion = ref(0)
 export const startedMonths = reactive(new Set<string>())
 export const monthCopies = ref(0)
+export interface Saved {
+  key?: LineKey
+  note?: string
+  movedIn?: string
+}
+export const lastSaved = shallowRef<Saved>()
 const loaded = shallowRef<BudgetMonth>()
 let queue: Promise<unknown> = Promise.resolve()
 

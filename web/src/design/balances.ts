@@ -1,5 +1,6 @@
 import type { BatchUpsertResult } from '../api/client'
 import type { BalanceMonth } from '../types'
+import { shiftMonth } from '../utils/budget'
 import { amountText } from '../utils/format'
 
 export interface MonthlyRow {
@@ -20,6 +21,11 @@ export interface MonthlyRow {
   rowError: string | null
   active: boolean
   history: (number | null)[]
+}
+
+export interface NetWorth {
+  total: number
+  change: number | null
 }
 
 export interface SaveSummary {
@@ -63,6 +69,6 @@ export function monthlyRows(snapshot: BalanceMonth): MonthlyRow[] {
   )
 }
 
-export function canReuse(row: MonthlyRow) {
-  return row.inputValue === null && row.existingValue === null && row.prevValue !== null
+export function canReuse(row: MonthlyRow, month: string) {
+  return row.prevMonth === shiftMonth(month, -1) && row.inputValue === null && row.existingValue === null && row.prevValue !== null
 }

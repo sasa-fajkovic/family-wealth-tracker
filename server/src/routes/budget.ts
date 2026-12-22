@@ -26,9 +26,9 @@ const repeat = z.object({ every: z.literal([0, 1, 2, 3, 6, 12, 24]), first: mont
 const later = z.literal(true).optional()
 
 function changesSchedule({ amount_cents, repeat, later }: Pick<CostEdit, 'amount_cents' | 'repeat' | 'later'>) {
-  return amount_cents === null ? !repeat : !later
+  return amount_cents === null ? !repeat : !later || repeat?.every === 0
 }
-const wrongSchedule = 'Use later only to remove a line, and repeat only to keep it.'
+const wrongSchedule = 'Use later only to remove or stop a line, and repeat only to keep it.'
 
 export const monthEdit = z.object({
   revision: revision.optional(),
