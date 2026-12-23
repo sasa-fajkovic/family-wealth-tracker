@@ -38,6 +38,7 @@ export interface CreateAssetPayload {
   projected_yearly_growth: number | null
   notes?: string
   person_id: string
+  expected_end?: string | null
   show_from?: string | null   // YYYY-MM or null/undefined to clear
   show_until?: string | null
 }
@@ -48,6 +49,7 @@ export interface UpdateAssetPayload {
   icon?: IconId | null
   icon_color?: string | null
   closed_at?: string | null
+  expected_end?: string | null
   include_in_current_wealth?: boolean | null
   include_in_projections?: boolean | null
   name: string
