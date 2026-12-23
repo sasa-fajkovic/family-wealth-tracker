@@ -49,13 +49,15 @@ function control(row: MonthRow) {
   return { is: 'button', props: { type: 'button', 'aria-label': label, onClick: () => emit('edit', line, row.month) } }
 }
 
-async function reveal(month: string) {
-  const row = recorded.value.filter(row => row.month <= month).pop()
+async function reveal(month: string, block?: 'nearest') {
+  const later = month > today
+  const row = (later ? planned : recorded).value.filter(row => row.month <= month).pop()
   if (!row) return
+  if (later) showPlanned.value = true
   if (!props.single) open.value = new Set(open.value).add(row.month)
   await nextTick()
   const element = list.value?.querySelector<HTMLElement>(`[data-month="${row.month}"]`)
-  if (element) await revealElement(element, { focus: element.querySelector<HTMLElement>('.month-line') })
+  if (element) await revealElement(element, { focus: element.querySelector<HTMLElement>('.month-line'), block })
 }
 defineExpose({ reveal })
 </script>

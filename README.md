@@ -208,7 +208,7 @@ Open [http://localhost:5173](http://localhost:5173) and create the account for t
 WealthTrack uses the Willow interface on desktop and mobile. Choose light or dark mode from the top bar or **Household › Settings**.
 
 1. Create your account when you first open the app. Under **Household › People**, choose **Add person** for each member.
-2. Add accounts, income sources or debts under **Household**. You can add a category or person while filling out the form. A debt with an expected end falls to zero by that month in the projections. To link loans, rent and costs to a home, switch on **Property** in its category. Click the name of an item to see its whole history.
+2. Add accounts, income sources or debts under **Household**. You can add a category or person while filling out the form. A debt with an expected end falls to zero by that month in the projections. To link loans, rent and costs to a home, switch on **Property** in its category. Click an item to see its whole history and to add a value for any month.
 3. Choose a month under **Budget › Plan**. Enter your income and give every euro a purpose: a cost, a pocket, an investment or a debt payment. Amounts are saved when you leave the field.
 4. Start the next month with **Copy** and change what is different. Every month has its own amounts, so earlier months stay as they are. A bill or income that repeats every few months or years is added when it is due. See [copy or clear one month](docs/budget-contract.md#copy-or-clear-one-month).
 5. Under **Budget › Pockets**, see what you have set aside, move money and record what you spent. **Ledger** lists the whole month. Click a line to change it or add a note.

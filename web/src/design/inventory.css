@@ -17,10 +17,9 @@
 .inventory-item small { display: block; font-size: .75rem; font-weight: 500; color: var(--wt-text-muted); }
 .inventory-name small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inventory-value { text-align: right; justify-self: end; padding-right: .55rem; }
-button.inventory-value, a.inventory-value { padding: .36rem .55rem; color: var(--wt-accent); border-radius: var(--wt-radius); font-variant-numeric: tabular-nums; }
+a.inventory-value { padding: .36rem .55rem; color: var(--wt-accent); border-radius: var(--wt-radius); font-variant-numeric: tabular-nums; }
 .inventory-value b { display: inline-flex; gap: .2rem; font-weight: 650; font-size: .95rem; }
-.inventory-value:disabled { color: var(--wt-text-muted); }
-.inventory-value:is(:enabled,a):hover { background: var(--wt-selected); }
+a.inventory-value:hover { background: var(--wt-selected); }
 .inventory-chart { color: var(--wt-text-muted); }
 .house-spark { width: 100%; max-width: 7rem; height: auto; color: var(--chart-main); }
 .inventory-actions { display: flex; align-items: center; justify-self: end; gap: .2rem; }
@@ -39,11 +38,11 @@ button.inventory-value, a.inventory-value { padding: .36rem .55rem; color: var(-
 .inventory-actions .remove:hover { color: var(--wt-danger); background: var(--wt-danger-bg); }
 .inventory-empty { display: grid; gap: 1rem; text-align: center; justify-items: center; padding: 3rem 1rem; }
 .amount-popup { display: grid; gap: .62rem; }
-.amount-popup .wt-field { font-size: 1.44rem !important; height: 3.2rem; font-variant-numeric: tabular-nums; }
+.amount-popup > .wt-field { font-size: 1.44rem !important; height: 3.2rem; font-variant-numeric: tabular-nums; }
 .amount-popup p { color: var(--wt-text-muted); font-size: .82rem; }
 .amount-popup [role=alert], .inline-create [role=alert] { color: var(--wt-danger); }
-.earlier-month, .copy-amount, .inline-new { font-size: .83rem; color: var(--wt-accent); text-align: left; font-weight: 600; margin-right: auto; }
-:is(.earlier-month, .copy-amount, .inline-new):hover { text-decoration: underline; }
+.copy-amount, .inline-new { font-size: .83rem; color: var(--wt-accent); text-align: left; font-weight: 600; margin-right: auto; }
+:is(.copy-amount, .inline-new):hover { text-decoration: underline; }
 .inline-new { display: flex; align-items: center; gap: .25rem; margin: -.6rem 0 .6rem auto; min-height: 1.85rem; }
 html[data-design] .inline-new svg { height: .9rem; width: .9rem; }
 .item-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 1.05rem; }
@@ -130,7 +129,7 @@ html[data-design] .inline-new svg { height: .9rem; width: .9rem; }
 [data-design=willow] .inventory-item .inventory-owner { max-width: 100%; font-size: .82rem; text-align: right; }
 [data-design=willow] .inventory-item .inventory-value { max-width: calc(100% + .55rem); min-width: 0; }
 [data-design=willow] .inventory-value b { font-family: var(--type); font-weight: 650; font-size: clamp(1rem,6.65cqi,1.5rem); color: var(--wt-text); }
-[data-design=willow] .inventory-value:is(:enabled,a):hover b { color: var(--wt-accent); }
+[data-design=willow] a.inventory-value:hover b { color: var(--wt-accent); }
 [data-design=willow] .inventory-actions .edit { margin-left: -.45rem; }
 [data-design=willow] .inventory-actions .remove { margin-right: -.7rem; }
 .inventory-heading { display: flex; align-items: center; gap: .6rem; font: var(--display-weight) 1.18rem/1.3 var(--type); letter-spacing: -.025em; margin: 1.3rem 0 .85rem; }
