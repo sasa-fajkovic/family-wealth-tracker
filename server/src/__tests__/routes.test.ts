@@ -304,6 +304,17 @@ describe('GET /api/v1/data-points/months/:month', () => {
     assert.deepEqual(spans('2015-05'), {})
   })
 
+  test('only a debt with an expected end brings its planned amounts along', async () => {
+    const { householdMonth } = await import('../calc/balanceMonth.js')
+    const loan = { ...seedDb.assets[0], id: 'loan' }
+    const db = { ...seedDb, assets: [{ ...loan, expected_end: '2025-01' }, { ...loan, id: 'open-loan' }] }
+    const points = ['loan', 'open-loan'].flatMap(asset_id => [['2024-06', -900], ['2024-09', -400]].map(([year_month, value]) =>
+      ({ id: `${asset_id}-${year_month}`, asset_id, year_month: String(year_month), value: Number(value), created_at: '2024-01-01Z', updated_at: '2024-01-01Z' })))
+    const planned = (month: string) => householdMonth(db, points, month).balances.map(balance => balance.planned)
+    assert.deepEqual(planned('2024-07'), [[{ year_month: '2024-09', value: -400 }], undefined])
+    assert.deepEqual(planned('2024-09'), [undefined, undefined])
+  })
+
   test('returns only the selected balance and its earlier context', async () => {
     const load = async (month: string) => {
       const res = await get('/api/v1/data-points/months/' + month)

@@ -43,10 +43,11 @@ const pockets = computed(() => balances.value.pockets
 const itemChoice = (end?: LedgerEnd) => end?.kind === 'wealth' && end.id ? [{ value: endKey(end), label: endLabel(end) }] : []
 const [itemFrom, itemTo] = [itemChoice(line?.from), itemChoice(line?.to)]
 const available = computed(() => ({ value: 'available', label: `${tr('incomeLeft')} · ${budgetMoney(balances.value.totals.left_cents)}` }))
+const samePlace = (source: string, target: string) => source === target || (source.startsWith('wealth:') && target === 'wealth')
 const sources = computed(() => [available.value, ...pockets.value, ...itemFrom, { value: 'existing', label: tr('moneyYouAlreadyHad') }]
-  .filter(({ value }) => value !== to.value))
+  .filter(({ value }) => !samePlace(value, to.value)))
 const targets = computed(() => [available.value, ...pockets.value, { value: 'spent', label: tr('spent') }, ...itemTo, { value: 'wealth', label: tr('investingAndLoans') }]
-  .filter(({ value }) => value !== from.value))
+  .filter(({ value }) => !samePlace(from.value, value)))
 const categories = [{ value: '', label: tr('noCategory') },
   ...props.household.categories.filter(({ type }) => type === 'expense').map(({ id, name }) => ({ value: id, label: name }))]
 

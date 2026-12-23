@@ -110,6 +110,7 @@ test('asset mix keeps its order, moves a dot with the slider and opens a card in
   await slider.press('Home')
   await expect(names).toHaveText(order)
   await expect(card(page, 'Share plans').locator('.fc-number')).toHaveText('—')
+  await expect(card(page, 'Share plans').locator('polyline')).toHaveCount(1)
   expect(await dot()).toBe(4)
   await vehicles.getByRole('link', { name: /Camper van/ }).click()
   await expect(page).toHaveURL('/data-points?asset=' + ids.get('Camper van'))

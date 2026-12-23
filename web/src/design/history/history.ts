@@ -41,6 +41,7 @@ export interface History {
   amounts: number[]
   first: number
   now: number
+  outside: boolean
   rows: MonthRow[]
 }
 
@@ -71,7 +72,7 @@ export function entriesByItem(points: DataPoint[]) {
   for (const point of points) {
     const months = items.get(point.asset_id) ?? new Map<string, DataPoint>()
     const other = months.get(point.year_month)
-    if (!other || other.updated_at < point.updated_at) months.set(point.year_month, point)
+    if (!other || Date.parse(point.updated_at) >= Date.parse(other.updated_at)) months.set(point.year_month, point)
     items.set(point.asset_id, months)
   }
   return items
@@ -79,16 +80,16 @@ export function entriesByItem(points: DataPoint[]) {
 
 export function wealthHistory(items: HistoryItem[], points: DataPoint[], { debt = false, today = currentMonth() } = {}): History | undefined {
   const entries = entriesByItem(points)
-  const recorded = items.flatMap(item => [...entries.get(item.id)?.keys() ?? []]).sort()
+  const shown = items.filter(item => entries.has(item.id))
+  const recorded = shown.flatMap(item => [...entries.get(item.id)!.keys()]).sort()
   if (!recorded.length) return
   const months = monthsBetween(recorded[0], [today, ...recorded].sort().pop()!)
 
-  const outside = !items.some(item => item.counted)
+  const outside = !shown.some(item => item.counted)
   const totals = months.map(() => 0)
   const lines = months.map((): ItemLine[] => [])
-  for (const item of items) {
-    const own = entries.get(item.id)
-    if (!own) continue
+  for (const item of shown) {
+    const own = entries.get(item.id)!
     let point: DataPoint | undefined
     let before: number | undefined
     months.forEach((month, i) => {
@@ -125,7 +126,7 @@ export function wealthHistory(items: HistoryItem[], points: DataPoint[], { debt 
       unchanged: lines[i].filter(line => !moved(line)).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
     }]
   })
-  return { months, amounts, rows, first, now: months.indexOf(today) }
+  return { months, amounts, rows, first, outside, now: months.indexOf(today) }
 }
 
 export function incomeRows(points: DataPoint[], id: string): MonthRow[] {

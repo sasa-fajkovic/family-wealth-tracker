@@ -203,10 +203,15 @@ test('a pocket form changes the amount, day and note of its month and sends only
   await amount(empty).fill('50')
   await note(empty).fill('Boiler')
   await empty.getByRole('combobox', { name: 'Kept in (optional)' }).fill('Savings bank')
+  await empty.getByLabel('Name', { exact: true }).fill('Coast')
+  await empty.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(empty.getByRole('alert')).toHaveText('A pocket with this name already exists.')
+  expect(sent.splice(0)).toEqual([{ path: 'pockets/' + repairs, body: { name: 'Coast', kept_in: 'Savings bank' } }])
+  await empty.getByLabel('Name', { exact: true }).fill('Repairs')
   await save(empty)
   expect(sent.splice(0)).toEqual([
-    { path: 'months/2031-01', body: { pockets: [{ pocket_id: repairs, amount_cents: 5000, note: 'Boiler' }] } },
     { path: 'pockets/' + repairs, body: { kept_in: 'Savings bank' } },
+    { path: 'months/2031-01', body: { pockets: [{ pocket_id: repairs, amount_cents: 5000, note: 'Boiler' }] } },
   ])
   const { pockets } = await getMonth(request, '2031-01')
   expect(pockets.find(({ id }) => id === holidays)).toMatchObject({ name: 'Coast', amount_cents: 40000, day: 26, note: 'Coast house:\ndeposit' })
@@ -289,6 +294,7 @@ test('money moves to investing and loans without naming an item', async ({ page,
 test('an earlier move to one investment keeps it, and only its own form offers it', async ({ page, request }) => {
   const { holidays, fund } = await household(request)
   await addMove(request, { date: '2031-01-09', from: { kind: 'pocket', id: holidays }, to: { kind: 'wealth', id: fund }, amount_cents: 5000, note: 'Top-up' })
+  await addMove(request, { date: '2031-01-10', from: { kind: 'wealth', id: fund }, to: { kind: 'pocket', id: holidays }, amount_cents: 2000, note: 'Sold a part' })
   await page.goto('/ledger?month=2031-01')
   const line = row(page, 'Top-up')
   await line.click()
@@ -299,6 +305,14 @@ test('an earlier move to one investment keeps it, and only its own form offers i
   await save(edit)
   await expect(line).toContainText('60,00 €')
   expect((await getMonth(request, '2031-01')).ledger.find(({ note }) => note === 'Top-up')?.to).toMatchObject({ kind: 'wealth', id: fund })
+
+  await row(page, 'Sold a part').click()
+  await expect(field(edit, 'From')).toHaveText('Index fund')
+  await field(edit, 'To').click()
+  await expect(page.getByRole('option', { name: 'Spent', exact: true })).toBeVisible()
+  await expect(page.getByRole('option', { name: 'Investing & loans', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await edit.getByRole('button', { name: 'Cancel' }).click()
 
   await page.getByRole('button', { name: 'Add a move' }).click()
   await field(dialog(page, 'Move money'), 'To').click()

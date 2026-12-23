@@ -195,7 +195,7 @@
   "clear": "Clear",
   "clearFilters": "Clear filters",
   "clearMonth": "Clear month",
-  "clearMonthDetails": "This removes its costs, pocket amounts, wealth lines and the days of its income. Income amounts and moves stay.",
+  "clearMonthDetails": "This removes its costs, pocket amounts, investing & loans, and the days and notes of its income. Income amounts and moves stay.",
   "clearMonthQuestion": "Clear {month}?",
   "clearSearch": "Clear search",
   "click": "Click",
@@ -243,7 +243,7 @@
   "cost": "Cost",
   "costExample": "e.g. Groceries",
   "costs": "Costs",
-  "costsPocketsWealth": "Costs, pockets, wealth",
+  "costsPocketsWealth": "Costs, pockets, investing & loans",
   "couldNotAddThisCategory": "Could not add this category.",
   "couldNotChangeTheIncomeSourceTryAgain": "Could not change the income source. Try again.",
   "couldNotConfirmTheRestoreCheckTheHousehold": "Could not confirm the restore. Check the household again.",
@@ -804,7 +804,7 @@
   "replaceHousehold": "Replace household",
   "replaceHouseholdData": "Replace household data?",
   "replaceImportTarget": "Importing “{file}” replaces {target}. Changes missing from the file will be lost.",
-  "replaceMonthDetails": "Replace costs, pockets and wealth lines of {month}? Income already entered stays.",
+  "replaceMonthDetails": "Replace costs, pockets, investing & loans of {month}? Income already entered stays.",
   "replaceTheEntireHousehold": "Replace the entire household?",
   "replaced": "replaced,",
   "resolveTheseConflictsInTheFileBeforeImporting": "Resolve these conflicts in the file before importing.",
@@ -1080,7 +1080,7 @@
   "valueLabel": "Value",
   "loanLeft": "Loan left",
   "leftOver": "Left over",
-  "howToLinkProperty": "Choose this property when you edit a debt, an income source or a cost. Its loans, rent and costs then show here.",
+  "howToLinkProperty": "Its loans, rent and costs show here. To link one, choose this property when you edit a debt, an income source or a cost.",
   "notes": "Notes",
   "iconAndColor": "Icon and color",
   "countsIn": "Counts in",
@@ -1094,5 +1094,6 @@
   "monthsMustBeYYYYMM": "Enter months as YYYY-MM.",
   "monthNoPlan": "{month}, no plan yet",
   "errorPropertyLinks": "Choose a property in Assets. Remove existing links before deleting or changing a property.",
-  "projectionBasis": "Balances through {month} use the latest entry for each account. Annual growth rates compound monthly. Future entries set the balance for those months and the forecast fills the gaps between them."
+  "projectionBasis": "Balances through {month} use the latest entry for each account. Annual growth rates compound monthly. Future entries set the balance for those months and the forecast fills the gaps between them.",
+  "onlyPlannedYet": "Only planned amounts so far"
 }

@@ -195,7 +195,7 @@
   "clear": "Očisti",
   "clearFilters": "Očisti filtre",
   "clearMonth": "Isprazni mjesec",
-  "clearMonthDetails": "Uklanjaju se troškovi, iznosi za odjeljke, stavke imovine i dani prihoda. Iznosi prihoda i premještanja ostaju.",
+  "clearMonthDetails": "Uklanjaju se troškovi, iznosi za odjeljke, ulaganja i krediti te dani i bilješke prihoda. Iznosi prihoda i premještanja ostaju.",
   "clearMonthQuestion": "Isprazniti {month}?",
   "clearSearch": "Očisti pretragu",
   "click": "Klikni",
@@ -243,7 +243,7 @@
   "cost": "Trošak",
   "costExample": "npr. Namirnice",
   "costs": "Troškovi",
-  "costsPocketsWealth": "Troškovi, odjeljci, imovina",
+  "costsPocketsWealth": "Troškovi, odjeljci, ulaganja i krediti",
   "couldNotAddThisCategory": "Kategoriju nije moguće dodati.",
   "couldNotChangeTheIncomeSourceTryAgain": "Izvor prihoda nije izmijenjen. Pokušaj ponovno.",
   "couldNotConfirmTheRestoreCheckTheHousehold": "Povrat nije potvrđen. Provjeri kućanstvo.",
@@ -804,7 +804,7 @@
   "replaceHousehold": "Zamijeni kućanstvo",
   "replaceHouseholdData": "Zamijeniti podatke kućanstva?",
   "replaceImportTarget": "Uvoz datoteke „{file}” zamjenjuje {target}. Izmjene koje nisu u datoteci bit će izgubljene.",
-  "replaceMonthDetails": "Zamijeniti troškove, odjeljke i stavke imovine za {month}? Već uneseni prihodi ostaju.",
+  "replaceMonthDetails": "Zamijeniti troškove, odjeljke te ulaganja i kredite za {month}? Već uneseni prihodi ostaju.",
   "replaceTheEntireHousehold": "Zamijeniti cijelo kućanstvo?",
   "replaced": "zamijenjeno,",
   "resolveTheseConflictsInTheFileBeforeImporting": "Ispravi ove sukobe u datoteci prije uvoza.",
@@ -1080,7 +1080,7 @@
   "valueLabel": "Vrijednost",
   "loanLeft": "Preostali kredit",
   "leftOver": "Ostaje",
-  "howToLinkProperty": "Odaberi ovu nekretninu kad uređuješ dug, izvor prihoda ili trošak. Krediti, najam i troškovi tada su ovdje.",
+  "howToLinkProperty": "Ovdje su krediti, najam i troškovi ove nekretnine. Za povezivanje je odaberi kad uređuješ dug, izvor prihoda ili trošak.",
   "notes": "Bilješke",
   "iconAndColor": "Ikona i boja",
   "countsIn": "Gdje se ubraja",
@@ -1094,5 +1094,6 @@
   "monthsMustBeYYYYMM": "Unesi mjesece u obliku GGGG-MM.",
   "monthNoPlan": "{month}, još nema plana",
   "errorPropertyLinks": "Odaberi nekretninu iz imovine. Ako je još povezana, ukloni poveznice prije brisanja ili promjene.",
-  "projectionBasis": "Stanja do danas ({month}) temelje se na zadnjem unosu za svaki račun. Godišnje stope rasta obračunavaju se mjesečno uz ukamaćivanje. Budući unosi određuju stanja za te mjesece, a prognoza popunjava praznine."
+  "projectionBasis": "Stanja do danas ({month}) temelje se na zadnjem unosu za svaki račun. Godišnje stope rasta obračunavaju se mjesečno uz ukamaćivanje. Budući unosi određuju stanja za te mjesece, a prognoza popunjava praznine.",
+  "onlyPlannedYet": "Zasad samo planirani iznosi"
 }

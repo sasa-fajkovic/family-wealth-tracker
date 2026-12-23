@@ -7,9 +7,10 @@ export interface TraceInput {
   debt?: boolean
   income?: boolean
   end?: string | null
+  planned?: { year_month: string; value: number }[]
 }
 
-export function balanceTrace({ months, values, debt, income, end }: TraceInput) {
+export function balanceTrace({ months, values, debt, income, end, planned = [] }: TraceInput) {
   const first = values.findIndex(value => value !== null)
   if (first < 0) return
   const shown = values.slice(first).map(value => debt ? owed(value) : value)
@@ -19,11 +20,15 @@ export function balanceTrace({ months, values, debt, income, end }: TraceInput) 
   let last = now
   while (shown[last] === null) last--
   if (!income) shown.fill(shown[last], last + 1)
-  const amount = shown[now]
-  const steps = debt && end && amount ? monthIndex(end) - monthIndex(month) : 0
-  for (let step = 1; step <= steps; step++) {
-    shown.push(Math.round(amount! * (steps - step) / steps * 100) / 100)
-    period.push(shiftMonth(month, step))
+  let from = { year_month: month, value: shown[now] ?? 0 }
+  const ahead = debt && end && from.value ? [...planned, { year_month: end, value: 0 }] : []
+  for (const next of ahead) {
+    const [value, steps] = [owed(next.value), monthIndex(next.year_month) - monthIndex(from.year_month)]
+    for (let step = 1; step <= steps; step++) {
+      shown.push(Math.round((from.value + (value - from.value) * step / steps) * 100) / 100)
+      period.push(shiftMonth(from.year_month, step))
+    }
+    from = { year_month: next.year_month, value }
   }
   return { months: period, values: shown, now }
 }

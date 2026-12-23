@@ -195,7 +195,7 @@
   "clear": "Leeren",
   "clearFilters": "Filter löschen",
   "clearMonth": "Monat leeren",
-  "clearMonthDetails": "Kosten, Topfbeträge, Vermögenszeilen und die Tage der Einnahmen werden entfernt. Einnahmenbeträge und Umbuchungen bleiben.",
+  "clearMonthDetails": "Kosten, Topfbeträge, Investieren & Kredite sowie Tage und Notizen der Einnahmen werden entfernt. Einnahmenbeträge und Umbuchungen bleiben.",
   "clearMonthQuestion": "{month} leeren?",
   "clearSearch": "Suche löschen",
   "click": "Klicke auf",
@@ -243,7 +243,7 @@
   "cost": "Kosten",
   "costExample": "z. B. Lebensmittel",
   "costs": "Kosten",
-  "costsPocketsWealth": "Kosten, Töpfe, Vermögen",
+  "costsPocketsWealth": "Kosten, Töpfe, Investieren & Kredite",
   "couldNotAddThisCategory": "Kategorie konnte nicht hinzugefügt werden.",
   "couldNotChangeTheIncomeSourceTryAgain": "Quelle konnte nicht geändert werden. Erneut versuchen.",
   "couldNotConfirmTheRestoreCheckTheHousehold": "Wiederherstellung unbestätigt. Haushalt erneut prüfen.",
@@ -804,7 +804,7 @@
   "replaceHousehold": "Haushalt ersetzen",
   "replaceHouseholdData": "Haushaltsdaten ersetzen?",
   "replaceImportTarget": "Der Import von „{file}“ ersetzt {target}. Änderungen, die in der Datei fehlen, gehen verloren.",
-  "replaceMonthDetails": "Kosten, Töpfe und Vermögenszeilen von {month} ersetzen? Schon eingetragene Einnahmen bleiben.",
+  "replaceMonthDetails": "Kosten, Töpfe, Investieren & Kredite von {month} ersetzen? Schon eingetragene Einnahmen bleiben.",
   "replaceTheEntireHousehold": "Gesamten Haushalt ersetzen?",
   "replaced": "ersetzt,",
   "resolveTheseConflictsInTheFileBeforeImporting": "Konflikte vor dem Import in der Datei beheben.",
@@ -1080,7 +1080,7 @@
   "valueLabel": "Wert",
   "loanLeft": "Restkredit",
   "leftOver": "Bleibt übrig",
-  "howToLinkProperty": "Wähle diese Immobilie, wenn du eine Schuld, Einnahmequelle oder Kosten bearbeitest. Kredite, Miete und Kosten stehen dann hier.",
+  "howToLinkProperty": "Hier stehen die Kredite, die Miete und die Kosten dieser Immobilie. Zum Verknüpfen wähle sie, wenn du eine Schuld, Einnahmequelle oder Kosten bearbeitest.",
   "notes": "Notizen",
   "iconAndColor": "Symbol und Farbe",
   "countsIn": "Zählt mit bei",
@@ -1094,5 +1094,6 @@
   "monthsMustBeYYYYMM": "Monate im Format JJJJ-MM eingeben.",
   "monthNoPlan": "{month}, noch kein Plan",
   "errorPropertyLinks": "Wähle eine Immobilie aus dem Vermögen. Ist sie noch verknüpft, entferne die Verknüpfungen, bevor du sie löschst oder änderst.",
-  "projectionBasis": "Stände bis {month} verwenden den letzten Eintrag pro Konto. Jahresraten werden monatlich aufgezinst. Zukünftige Einträge bestimmen den Stand im jeweiligen Monat. Die Prognose füllt die Lücken."
+  "projectionBasis": "Stände bis {month} verwenden den letzten Eintrag pro Konto. Jahresraten werden monatlich aufgezinst. Zukünftige Einträge bestimmen den Stand im jeweiligen Monat. Die Prognose füllt die Lücken.",
+  "onlyPlannedYet": "Bisher nur geplante Beträge"
 }

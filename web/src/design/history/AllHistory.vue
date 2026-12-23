@@ -30,8 +30,7 @@ const category = filter('category')
 const shown = computed(() => props.items.filter(({ asset }) =>
   (person.value === all || asset.person_id === person.value) && (category.value === all || asset.category_id === category.value)))
 const chosen = computed(() => props.categories.find(type => type.id === category.value))
-const outside = computed(() => shown.value.length > 0 && !shown.value.some(item => item.counted))
-const title = computed(() => chosen.value?.name ?? tr(outside.value ? 'amountLabel' : 'netWorthLabel'))
+const title = computed(() => chosen.value?.name ?? tr(history.value?.outside ? 'amountLabel' : 'netWorthLabel'))
 const history = computed(() => wealthHistory(shown.value, props.points))
 const options = <T extends { id: string; name: string }>(label: string, list: T[]) => [{ id: all, name: label }, ...list]
 const itemOptions = computed(() => shown.value.map(item => ({ id: item.id, name: item.name })).sort((a, b) => a.name.localeCompare(b.name)))
@@ -40,8 +39,9 @@ function openItem(asset: string) {
 }
 
 const chart = computed(() => {
-  if (!history.value || history.value.now < history.value.first) return
+  if (!history.value) return
   const { months, amounts, first, now } = history.value
+  if (first < 0 || now < first) return
   return { months: months.slice(first, now + 1), values: amounts.slice(first, now + 1), now: now - first }
 })
 const figures = computed((): Figure[] => {
@@ -73,7 +73,7 @@ const entry = ref<{ line: ItemLine; month: string }>()
   <template v-else>
     <section v-if="chart" class="wt-card total-card">
       <Figures :items="figures" />
-      <p v-if="outside" class="outside-note"><span class="chip">{{ $t('notInNetWorth') }}</span></p>
+      <p v-if="history.outside" class="outside-note"><span class="chip">{{ $t('notInNetWorth') }}</span></p>
       <HistoryChart :label="title" v-bind="chart" clickable @open="list?.reveal($event)" />
     </section>
     <MonthList ref="list" v-model:open="open" :rows="history.rows" @edit="(line, month) => entry = { line, month }" />

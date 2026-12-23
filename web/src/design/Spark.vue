@@ -11,7 +11,7 @@ const ahead = computed(() => props.dashed === undefined ? [] : sparkSegments(gra
 const selected = computed(() => props.marker === undefined ? undefined : graph.value[props.marker])
 </script>
 <template>
-  <svg v-if="segments.length" class="house-spark" :class="{ 'house-trace': !bars }" viewBox="0 0 116 34" fill="none" aria-hidden="true">
+  <svg v-if="segments.length || ahead.length" class="house-spark" :class="{ 'house-trace': !bars }" viewBox="0 0 116 34" fill="none" aria-hidden="true">
     <g v-if="bars" class="house-bars" fill="currentColor">
       <template v-for="({x,y},i) in graph" :key="i">
         <rect v-if="y !== null" :x="x-3" :y="y" width="6" :height="34-y" rx="1" :opacity="i === graph.length - 1 ? 1 : .55" />

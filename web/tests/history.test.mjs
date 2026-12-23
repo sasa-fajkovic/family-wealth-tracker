@@ -17,7 +17,9 @@ const names = lines => lines.map(line => line.item.id)
 test('amounts carry forward, the newest entry of a month wins and a month without news has no row', () => {
   const history = wealthHistory(items(asset('account', 'cash'), asset('savings', 'cash')), [
     point('account', '2026-01', 90, '2026-01-01'),
-    point('account', '2026-01', 100, '2026-01-02'),
+    point('account', '2026-01', 95, '2026-01-02T12:00:00.500Z'),
+    point('account', '2026-01', 100, '2026-01-02T12:00:00.500Z'),
+    point('account', '2026-01', 97, '2026-01-02T12:00:00Z'),
     point('savings', '2026-02', 50.55),
     point('savings', '2026-04', 50.55),
     point('account', '2026-05', 80.1),
@@ -55,7 +57,9 @@ test('items outside net worth are listed without changing the total, alone they 
   assert.deepEqual(history.rows.map(row => [row.month, row.change]), [['2025-11', null], ['2026-01', null], ['2026-02', 30]])
   assert.deepEqual([account, plan, extra].map(item => item.counted), [true, false, false])
   assert.deepEqual(byYear(history.rows).map(year => [year.year, year.amount, year.change]), [['2026', 130, 30], ['2025', 0, null]])
-  assert.deepEqual(wealthHistory([plan], points, { today: '2026-02' }).amounts, [5000, 5000, 5000, 5000])
+  assert.equal(history.outside, false)
+  const alone = wealthHistory([plan, ...items(asset('empty', 'cash'))], points, { today: '2026-02' })
+  assert.deepEqual([alone.outside, alone.first, alone.amounts], [true, 0, [5000, 5000, 5000, 5000]])
 })
 
 test('a closed item counts through its closing month, an archived one keeps counting', () => {

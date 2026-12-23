@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { ApiError, createPocket, deletePocket, editBudgetMonth, getPocketHistory, updatePocket } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
-import { changeBudgetMonth } from '../../composables/useBudgetMonth'
+import { changeBudgetMonth, openBudgetMonth } from '../../composables/useBudgetMonth'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { tr } from '../../i18n'
 import type { IconId } from '../../types'
@@ -49,9 +49,12 @@ const saved = ({ id }: Pick<Pocket, 'id'>) => ({ key: lineKey('pocket', id) })
 async function save() {
   const fields = { name: name.value.trim(), icon: icon.value ?? null, kept_in: place.value.trim() || null }
   if (pocket) {
-    if (setsAside) await saveLine(pocket)
     const changes = changed(fields, pocket)
-    if (Object.keys(changes).length) await updatePocket(pocket.id, changes)
+    if (Object.keys(changes).length) {
+      await updatePocket(pocket.id, changes)
+      await openBudgetMonth(month)
+    }
+    if (setsAside) await saveLine(pocket)
     return saved(pocket)
   }
   const amount_cents = amount.value.trim() ? inputCents(amount.value) : 0

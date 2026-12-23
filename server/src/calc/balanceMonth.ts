@@ -16,12 +16,14 @@ function balanceReader(points: readonly DataPoint[], month: string) {
     }
     const [first] = recorded.keys()
     const span = first && monthRange(first, isActiveItem(asset, month) || recorded.has(month) ? month : previous!.year_month)
+    const planned = asset.expected_end ? index.after(asset.id, month).map(({ year_month, value }) => ({ year_month, value })) : []
     return {
       asset_id: asset.id,
       active: acceptsMonthlyEntry(asset, month),
       value: recorded.get(month) ?? null,
       previous: previous ? { year_month: previous.year_month, value: previous.value } : null,
       ...(span && { span: { months: span, values: span.map(key => recorded.get(key) ?? null) } }),
+      ...(planned.length && { planned }),
     }
   }
 }

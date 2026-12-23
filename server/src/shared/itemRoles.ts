@@ -10,23 +10,12 @@ export const roleOptions: Record<Kind, ItemRole[]> = {
   liability: ['name', 'loan'],
 }
 
-export function itemRole(group?: Group): ItemRole {
-  if (!group) return 'name'
-  if (group.item_role) return group.item_role
-  const name = group.name.trim().toLowerCase()
-  if (group.type === 'asset') {
-    if (/^(real estate|propert(y|ies)|apartments?|homes?|rental properties)$/.test(name)) return 'property'
-    if (/\b(accounts?|investments?|savings|cash|banking)\b/.test(name)) return 'account'
-  }
-  if (group.type === 'cash-inflow') {
-    if (/\b(salar(y|ies)|wages?|employment)\b/.test(name)) return 'employer'
-    if (/\b(freelanc(e|ing)|side business|self-employed)\b/.test(name)) return 'client'
-  }
-  if (group.type === 'liability' && /\b(mortgages?|loans?)\b/.test(name)) return 'loan'
-  return 'name'
+export function isProperty({ name, type, item_role }: Group) {
+  if (type !== 'asset') return false
+  return item_role ? item_role === 'property' : /^(real estate|propert(y|ies)|apartments?|homes?|rental properties)$/i.test(name.trim())
 }
 
 export function properties<T extends { category_id: string }>(categories: (Group & { id: string })[], items: T[]) {
-  const ids = new Set(categories.filter(c => c.type === 'asset' && itemRole(c) === 'property').map(c => c.id))
+  const ids = new Set(categories.filter(isProperty).map(c => c.id))
   return items.filter(item => ids.has(item.category_id))
 }

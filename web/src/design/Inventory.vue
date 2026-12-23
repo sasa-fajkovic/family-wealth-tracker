@@ -62,7 +62,7 @@ function detail(item: Entry) {
   const active = isActiveItem(item, month.value)
   const group = categoryById.value.get(item.category_id)
   const recorded = point?.value != null
-  const trace = point?.span ?? { months: [], values: [] }
+  const trace = { months: [], values: [], ...point?.span, planned: point?.planned }
   return { item, latest, active, recorded, color: group?.color, tint: itemColor(item, group), icon: item.icon ?? group?.icon, trace }
 }
 const visible = computed(() => {

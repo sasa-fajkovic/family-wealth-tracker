@@ -39,7 +39,9 @@ const status = computed(() => asset.value.archived ? tr('archived')
 
 const history = computed(() => wealthHistory([props.item], props.points, { debt: props.item.debt }))
 const rows = computed(() => income.value ? incomeRows(props.points, props.item.id) : history.value?.rows ?? [])
-const recorded = computed(() => rows.value.filter(row => row.month <= today && !row.changed[0]?.ended))
+const entries = computed(() => rows.value.filter(row => !row.changed[0]?.ended))
+const recorded = computed(() => entries.value.filter(row => row.month <= today))
+const planned = computed(() => entries.value.filter(row => row.month > today).map(row => ({ year_month: row.month, value: row.amount })))
 const latest = computed(() => recorded.value[recorded.value.length - 1])
 const end = computed(() => props.item.debt && active.value ? asset.value.expected_end : undefined)
 
@@ -48,7 +50,7 @@ const trace = computed(() => {
   const amounts = new Map(recorded.value.map(row => [row.month, row.amount]))
   const last = active.value ? today : latest.value.month
   const months = history.value?.months.filter(month => month <= last) ?? monthsBetween(recorded.value[0].month, last)
-  return balanceTrace({ months, values: months.map(month => amounts.get(month) ?? null), debt: props.item.debt, income: income.value, end: end.value })
+  return balanceTrace({ months, values: months.map(month => amounts.get(month) ?? null), debt: props.item.debt, income: income.value, end: end.value, planned: planned.value })
 })
 
 const figures = computed((): Figure[] => {
@@ -65,7 +67,7 @@ const figures = computed((): Figure[] => {
   }
   const [first] = recorded.value
   const { change, value, extra } = changeSince(first.amount, row.amount)
-  const paid = props.item.debt && change <= 0
+  const paid = props.item.debt && change < 0
   const list: Figure[] = [{ label: tr(props.item.debt ? 'amountOwed' : 'amountLabel') + ' · ' + month, value: formatEur(row.amount) }]
   if (first !== row) {
     list.push({
@@ -102,7 +104,7 @@ const entry = ref<{ line: ItemLine; month: string }>()
         <Figures :items="figures" />
         <HistoryChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" :color="itemColor(asset, item.category)" :join="!income" :zero="income || item.debt" />
       </template>
-      <p v-else class="none">{{ $t('noEntriesYet') }}</p>
+      <p v-else class="none">{{ $t(planned.length ? 'onlyPlannedYet' : 'noEntriesYet') }}</p>
     </section>
     <div v-if="asset.notes || isProperty" class="item-side">
       <PropertyMoney v-if="isProperty" :property="asset" />

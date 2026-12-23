@@ -712,7 +712,7 @@ test('a filled month is replaced by a copy only after a clear warning, and can b
   await openPlan(page, '2031-02')
   await page.getByRole('button', { name: 'Copy from…' }).click()
   const copy = dialog(page, 'Copy into February 2031')
-  await expect(copy).toContainText('Replace costs, pockets and wealth lines of February 2031? Income already entered stays.')
+  await expect(copy).toContainText('Replace costs, pockets, investing & loans of February 2031? Income already entered stays.')
   await copy.getByRole('button', { name: 'Replace', exact: true }).click()
   await expect(copy).toBeHidden()
   await openCosts(page)
@@ -1462,7 +1462,7 @@ test('where the money goes is always shown as bars', async ({ page, request }) =
   await page.getByRole('button', { name: 'Where it goes' }).click()
   const flow = page.locator('.budget-flow')
   await expect(flow.getByRole('region', { name: 'Income sources' }).locator('.parts i')).toHaveCount(1)
-  await expect(flow.getByRole('region', { name: 'Costs, pockets, wealth' }).locator('.parts i')).toHaveCount(2)
+  await expect(flow.getByRole('region', { name: 'Costs, pockets, investing & loans' }).locator('.parts i')).toHaveCount(2)
   await expect(flow.locator('circle, path[fill]')).toHaveCount(0)
 })
 

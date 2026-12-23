@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { ref, computed, watch } from 'vue'
-import { itemRole } from '../../../../server/src/shared/itemRoles'
+import { isProperty } from '../../../../server/src/shared/itemRoles'
 import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import { categoryOptions } from './householdCategories'
 import { palette } from '../../utils/palette'
@@ -45,9 +45,9 @@ const color = ref(props.mode === 'edit' ? props.item!.color : pickUniqueColor())
 const categoryType = ref<Category['type']>(
   props.mode === 'edit' ? props.item!.type : props.preferredKind === 'expense' || props.preferredKind === 'cash-inflow' || props.preferredKind === 'liability' ? props.preferredKind : 'asset'
 )
-const chosen = ref(props.item && itemRole(props.item) === 'property')
+const chosen = ref(props.item && isProperty(props.item))
 const property = computed({
-  get: () => categoryType.value === 'asset' && (chosen.value ?? itemRole({ name: name.value, type: 'asset' }) === 'property'),
+  get: () => categoryType.value === 'asset' && (chosen.value ?? isProperty({ name: name.value, type: 'asset' })),
   set: (value: boolean) => { chosen.value = value },
 })
 watch(categoryType, type => {

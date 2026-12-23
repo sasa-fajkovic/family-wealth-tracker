@@ -68,6 +68,7 @@ export interface MonthlyBalance {
   active: boolean
   value: number | null
   previous: Pick<DataPoint, 'year_month' | 'value'> | null
+  planned?: Pick<DataPoint, 'year_month' | 'value'>[]
 }
 
 export interface BalanceEntry extends MonthlyBalance {

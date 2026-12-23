@@ -43,6 +43,8 @@ test('an expected end continues a debt in a straight line down to zero', () => {
     months: ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03'],
     values: [1000, 1000, 1000, 666.67, 333.33, 0], now: 2,
   })
+  assert.deepEqual(balanceTrace({ ...debt, end: '2027-04', planned: [{ year_month: '2027-02', value: -400 }] }).values, [1000, 1000, 1000, 700, 400, 200, 0])
+  assert.deepEqual(balanceTrace({ ...debt, end: '2027-01', planned: [{ year_month: '2027-02', value: -400 }] }).values, [1000, 1000, 1000, 700, 400])
   const today = balanceTrace(debt)
   assert.deepEqual(balanceTrace({ ...debt, end: '2026-12' }), today)
   assert.deepEqual(balanceTrace({ ...debt, end: '2026-01' }), today)

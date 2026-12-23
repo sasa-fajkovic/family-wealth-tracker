@@ -219,6 +219,32 @@ test('closed, uncounted and income items have a page that says so', async ({ pag
   await expect(page).toHaveURL('/admin?view=income')
 })
 
+test('items with only planned, unchanged or uncounted amounts say what they are', async ({ page, request }) => {
+  const { pension } = await ledger(request)
+  const robin = await create(request, 'persons', { name: 'Robin' })
+  const categories: { id: string; name: string }[] = await (await request.get('/api/v1/categories')).json()
+  const item = async (name: string, category_id: string, amounts: [number, number][]) => {
+    const asset = await create(request, 'assets', { name, category_id, person_id: robin.id, projected_yearly_growth: null })
+    for (const [offset, value] of amounts) await create(request, 'data-points', { asset_id: asset.id, year_month: monthFromNow(offset), value })
+    return asset.id as string
+  }
+  const group = (name: string) => categories.find(category => category.name === name)!.id
+  await item('Later plan', pension, [[-2, 700], [0, 750]])
+  const bonds = await item('Harbour bonds', group('Investments'), [])
+  await page.goto('/data-points?person=' + robin.id)
+  await expect(figures(page)).toHaveText([/^Amount .*750,00/, /^Since .*\+50,00/])
+  await expect(page.getByText('Not counted in net worth')).toBeVisible()
+
+  await create(request, 'data-points', { asset_id: bonds, year_month: monthFromNow(3), value: 400 })
+  await page.goto('/data-points?asset=' + bonds)
+  await expect(page.getByText('Only planned amounts so far')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Planned 1' })).toBeVisible()
+
+  const loan = await item('Bike loan', group('Loans'), [[-3, -500], [-1, -500]])
+  await page.goto('/data-points?asset=' + loan)
+  await expect(figures(page)).toHaveText([/^Amount owed .*500,00/, new RegExp('^Since ' + short(-3) + ' ?0,00\\s€\\s*$')])
+})
+
 test('History retries a failed load and fits a phone in German with long names', async ({ page, request }) => {
   const { violin } = await ledger(request)
   await expect(await request.patch('/api/v1/assets/' + violin, { data: { name: 'Finanzierungsvereinbarung für die Geigenrestaurierung' } })).toBeOK()

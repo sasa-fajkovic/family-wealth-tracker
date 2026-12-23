@@ -61,7 +61,7 @@ const net = computed(() => payments.value.reduce((sum, row) => sum + row.cents, 
       </ActionLink>
       <p class="line total"><span>{{ $t('leftOver') }}</span><b>{{ signedMoney(net) }}</b></p>
     </template>
-    <p v-if="!linked.length && !costs.length" class="hint">{{ $t('howToLinkProperty') }}</p>
+    <p v-if="!debts.length && plan && !payments.length" class="hint">{{ $t('howToLinkProperty') }}</p>
   </section>
 </template>
 
