@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { ref, computed, watch } from 'vue'
-import { isProperty } from '../../../../server/src/shared/itemRoles'
 import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import { categoryOptions } from './householdCategories'
 import { palette } from '../../utils/palette'
@@ -45,11 +44,6 @@ const color = ref(props.mode === 'edit' ? props.item!.color : pickUniqueColor())
 const categoryType = ref<Category['type']>(
   props.mode === 'edit' ? props.item!.type : props.preferredKind === 'expense' || props.preferredKind === 'cash-inflow' || props.preferredKind === 'liability' ? props.preferredKind : 'asset'
 )
-const chosen = ref(props.item && isProperty(props.item))
-const property = computed({
-  get: () => categoryType.value === 'asset' && (chosen.value ?? isProperty({ name: name.value, type: 'asset' })),
-  set: (value: boolean) => { chosen.value = value },
-})
 watch(categoryType, type => {
   if (type !== 'asset') rateInput.value = 0
 })
@@ -94,7 +88,6 @@ function handleSubmit() {
     projected_yearly_growth: rateInput.value / 100,
     color: color.value,
     type: categoryType.value,
-    item_role: property.value ? 'property' : 'name',
     include_in_current_wealth: includeCurrent.value,
     include_in_projections: includeProjection.value,
   })
@@ -141,10 +134,6 @@ function handleSubmit() {
           <span class="form-hint">{{ color }}</span>
         </div>
       </div>
-      <label v-if="categoryType === 'asset'" class="form-switch inline-flex" for="category-property">
-        <ToggleSwitch v-model="property" input-id="category-property" />
-        <span>{{ $t('propertySwitch') }}<small class="form-hint">{{ $t('propertySwitchHelp') }}</small></span>
-      </label>
       <div v-if="categoryType === 'asset'" class="form-field">
         <label for="category-rate">{{ $t('annualProjectionRate') }}</label>
         <InputNumber v-model="rateInput" input-id="category-rate" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" :min="-100" :max="100" />

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { ref, computed, reactive, watch } from 'vue'
-import { properties } from '../../../../server/src/shared/itemRoles'
 import type { Asset, Category, Person, CreateAssetPayload, UpdateAssetPayload } from '../../types/index'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
 import NewReference from '../../design/NewReference.vue'
 import { currentMonth, isMonth } from '../../utils/budget'
+import { assetsIn } from '../../utils/household'
 import { formatEur, formatMonth, parseAmount } from '../../utils/format'
 import { rateFmt } from '../../utils/formatters'
 import Dialog from 'primevue/dialog'
@@ -65,8 +65,8 @@ const dialogTitle = computed(() => {
   if (income) return tr(create ? 'addIncomeSource' : 'modifyIncome')
   return tr(create ? 'createAsset' : 'modifyAsset')
 })
-const propertyId = ref(props.item?.property_id ?? null)
-const propertyOptions = computed(() => properties(props.allCategories, props.items))
+const ownerId = ref(props.item?.property_id ?? null)
+const owners = computed(() => assetsIn(props.allCategories, props.items))
 const futureOnly = computed(() =>
   !(counts.include_in_current_wealth ?? selectedCategory.value?.include_in_current_wealth ?? true) &&
   (counts.include_in_projections ?? selectedCategory.value?.include_in_projections ?? true),
@@ -132,7 +132,7 @@ function handleSubmit() {
     ...counts,
     name: name.value.trim(),
     category_id: categoryId.value,
-    property_id: propertyId.value,
+    property_id: ownerId.value,
     projected_yearly_growth: rateInput.value !== null ? rateInput.value / 100 : null,
     notes: notes.value.trim(),
     person_id: personId.value,
@@ -185,9 +185,9 @@ function handleSubmit() {
         <label class="form-field">{{ $t('balance') }} {{ $t('optional') }}<input v-model="amount" class="wt-field" type="text" inputmode="decimal" placeholder="0,00" /></label>
         <label class="form-field">{{ $t('month') }}<input v-model="firstMonth" class="wt-field" type="month" /></label>
       </div>
-      <div v-if="kind !== 'asset' && propertyOptions.length" class="reference-field">
-        <label id="item-property-label">{{ $t('linkedPropertyOptional') }}</label>
-        <Select v-model="propertyId" :placeholder="$t('noProperty')" aria-labelledby="item-property-label" :options="propertyOptions" option-label="name" option-value="id" show-clear />
+      <div v-if="kind !== 'asset' && owners.length" class="reference-field">
+        <label id="item-owner-label">{{ $t('belongsToOptional') }}</label>
+        <Select v-model="ownerId" :placeholder="$t('noAsset')" aria-labelledby="item-owner-label" :options="owners" option-label="name" option-value="id" show-clear />
       </div>
       <NoteField v-model="notes" class="form-field" :label="$t('notesOptional')" />
       <div v-if="kind === 'asset'" class="form-field">

@@ -4,6 +4,7 @@
   align-items: center;
   margin-bottom: var(--panel-gap);
 }
+.family-welcome > h1::first-letter { text-transform: uppercase; }
 .family-welcome > svg { width: 7.9rem; max-height: 2.75rem; color: var(--wt-text-muted); }
 .family-welcome .wt-month-picker { margin-left: auto; }
 .family-home .family-grid {

@@ -1,4 +1,5 @@
 import { willowHousehold } from './budget-household'
+import { drawnLine } from './drawn-charts'
 import { expect, test } from './household-fixture'
 
 test.beforeEach(async ({ request }) => {
@@ -77,8 +78,9 @@ test('a debt is entered, copied and drawn as the amount owed over its whole peri
   await expect(slider).toHaveAttribute('aria-valuetext', /Jan 2026, 400,00/)
   await slider.press('End')
   await expect(slider).toHaveAttribute('aria-valuetext', /Apr 2026, 250,50/)
-  const heights = await row.locator('polyline').evaluate(line => (line.getAttribute('points') ?? '').split(' ').map(point => Number(point.split(',')[1])))
-  expect(heights).toEqual([4, 30, 30, 30])
+  const line = await drawnLine(row)
+  expect(line[0].y).toBe(4)
+  expect(new Set(line.filter(({ x }) => x > 58).map(({ y }) => y))).toEqual(new Set([30]))
   await loan.fill('200')
   await expect(page.locator('.balance-group').filter({ has: page.getByRole('heading', { name: 'Debts' }) }).locator('.balance-total')).toHaveText('Total 200,00 €')
   await page.getByRole('button', { name: 'Save all (1)' }).click()

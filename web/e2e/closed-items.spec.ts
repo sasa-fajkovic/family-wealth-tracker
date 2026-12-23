@@ -211,12 +211,39 @@ test('closed and archived cards chart the months they were recorded in', async (
   await expect(period(loan)).toHaveText('Jan 2016 – Apr 2016')
   await page.goto('/admin?view=assets')
   await expect(period(deposit)).toHaveText('Feb 2017 – Feb 2018')
+  await expect(page.getByRole('region', { name: 'Closed assets' }).getByRole('article').filter({ hasText: deposit })).toHaveClass(/is-closed/)
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(period(deposit)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.evaluate(() => localStorage.setItem('willow-language', 'de'))
   await page.goto('/admin?view=income')
   await expect(period(bakery)).toHaveText('Okt 2014 – Dez 2015')
+})
+
+test('category cards list closed and archived items last, in a row of their own', async ({ page, request }) => {
+  const suffix = Date.now()
+  const person = await create(request, 'persons', { name: `Row person ${suffix}` })
+  const category = await create(request, 'categories', { name: `Row group ${suffix}`, type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' })
+  const item = async (name: string, state?: object) => {
+    const asset = await create(request, 'assets', { name: `${name} ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
+    if (state) expect((await request.patch(`/api/v1/assets/${asset.id}`, { data: state })).ok()).toBeTruthy()
+    return asset.name as string
+  }
+  const archived = await item('Attic job', { archived: true })
+  const closed = await item('Bakery job', { closed_at: '2015-12' })
+  const current = await item('Current job')
+  const card = page.getByRole('article').filter({ hasText: category.name })
+  const rows = card.locator('.member-list')
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/admin?view=categories')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.first().getByRole('link')).toHaveText([current])
+    await expect(card.getByRole('group', { name: 'Closed' }).getByRole('link')).toHaveText([archived, closed])
+    const last = (await rows.last().boundingBox())!
+    expect(last.y + last.height).toBeLessThan((await card.locator('footer').boundingBox())!.y)
+  }
 })
 
 test('the chart of a debt falls from the first entry to zero in its expected end', async ({ page, request }) => {
@@ -230,12 +257,12 @@ test('the chart of a debt falls from the first entry to zero in its expected end
   const trace = page.getByRole('slider', { name: `Recorded balances for ${debt.name}` })
   await page.goto('/admin?view=debts')
   await expect(card.locator('.trace-period')).toHaveText(`${short(-3)} – ${short(0)}`)
-  await expect(card.locator('.house-spark polyline')).toHaveCount(1)
+  await expect(card.locator('.house-spark path[stroke]')).toHaveCount(1)
 
   expect((await request.patch(`/api/v1/assets/${debt.id}`, { data: { expected_end: month(2) } })).ok()).toBeTruthy()
   await page.reload()
   await expect(card.locator('.trace-period')).toHaveText(`${short(-3)} – ${short(2)}`)
-  await expect(card.locator('.house-spark polyline')).toHaveCount(2)
+  await expect(card.locator('.house-spark path[stroke]')).toHaveCount(2)
   await expect(trace).toHaveAttribute('aria-valuetext', short(0) + ', ' + formatEur(600))
   for (const [key, text] of [['Home', short(-3) + ', ' + formatEur(900)], ['ArrowRight', short(-2) + ', No entry'], ['End', short(2) + ', expected, ' + formatEur(0)], ['ArrowLeft', short(1) + ', expected, ' + formatEur(300)]] as const) {
     await trace.press(key)

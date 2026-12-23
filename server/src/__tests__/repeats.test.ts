@@ -173,12 +173,12 @@ test('impossible schedules and unknown links are refused', async () => {
   for (const [edit, message] of bad) await refused(patch(0, edit), 400, message)
 })
 
-test('a pocket, category or property used only by a repeating bill is guarded', async () => {
+test('a pocket, category or asset used only by a repeating bill is guarded', async () => {
   await planned()
   await edited(0, { pockets: [{ pocket_id: 'bills', amount_cents: null }] })
   await refused(send('PATCH', '/budget/pockets/bills', { archived: true }), 400, /Bills are paid from this pocket\. Change them first\./)
   await refused(send('DELETE', '/budget/pockets/bills'), 409, /Archive this pocket instead/)
-  await refused(send('DELETE', '/assets/cottage?force=true'), 400, /Remove existing links/)
+  await refused(send('DELETE', '/assets/cottage?force=true'), 400, /Remove its links/)
   await refused(send('DELETE', '/categories/car'), 409, /"needs_reassign":true.*Car insurance/)
   await ok(send('DELETE', '/categories/car?reassign_to=home&expected_count=1'))
   assert.equal((await budget()).repeats?.costs[0].category_id, 'home')

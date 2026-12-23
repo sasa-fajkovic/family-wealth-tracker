@@ -54,7 +54,7 @@ watch([budgetVersion, retry], async (_, __, invalidate) => {
 }, { immediate: true })
 
 const line = computed(() => cost.value?.line)
-const home = computed(() => items.value.find(item => item.id === line.value?.property_id))
+const owner = computed(() => items.value.find(item => item.id === line.value?.property_id))
 const recorded = computed(() => cost.value?.rows.filter(row => row.month <= today) ?? [])
 const last = computed(() => {
   const { rows = [], next } = cost.value ?? {}
@@ -107,7 +107,7 @@ function edit(event: Event) {
             <h2>{{ formatMonth(cost.shown.month) }}</h2>
             <dl>
               <div v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
-              <div v-if="home"><dt>{{ $t('linkedProperty') }}</dt><dd><RouterLink :to="{ path: '/data-points', query: { asset: home.id } }">{{ home.name }}</RouterLink></dd></div>
+              <div v-if="owner"><dt>{{ $t('belongsTo') }}</dt><dd><RouterLink :to="{ path: '/data-points', query: { asset: owner.id } }">{{ owner.name }}</RouterLink></dd></div>
             </dl>
             <template v-if="line.note"><h3>{{ $t('note') }}</h3><p class="note-text">{{ line.note }}</p></template>
           </section>

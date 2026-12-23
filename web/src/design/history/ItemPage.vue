@@ -5,7 +5,6 @@ import { useRoute } from 'vue-router'
 import { Pencil, Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import EditItemDialog from '../../components/admin/EditItemDialog.vue'
-import { properties } from '../../../../server/src/shared/itemRoles'
 import type { DataPoint } from '../../types'
 import { currentMonth } from '../../utils/budget'
 import { lineKey } from '../../utils/budgetAmounts'
@@ -20,20 +19,18 @@ import AmountDialog from './AmountDialog.vue'
 import Figures, { type Figure } from './Figures.vue'
 import HistoryChart from './HistoryChart.vue'
 import ItemFrame from './ItemFrame.vue'
+import LinkedMoney from './LinkedMoney.vue'
 import MonthList from './MonthList.vue'
-import PropertyMoney from './PropertyMoney.vue'
 import { incomeRows, lastYear, monthsBetween, sinceFigure, wealthHistory, type HistoryItem, type ItemLine } from './history'
 
 const props = defineProps<{ item: HistoryItem; points: DataPoint[] }>()
-const { categories, items } = inject(inventoryKey)!
+const { items } = inject(inventoryKey)!
 const route = useRoute()
 const today = currentMonth()
 const asset = computed(() => props.item.asset)
 const income = computed(() => props.item.category?.type === 'cash-inflow')
 const active = computed(() => isActiveItem(asset.value, today))
-const homes = computed(() => properties(categories.value, items.value))
-const isProperty = computed(() => homes.value.some(home => home.id === props.item.id))
-const home = computed(() => homes.value.find(home => home.id === asset.value.property_id))
+const owner = computed(() => items.value.find(({ id }) => id === asset.value.property_id))
 const line = computed(() => lineKey(income.value ? 'income' : 'wealth', props.item.id))
 const back = computed(() => route.query.from === 'plan'
   ? { to: { path: '/budget', query: { month: householdMonth(route.query.month), focus: line.value } }, label: tr('budget') }
@@ -96,7 +93,7 @@ watch(() => props.points, () => {
         :type="income ? 'income' : item.debt ? 'liability' : 'asset'" />
     </template>
     <template #facts>
-      {{ item.category?.name }} · {{ item.person }}<template v-if="home"> · <RouterLink :to="{ path: '/data-points', query: { asset: home.id } }">{{ home.name }}</RouterLink></template>
+      {{ item.category?.name }} · {{ item.person }}<template v-if="owner"> · <RouterLink :to="{ path: '/data-points', query: { asset: owner.id } }">{{ owner.name }}</RouterLink></template>
       <span v-if="status" class="chip">{{ status }}</span>
       <span v-if="!income && !item.counted" class="chip">{{ $t('notInNetWorth') }}</span>
     </template>
@@ -109,8 +106,8 @@ watch(() => props.points, () => {
       <HistoryChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" :color="itemColor(asset, item.category)" :join="!income" :zero="income || item.debt" />
     </template>
     <p v-else class="none">{{ $t(planned.length ? 'onlyPlannedYet' : 'noEntriesYet') }}</p>
-    <template v-if="asset.notes || isProperty" #side>
-      <PropertyMoney v-if="isProperty" :property="asset" />
+    <template #side>
+      <LinkedMoney v-if="!income && !item.debt" :asset="asset" />
       <section v-if="asset.notes" class="wt-card notes">
         <h2>{{ $t('notes') }}</h2>
         <p class="note-text">{{ asset.notes }}</p>
