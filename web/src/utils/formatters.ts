@@ -5,6 +5,8 @@ const moneyLocale = language === 'en' ? 'de-DE' : locale
 export const eurFmt = new Intl.NumberFormat(moneyLocale, { style: 'currency', currency: 'EUR' })
 export const pctFmt = new Intl.NumberFormat(moneyLocale, { style: 'percent', maximumFractionDigits: 1 })
 
+export const rateFmt = new Intl.NumberFormat(moneyLocale, { style: 'percent', maximumFractionDigits: 2 })
+
 export function formatShare(ratio: number) {
   return ratio > 0 && ratio < .0005 ? '<' + pctFmt.format(.001) : pctFmt.format(ratio)
 }

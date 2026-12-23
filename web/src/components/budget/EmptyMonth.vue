@@ -52,7 +52,7 @@ function choose(event: Event) {
   </section>
   <section v-else class="wt-card empty-month" aria-labelledby="empty-month-title">
     <Season />
-    <h2 id="empty-month-title">{{ $t('nameIsEmpty', { month: monthName(data.month) }) }}</h2>
+    <h2 id="empty-month-title">{{ $t('noPlanYet', { month: monthName(data.month) }) }}</h2>
     <p>{{ data.copy_from ? $t('emptyMonthDetails') : $t('firstMonthDetails') }}</p>
     <div>
       <Button v-if="data.copy_from" :loading="copying" @click="copy(data.copy_from)">

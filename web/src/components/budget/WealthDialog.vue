@@ -7,10 +7,11 @@ import { changeBudgetMonth } from '../../composables/useBudgetMonth'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, WealthEdit } from '../../types/budget'
-import { amountInput } from '../../utils/budget'
+import { amountInput, monthName } from '../../utils/budget'
 import { inputCents, lineKey } from '../../utils/budgetAmounts'
 import { itemNames } from '../../utils/itemNames'
 import ChoiceField from '../ui/ChoiceField.vue'
+import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
 import DayField from './DayField.vue'
@@ -30,12 +31,13 @@ const options = props.household.assets
 const item = ref(options.some(({ value }) => value === props.action.id) ? props.action.id! : '')
 const amount = ref(row ? amountInput(row.amount_cents).replace('.', ',') : '')
 const day = ref(String(row?.day ?? props.action.day ?? ''))
+const note = ref(row?.note ?? '')
 const name = computed(() => row?.name ?? options.find(({ value }) => value === item.value)?.label)
 
 const send = (line: WealthEdit) => changeBudgetMonth(month, revision => editBudgetMonth(month, { revision, wealth: [line] }))
 async function save() {
   const asset_id = row?.asset_id ?? item.value
-  await send({ asset_id, amount_cents: inputCents(amount.value), day: Number(day.value) || null })
+  await send({ asset_id, amount_cents: inputCents(amount.value), day: Number(day.value) || null, note: note.value.trim() })
   return { key: lineKey('wealth', asset_id) }
 }
 const remove = row && (async () => {
@@ -51,6 +53,7 @@ const remove = row && (async () => {
       <AmountField v-model="amount" :label="$t('amount')" :autofocus="!!row" />
       <DayField v-model="day" />
     </div>
+    <NoteField v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
     <UnfilledNote v-if="!row" :data="data" />
     <p class="form-hint">{{ name ? $t('wealthStaysNamed', { name }) : $t('wealthStays') }}</p>
   </BudgetForm>

@@ -1,4 +1,5 @@
 import type { Person, SummaryResponse } from '../types'
+import { hasBalance } from '../utils/wealthComparisons.ts'
 
 type History = SummaryResponse['asset_series'][number]
 type Item = SummaryResponse['asset_breakdown'][number]
@@ -18,7 +19,7 @@ export function balanceGroups(data: SummaryResponse, people: Person[], scope: Sc
   const byItem = new Map<string, History>()
   for (const series of data.asset_series) {
     if (scope !== 'all' && scope !== series.category_type) continue
-    if (!series.observation_status.some(status => status !== 'missing')) continue
+    if (!data.months.some((_, index) => hasBalance(series, data.months, index))) continue
     const id = groupId(series)
     if (!history.has(id)) history.set(id, [])
     history.get(id)!.push(series)
@@ -39,10 +40,12 @@ export function balanceGroups(data: SummaryResponse, people: Person[], scope: Sc
     const first = members[0]
     const person = peopleById.get(first.person_id)
     const name = grouping === 'category' ? first.category_name : grouping === 'item' ? first.asset_name : person?.name ?? id
-    const color = grouping === 'person' ? person?.color ?? colors[0] : first.color
+    const color = grouping === 'person' ? person?.color ?? colors[0]
+      : grouping === 'item' ? first.asset_icon_color || first.color : first.color
     const total = members.reduce((sum, item) => sum + item.value, 0)
     return {
       id, name, color, total, series: history.get(id)!,
+      debt: members.every(item => item.category_type === 'liability'),
       items: members.sort((a, b) => Math.abs(b.value) - Math.abs(a.value) || a.asset_name.localeCompare(b.asset_name)),
     }
   }).sort((a, b) => Math.abs(b.total) - Math.abs(a.total) || a.name.localeCompare(b.name))
@@ -50,7 +53,7 @@ export function balanceGroups(data: SummaryResponse, people: Person[], scope: Sc
 
 export function groupHistory(months: string[], series: History[]) {
   const values = months.map((_, index) => {
-    if (series.every(row => row.observation_status[index] === 'missing')) return null
+    if (!series.some(row => hasBalance(row, months, index))) return null
     return series.reduce((sum, row) => sum + row.values[index], 0)
   })
   const start = values.findIndex(value => value !== null)

@@ -1,5 +1,5 @@
 import type { ProjectionsResponse } from '../types'
-import { hasObservation } from './observations'
+import { hasObservation } from './observations.ts'
 
 export function visibleProjectionSeries(data: ProjectionsResponse, hidden: Set<string>) {
   const historical = data.historical.series

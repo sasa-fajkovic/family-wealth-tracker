@@ -12,6 +12,8 @@
 .fc-tools .p-select:hover { border-color: var(--wt-field-border); }
 .fc-tools .p-select-label { font-family: var(--type); font-weight: 600; padding-block: .56rem; font-size: .835rem; }
 .fc-tools .p-select-dropdown { width: 2rem; }
+.fc-rate { display: grid; max-width: min(24rem, 70vw); white-space: normal; font-size: .9rem; }
+.fc-rate small { color: var(--wt-text-muted); font-size: .8rem; }
 .fc-control { background: var(--wt-surface); border-radius: var(--wt-radius); border: 1px solid var(--wt-surface-border); min-height: 2.45rem; font-size: .835rem; padding: .45rem .8rem; }
 .fc-options button[aria-pressed=false] { text-decoration: line-through; color: var(--wt-text-muted); }
 .fc-control[aria-pressed=true], .fc-control[aria-expanded=true] { background: var(--wt-selected); color: var(--wt-action); }
@@ -30,7 +32,7 @@
 .fc-split { grid-template-columns: minmax(0,1fr) minmax(17.5rem, .42fr); }
 .fc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; }
 .fc-title, .fc-number, .fc-large { font-family: var(--type); font-weight: var(--display-weight); line-height: 1.28; letter-spacing: -.035em; overflow-wrap: anywhere; color: var(--wt-text); }
-.fc-title { display: flex; align-items: center; gap: .56rem; font-size: 1.09rem; letter-spacing: -.022em; }
+.fc-title { display: flex; align-items: center; gap: .56rem; text-wrap: balance; font-size: 1.09rem; letter-spacing: -.022em; }
 .fc-title svg { color: var(--wt-action); }
 .fc-number { font-size: clamp(1.13rem, 1.75vw, 1.62rem); }
 .fc-large { font-size: clamp(1.58rem, 2.45vw, 2.36rem); margin-block: .18rem .3rem; }
@@ -43,7 +45,7 @@
 .fc-card input[type=range]:focus-visible, .forecast-page :is(button,a,summary):focus-visible { outline: 2px solid var(--wt-action); outline-offset: 2px; }
 @keyframes fc-grow { from { transform: scaleX(0); } }
 [data-family] .fc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-bottom: var(--panel-gap); }
-[data-family] .fc-toolbar .fc-nav { grid-template-columns: repeat(2, 1fr); flex: 0 1 17rem; }
+[data-family] .fc-toolbar .fc-nav { grid-template-columns: repeat(2, 1fr); min-width: 17rem; white-space: nowrap; }
 [data-family] .fc-tools { margin: 0 0 0 auto; }
 [data-family] .fc-tools .filtered { background: var(--wt-selected); color: var(--wt-action); border-color: var(--wt-accent); }
 [data-family] .fc-gain { padding: .36rem .7rem; border-radius: 2rem; background: var(--garden); }

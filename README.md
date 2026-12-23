@@ -157,7 +157,7 @@ Open [the demo on localhost](http://127.0.0.1:8081) and create an account for th
 
 1. In **Budget › Plan**, open **Food** and change **Groceries** from €620 to €600 and press Enter. **Income left** shows €20. Open the menu of **Holiday** and choose **Add the rest**, and it is back to zero.
 2. Open **Memberships**, edit **Cloudstep gym**, change **Day** from 12 to 13 and save. **Calendar** shows the new date.
-3. Go to the next month in **Plan**. It is empty, so choose **Copy** with the name of the demo month. Your monthly lines are there with your changes. The quarterly broadcast fee is due and paid from **Bills**, and the new dishwasher was planned just once. €45 is left because the school trip was a move, and moves are not copied. The month after that is already filled: the gym costs €35 and Lantern Works pays €3,320.
+3. Go to the next month in **Plan**. It has no plan yet, so choose **Copy** with the name of the demo month. Your monthly lines are there with your changes. The quarterly broadcast fee is due and paid from **Bills**, and the new dishwasher was planned just once. €45 is left because the school trip was a move, and moves are not copied. The month after that is already filled: the gym costs €35 and Lantern Works pays €3,320.
 4. In **Budget › Pockets** of the demo month, choose **Spent** next to **Holiday** and enter €150. The balance goes down, **Ledger** lists the move and the plan stays the same.
 5. Open **Wealth › Projections › How this works › What if?**. The scenario starts with balances from the preceding month. Switch **View owner** between **Whole household**, **Clover** and **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent of €300 in months +1 through +4. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available on **Home**.
 
@@ -208,7 +208,7 @@ Open [http://localhost:5173](http://localhost:5173) and create the account for t
 WealthTrack uses the Willow interface on desktop and mobile. Choose light or dark mode from the top bar or **Household › Settings**.
 
 1. Create your account when you first open the app. Under **Household › People**, choose **Add person** for each member.
-2. Add accounts, income sources or debts under **Household**. You can add a category or person while filling out the form. A debt with an expected end falls to zero by that month in the projections.
+2. Add accounts, income sources or debts under **Household**. You can add a category or person while filling out the form. A debt with an expected end falls to zero by that month in the projections. To link loans, rent and costs to a home, switch on **Property** in its category. Click the name of an item to see its whole history.
 3. Choose a month under **Budget › Plan**. Enter your income and give every euro a purpose: a cost, a pocket, an investment or a debt payment. Amounts are saved when you leave the field.
 4. Start the next month with **Copy** and change what is different. Every month has its own amounts, so earlier months stay as they are. A bill or income that repeats every few months or years is added when it is due. See [copy or clear one month](docs/budget-contract.md#copy-or-clear-one-month).
 5. Under **Budget › Pockets**, see what you have set aside, move money and record what you spent. **Ledger** lists the whole month. Click a line to change it or add a note.

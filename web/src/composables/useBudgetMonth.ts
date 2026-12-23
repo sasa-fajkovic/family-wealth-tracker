@@ -9,7 +9,9 @@ import { householdMonth } from '../design/month'
 import { useDataRefresh } from './useDataRefresh'
 
 export const budgetVersion = ref(0)
-export const startedMonths = reactive(new Set<string>())
+const startedKey = 'wealthtrack-started-months'
+export const startedMonths = reactive(new Set((localStorage.getItem(startedKey) ?? '').split(',').filter(isMonth)))
+watch(startedMonths, months => localStorage.setItem(startedKey, [...months].join(',')))
 export const monthCopies = ref(0)
 export interface Saved {
   key?: LineKey
@@ -18,6 +20,7 @@ export interface Saved {
 }
 export const lastSaved = shallowRef<Saved>()
 const loaded = shallowRef<BudgetMonth>()
+watch(loaded, month => { if (month?.filled) startedMonths.delete(month.month) }, { flush: 'sync' })
 let queue: Promise<unknown> = Promise.resolve()
 
 export function isEmptyMonth({ month, filled }: BudgetMonth) {

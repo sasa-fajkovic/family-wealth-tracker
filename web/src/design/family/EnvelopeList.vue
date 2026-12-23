@@ -14,16 +14,17 @@ const props = defineProps<{
 const costs = computed(() => props.part === 'costs')
 const visible = computed(() => [...props.rows].sort((a, b) => b.amount - a.amount).slice(0, 4))
 const largest = computed(() => Math.max(1, ...visible.value.map(row => row.amount)))
-const link = (focus: string) => costs.value
-  ? { path: '/budget', query: { month: props.month, focus } }
-  : { path: '/pockets', query: { month: props.month } }
+const page = computed(() => costs.value
+  ? { path: '/budget', query: { month: props.month, focus: 'costs' } }
+  : { path: '/pockets', query: { month: props.month } })
+const link = (id: string) => ({ path: page.value.path, query: { month: props.month, [costs.value ? 'focus' : 'pocket']: id } })
 </script>
 
 <template>
   <section class="wt-card family-panel envelopes" :class="part">
     <header>
       <h2>{{ $t(part) }}</h2>
-      <RouterLink :to="link('costs')" :aria-label="costs ? $t('allCosts') : $t('allPockets')">
+      <RouterLink :to="page" :aria-label="costs ? $t('allCosts') : $t('allPockets')">
         {{ rows.length > visible.length ? $t('all') + ' ' + rows.length : $t('view') }}<ArrowRight />
       </RouterLink>
     </header>

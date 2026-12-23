@@ -397,8 +397,8 @@ test.describe('Projections page', () => {
   test('growth scenarios are selectable with their household labels', async ({ page }) => {
     await page.goto('/projections')
     const rates = page.getByRole('combobox', { name: 'Growth rates' })
-    for (const label of ['Half rates', 'Higher rates', 'Usual rates']) {
-      await choose(rates, label)
+    for (const label of ['0.5 × rates', '1.5 × rates', '1 × rates']) {
+      await choose(rates, new RegExp('^' + label.replace('.', '\\.')))
       await expect(rates).toContainText(label)
     }
   })

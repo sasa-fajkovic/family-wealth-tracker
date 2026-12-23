@@ -40,16 +40,16 @@ function trendData(label: string, values: (number | null)[], color: string): Cha
 }
 
 const cards = computed(() => ([
-  { kind: 'assets', type: 'asset', title: tr('assetsTrend'), subtitle: tr('totalAssetValueOverTime'), label: tr('assets'), valueClass: 'text-emerald-700 dark:text-[color:var(--chart-in)]' },
-  { kind: 'liabilities', type: 'liability', title: tr('liabilitiesTrend'), subtitle: tr('totalDebtBalanceOverTime'), label: tr('liabilities'), valueClass: 'text-red-600 dark:text-[color:var(--chart-out)]' },
+  { kind: 'assets', title: tr('assets'), subtitle: tr('whatYouOwn'), tone: 'scatterInflow', valueClass: 'text-emerald-700 dark:text-[color:var(--chart-in)]' },
+  { kind: 'debts', title: tr('debts'), subtitle: tr('whatYouStillOwe'), tone: 'scatterLiability', valueClass: 'text-red-600 dark:text-[color:var(--chart-out)]' },
 ] as const).map(card => {
-  const values = balances.value.map(month => card.type === 'asset' ? month.assets : month.debts)
+  const values = balances.value.map(month => month[card.kind])
   const value = values[today.value]
   return {
     ...card,
     current: value != null ? eurFmt.format(value) : '—',
     hasHistory: values.some(amount => amount !== null),
-    chart: trendData(card.label, values, getChartTokens(theme.value === 'dark')[card.type === 'asset' ? 'scatterInflow' : 'scatterLiability']),
+    chart: trendData(card.title, values, getChartTokens(theme.value === 'dark')[card.tone]),
   }
 }))
 

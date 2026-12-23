@@ -10,6 +10,7 @@ import type { Person, SummaryResponse } from '../types'
 import { monthTicks, monthTooltipTitle } from '../utils/chartAxes'
 import { formatMonth, formatSignedEur } from '../utils/format'
 import { moneyTick, eurFmt } from '../utils/formatters'
+import { owed } from '../utils/debts'
 import { balanceGroups, groupHistory, type Grouping, type Scope } from './balanceGroups'
 import Glyph from './Glyph.vue'
 import { areaPaint, trendStyle } from './plot'
@@ -26,7 +27,10 @@ const groups = computed(() => balanceGroups(props.summary, props.people, scope.v
 const selected = computed(() => groups.value.find(row => row.id === selection.value) ?? groups.value[0])
 const latest = computed(() => props.summary.months.slice(-1)[0])
 const previous = computed(() => props.summary.months.slice(-2, -1)[0])
-const trend = computed(() => groupHistory(props.summary.months, selected.value?.series ?? []))
+const trend = computed(() => {
+  const { months, values } = groupHistory(props.summary.months, selected.value?.series ?? [])
+  return { months, values: selected.value?.debt ? values.map(owed) : values }
+})
 watch([mode, scope], () => {
   selection.value = ''
   list.value?.scrollTo(0, 0)
@@ -85,7 +89,7 @@ const options = computed((): ChartOptions<'line'> => {
             <span v-if="mode === 'person'" class="house-glyph"><UserRound aria-hidden="true" /></span>
             <Glyph v-else :icon="mode === 'item' ? row.items[0].asset_icon ?? row.items[0].category_icon : row.items[0].category_icon" :name="row.name" :type="row.items[0].category_type === 'liability' ? 'liability' : 'asset'" :color="row.color" :item-color="mode === 'item' ? row.items[0].asset_icon_color : undefined" />
             <span class="explorer-caption">
-              <span><strong>{{ row.name }}</strong><b>{{ eurFmt.format(row.total) }}</b></span>
+              <span><strong>{{ row.name }}</strong><b><small v-if="row.debt && scope === 'all'">{{ $t('owed') }}</small> {{ eurFmt.format(row.debt ? owed(row.total) : row.total) }}</b></span>
               <small v-if="mode === 'item'">{{ row.items[0].person }} · {{ row.items[0].category_name }}</small>
               <span v-if="groups[0].total" class="balance-bar" aria-hidden="true">
                 <i :style="{width: Math.abs(row.total / groups[0].total) * 100 + '%'}" />
@@ -98,7 +102,7 @@ const options = computed((): ChartOptions<'line'> => {
       <div v-if="selected" class="explorer-detail" data-testid="analytics-drilldown-detail">
         <div class="explorer-total" aria-live="polite">
           <h3>{{ selected.name }}</h3>
-          <b>{{ eurFmt.format(selected.total) }}</b>
+          <b><small v-if="selected.debt">{{ $t('owed') }}</small> {{ eurFmt.format(selected.debt ? owed(selected.total) : selected.total) }}</b>
         </div>
         <div v-if="trend.months.length > 1" class="explorer-chart">
           <Line :aria-label="selected.name + ' ' + $t('balanceHistoryLabel')" :data="chart" :options="options" />
@@ -109,7 +113,7 @@ const options = computed((): ChartOptions<'line'> => {
         </div>
         <RouterLink v-for="item of selected.items" :key="item.asset_id" class="explorer-item"
           :to="{path:'/data-points', query:{asset:item.asset_id}}" :title="$t('historyFor') + ' ' + item.asset_name">
-          <i :style="{background: item.color}" />
+          <i :style="{background: item.asset_icon_color || item.color}" />
           <span>
             <strong>{{ item.asset_name }}</strong>
             <small>{{ mode === 'person' ? item.category_name : item.person }}
@@ -119,7 +123,7 @@ const options = computed((): ChartOptions<'line'> => {
             </small>
           </span>
           <span class="text-right">
-            <b>{{ eurFmt.format(item.value) }}</b>
+            <b><small v-if="!selected.debt && item.category_type === 'liability'">{{ $t('owed') }}</small> {{ eurFmt.format(item.category_type === 'liability' ? owed(item.value) : item.value) }}</b>
             <small v-if="previous" :class="{gain: item.comparable && item.monthly_delta_abs > 0, loss: item.comparable && item.monthly_delta_abs < 0}">
               {{ item.comparable ? formatSignedEur(item.monthly_delta_abs) : $t('noComparison') }}
             </small>

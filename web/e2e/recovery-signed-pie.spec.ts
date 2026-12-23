@@ -32,7 +32,7 @@ test('setup failures persist through chart reloads and recover independently', a
     ['/analytics', 'Retry person filter', 'Person filter unavailable'],
     ['/data-points', 'Retry', 'Could not load data'],
   ]) {
-    const unblock = await block(page, path === '/' ? 'summary?*' : 'persons', path === '/income' ? 500 : 0)
+    const unblock = await block(page, path === '/' ? 'summary?*' : path === '/data-points' ? 'data-points' : 'persons', path === '/income' ? 500 : 0)
     await page.goto(path)
     await expect(page.getByText(error, { exact: false })).toBeVisible()
     if (path === '/') {
@@ -52,9 +52,9 @@ test('setup failures persist through chart reloads and recover independently', a
     } else {
       await page.getByRole('combobox', { name: 'Filter by item' }).click()
       await page.getByRole('option', { name: asset.name, exact: true }).click()
-      const row = page.getByRole('article').filter({ hasText: asset.name })
-      await expect(row).toContainText(person.name)
-      await expect(row).toContainText(category.name)
+      const item = page.locator('main').filter({ has: page.getByRole('heading', { name: asset.name }) })
+      await expect(item).toContainText(category.name)
+      await expect(item).toContainText(person.name)
     }
     await page.unrouteAll({ behavior: 'wait' })
   }

@@ -1,22 +1,19 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import { ref, computed, inject } from 'vue'
-import { householdMonth } from '../../design/month'
 import { useRoute } from 'vue-router'
 import { inventoryKey } from '../../design/inventory'
 import Inventory from '../../design/Inventory.vue'
-import { updateAsset, setIncomeArchived, countDataPoints, deleteAsset, ApiError } from '../../api/client'
-import type { Asset, CreateAssetPayload, UpdateAssetPayload } from '../../types/index'
+import { setIncomeArchived, countDataPoints, deleteAsset, ApiError } from '../../api/client'
+import type { Asset } from '../../types/index'
 import CreateItemDialog from './CreateItemDialog.vue'
 import { refreshBudget } from '../../composables/useBudgetMonth'
-import AssetModal from './AssetModal.vue'
+import EditItemDialog from './EditItemDialog.vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
-
-type ModalState = { mode: 'create' } | { mode: 'edit'; item: Asset }
 
 const props = defineProps<{
   categoryType: 'asset' | 'cash-inflow' | 'liability'
@@ -28,9 +25,8 @@ const rows = inventory.items
 const categories = inventory.categories
 const persons = inventory.people
 const { loading, error } = inventory
-const modal = ref<ModalState | null>(null)
-const saving = ref(false)
-const saveError = ref<string | null>(null)
+const creating = ref(false)
+const editing = ref<Asset>()
 const archiveError = ref('')
 const archiving = ref(false)
 const deleteError = ref('')
@@ -55,28 +51,6 @@ const displayRows = computed(() =>
       categoryName: categoryMap.value[asset.category_id]?.name ?? asset.category_id,
       personName: personMap.value[asset.person_id ?? '']?.name ?? '—',
     }))
-)
-
-async function handleSave(payload: CreateAssetPayload | UpdateAssetPayload) {
-  if (saving.value) return
-  saving.value = true
-  saveError.value = null
-  try {
-    if (modal.value?.mode === 'edit') {
-      await updateAsset(modal.value.item.id, payload as UpdateAssetPayload)
-    }
-    modal.value = null
-    notifyReferenceDataChanged()
-    refreshBudget()
-  } catch (e) {
-    saveError.value = e instanceof ApiError ? e.message : tr('unexpectedError')
-  } finally {
-    saving.value = false
-  }
-}
-
-const editItem = computed(() =>
-  modal.value?.mode === 'edit' ? (modal.value as { mode: 'edit'; item: Asset }).item : undefined
 )
 
 async function toggleArchive(item: Asset) {
@@ -126,8 +100,7 @@ async function handleDeleteClick(row: Asset) {
 }
 
 function openCreate() {
-  saveError.value = null
-  modal.value = { mode: 'create' }
+  creating.value = true
 }
 
 defineExpose({ openCreate })
@@ -153,28 +126,15 @@ defineExpose({ openCreate })
       :people="persons"
       :categories="filteredCategories"
       @create="openCreate"
-      @edit="item => { saveError = null; modal = { mode: 'edit', item } }"
+      @edit="editing = $event"
       :archiving="archiving"
       @archive="toggleArchive"
       @remove="handleDeleteClick"
     />
 
-    <CreateItemDialog v-if="modal?.mode === 'create'"
+    <CreateItemDialog v-if="creating"
       :action="{ kind: categoryType, month: inventory.month.value, category: String(route.query.category ?? ''), person: String(route.query.person ?? '') }"
-      @close="modal = null" />
-    <AssetModal
-      v-else-if="modal"
-      :mode="modal.mode"
-      :item="editItem"
-      :kind="categoryType"
-      :preferred-month="householdMonth(route.query.month)"
-      :categories="filteredCategories"
-      :persons="persons"
-      :items="rows" :all-categories="categories"
-      :saving="saving"
-      :save-error="saveError"
-      :on-save="handleSave"
-      :on-cancel="() => { modal = null; saveError = null; }"
-    />
+      @close="creating = false" />
+    <EditItemDialog v-if="editing" :item="editing" @close="editing = undefined" />
   </div>
 </template>

@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { addPocket, editMonth, getMonth, willowHousehold, willowMonth } from './budget-household'
+import { formatEur, formatMonth } from '../src/utils/format'
+import { addPocket, editMonth, getMonth, monthFromNow, openPlan, willowHousehold, willowMonth } from './budget-household'
 import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -28,8 +29,6 @@ test.describe('Willow', () => {
     await page.goto('/admin?view=assets&add=1')
     const dialog = page.getByRole('dialog')
     await expect(dialog).toHaveCSS('background-color', 'rgb(33, 35, 41)')
-    await dialog.getByText('Notes, dates and settings').click()
-    await dialog.getByText('Advanced', { exact: true }).click()
     await expect(dialog.getByRole('radio').first()).toHaveCSS('accent-color', 'rgb(172, 195, 255)')
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await page.reload()
@@ -49,9 +48,10 @@ test.describe('Willow', () => {
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await page.setViewportSize({ width: 375, height: 812 })
     await page.getByRole('link', { name: 'Household', exact: true }).click()
-    await expect(button('Balance month: January 2027')).toBeVisible()
+    await expect(page.getByRole('button', { name: /month/i })).toHaveCount(0)
     await button('Quick add').click()
     await dialog.getByRole('button', { name: 'Asset', exact: true }).click()
+    await expect(dialog.getByLabel('Month', { exact: true })).toHaveValue(monthFromNow(0))
     await page.locator('#asset-name').fill(item)
     for (const [type, name] of [['category', category]]) {
       await button('New ' + type).click()
@@ -67,8 +67,7 @@ test.describe('Willow', () => {
     const amount = button('Update amount for ' + item)
     await expect(amount).toContainText('523,45')
     await amount.click()
-    await expect(dialog).toContainText('January 2027')
-    await page.locator('#item-balance').fill('119.09')
+    await dialog.getByLabel('Amount · ' + formatMonth(monthFromNow(0))).fill('119.09')
     await button('Save').click()
     await expect(amount).toContainText('119,09')
     await page.reload()
@@ -129,37 +128,39 @@ test.describe('Willow', () => {
     const category = await create(request, 'categories', {
       name: 'Loans ' + id, type: 'liability', color: '#3475ed', projected_yearly_growth: 0,
     })
-    const loan = { name: 'Car ' + id, category_id: category.id, person_id: owner.id, projected_yearly_growth: null }
-    const car = await create(request, 'assets', loan)
-    const closed = { ...loan, name: 'Bike ' + id }
-    const bike = await create(request, 'assets', closed)
-    await create(request, 'data-points/batch', { items: [
-      { asset_id: car.id, year_month: '2026-11', value: -600 },
-      { asset_id: car.id, year_month: '2026-12', value: -1402841.31 },
-      { asset_id: bike.id, year_month: '2026-11', value: -50 },
-      { asset_id: bike.id, year_month: '2026-12', value: 0 },
-    ] })
-    const result = await request.put('/api/v1/assets/' + bike.id, { data: { ...closed, closed_at: '2026-12' } })
-    expect(result.ok()).toBe(true)
-    await page.goto('/admin?view=debts&month=2027-01')
+    const debt = async (name: string, amounts: [number, number][], closed_at: string | null = null) => {
+      const loan = await create(request, 'assets', { name: name + ' ' + id, category_id: category.id, person_id: owner.id, projected_yearly_growth: null })
+      await create(request, 'data-points/batch', { items: amounts.map(([month, value]) => ({ asset_id: loan.id, year_month: monthFromNow(month), value })) })
+      await expect(await request.patch('/api/v1/assets/' + loan.id, { data: { closed_at } })).toBeOK()
+      return loan.name as string
+    }
+    const car = await debt('Car', [[-2, -600], [-1, -1402841.31]])
+    const bike = await debt('Bike', [[-2, -50], [-1, 0]], monthFromNow(-1))
+    const sofa = await debt('Sofa', [[-2, -90], [0, 0]], monthFromNow(0))
+    await page.goto('/admin?view=debts')
     const active = page.getByRole('region', { name: 'Active debts' })
-    const archived = page.getByRole('region', { name: 'Closed debts' })
-    const amount = 'Update amount for ' + closed.name
-    const carCard = active.getByRole('article').filter({ hasText: loan.name })
-    await expect(carCard.locator('.inventory-status')).toHaveText('Active')
+    const closed = page.getByRole('region', { name: 'Closed debts' })
+    const amount = (name: string) => page.getByRole('button', { name: 'Update amount for ' + name })
+    const carCard = active.getByRole('article').filter({ hasText: car })
     const value = carCard.locator('.inventory-value b')
-    await expect(value).toContainText('1.402.841,31')
+    await expect(value).toHaveText('1.402.841,31 €')
     for (const width of [320, 1536]) {
       await page.setViewportSize({ width, height: 768 })
       expect(await value.evaluate(el => el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true)
     }
     await expect(carCard.locator('.house-spark')).toHaveCSS('color', 'rgb(52, 117, 237)')
-    await expect(archived.getByRole('button', { name: amount })).toBeDisabled()
-    await expect(active).not.toContainText(closed.name)
-    await page.getByRole('button', { name: 'Previous month', exact: true }).click()
-    await expect(active.getByRole('button', { name: amount })).toBeEnabled()
-    await expect(active).toContainText('Closes after')
-    await expect(archived.getByRole('button', { name: amount })).toHaveCount(0)
+    await expect(active).not.toContainText(bike)
+    await expect(closed.getByRole('article').filter({ hasText: bike })).toContainText('Closed ' + formatMonth(monthFromNow(-1), 'short'))
+    await expect(amount(bike)).toBeDisabled()
+    await expect(active.getByRole('article').filter({ hasText: sofa })).toContainText('Closes after ' + formatMonth(monthFromNow(0), 'short'))
+    await expect(closed).not.toContainText(sofa)
+    await amount(car).click()
+    const dialog = page.getByRole('dialog', { name: car })
+    await dialog.getByLabel('Amount owed · ' + formatMonth(monthFromNow(0))).fill('1300')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(value).toHaveText('1.300,00 €')
+    const points = await (await request.get('/api/v1/data-points?person_id=' + owner.id)).json()
+    expect(points).toContainEqual(expect.objectContaining({ year_month: monthFromNow(0), value: -1300 }))
   })
 
   test('Wealth uses the latest balance in every grouping and leaves income out', async ({ page, request }) => {
@@ -211,7 +212,7 @@ test.describe('Willow', () => {
     }
   })
 
-  test('household charts, people and missing balances follow the same month', async ({ page, request }) => {
+  test('household charts, people and missing balances show the current month', async ({ page, request }) => {
     const id = Date.now()
     const person = await create(request, 'persons', { name: 'Louise ' + id })
     const group = await create(request, 'categories', {
@@ -220,33 +221,31 @@ test.describe('Willow', () => {
     const base = { category_id: group.id, person_id: person.id, projected_yearly_growth: null }
     const bank = await create(request, 'assets', { ...base, name: 'Account ' + id })
     const jar = await create(request, 'assets', { ...base, name: 'Coins ' + id })
-    await create(request, 'assets', { ...base, name: 'Later ' + id, show_from: '2027-02' })
+    await create(request, 'assets', { ...base, name: 'Later ' + id, show_from: monthFromNow(1) })
     await create(request, 'data-points/batch', { items: [
-      { asset_id: bank.id, year_month: '2026-11', value: 95 },
-      { asset_id: bank.id, year_month: '2027-01', value: 0 },
+      { asset_id: bank.id, year_month: monthFromNow(-2), value: 95 },
+      { asset_id: bank.id, year_month: monthFromNow(0), value: 0 },
     ] })
     const requests: string[] = []
     page.on('request', req => {
       const url = new URL(req.url())
       if (url.pathname.startsWith('/api/v1/')) requests.push(url.pathname + url.search)
     })
-    await page.goto('/admin?view=assets&month=2027-01&person=' + person.id)
+    const reading = (month: number, text: string) => formatMonth(monthFromNow(month), 'short') + ', ' + text
+    await page.goto('/admin?view=assets&month=2018-01&person=' + person.id)
     const trace = page.getByRole('slider', { name: 'Recorded balances for ' + bank.name })
     await trace.press('End')
-    await expect(trace).toHaveAttribute('aria-valuetext', /Jan 2027, 0/)
+    await expect(trace).toHaveAttribute('aria-valuetext', reading(0, formatEur(0)))
     await trace.press('ArrowLeft')
-    await expect(trace).toHaveAttribute('aria-valuetext', 'Dec 2026, No entry')
+    await expect(trace).toHaveAttribute('aria-valuetext', reading(-1, 'No entry'))
     await trace.press('ArrowLeft')
-    await expect(trace).toHaveAttribute('aria-valuetext', /Nov 2026, 95/)
+    await expect(trace).toHaveAttribute('aria-valuetext', reading(-2, formatEur(95)))
     await page.getByRole('navigation', { name: 'Household management' }).getByText('People').click()
     const personCard = page.getByRole('article').filter({ hasText: person.name })
     const progress = personCard.locator('.member-progress')
     await expect(progress).toContainText('1 of 2 entered')
-    expect(requests).toEqual(['/api/v1/data-points/months/2027-01?include=household'])
+    expect(requests).toEqual(['/api/v1/data-points/months/' + monthFromNow(0) + '?include=household'])
     await page.setViewportSize({ width: 320, height: 760 })
-    await page.getByRole('button', { name: 'Next month', exact: true }).click()
-    await expect(progress).toContainText('0 of 3 entered')
-    await page.getByRole('button', { name: 'Previous month', exact: true }).click()
     await expect(progress).toContainText('1 missing')
     await progress.click()
     await expect(page.getByLabel('Missing only', { exact: true })).toBeChecked()
@@ -254,7 +253,7 @@ test.describe('Willow', () => {
     await expect(page.locator('.entry-row')).toHaveCount(1)
   })
 
-  test('balances keep zero separate from missing and let a family jump to an older month', async ({ page, request }) => {
+  test('balances keep zero separate from missing and let a family correct an older month', async ({ page, request }) => {
     const name = 'Pocket cash ' + Date.now()
     const person = await create(request, 'persons', { name: name + ' owner' })
     const category = await create(request, 'categories', { name: name + ' category', type: 'asset', color: '#14b8a6', projected_yearly_growth: 0 })
@@ -274,6 +273,8 @@ test.describe('Willow', () => {
     expect(reads).toEqual(['/api/v1/data-points/months/2027-01'])
     const slider = page.getByRole('slider', { name: 'Recorded balances for ' + name })
     await slider.press('End')
+    await expect(slider).toHaveAttribute('aria-valuetext', /Jan 2027, 0/)
+    await slider.press('ArrowLeft')
     await expect(slider).toHaveAttribute('aria-valuetext', /Dec 2026, 0/)
     await slider.press('ArrowLeft')
     await expect(slider).toHaveAttribute('aria-valuetext', 'Nov 2026, No entry')
@@ -283,12 +284,15 @@ test.describe('Willow', () => {
     await page.getByRole('button', { name: 'Undo ' + name }).click()
     await page.getByRole('link', { name: 'History for ' + name }).click()
     await page.setViewportSize({ width: 320, height: 760 })
-    await page.getByRole('button', { name: 'Filter by month' }).click()
-    await page.getByRole('button', { name: 'Previous year' }).click()
-    await page.getByRole('button', { name: 'October 2026' }).click()
-    await expect(page.locator('.history-entry')).toHaveCount(1)
-    await page.getByRole('link', { name: 'Update balances for October 2026' }).click()
-    await expect(field).toHaveValue('42')
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+    await expect(page.locator('[data-month]')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Edit amount for ' + name + ', October 2026' }).click()
+    const dialog = page.getByRole('dialog', { name })
+    await expect(dialog.getByLabel('Amount · October 2026')).toHaveValue('42')
+    await dialog.getByLabel('Amount · October 2026').fill('45')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('[data-month="2026-10"]')).toContainText('45,00')
   })
 
   for (const screen of ['budget', 'calendar']) {
@@ -296,9 +300,8 @@ test.describe('Willow', () => {
       const february = '**/budget/months/2018-02'
       let resume!: () => void
       const hold = new Promise<void>(resolve => { resume = resolve })
-      const { housing } = await willowHousehold(request)
       for (const month of ['01', '02', '03', '04']) {
-        await editMonth(request, '2018-' + month, { costs: [{ name: 'Cinema ' + month, category_id: housing, amount_cents: 500, day: 1 }] })
+        await editMonth(request, '2018-' + month, { costs: [{ name: 'Cinema ' + month, category: 'Cinema ' + month, amount_cents: 500, day: 1 }] })
       }
       await page.goto('/' + screen + '?month=2018-01')
       const body = page.locator('.month-body')
@@ -340,7 +343,7 @@ test.describe('Willow', () => {
   test('Willow creates an income source with its own icon and an inline category icon on mobile', async ({ page, request }) => {
     await create(request, 'persons', { name: 'Studio owner' })
     await page.setViewportSize({ width: 360, height: 740 })
-    await page.goto('/admin?view=income&add=1&month=2027-01')
+    await page.goto('/admin?view=income&add=1')
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const picker = page.getByRole('dialog', { name: 'Choose an icon' })
     await page.locator('#asset-name').fill('Studio contracts')
@@ -357,13 +360,12 @@ test.describe('Willow', () => {
     await page.getByRole('option', { name: 'Studio owner', exact: true }).click()
     await expect(page.getByRole('dialog')).toContainText('Studio owner')
     await button('Save').click()
-    const source = button('Open Studio contracts')
+    const source = page.getByRole('link', { name: 'Studio contracts', exact: true })
     await expect(source.locator('.lucide-laptop')).toBeVisible()
     await page.reload()
     await expect(source.locator('.lucide-laptop')).toBeVisible()
-    await source.click()
+    await button('Edit income source Studio contracts').click()
     await expect(page.getByRole('checkbox', { name: 'Closed' })).toBeVisible()
-    await expect(page.getByText('Advanced', { exact: true })).toHaveCount(0)
     await button('Change item icon, Computer').click()
     await picker.getByRole('button', { name: 'Automatic' }).click()
     await button('Save').click()
@@ -373,11 +375,11 @@ test.describe('Willow', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   })
 
-  test('Willow gives an income source its own icon color without changing its category, icon or chart', async ({ page, request }) => {
+  test('Willow gives an income source its own icon color, which its dot and chart follow', async ({ page, request }) => {
     const owner = await create(request, 'persons', { name: 'Color owner' })
     const category = await create(request, 'categories', { name: 'Color jobs', color: '#10b981', type: 'cash-inflow', projected_yearly_growth: 0 })
     const job = await create(request, 'assets', { name: 'Birch Labs', person_id: owner.id, category_id: category.id, projected_yearly_growth: null })
-    for (const month of ['2026-12', '2027-01']) await create(request, 'data-points', { asset_id: job.id, year_month: month, value: 100 })
+    for (const month of [-1, 0]) await create(request, 'data-points', { asset_id: job.id, year_month: monthFromNow(month), value: 100 })
     const saved = async () => (await (await request.get('/api/v1/assets')).json()).find((item: { id: string }) => item.id === job.id)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const picker = page.getByRole('dialog', { name: 'Choose an icon' })
@@ -390,11 +392,11 @@ test.describe('Willow', () => {
       await expect(page.getByRole('dialog')).toHaveCount(0)
     }
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/admin?view=income&month=2027-01')
+    await page.goto('/admin?view=income')
     const plain = await tile.evaluate(el => getComputedStyle(el).backgroundColor)
     const chart = await card.locator('.house-spark').evaluate(el => getComputedStyle(el).color)
 
-    await button('Open Birch Labs').click()
+    await button('Edit income source Birch Labs').click()
     await button('Change item icon, Automatic').click()
     await expect(color('Category color')).toHaveAttribute('aria-pressed', 'true')
     await color('Red').click()
@@ -407,10 +409,10 @@ test.describe('Willow', () => {
     await page.reload()
     await expect(tile).toHaveCSS('background-color', 'rgb(239, 68, 68)')
     await expect(tile.locator('.lucide-tag, .lucide-banknote, .lucide-briefcase-business')).toBeVisible()
-    await expect(card.locator('.inventory-group i')).toHaveCSS('background-color', 'rgb(16, 185, 129)')
-    await expect(card.locator('.house-spark')).toHaveCSS('color', chart)
+    await expect(card.locator('.inventory-group i')).toHaveCSS('background-color', 'rgb(239, 68, 68)')
+    await expect(card.locator('.house-spark')).toHaveCSS('color', 'rgb(239, 68, 68)')
 
-    await button('Open Birch Labs').click()
+    await button('Edit income source Birch Labs').click()
     await button('Change item icon, Automatic').click()
     await color('Yellow').click()
     await picker.getByRole('button', { name: 'Computer', exact: true }).click()
@@ -421,7 +423,7 @@ test.describe('Willow', () => {
     await expect(tile).toHaveCSS('color', 'rgb(17, 24, 39)')
     expect(await saved()).toMatchObject({ icon: 'laptop', icon_color: '#fbbf24' })
 
-    await button('Open Birch Labs').click()
+    await button('Edit income source Birch Labs').click()
     await button('Change item icon, Computer').click()
     await picker.getByRole('button', { name: 'Savings', exact: true }).click()
     await button('Change item icon, Savings').click()
@@ -441,38 +443,39 @@ test.describe('Willow', () => {
     expect(custom.icon_color).toMatch(/^#[0-9a-f]{6}$/)
     expect(custom.icon_color).not.toBe('#fbbf24')
 
-    await page.goto('/budget?month=2027-01')
+    await page.goto('/budget?month=' + monthFromNow(0))
     await expect(page.locator(`[data-line="income:${job.id}"] .house-glyph`)).toHaveAttribute('style', new RegExp(custom.icon_color))
 
-    await page.goto('/admin?view=income&month=2027-01')
-    await button('Open Birch Labs').click()
+    await page.goto('/admin?view=income')
+    await button('Edit income source Birch Labs').click()
     await button('Change item icon, Savings').click()
     await color('Category color').click()
     await button('Done').click()
     await save()
     await expect(tile).toHaveCSS('background-color', plain)
+    await expect(card.locator('.house-spark')).toHaveCSS('color', chart)
     expect(await saved()).toMatchObject({ icon: 'savings', icon_color: null })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   })
 
-  test('Willow counts only open debts in the selected month, including the closing month', async ({ page, request }) => {
+  test('Willow counts only open debts, including the closing month, whatever month the address names', async ({ page, request }) => {
     const owner = await create(request, 'persons', { name: 'Debt owner' })
     const category = await create(request, 'categories', { name: 'Payment plans', color: '#333333', type: 'liability', projected_yearly_growth: 0 })
     const loan = { person_id: owner.id, category_id: category.id, projected_yearly_growth: null }
     await create(request, 'assets', { ...loan, name: 'Active loan' })
-    for (const [name, closed_at] of [['Paid loan', '2026-12'], ['Last instalment', '2027-01']]) {
+    for (const [name, closed_at] of [['Paid loan', monthFromNow(-1)], ['Last instalment', monthFromNow(0)]]) {
       const account = await create(request, 'assets', { ...loan, name })
       await create(request, 'data-points', { asset_id: account.id, year_month: closed_at, value: 0 })
       const closed = await request.patch('/api/v1/assets/' + account.id, { data: { closed_at } })
       expect(closed.ok()).toBe(true)
     }
-    for (const month of ['2027-01', '2027-02']) {
+    for (const month of [monthFromNow(2), '2018-01']) {
       await page.goto('/admin?view=debts&month=' + month)
       const active = page.getByRole('region', { name: 'Active debts' })
       const closed = page.getByRole('region', { name: 'Closed debts' })
       await expect(active).toContainText('Active loan')
       await expect(closed).toContainText('Paid loan')
-      await expect(month === '2027-01' ? active : closed).toContainText('Last instalment')
+      await expect(active).toContainText('Last instalment')
       const count = await active.locator('.inventory-name').count()
       await expect(page.locator('.house-manage a[aria-current="page"] b')).toHaveText(String(count))
     }
@@ -484,9 +487,9 @@ test.describe('Willow', () => {
     const name = 'Previous employer'
     const source = await create(request, 'assets', { name, category_id: group.id, person_id: owner.id, projected_yearly_growth: null })
     const values = () => request.get('/api/v1/data-points?asset_id=' + source.id).then(response => response.json())
-    for (const month of ['2026-12', '2027-01']) await create(request, 'data-points', { asset_id: source.id, year_month: month, value: 4290 })
+    for (const month of [-1, 0]) await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(month), value: 4290 })
     const before = await values()
-    const url = '/admin?view=income&month=2027-01'
+    const url = '/admin?view=income'
     const button = (label: string) => page.getByRole('button', { name: label, exact: true })
     const remove = button('Delete income source ' + name)
     const deleted: string[] = []
@@ -496,8 +499,10 @@ test.describe('Willow', () => {
     await expect(button('Restore ' + name)).toBeVisible()
     await page.reload()
     await expect(page.getByRole('region', { name: 'Archived income sources' })).toContainText(name)
-    await page.getByRole('link', { name: 'History for ' + name }).click()
-    await expect(page).toHaveURL('/income')
+    await page.getByRole('link', { name, exact: true }).click()
+    await expect(page).toHaveURL('/data-points?asset=' + source.id)
+    await expect(page.getByRole('main')).toContainText('Archived')
+    await page.goto('/income')
     await page.getByRole('group', { name: 'Group income by' }).getByRole('button', { name: 'Source' }).click()
     await expect(page.getByRole('main')).toContainText(name)
     expect(await values()).toEqual(before)
@@ -535,7 +540,7 @@ test.describe('Willow', () => {
     expect(await values()).toEqual([])
     await page.reload()
     await expect(page.locator('.house-manage')).toBeVisible()
-    await expect(button('Open ' + name)).toHaveCount(0)
+    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0)
   })
 
   test('Willow confirms deleting empty people and categories twice and reassigns linked items only on final approval', async ({ page, request }) => {
@@ -588,7 +593,7 @@ test.describe('Willow', () => {
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const picker = page.getByRole('dialog', { name: 'Choose an icon' })
     const icon = page.locator('[data-line="cost:radio"] .house-glyph')
-    await page.goto('/budget?month=2027-01')
+    await openPlan(page, '2027-01')
     await button('Edit Broadcasting fee').click()
     await button('Change item icon, Automatic').click()
     await expect(picker.getByRole('group', { name: 'Icon color' })).toHaveCount(0)
@@ -604,9 +609,9 @@ test.describe('Willow', () => {
     await picker.getByRole('button', { name: 'Heating', exact: true }).click()
     await button('Save').click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await page.goto('/budget?month=2027-01')
+    await openPlan(page, '2027-01')
     await expect(icon.locator('.lucide-radio')).toBeVisible()
-    await page.goto('/budget?month=2027-02')
+    await openPlan(page, '2027-02')
     await expect(icon.locator('.lucide-flame')).toBeVisible()
     await page.goto('/?month=2027-02')
     await expect(page.locator('.envelopes.costs').getByRole('link', { name: /Housing/ }).locator('.lucide-flame')).toBeVisible()
@@ -617,7 +622,7 @@ test.describe('Willow', () => {
     const { housing } = await willowHousehold(request)
     const before = await editMonth(request, '2027-01', { costs: [{ name: 'License fee', category_id: housing, amount_cents: 1836 }] })
     await page.setViewportSize({ width: 360, height: 740 })
-    await page.goto('/budget?month=2027-01')
+    await openPlan(page, '2027-01')
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await button('Edit License fee').click()
     const name = page.getByLabel('Name', { exact: true })
@@ -738,34 +743,6 @@ test.describe('Willow', () => {
     await expect(page.getByRole('heading', { name: 'Costs', exact: true })).toBeFocused()
   })
 
-  test('History retries a failed load, shows earlier entries on demand and returns to the top', async ({ page, request }) => {
-    const person = await create(request, 'persons', { name: 'Mika Willow' })
-    const group = await create(request, 'categories', { name: 'Cash', type: 'asset', color: '#117750', projected_yearly_growth: 0 })
-    const asset = await create(request, 'assets', {
-      name: 'Savings jar', category_id: group.id, person_id: person.id, projected_yearly_growth: null,
-    })
-    await create(request, 'data-points/batch', { items: Array.from({ length: 28 }, (_, n) => ({
-      asset_id: asset.id, year_month: new Date(Date.UTC(2024, n, 1)).toISOString().slice(0, 7), value: n,
-    })) })
-    await page.setViewportSize({ width: 375, height: 740 })
-    await page.route(url => url.pathname === '/api/v1/data-points', route =>
-      route.fulfill({ status: 503, json: { error: 'Offline' } }), { times: 1 })
-    await page.goto('/data-points?asset=' + asset.id)
-    const entries = page.locator('.history-entry')
-    const end = page.locator('.history-end')
-    await expect(page.getByRole('alert')).toContainText('Offline')
-    await expect(entries).toHaveCount(0)
-    await page.getByRole('button', { name: 'Retry' }).click()
-    await expect(entries).toHaveCount(25)
-    await expect(end.getByRole('status')).toHaveText('25 of 28 entries')
-    await end.getByRole('button', { name: 'Load earlier entries' }).click()
-    await expect(entries).toHaveCount(28)
-    await expect(entries.first()).toContainText('27,00')
-    await expect(entries.last()).toContainText('0,00')
-    await end.getByRole('button', { name: 'Back to top' }).click()
-    await expect(page.getByRole('heading', { name: 'Wealth', exact: true })).toBeInViewport()
-  })
-
   test('a single navigation keeps the active section across subpages', async ({ page }) => {
     const main = page.getByRole('navigation', { name: 'Primary', exact: true })
     await expect(main.getByRole('link')).toHaveText(['Home', 'Budget', 'Wealth', 'Household'])
@@ -780,7 +757,7 @@ test.describe('Willow', () => {
     await main.getByRole('link', { name: 'Household', exact: true }).click()
     await expect(page).toHaveURL(/month=2027-04/)
     await page.locator('.house-manage').getByText('Categories', { exact: true }).click()
-    await expect(page).toHaveURL('/admin?month=2027-04&view=categories')
+    await expect(page).toHaveURL('/admin?view=categories')
     await main.getByRole('link', { name: 'Wealth' }).click()
     const tabs = page.getByRole('navigation', { name: 'Wealth views' })
     await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Update balances', 'History', 'Projections'])

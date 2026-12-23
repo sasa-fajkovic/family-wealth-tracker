@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import type { BudgetMonth, MonthEdit, MovementInput, Pocket, PocketInput } from '../src/types/budget'
 import { expect } from './household-fixture'
 
@@ -63,4 +63,15 @@ export function willowMonth(ids: WillowHousehold, holidays: string): MonthEdit {
     pockets: [{ pocket_id: holidays, amount_cents: 40000 }],
     wealth: [{ asset_id: ids.fund, amount_cents: 50000, day: 5 }],
   }
+}
+
+export async function openCosts(page: Page) {
+  const groups = page.locator('.group-head h3 button')
+  await groups.first().waitFor()
+  for (const group of await groups.all()) if (await group.getAttribute('aria-expanded') === 'false') await group.click()
+}
+
+export async function openPlan(page: Page, month: string) {
+  await page.goto('/budget?month=' + month)
+  await openCosts(page)
 }

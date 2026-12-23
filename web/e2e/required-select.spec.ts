@@ -26,7 +26,7 @@ test('required controls retain their selected option when clicked again', async 
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
   }
-  async function repeatSelection(name: string, value: string) {
+  async function repeatSelection(name: string, value: string | RegExp) {
     const field = page.getByRole('combobox', { name, exact: true })
     for (let i = 0; i < 2; i++) {
       await choose(field, value)
@@ -46,7 +46,7 @@ test('required controls retain their selected option when clicked again', async 
   await repeat('Show balances for', 'Assets')
   await page.goto('/projections')
   await repeatSelection('Years ahead', '10 years')
-  await repeatSelection('Growth rates', 'Usual rates')
+  await repeatSelection('Growth rates', /^1 × rates/)
   await expect(page.getByText(/Could not load data/)).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.getItem('wealthtrack-range'))).toBe('3y')
   expect(invalid).toEqual([])

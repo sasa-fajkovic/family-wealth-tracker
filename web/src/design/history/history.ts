@@ -1,0 +1,168 @@
+import type { Asset, Category, DataPoint, Person } from '../../types'
+import { currentMonth, monthIndex, shiftMonth } from '../../utils/budget.ts'
+import { owed } from '../../utils/debts.ts'
+import { formatEur, formatSignedEur } from '../../utils/format.ts'
+import { pctFmt } from '../../utils/formatters.ts'
+
+export interface HistoryItem {
+  id: string
+  name: string
+  person: string
+  category?: Category
+  debt: boolean
+  counted: boolean
+  asset: Asset
+}
+export interface ItemLine {
+  item: HistoryItem
+  amount: number
+  change: number
+  gain: number
+  since: string
+  entry?: DataPoint
+  started: boolean
+  ended: boolean
+}
+export interface MonthRow {
+  month: string
+  amount: number
+  change: number | null
+  changed: ItemLine[]
+  unchanged: ItemLine[]
+}
+export interface YearGroup {
+  year: string
+  amount: number
+  change: number | null
+  rows: MonthRow[]
+}
+export interface History {
+  months: string[]
+  amounts: number[]
+  first: number
+  now: number
+  rows: MonthRow[]
+}
+
+const cents = (value: number) => Math.round(value * 100)
+
+export function monthsBetween(first: string, last: string) {
+  return Array.from({ length: monthIndex(last) - monthIndex(first) + 1 }, (_, i) => shiftMonth(first, i))
+}
+
+export function historyItems(assets: Asset[], categories: Category[], people: Pick<Person, 'id' | 'name'>[]): HistoryItem[] {
+  const types = new Map(categories.map(category => [category.id, category]))
+  const names = new Map(people.map(person => [person.id, person.name]))
+  return assets.map(asset => {
+    const category = types.get(asset.category_id)
+    return {
+      asset, category,
+      id: asset.id,
+      name: asset.name,
+      person: names.get(asset.person_id) ?? '',
+      debt: category?.type === 'liability',
+      counted: asset.include_in_current_wealth ?? category?.include_in_current_wealth ?? true,
+    }
+  })
+}
+
+export function entriesByItem(points: DataPoint[]) {
+  const items = new Map<string, Map<string, DataPoint>>()
+  for (const point of points) {
+    const months = items.get(point.asset_id) ?? new Map<string, DataPoint>()
+    const other = months.get(point.year_month)
+    if (!other || other.updated_at < point.updated_at) months.set(point.year_month, point)
+    items.set(point.asset_id, months)
+  }
+  return items
+}
+
+export function wealthHistory(items: HistoryItem[], points: DataPoint[], { debt = false, today = currentMonth() } = {}): History | undefined {
+  const entries = entriesByItem(points)
+  const recorded = items.flatMap(item => [...entries.get(item.id)?.keys() ?? []]).sort()
+  if (!recorded.length) return
+  const months = monthsBetween(recorded[0], [today, ...recorded].sort().pop()!)
+
+  const outside = !items.some(item => item.counted)
+  const totals = months.map(() => 0)
+  const lines = months.map((): ItemLine[] => [])
+  for (const item of items) {
+    const own = entries.get(item.id)
+    if (!own) continue
+    let point: DataPoint | undefined
+    let before: number | undefined
+    months.forEach((month, i) => {
+      const ended = !!item.asset.closed_at && month > item.asset.closed_at
+      const entry = ended ? undefined : own.get(month)
+      point = entry ?? point
+      if (!point || (ended && !before)) return
+      const value = ended ? 0 : point.value
+      if (item.counted || outside) totals[i] += cents(value)
+      const shown = item.debt ? owed(value) : value
+      const previous = before ?? 0
+      lines[i].push({
+        item, entry, ended,
+        amount: shown,
+        change: (cents(shown) - cents(item.debt ? owed(previous) : previous)) / 100,
+        gain: (cents(value) - cents(previous)) / 100,
+        since: point.year_month,
+        started: before === undefined,
+      })
+      before = value
+    })
+  }
+
+  const first = lines.findIndex(month => month.some(line => line.item.counted || outside))
+  const amounts = totals.map(total => (debt ? Math.abs(total) : total) / 100)
+  const rows = months.flatMap((month, i): MonthRow[] => {
+    if (!lines[i].some(line => line.entry || line.gain)) return []
+    const moved = (line: ItemLine) => line.started || !!line.gain
+    return [{
+      month,
+      amount: amounts[i],
+      change: i > first ? (cents(amounts[i]) - cents(amounts[i - 1])) / 100 : null,
+      changed: lines[i].filter(moved).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain)),
+      unchanged: lines[i].filter(line => !moved(line)).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
+    }]
+  })
+  return { months, amounts, rows, first, now: months.indexOf(today) }
+}
+
+export function incomeRows(points: DataPoint[], id: string): MonthRow[] {
+  return [...entriesByItem(points).get(id)?.values() ?? []]
+    .sort((a, b) => a.year_month.localeCompare(b.year_month))
+    .map(point => ({ month: point.year_month, amount: point.value, change: null, changed: [], unchanged: [] }))
+}
+
+export function byYear(rows: MonthRow[], sum = false): YearGroup[] {
+  const years: YearGroup[] = []
+  for (const row of rows) {
+    const year = row.month.slice(0, 4)
+    let group = years[years.length - 1]
+    if (group?.year !== year) {
+      group = { year, amount: 0, change: null, rows: [] }
+      years.push(group)
+    }
+    group.amount = sum ? (cents(group.amount) + cents(row.amount)) / 100 : row.amount
+    if (row.change !== null) group.change = (cents(group.change ?? 0) + cents(row.change)) / 100
+    group.rows.unshift(row)
+  }
+  return years.reverse()
+}
+
+export function lastYear(rows: MonthRow[], end: string) {
+  const first = rows[0]?.month
+  const from = shiftMonth(end, -11)
+  const start = first && first > from ? first : from
+  const total = rows.reduce((sum, row) => row.month >= start && row.month <= end ? sum + cents(row.amount) : sum, 0)
+  return { start, total: total / 100, average: Math.round(total / (monthIndex(end) - monthIndex(start) + 1)) / 100 }
+}
+
+export function changeSince(first: number, now: number) {
+  const change = (cents(now) - cents(first)) / 100
+  return {
+    change,
+    value: change ? formatSignedEur(change) : formatEur(0),
+    extra: change && first > 0 ? (change > 0 ? '+' : '−') + pctFmt.format(Math.abs(change) / first) : undefined,
+  }
+}

@@ -50,6 +50,6 @@ test('budget forms open in place from Household and a new category appears in bo
   }
   await expect(page.getByRole('heading', { name: 'Subscriptions' })).toBeVisible()
   await page.goto('/budget?month=2026-12')
-  await expect(page.locator('.cost-group').getByRole('heading', { name: 'Subscriptions' })).toBeVisible()
+  await page.locator('.cost-group').getByRole('button', { name: /^Subscriptions/ }).click()
   await expect(page.getByRole('textbox', { name: 'Music (€)', exact: true })).toHaveValue('8,00')
 })

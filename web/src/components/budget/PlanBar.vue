@@ -4,9 +4,10 @@ import { Check, CircleCheck } from '@lucide/vue'
 import type { BudgetEdits } from '../../composables/useBudgetEdits'
 import type { BudgetTotals } from '../../types/budget'
 import { budgetMoney, monthName } from '../../utils/budget'
-import { leftState } from '../../utils/budgetAmounts'
+import { leftState, type LineKey } from '../../utils/budgetAmounts'
 
 const props = defineProps<{ month: string; totals?: BudgetTotals; edits: BudgetEdits }>()
+const emit = defineEmits<{ restored: [key: LineKey] }>()
 const { error, status, note, undo, retry, restore } = props.edits
 const state = computed(() => props.totals ? leftState(props.totals) : 'none')
 const undoButton = ref<HTMLButtonElement>()
@@ -14,6 +15,7 @@ const undoButton = ref<HTMLButtonElement>()
 async function bringBack() {
   const key = undo.value!.key
   await restore()
+  emit('restored', key)
   await nextTick()
   if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-line="${CSS.escape(key)}"] input`)?.focus()
 }

@@ -44,14 +44,11 @@ html[data-design] :where(input[type=checkbox], input[type=radio]) { accent-color
   html[data-design=willow] .wt-sheet .p-dialog-content { padding: 0 1rem .75rem; }
   html[data-design=willow] .wt-sheet .p-dialog-footer { padding: .7rem 1rem; }
   html[data-design=willow] .wt-sheet .p-dialog-footer .p-button { min-height: 2.75rem; }
-  html[data-design=willow] .wt-sheet .more-fields { margin-bottom: 0; }
 }
 @media (max-width: 640px) and (max-height: 680px) {
   html[data-design=willow] .wt-sheet .p-dialog-header { padding-block: .45rem; }
   html[data-design=willow] .wt-sheet .p-dialog-footer { padding-top: .5rem; }
   html[data-design=willow] .wt-sheet .p-dialog-content { padding-bottom: .45rem; }
-  html[data-design=willow] .wt-sheet .first-amount { gap: .35rem; }
-  html[data-design=willow] .wt-sheet .more-fields { margin-top: .3rem; }
 }
 @media (max-width: 559px) {
   html[data-design] .p-dialog .p-dialog-header { padding: 1rem; }

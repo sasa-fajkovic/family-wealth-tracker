@@ -10,7 +10,7 @@ import InsightsHeading from '../InsightsHeading.vue'
 import Timeline from './Timeline.vue'
 import Mix from './Mix.vue'
 import Assumptions from './Assumptions.vue'
-import { scenarios } from './model'
+import type { ForecastPath } from './model'
 import { useForecasts } from './useForecasts'
 import './forecast.css'
 
@@ -26,10 +26,10 @@ const view = computed(() => route.query.view === 'planning' ? 'planning' : views
 onBeforeRouteUpdate(to => {
   if (view.value === 'planning' && to.query.view !== 'planning') return planner.value?.confirmDiscard() !== false
 })
-const { years, scenario, hidden, data, loading, error, retry, options, selected, debts, debtIncluded, toggle, toggleDebt } = useForecasts(() => view.value !== 'planning')
+const { years, scenario, hidden, data, loading, error, retry, options, forecasts, selected, debts, debtIncluded, toggle, toggleDebt } = useForecasts(() => view.value !== 'planning')
 const showOptions = ref(false)
 const horizons = Array.from({ length: 30 }, (_, i) => ({ value: i + 1, label: formatYears(i + 1) }))
-const rateOptions = computed(() => scenarios.filter(s => !data.value || data.value.forecasts[s.id]))
+const rateLabel = ({ name, rates }: ForecastPath) => rates ? name + ', ' + rates : name
 const title = computed(() => hidden.value.size ? tr('selectedBalances') : tr('netWorthLabel'))
 </script>
 
@@ -45,7 +45,10 @@ const title = computed(() => hidden.value.size ? tr('selectedBalances') : tr('ne
       </nav>
       <div v-if="view !== 'planning'" class="fc-tools">
         <Select v-model="years" :options="horizons" option-label="label" option-value="value" :aria-label="$t('yearsAhead')" />
-        <Select v-model="scenario" :options="rateOptions" option-label="name" option-value="id" :aria-label="$t('growthRates')" />
+        <Select v-model="scenario" :options="forecasts" :option-label="rateLabel" option-value="id" scroll-height="22rem" :aria-label="$t('growthRates')">
+          <template #value>{{ selected?.name }}</template>
+          <template #option="{ option }"><span class="fc-rate">{{ option.name }}<small v-if="option.rates">{{ option.rates }}</small></span></template>
+        </Select>
         <button class="fc-control" :class="{ filtered: hidden.size }" :aria-expanded="showOptions" aria-controls="forecast-inclusion" @click="showOptions = !showOptions">
           <Settings2 /><span class="fc-option-name">{{ hidden.size ? $t('countOfTotal', { count: options.length - hidden.size, total: options.length }) : $t('allCategories') }}</span><ChevronDown />
         </button>

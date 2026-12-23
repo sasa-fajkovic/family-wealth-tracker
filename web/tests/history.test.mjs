@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { byYear, changeSince, historyItems, incomeRows, lastYear, wealthHistory } from '../src/design/history/history.ts'
+
+const categories = [
+  { id: 'cash', name: 'Cash', type: 'asset' },
+  { id: 'pension', name: 'Pension', type: 'asset', include_in_current_wealth: false },
+  { id: 'loans', name: 'Loans', type: 'liability' },
+]
+const people = [{ id: 'alex', name: 'Alex' }]
+const asset = (id, category_id, fields = {}) => ({ id, name: id, category_id, person_id: 'alex', ...fields })
+const items = (...assets) => historyItems(assets, categories, people)
+let stamp = 0
+const point = (asset_id, year_month, value, updated_at = String(++stamp).padStart(4, '0')) => ({ id: `${asset_id}-${year_month}-${updated_at}`, asset_id, year_month, value, updated_at })
+const names = lines => lines.map(line => line.item.id)
+
+test('amounts carry forward, the newest entry of a month wins and a month without news has no row', () => {
+  const history = wealthHistory(items(asset('account', 'cash'), asset('savings', 'cash')), [
+    point('account', '2026-01', 90, '2026-01-01'),
+    point('account', '2026-01', 100, '2026-01-02'),
+    point('savings', '2026-02', 50.55),
+    point('savings', '2026-04', 50.55),
+    point('account', '2026-05', 80.1),
+  ], { today: '2026-06' })
+  assert.deepEqual(history.months, ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'])
+  assert.deepEqual(history.amounts, [100, 150.55, 150.55, 150.55, 130.65, 130.65])
+  assert.deepEqual(history.rows.map(row => [row.month, row.amount, row.change]), [
+    ['2026-01', 100, null], ['2026-02', 150.55, 50.55], ['2026-04', 150.55, 0], ['2026-05', 130.65, -19.9],
+  ])
+  const [first, second, third, fourth] = history.rows
+  assert.deepEqual([names(first.changed), names(first.unchanged)], [['account'], []])
+  assert.deepEqual([names(second.changed), names(second.unchanged)], [['savings'], ['account']])
+  assert.deepEqual([names(third.changed), names(third.unchanged)], [[], ['account', 'savings']])
+  assert.equal(third.unchanged[0].entry, undefined)
+  assert.equal(third.unchanged[0].since, '2026-01')
+  assert.equal(third.unchanged[1].entry.value, 50.55)
+  assert.deepEqual([fourth.changed[0].amount, fourth.changed[0].change], [80.1, -19.9])
+})
+
+test('a debt shows the amount owed on its line and lowers the total', () => {
+  const [account, loan] = items(asset('account', 'cash'), asset('bike', 'loans'))
+  const points = [point('account', '2026-01', 1000), point('bike', '2026-01', -600), point('bike', '2026-02', -450)]
+  const history = wealthHistory([account, loan], points, { today: '2026-02' })
+  assert.deepEqual(history.amounts, [400, 550])
+  assert.deepEqual(history.rows[1].changed.map(line => [line.amount, line.change, line.gain]), [[450, -150, 150]])
+  const own = wealthHistory([loan], points, { debt: true, today: '2026-02' })
+  assert.deepEqual(own.rows.map(row => [row.amount, row.change]), [[600, null], [450, -150]])
+})
+
+test('items outside net worth are listed without changing the total, alone they show their own amount', () => {
+  const [account, plan, extra] = items(asset('account', 'cash'), asset('plan', 'pension'), asset('extra', 'cash', { include_in_current_wealth: false }))
+  const points = [point('plan', '2025-11', 5000), point('account', '2026-01', 100), point('extra', '2026-01', 70), point('account', '2026-02', 130)]
+  const history = wealthHistory([account, plan, extra], points, { today: '2026-02' })
+  assert.deepEqual(history.amounts, [0, 0, 100, 130])
+  assert.deepEqual(history.rows.map(row => [row.month, row.change]), [['2025-11', null], ['2026-01', null], ['2026-02', 30]])
+  assert.deepEqual([account, plan, extra].map(item => item.counted), [true, false, false])
+  assert.deepEqual(byYear(history.rows).map(year => [year.year, year.amount, year.change]), [['2026', 130, 30], ['2025', 0, null]])
+  assert.deepEqual(wealthHistory([plan], points, { today: '2026-02' }).amounts, [5000, 5000, 5000, 5000])
+})
+
+test('a closed item counts through its closing month, an archived one keeps counting', () => {
+  const points = [point('old', '2026-01', 300), point('kept', '2026-01', 20)]
+  const history = wealthHistory(items(asset('old', 'cash', { closed_at: '2026-02' }), asset('kept', 'cash', { archived: true })), points, { today: '2026-04' })
+  assert.deepEqual(history.amounts, [320, 320, 20, 20])
+  const closing = history.rows[1]
+  assert.deepEqual([closing.month, closing.change, closing.changed[0].ended, names(closing.unchanged)], ['2026-03', -300, true, ['kept']])
+})
+
+test('months after today are planned: they follow now in the list and are not part of it', () => {
+  const history = wealthHistory(items(asset('account', 'cash')), [point('account', '2026-01', 10), point('account', '2026-04', 40)], { today: '2026-02' })
+  assert.equal(history.months[history.now], '2026-02')
+  assert.equal(history.amounts[history.now], 10)
+  assert.deepEqual(history.rows.map(row => row.month), ['2026-01', '2026-04'])
+  assert.equal(wealthHistory(items(asset('account', 'cash')), [], { today: '2026-02' }), undefined)
+})
+
+test('years are newest first with the amount at their end and the change over the year', () => {
+  const history = wealthHistory(items(asset('account', 'cash')), [
+    point('account', '2023-05', 100), point('account', '2023-12', 150), point('account', '2024-03', 130), point('account', '2026-01', 180),
+  ], { today: '2026-02' })
+  const years = byYear(history.rows)
+  assert.deepEqual(years.map(year => [year.year, year.amount, year.change]), [['2026', 180, 50], ['2024', 130, -20], ['2023', 150, 50]])
+  assert.deepEqual(years[2].rows.map(row => row.month), ['2023-12', '2023-05'])
+})
+
+test('an income source lists what came in and its last twelve months', () => {
+  const rows = incomeRows([point('job', '2024-06', 1000), point('job', '2025-04', 1200), point('job', '2026-02', 1300.5), point('other', '2026-01', 9)], 'job')
+  assert.deepEqual(rows.map(row => [row.month, row.amount]), [['2024-06', 1000], ['2025-04', 1200], ['2026-02', 1300.5]])
+  assert.deepEqual(byYear(rows, true).map(year => [year.year, year.amount, year.change]), [['2026', 1300.5, null], ['2025', 1200, null], ['2024', 1000, null]])
+  assert.deepEqual(lastYear(rows, '2026-02'), { start: '2025-03', total: 2500.5, average: 208.38 })
+  assert.deepEqual(lastYear(rows.slice(2), '2026-03'), { start: '2026-02', total: 1300.5, average: 650.25 })
+})
+
+test('a change has a percentage only when it started above zero', () => {
+  assert.deepEqual(changeSince(200, 250).extra.replace(/\s/g, ' '), '+25 %')
+  assert.deepEqual(changeSince(200, 100).extra.replace(/\s/g, ' '), '−50 %')
+  assert.equal(changeSince(-200, 100).extra, undefined)
+  assert.equal(changeSince(200, 200).change, 0)
+  assert.equal(changeSince(200, 200).extra, undefined)
+})

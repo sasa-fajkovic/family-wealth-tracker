@@ -10,11 +10,12 @@ import { useRemoval } from '../../composables/useRemoval'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, IncomeEdit } from '../../types/budget'
-import { amountInput } from '../../utils/budget'
+import { amountInput, monthName } from '../../utils/budget'
 import { inputCents, lineKey } from '../../utils/budgetAmounts'
 import { palette } from '../../utils/palette'
 import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
 import ChoiceField from '../ui/ChoiceField.vue'
+import NoteField from '../ui/NoteField.vue'
 import SuggestionField from '../ui/SuggestionField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
@@ -43,6 +44,7 @@ const person = ref(people.length === 1 ? people[0].id : '')
 const category = ref(categories.value.length === 1 ? categories.value[0].name : '')
 const amount = ref('')
 const day = ref('')
+const note = ref(listed?.note ?? '')
 const schedule = ref<Schedule>({ every: 1, next: month })
 const known = computed(() => row ?? later.find(({ id }) => id === source.value))
 const before = computed<Schedule | undefined>(() => known.value && { every: known.value.every ?? 1, next: 'next' in known.value ? known.value.next : month })
@@ -51,6 +53,7 @@ watch(known, item => {
   day.value = String((item ?? props.action).day ?? '')
   schedule.value = before.value ?? { every: 1, next: month }
 }, { immediate: true })
+const noted = computed(() => schedule.value.every < 2 || schedule.value.next === month)
 const created = ref('')
 const sourceOptions = computed(() => [
   ...sources.map(asset => {
@@ -89,7 +92,7 @@ async function save() {
   if (!row && source.value === fresh && !created.value) await createSource()
   const asset_id = row?.id ?? (created.value || source.value)
   await send({
-    asset_id, amount_cents, day: Number(day.value) || null, repeat: repeatEdit(schedule.value, before.value),
+    asset_id, amount_cents, day: Number(day.value) || null, repeat: repeatEdit(schedule.value, before.value), ...(noted.value && { note: note.value.trim() }),
   })
   return { key: lineKey('income', asset_id) }
 }
@@ -123,5 +126,6 @@ async function remove() {
     </div>
     <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :before="before" />
     <p class="form-hint">{{ changedMonths(data, schedule, before, before?.next === month ? known : undefined, true) }}</p>
+    <NoteField v-if="noted" v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
   </BudgetForm>
 </template>

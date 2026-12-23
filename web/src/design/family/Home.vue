@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
 import ActionLink from '../../components/ui/ActionLink.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeftRight, ArrowRight, Copy, Plus, TrendingDown, TrendingUp } from '@lucide/vue'
 import PageShell from '../../components/ui/PageShell.vue'
@@ -26,14 +26,32 @@ const target = (path: string, query: Record<string,string> = {}) => ({ path, que
 const totals = computed(() => plan.value?.totals)
 const left = computed(() => totals.value?.left_cents ?? 0)
 const moved = computed(() => totals.value ? totals.value.moved_in_cents - totals.value.moved_out_cents : 0)
-const available = computed(() => totals.value ? totals.value.income_cents + totals.value.moved_in_cents : 0)
-const slices = computed(() => [
-  { label: tr('costs'), value: totals.value?.costs_cents ?? 0, color: 'var(--chart-out)' },
-  { label: tr('pockets'), value: totals.value?.pockets_cents ?? 0, color: 'var(--chart-fund)' },
-  { label: tr('investingAndLoans'), value: totals.value?.wealth_cents ?? 0, color: 'var(--chart-blue)' },
-  { label: tr('movedOut'), value: totals.value?.moved_out_cents ?? 0, color: 'var(--chart-gold)' },
-  { label: tr('incomeLeft'), value: left.value, color: 'var(--wt-surface-border)' },
+const available = computed(() => (totals.value?.income_cents ?? 0) + Math.max(0, moved.value))
+const tones = { costs: 'var(--chart-out)', pockets: 'var(--chart-fund)', wealth: 'var(--chart-blue)', moved: 'var(--chart-gold)', left: 'var(--wt-surface-border)' }
+const rows = computed(() => [
+  ...planParts.map(part => ({ id: part, label: tr(partLabels[part]), cents: totals.value?.[`${part}_cents`] ?? 0, to: target('/budget', { focus: part }) })),
+  ...moved.value ? [{ id: 'moved' as const, label: tr(moved.value > 0 ? 'movedIn' : 'movedOut'), cents: moved.value, to: target('/ledger', { show: 'moves' }) }] : [],
+  { id: 'left' as const, label: tr(left.value < 0 ? 'morePlannedThanIncome' : 'incomeLeft'), cents: left.value, to: target('/budget') },
 ])
+const slices = computed(() => rows.value.flatMap(({ id, label, cents }) =>
+  id === 'income' ? [] : [{ id, label, value: id === 'moved' ? -cents : cents, color: tones[id] }]))
+const invested = computed(() => plan.value?.wealth.filter(row => row.amount_cents) ?? [])
+const active = ref<string>()
+const share = computed(() => {
+  const row = rows.value.find(({ id }) => id === active.value)
+  if (!row || available.value <= 0 || (row.id === 'left' && row.cents < 0)) return
+  return { label: row.label, amount: allocationLabel(available.value, Math.abs(row.cents)) }
+})
+function point(event: PointerEvent, id: string) {
+  if (event.pointerType !== 'touch') active.value = id
+}
+function focus(event: FocusEvent, id: string) {
+  if ((event.target as HTMLElement).matches(':focus-visible')) active.value = id
+}
+function follow(id: string) {
+  const row = rows.value.find(row => row.id === id)
+  if (row) void router.push(row.to)
+}
 const costs = computed(() => categories.value.map(row => ({ id: row.category_id, label: row.category, amount: row.amount_cents, color: row.color, icon: row.icon })))
 const pockets = computed(() => {
   const rows = plan.value?.pockets.filter(row => !row.archived) ?? []
@@ -72,23 +90,22 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
           </div>
         </div>
         <div v-else class="money-summary">
-          <Ring :key="month" :slices="slices" :width="13">
-            <strong :class="{ warning: left < 0 }">{{ allocationLabel(available, available - left) }}</strong>
-            <span>{{ plan && available <= 0 ? $t('noIncome') : $t('allocatedLabel') }}</span>
+          <Ring :key="month" :slices="slices" :width="13" interactive :active="active" @preview="active = $event" @select="follow">
+            <strong :class="{ warning: left < 0 && !share }">{{ share?.amount ?? allocationLabel(available, available - left) }}</strong>
+            <span>{{ share?.label ?? (plan && available <= 0 ? $t('noIncome') : $t('allocatedLabel')) }}</span>
           </Ring>
           <div class="money-lines">
-            <RouterLink v-for="part in planParts" :key="part" :to="target('/budget', { focus: part })">
-              <span><PlanIcon :part="part" />{{ $t(partLabels[part]) }}</span>
-              <b>{{ totals ? budgetMoney(totals[`${part}_cents`]) : '—' }}</b>
-            </RouterLink>
-            <RouterLink v-if="moved" :to="target('/ledger', { show: 'moves' })">
-              <span><ArrowLeftRight class="plan-icon" aria-hidden="true" />{{ $t(moved > 0 ? 'movedIn' : 'movedOut') }}</span>
-              <b>{{ signedMoney(moved) }}</b>
-            </RouterLink>
-            <RouterLink class="money-left" :class="{ warning: left < 0 }" :to="target('/budget')">
-              <span><PlanIcon part="left" />{{ left < 0 ? $t('morePlannedThanIncome') : $t('incomeLeft') }}</span>
-              <b>{{ totals ? budgetMoney(left) : '—' }}</b>
-            </RouterLink>
+            <div v-for="row in rows" :key="row.id" @pointerenter="point($event, row.id)" @pointerleave="active = undefined"
+              @focusin="focus($event, row.id)" @focusout="active = undefined" @keydown.esc="active = undefined">
+              <RouterLink :to="row.to" :class="{ 'money-left': row.id === 'left', warning: row.id === 'left' && left < 0, active: active === row.id }"
+                :aria-describedby="row.id === 'wealth' && invested.length ? 'invested-lines' : undefined">
+                <span><ArrowLeftRight v-if="row.id === 'moved'" class="plan-icon" aria-hidden="true" /><PlanIcon v-else :part="row.id" />{{ row.label }}</span>
+                <b>{{ !totals ? '—' : row.id === 'moved' ? signedMoney(row.cents) : budgetMoney(row.cents) }}</b>
+              </RouterLink>
+              <div v-if="row.id === 'wealth' && invested.length" v-show="active === 'wealth'" id="invested-lines" role="tooltip" class="invested-lines">
+                <p v-for="line in invested" :key="line.asset_id"><span>{{ line.name }}<small>{{ line.owner }}</small></span><b>{{ budgetMoney(line.amount_cents) }}</b></p>
+              </div>
+            </div>
           </div>
         </div>
       </section>

@@ -24,7 +24,8 @@ test('changes include additions, closures and less debt without treating income 
   ] }
   const changes = balanceChanges(data, 0, 2)
   assert.deepEqual(changes.map(r => [r.id, r.delta]), [['Car', -300], ['Loan', 200], ['Bank', 150]])
-  assert.equal(changes[0].items[0].after, null)
+  assert.equal(changes[0].items[0].after, 0)
+  assert.deepEqual(changes.map(r => r.items[0].debt), [false, true, false])
   assert.equal(changes[0].items[0].closed, '2026-11')
   assert.deepEqual(changes[2].items.map(r => r.before), [0, null])
   assert.equal(changes.reduce((total, g) => total + g.delta, 0), 50)

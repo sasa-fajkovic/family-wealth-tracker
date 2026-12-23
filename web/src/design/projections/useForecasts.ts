@@ -2,10 +2,10 @@ import { tr } from '../../i18n'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { getProjectionComparison } from '../../api/client'
-import type { ProjectionComparison, ProjectionScenario } from '../../types'
-import { paths, snapshot, type Forecasts } from './model'
+import type { ProjectionScenario } from '../../types'
+import { paths, scenarios, snapshot, type Forecasts, type Household } from './model'
 
-interface ForecastData extends Pick<ProjectionComparison, 'assets' | 'categories'> {
+interface ForecastData extends Household {
   forecasts: Forecasts
   issues: string[]
 }
@@ -33,7 +33,7 @@ export function useForecasts(show: () => boolean) {
       const issues: string[] = []
       for (const id of ['conservative', 'aggressive'] as const) {
         const alternative = alternatives[id]
-        if ('error' in alternative) issues.push((id === 'conservative' ? tr('halfRates') : tr('higherRates')) + ' unavailable. ' + alternative.error)
+        if ('error' in alternative) issues.push(tr('ratesUnavailable', { rates: scenarios.find(s => s.id === id)!.name }) + ' ' + alternative.error)
         else forecasts[id] = { historical, projection: alternative }
       }
       if (!forecasts[scenario.value]) scenario.value = 'base'
@@ -47,10 +47,10 @@ export function useForecasts(show: () => boolean) {
   }, { immediate: true })
 
   const options = computed(() => data.value
-    ? snapshot(data.value.forecasts.base, data.value.categories, new Set()).series
+    ? snapshot(data.value.forecasts.base, data.value, new Set()).series
     : [])
   const forecasts = computed(() => data.value
-    ? paths(data.value.forecasts, data.value.categories, hidden.value)
+    ? paths(data.value.forecasts, data.value, hidden.value)
     : [])
   const selected = computed(() => forecasts.value.find(s => s.id === scenario.value))
   const debts = computed(() => options.value.filter(c => c.debt))

@@ -40,15 +40,14 @@ const { loading, error } = inventory
 function groupLink(row: Category) {
   return row.type === 'expense'
     ? { path: '/budget', query: { month: month.value, focus: row.id } }
-    : { path: '/admin', query: { view: views[row.type], month: month.value, category: row.id } }
+    : { path: '/admin', query: { view: views[row.type], category: row.id } }
 }
 function addLink(row: Category) {
   return row.type === 'expense'
     ? { path: '/budget', query: { month: month.value, add: 'cost', category: row.id } }
-    : { path: '/admin', query: { view: views[row.type], month: month.value, category: row.id, add: '1' } }
+    : { path: '/admin', query: { view: views[row.type], category: row.id, add: '1' } }
 }
 function itemLink(row: Category, id: string) {
-  if (row.type === 'cash-inflow') return groupLink(row)
   return row.type === 'expense'
     ? { path: '/budget', query: { month: month.value, item: 'cost:' + id } }
     : { path: '/data-points', query: { asset: id } }
@@ -139,7 +138,7 @@ defineExpose({ openCreate })
         </header>
         <div class="member-list">
           <template v-for="item in byCategory.get(row.id)?.slice(0,4)" :key="item.id">
-            <ActionLink :to="itemLink(row, item.id)" :title="row.type === 'asset' || row.type === 'liability' ? $t('historyFor') + ' ' + item.name : undefined">
+            <ActionLink :to="itemLink(row, item.id)">
               <i aria-hidden="true"></i>{{ item.name }}
             </ActionLink>
           </template>

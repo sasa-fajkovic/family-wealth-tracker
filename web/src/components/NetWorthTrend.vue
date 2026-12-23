@@ -13,14 +13,14 @@ import { getChartTokens, buildTooltipDefaults } from '../theme/tokens'
 import { monthTicks, monthTooltipTitle } from '../utils/chartAxes'
 import { formatMonth } from '../utils/format'
 import { eurFmt, moneyTick } from '../utils/formatters'
-import { hasObservation } from '../utils/observations'
+import { monthlyBalances } from '../utils/wealthComparisons'
 import { plannedSegment, todayIndex } from '../utils/plannedChart'
 
 const props = defineProps<{ timeline: SummaryResponse }>()
 const emit = defineEmits<{ open: [month: string] }>()
 const { theme } = useTheme()
 const today = computed(() => todayIndex(props.timeline))
-const values = computed(() => props.timeline.totals.map((v, i) => hasObservation(props.timeline, i) ? v : null))
+const values = computed(() => monthlyBalances(props.timeline).map(month => month.net))
 const first = computed(() => values.value.findIndex(v => v !== null))
 const firstObservation = computed(() => Math.max(0, first.value))
 const view = ref<HighlightView>('trend')
