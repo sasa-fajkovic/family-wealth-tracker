@@ -1039,7 +1039,7 @@
   "movesThisMonth": "Moves this month",
   "amountMovedIn": "{amount} moved in",
   "amountMovedOut": "{amount} moved out",
-  "investedAndPaidOff": "Investing {invested} · Loans {paid}",
+  "investedAndPaidOff": "Investing {invested}\nLoans {paid}",
   "movesNotCopied": "Moves from {month} are not copied.",
   "zeroLeftIn": "{month}, no income left",
   "onlyAtOneDate": "{count} item has a balance only at one of the two dates: {amount}. | {count} items have a balance only at one of the two dates: {amount}.",

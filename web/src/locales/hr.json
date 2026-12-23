@@ -1039,7 +1039,7 @@
   "movesThisMonth": "Premještanja ovog mjeseca",
   "amountMovedIn": "{amount} iz premještanja",
   "amountMovedOut": "{amount} iz premještanja",
-  "investedAndPaidOff": "Ulaganja {invested} · Krediti {paid}",
+  "investedAndPaidOff": "Ulaganja {invested}\nKrediti {paid}",
   "movesNotCopied": "Premještanja iz mjeseca {month} ne kopiraju se.",
   "zeroLeftIn": "{month}, nema preostalih prihoda",
   "onlyAtOneDate": "{count} stavka ima stanje samo na jedan od dva datuma: {amount}. | {count} stavke imaju stanje samo na jedan od dva datuma: {amount}. | {count} stavki ima stanje samo na jedan od dva datuma: {amount}.",

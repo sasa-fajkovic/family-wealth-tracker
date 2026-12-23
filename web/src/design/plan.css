@@ -81,7 +81,7 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 button.plan-tile:hover { border-color: var(--wt-accent); }
 .plan-tile span { display: flex; align-items: center; gap: .45rem; font-size: .83rem; font-weight: 600; }
 .plan-tile strong { font-size: clamp(1.05rem, 13.5cqi, 1.7rem); font-weight: 650; letter-spacing: -.04em; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.plan-tile small { font-size: .77rem; font-weight: 550; }
+.plan-tile small { font-size: .77rem; font-weight: 550; white-space: pre-line; }
 .plan-tile.left { --state: var(--wt-text-muted); background: color-mix(in srgb,var(--state) 9%,var(--wt-surface)); border-color: color-mix(in srgb,var(--state) 28%,var(--wt-surface)); }
 :is(.plan-tile, .plan-bar).rest { --state: color-mix(in srgb,var(--chart-gold) 48%,var(--wt-text)); }
 :is(.plan-tile, .plan-bar).done { --state: var(--wt-positive); }

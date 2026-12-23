@@ -1039,7 +1039,7 @@
   "movesThisMonth": "Umbuchungen in diesem Monat",
   "amountMovedIn": "{amount} durch Umbuchungen",
   "amountMovedOut": "{amount} durch Umbuchungen",
-  "investedAndPaidOff": "Investieren {invested} · Kredite {paid}",
+  "investedAndPaidOff": "Investieren {invested}\nKredite {paid}",
   "movesNotCopied": "Umbuchungen aus {month} werden nicht kopiert.",
   "zeroLeftIn": "{month}, keine Einnahmen übrig",
   "onlyAtOneDate": "{count} Eintrag hat nur an einem der beiden Daten einen Stand: {amount}. | {count} Einträge haben nur an einem der beiden Daten einen Stand: {amount}.",

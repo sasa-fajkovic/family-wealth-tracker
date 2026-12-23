@@ -658,7 +658,7 @@ test('investments and debt payments are planned without changing recorded balanc
   const wealth = part(page, 'Investing & loans')
   await expect(wealth.getByRole('listitem')).toHaveCount(2)
   await expect(left(page)).toHaveText('490,00 €')
-  await expect(page.locator('.plan-tile').filter({ hasText: 'Investing & loans' })).toContainText(/Investing\s[\d.,]+\s€ · Loans\s[\d.,]+\s€/)
+  await expect(page.locator('.plan-tile').filter({ hasText: 'Investing & loans' })).toContainText(/Investing\s[\d.,]+\s€\s+Loans\s[\d.,]+\s€/)
   await add.click()
   await expect(dialog(page).getByRole('combobox', { name: 'Asset or debt' })).toContainText('All assets and debts are already here')
   await dialog(page).getByRole('button', { name: 'Cancel' }).click()

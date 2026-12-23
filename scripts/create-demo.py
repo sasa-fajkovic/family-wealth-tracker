@@ -114,7 +114,10 @@ def budget_months(when):
     for index, offset in enumerate(FILLED):
         costs = [dict(id=key, name=name, category_id=category, amount_cents=amounts[index] * 100, icon=icon, **(dict(day=day) if day else {}))
                  for key, name, category, day, icon, amounts in COSTS]
-        next(line for line in costs if line["id"] == "studio-upkeep")["property_id"] = "briar-studio"
+        upkeep = next(line for line in costs if line["id"] == "studio-upkeep")
+        upkeep["property_id"] = "briar-studio"
+        if not offset:
+            upkeep["note"] = "New filters for the workshop"
         wealth = [dict(asset_id=key, amount_cents=amounts[index] * 100, **(dict(day=day) if day else {})) for key, day, amounts in WEALTH]
         saved = [dict(pocket_id=key, amount_cents=amounts[index] * 100) for key, *_, amounts in POCKETS if amounts]
         moved = sum(amount * 100 * ((target == "available") - (source == "available")) for at, _, source, target, amount, _ in MOVES if at == offset)
@@ -133,7 +136,7 @@ def create_demo(target, month):
     created = when(HISTORY[0]) + "-01T12:00:00Z"
     linked = {"briar-loan", "studio-rent"}
     assets = [dict(id=key, name=name, person_id=owner, category_id=category, projected_yearly_growth=None, created_at=created,
-                   **(dict(property_id="briar-studio") if key in linked else {}))
+                   **(dict(property_id="briar-studio") if key in linked else {}), **(dict(expected_end=when(45)) if key == "briar-loan" else {}))
               for key, name, owner, category, *_ in BALANCES + INCOME]
     points = [["id", "asset_id", "year_month", "value", "notes", "created_at", "updated_at"]]
     observations = [(row[0], offset, value, "Fictional opening history") for row in BALANCES for offset, value in zip(HISTORY, row[-1])]
