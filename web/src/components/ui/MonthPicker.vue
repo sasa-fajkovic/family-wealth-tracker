@@ -53,6 +53,7 @@ function choose(value: string) {
 
 <template>
   <div class="wt-month-picker">
+    <button v-if="!$slots.trigger" type="button" class="wt-period-current" :disabled="month === today || !inRange(today)" @click="select(today)">{{ $t('thisMonth') }}</button>
     <slot v-if="$slots.trigger" name="trigger" :open="open" :toggle="toggle" />
     <div v-else class="wt-period-group">
       <button type="button" class="wt-period-arrow" :aria-label="$t('previousMonth')" :disabled="!inRange(previous)" @click="select(previous)">
@@ -68,7 +69,6 @@ function choose(value: string) {
         <i class="pi pi-chevron-right" aria-hidden="true" />
       </button>
     </div>
-    <button v-if="!$slots.trigger" type="button" class="wt-period-current" :disabled="month === today || !inRange(today)" @click="select(today)">{{ $t('thisMonth') }}</button>
     <Popover ref="popover" @show="shown" @hide="open = false">
       <div ref="panel" class="wt-month-panel" role="dialog" :aria-label="tr('choosePeriodLabel', { label: label.toLowerCase() })">
         <div class="wt-month-panel-year">

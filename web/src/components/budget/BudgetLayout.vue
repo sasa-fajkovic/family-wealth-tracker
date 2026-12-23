@@ -41,7 +41,7 @@ const months = computed(() => Array.from({ length: 7 }, (_, index) => {
         </button>
       </nav>
       <div class="budget-tools" :inert="switching">
-        <button v-if="month !== currentMonth()" type="button" class="to-this-month" @click="$emit('select', currentMonth())">{{ $t('thisMonth') }}</button>
+        <button type="button" class="wt-period-current to-this-month" :disabled="month === currentMonth()" @click="$emit('select', currentMonth())">{{ $t('thisMonth') }}</button>
         <slot name="tools" />
       </div>
     </div>

@@ -4,7 +4,6 @@
   align-items: center;
   margin-bottom: var(--panel-gap);
 }
-.family-welcome > h1::first-letter { text-transform: uppercase; }
 .family-welcome > svg { width: 7.9rem; max-height: 2.75rem; color: var(--wt-text-muted); }
 .family-welcome .wt-month-picker { margin-left: auto; }
 .family-home .family-grid {
@@ -195,7 +194,7 @@ html[data-family] .family-panel :is(header a, .worth-change, .family-text-link) 
   .family-welcome { flex-wrap: wrap; gap: .6rem; }
   .family-welcome .wt-month-picker { margin-left: 0; width: 100%; }
   .family-welcome .wt-period-group, .family-welcome .wt-month-trigger { flex: 1; min-width: 0; }
-  .family-welcome > svg { width: 6rem; margin-left: auto; }
+  .family-welcome > svg { width: 6rem; }
   [data-family=willow] .scheduled-rows { grid-template-columns: 1fr; }
   .family-panel.worth { --plot-h: 7rem; }
   .family-panel .money-lines a { min-height: 2.45rem; }

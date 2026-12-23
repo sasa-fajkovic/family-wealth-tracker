@@ -1,4 +1,5 @@
 import type { Locator } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
 import { expect, test } from './household-fixture'
 
 test('monthly period controls remain aligned and usable across viewport sizes and themes', async ({ page }) => {
@@ -29,6 +30,30 @@ test('monthly period controls remain aligned and usable across viewport sizes an
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
       await page.getByRole('button', { name: /Switch to (dark|light) mode/ }).click()
     }
+  }
+})
+
+test('nothing in the header moves while the month changes', async ({ page }) => {
+  for (const [path, width] of [['/', 1440], ['/', 390], ['/budget', 1440], ['/budget', 390]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(path + '?month=2026-01')
+    const phoneBudget = path === '/budget' && width === 390
+    const current = page.getByRole('button', { name: 'This month', exact: true })
+    const parts = [current, ...path === '/' ? [page.locator('.family-welcome > svg')] : [], ...phoneBudget ? [] : [page.locator('.wt-period-group')]]
+    const places = () => Promise.all(parts.map(part => part.boundingBox()))
+    await expect(current).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const start = await places()
+    if (!phoneBudget) expect(start[0]!.x + start[0]!.width).toBeLessThan(start.at(-1)!.x)
+    for (const month of ['02', '05', '09', '11']) {
+      await page.goto(`${path}?month=2026-${month}`)
+      await expect(page.locator('[data-month-trigger]')).toContainText(formatMonth(`2026-${month}`))
+      await expect(current).toBeAttached()
+      expect(await places()).toEqual(start)
+    }
+    await current.click()
+    await expect(current).toBeDisabled()
+    expect(await places()).toEqual(start)
   }
 })
 

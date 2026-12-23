@@ -43,7 +43,7 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .months button[aria-current]::after { background: currentColor; }
 .months button:disabled { opacity: .45; }
 .budget-tools { display: flex; align-items: center; gap: .4rem; }
-.to-this-month { display: none; min-height: 2.75rem; padding-inline: 1rem; border: 1px solid var(--wt-field-border); border-radius: var(--wt-radius); background: var(--wt-surface); color: var(--wt-control-text); font-size: .85rem; font-weight: 570; }
+.budget-tools .to-this-month { display: none; }
 .budget-tools .p-button { gap: .5rem; white-space: nowrap; }
 @media (min-width: 768px) {
   .budget-page .wt-page-inner { padding-bottom: var(--budget-gap); }
@@ -64,9 +64,8 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
   .budget-months { flex-wrap: wrap; }
   .months { flex-basis: 100%; gap: .1rem; }
   .budget-tools { flex: 1; flex-wrap: wrap; justify-content: space-between; }
-  .budget-tools .p-button, .to-this-month { padding-inline: .7rem; }
-  .budget-tools:empty { display: none; }
-  .to-this-month { display: block; }
+  .budget-tools .p-button { padding-inline: .6rem; }
+  .budget-tools .to-this-month { display: inline-flex; }
   .plan-name a { min-height: 2.75rem; align-content: center; }
   .plan-name a:has(+ small) { padding-block: .35rem 1.25rem; }
   .plan-name a + small { margin-top: -1.25rem; pointer-events: none; }
