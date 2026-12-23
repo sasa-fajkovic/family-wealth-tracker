@@ -12,8 +12,9 @@ export interface CostLine {
   property_id?: string
   every?: 0 | Every
   pocket_id?: string
+  note?: string
 }
-export interface CostRepeat extends CostLine {
+export interface CostRepeat extends Omit<CostLine, 'note'> {
   every: Every
   first: string
   since?: string
@@ -33,11 +34,14 @@ export interface Repeats {
 export interface PocketLine {
   pocket_id: string
   amount_cents: number
+  day?: number
+  note?: string
 }
 export interface WealthLine {
   asset_id: string
   amount_cents: number
   day?: number
+  note?: string
 }
 export interface MonthEntries {
   copied_from?: string
@@ -45,6 +49,7 @@ export interface MonthEntries {
   pockets: PocketLine[]
   wealth: WealthLine[]
   income_days?: Record<string, number>
+  income_notes?: Record<string, string>
 }
 export interface Pocket {
   id: string
@@ -59,7 +64,8 @@ export type MoveFrom =
   | { kind: 'pocket' | 'wealth'; id: string }
 export type MoveTo =
   | { kind: 'available' }
-  | { kind: 'pocket' | 'wealth'; id: string }
+  | { kind: 'pocket'; id: string }
+  | { kind: 'wealth'; id?: string }
   | { kind: 'spent'; category_id?: string }
 export interface MovementInput {
   date: string
@@ -87,6 +93,7 @@ export interface BudgetState {
 interface Dated {
   day?: number
   date: string | null
+  note?: string
 }
 interface Compared {
   amount_cents: number
@@ -143,7 +150,7 @@ export interface PocketBill {
   day?: number
   share_cents: number
 }
-export interface PocketRow extends Pocket, Compared {
+export interface PocketRow extends Pocket, Dated, Compared {
   opening_cents: number
   in_cents: number
   out_cents: number
@@ -207,6 +214,7 @@ export interface IncomeEdit {
   asset_id: string
   amount_cents: number | null
   day?: number | null
+  note?: string | null
   repeat?: RepeatEdit
   later?: true
 }
@@ -217,6 +225,7 @@ export interface CostEdit {
   category?: string
   amount_cents?: number | null
   day?: number | null
+  note?: string | null
   icon?: IconId | null
   property_id?: string | null
   repeat?: RepeatEdit
@@ -228,12 +237,15 @@ export interface CostEdit {
 export interface PocketEdit {
   pocket_id?: string
   pocket?: string
-  amount_cents: number | null
+  amount_cents?: number | null
+  day?: number | null
+  note?: string | null
 }
 export interface WealthEdit {
   asset_id: string
   amount_cents?: number | null
   day?: number | null
+  note?: string | null
 }
 export interface MonthEdit {
   revision?: string

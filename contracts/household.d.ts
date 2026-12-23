@@ -40,6 +40,7 @@ export interface Asset {
   include_in_current_wealth?: boolean | null
   include_in_projections?: boolean | null
   closed_at?: string | null
+  expected_end?: string | null
   person_id: string
   created_at: string
   show_from?: string
