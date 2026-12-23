@@ -2,7 +2,7 @@
 import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
 import { computed, inject, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { Archive, ArchiveRestore, Banknote, CreditCard, Pencil, Plus, Trash2 } from '@lucide/vue'
 import Select from 'primevue/select'
 import Button from 'primevue/button'
@@ -12,7 +12,6 @@ import { itemColor } from '../utils/itemColor'
 import { inventoryKey } from './inventory'
 import type { Category, Asset, Person } from '../types'
 import { properties } from '../../../server/src/shared/itemRoles'
-import AmountDialog from './history/AmountDialog.vue'
 import FilterBar from './FilterBar.vue'
 import BalanceTrace from './BalanceTrace.vue'
 import { formatEur, formatMonth } from '../utils/format'
@@ -80,7 +79,6 @@ const visible = computed(() => {
     return active || name
   })
 })
-const editor = ref<ReturnType<typeof detail>>()
 const debtGroups = computed(() => type.value === 'liability')
 const sections = computed(() => {
   if (type.value === 'income' && visible.value.some(row => !row.active)) {
@@ -96,14 +94,16 @@ const sections = computed(() => {
     { title: tr('closedDebts'), closed: true, items: visible.value.filter(row => !row.active) },
   ].filter(group => group.items.length)
 })
-function amountCell({ item, active }: ReturnType<typeof detail>) {
-  const label = tr('updateAmountFor') + ' ' + item.name
-  if (type.value === 'income') {
-    return active
-      ? { is: ActionLink, props: { to: { path: '/budget', query: { month: month.value, item: 'income:' + item.id } }, 'aria-label': label } }
-      : { is: 'div', props: {} }
+const itemPage = (item: Entry) => ({ path: '/data-points', query: { asset: item.id } })
+const amount = (value: number) => formatEur(debtGroups.value ? owed(value) : value)
+function amountCell({ item, active, latest }: ReturnType<typeof detail>) {
+  if (type.value !== 'income') {
+    const value = latest ? amount(latest.value) + ', ' + formatMonth(latest.year_month, 'short') : active ? tr('addValue') : '—'
+    return { is: RouterLink, props: { to: itemPage(item), 'aria-label': item.name + ', ' + value } }
   }
-  return { is: 'button', props: { type: 'button', disabled: reading.value || !active, 'aria-label': label } }
+  return active
+    ? { is: ActionLink, props: { to: { path: '/budget', query: { month: month.value, item: 'income:' + item.id } }, 'aria-label': tr('updateAmountFor') + ' ' + item.name } }
+    : { is: 'div', props: {} }
 }
 </script>
 
@@ -133,7 +133,7 @@ function amountCell({ item, active }: ReturnType<typeof detail>) {
         </header>
         <article v-for="(row, index) in group.items" :key="row.item.id" class="inventory-item"
           :style="{ '--tint': row.tint }">
-          <RouterLink class="inventory-name" :to="{ path: '/data-points', query: { asset: row.item.id } }" :aria-label="row.item.name">
+          <RouterLink class="inventory-name" :to="itemPage(row.item)" :aria-label="row.item.name">
             <Glyph :type="type" :icon="row.icon" :color="row.color" :item-color="row.item.icon_color" :index="index" :name="row.item.name + ' ' + row.item.categoryName" />
             <span><b>{{ row.item.name }}</b><small v-if="row.item.archived">{{ $t('archived') }}</small><small v-else-if="row.item.closed_at">{{ row.active ? $t('closesAfter') + ' ' : $t('closed') + ' ' }}{{ formatMonth(row.item.closed_at, 'short') }}</small>
               <small v-else-if="row.item.property_id">{{ homes.get(row.item.property_id)?.name }}</small>
@@ -144,10 +144,10 @@ function amountCell({ item, active }: ReturnType<typeof detail>) {
           <div class="inventory-chart">
             <BalanceTrace :name="row.item.name" :color="row.tint" v-bind="row.trace" :debt="debtGroups" :income="type === 'income'" :end="row.active ? row.item.expected_end : undefined" />
           </div>
-          <component :is="amountCell(row).is" v-bind="amountCell(row).props" class="inventory-value" @click="type !== 'income' && row.active && (editor = row)">
+          <component :is="amountCell(row).is" v-bind="amountCell(row).props" class="inventory-value">
             <b v-if="reading && !row.latest">—</b>
-            <b v-else-if="row.latest">{{ formatEur(debtGroups ? owed(row.latest.value) : row.latest.value) }}</b>
-            <b v-else-if="row.active" class="inventory-add"><Plus />{{ $t('addAmount') }}</b><b v-else>—</b>
+            <b v-else-if="row.latest">{{ amount(row.latest.value) }}</b>
+            <b v-else-if="row.active" class="inventory-add"><Plus />{{ $t(type === 'income' ? 'addAmount' : 'addValue') }}</b><b v-else>—</b>
             <small v-if="row.latest">{{ formatMonth(row.latest.year_month, 'short') + (row.active && !row.recorded ? ' ' + $t('update') : '') }}</small>
           </component>
           <div class="inventory-actions">
@@ -162,8 +162,5 @@ function amountCell({ item, active }: ReturnType<typeof detail>) {
         </article>
       </section>
     </template>
-    <AmountDialog v-if="editor" :item="editor.item" :month="month" :debt="debtGroups" :value="editor.recorded ? editor.latest!.value : null" :earlier="balances.get(editor.item.id)?.previous" @close="editor = undefined">
-      <RouterLink class="earlier-month" :to="{ path: '/monthly-update', query: { month, asset: editor.item.id } }">{{ $t('otherMonths') }}</RouterLink>
-    </AmountDialog>
   </div>
 </template>

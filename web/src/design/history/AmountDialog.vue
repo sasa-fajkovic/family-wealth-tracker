@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import { deleteDataPoint } from '../../api/client'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
+import type { DataPoint } from '../../types'
+import { isMonth } from '../../utils/budget'
 import { amountText, formatEur, formatMonth, parseAmount } from '../../utils/format'
 import { owed } from '../../utils/debts'
 import { saveAmount } from '../inventory'
@@ -14,15 +16,21 @@ const props = defineProps<{
   item: { id: string; name: string }
   month: string
   debt: boolean
-  value: number | null
-  earlier?: { year_month: string; value: number } | null
+  value?: number
   entry?: string
+  points?: DataPoint[]
+  until?: string | null
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; saved: [month: string] }>()
 const confirmDanger = useDangerConfirm()
 const { notifyDataPointsChanged } = useDataRefresh()
 const shown = (value: number) => props.debt ? owed(value) : value
-const text = ref(amountText(props.value === null ? null : shown(props.value)))
+const chosen = ref(props.month)
+const current = computed(() => props.points ? props.points.find(point => point.year_month === chosen.value)?.value : props.value)
+const earlier = computed(() => props.points?.filter(point => point.year_month < chosen.value).sort((a, b) => a.year_month.localeCompare(b.year_month)).pop())
+const filled = computed(() => amountText(current.value === undefined ? null : shown(current.value)))
+const text = ref(filled.value)
+watch(filled, (next, before) => { if (text.value === before) text.value = next })
 const issue = ref('')
 const saving = ref(false)
 
@@ -44,7 +52,14 @@ async function submit() {
     issue.value = tr('enterAValidAmount')
     return
   }
-  await run(() => saveAmount(props.item.id, props.month, props.debt ? -Math.abs(value) : value), tr('couldNotSaveYourBalance'))
+  if (!isMonth(chosen.value) || (props.until && chosen.value > props.until)) {
+    issue.value = tr('enterAValidAmountAndMonth')
+    return
+  }
+  await run(async () => {
+    await saveAmount(props.item.id, chosen.value, props.debt ? -Math.abs(value) : value)
+    emit('saved', chosen.value)
+  }, tr('couldNotSaveYourBalance'))
 }
 async function remove() {
   const details = { value: formatEur(shown(props.value!)), month: formatMonth(props.month, 'short') }
@@ -64,14 +79,15 @@ async function remove() {
 <template>
   <Dialog visible modal :draggable="false" :header="item.name" :style="{ width: '26rem' }" :closable="!saving" :dismissable-mask="!saving" @update:visible="$emit('close')">
     <form id="amount-form" v-return-focus class="amount-popup" @submit.prevent="submit">
-      <label for="item-amount">{{ $t(debt ? 'amountOwed' : 'amountLabel') }} · {{ formatMonth(month) }}</label>
+      <label v-if="points" class="form-field">{{ $t('month') }}<input v-model="chosen" class="wt-field" type="month" required :max="until ?? undefined" /></label>
+      <label for="item-amount">{{ $t(debt ? 'amountOwed' : 'amountLabel') }}{{ points ? '' : ' · ' + formatMonth(month) }}</label>
       <input id="item-amount" v-model="text" autofocus class="wt-field" type="text" inputmode="decimal" placeholder="0,00 €" @focus="($event.target as HTMLInputElement).select()" />
       <button v-if="earlier" class="copy-amount" type="button" @click="text = amountText(shown(earlier.value))">{{ $t('use') }} {{ formatMonth(earlier.year_month, 'short') }} · {{ formatEur(shown(earlier.value)) }}</button>
+      <p v-if="points && current !== undefined && text !== filled">{{ $t('replacesAmount', { amount: formatEur(shown(current)) }) }}</p>
       <p v-if="issue" role="alert">{{ issue }}</p>
     </form>
     <template #footer>
       <button v-if="entry" type="button" class="delete-entry" :disabled="saving" @click="remove">{{ $t('deleteEntry') }}</button>
-      <slot />
       <Button :label="$t('cancel')" severity="secondary" outlined :disabled="saving" @click="$emit('close')" />
       <Button form="amount-form" :label="$t('save')" :loading="saving" type="submit" />
     </template>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
-import { computed, inject, ref } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, Pencil } from '@lucide/vue'
+import { ArrowLeft, Pencil, Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import EditItemDialog from '../../components/admin/EditItemDialog.vue'
 import { properties } from '../../../../server/src/shared/itemRoles'
@@ -74,6 +74,14 @@ const figures = computed((): Figure[] => {
 
 const editing = ref(false)
 const entry = ref<{ line: ItemLine; month: string }>()
+const adding = ref(false)
+const own = computed(() => props.points.filter(point => point.asset_id === props.item.id))
+const list = ref<InstanceType<typeof MonthList>>()
+const added = ref<string>()
+watch(() => props.points, () => {
+  if (added.value) void list.value?.reveal(added.value, 'nearest')
+  added.value = undefined
+}, { flush: 'post' })
 </script>
 
 <template>
@@ -87,7 +95,10 @@ const entry = ref<{ line: ItemLine; month: string }>()
         <span v-if="status" class="chip">{{ status }}</span>
         <span v-if="!income && !item.counted" class="chip">{{ $t('notInNetWorth') }}</span></p>
     </div>
-    <Button severity="secondary" outlined @click="editing = true"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
+    <div class="item-actions">
+      <Button v-if="!income" @click="adding = true"><Plus aria-hidden="true" />{{ $t('addValue') }}</Button>
+      <Button severity="secondary" outlined @click="editing = true"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
+    </div>
   </header>
   <div class="item-top" :class="{ alone: !asset.notes && !isProperty }">
     <section class="wt-card item-card">
@@ -105,8 +116,9 @@ const entry = ref<{ line: ItemLine; month: string }>()
       </section>
     </div>
   </div>
-  <MonthList :rows="rows" single :debt="item.debt" :income="income ? item.id : undefined" @edit="(line, month) => entry = { line, month }" />
+  <MonthList ref="list" :rows="rows" single :debt="item.debt" :income="income ? item.id : undefined" @edit="(line, month) => entry = { line, month }" />
   <EditItemDialog v-if="editing" :item="asset" @close="editing = false" />
+  <AmountDialog v-if="adding" :item="item" :month="active ? today : asset.closed_at ?? today" :debt="item.debt" :points="own" :until="asset.closed_at" @saved="added = $event" @close="adding = false" />
   <AmountDialog v-if="entry" :item="item" :month="entry.month" :debt="item.debt" :value="entry.line.amount" :entry="entry.line.entry?.id" @close="entry = undefined" />
 </template>
 
@@ -119,6 +131,11 @@ const entry = ref<{ line: ItemLine; month: string }>()
 .item-head p { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-size: .9rem; color: var(--wt-text-muted); }
 .item-head p a { color: var(--wt-accent); }
 .item-head p a:hover { text-decoration: underline; }
+.item-actions { display: flex; gap: .5rem; }
+@media (max-width: 640px) {
+  .item-actions:has(> :nth-child(2)) { grid-column: 1/-1; margin-top: .35rem; }
+  .item-actions:has(> :nth-child(2)) > * { flex: 1; }
+}
 .item-top { display: grid; gap: var(--panel-gap); grid-template-columns: minmax(0, 1fr); align-items: start; margin-bottom: var(--panel-gap); }
 @media (min-width: 1024px) {
   .item-top:not(.alone) { grid-template-columns: minmax(0, 1.85fr) minmax(18rem, 1fr); }

@@ -59,6 +59,7 @@ const dialogs: Record<string, View> = {
   'edit-asset': ['/data-points?asset=aster-holdings', button('Edit')],
   'edit-debt': ['/data-points?asset=briar-loan', button('Edit')],
   'edit-balance': ['/data-points?asset=aster-holdings', click('[data-month="2024-01"] .month-line')],
+  'add-value': ['/data-points?asset=aster-holdings', inTurn(button('Add value'), page => page.locator('#amount-form [type=month]').fill('2024-01'), page => page.locator('#item-amount').fill('9500'))],
   category: ['/admin?view=categories&add=1'],
   person: ['/admin?view=people&add=1'],
 }
