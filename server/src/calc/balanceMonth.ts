@@ -10,32 +10,29 @@ function balanceWindow(points: readonly DataPoint[], month: string, previousMont
     .filter((key): key is string => key !== undefined)
   function read(asset: Asset): MonthlyBalance {
     let previous: DataPoint | undefined
-    const recent = new Map<string, number>()
+    const recorded = new Map<string, number>()
     for (const point of index.history(asset.id)) {
       if (point.year_month > month) break
       if (point.year_month < month) previous = point
-      if (point.year_month >= (months[0] ?? month)) recent.set(point.year_month, point.value)
+      recorded.set(point.year_month, point.value)
     }
+    const values = (keys: string[]) => keys.map(key => recorded.get(key) ?? null)
+    const [first] = recorded.keys()
+    const span = first && monthRange(first, isActiveItem(asset, month) || recorded.has(month) ? month : previous!.year_month)
     return {
       asset_id: asset.id,
       active: acceptsMonthlyEntry(asset, month),
-      value: recent.get(month) ?? null,
+      value: recorded.get(month) ?? null,
       previous: previous ? { year_month: previous.year_month, value: previous.value } : null,
-      history: months.map(key => recent.get(key) ?? null),
+      history: values(months),
+      ...(span && { span: { months: span, values: values(span) } }),
     }
   }
-  function span(asset: Asset): MonthlyBalance['span'] {
-    const recorded = new Map(index.history(asset.id).filter(point => point.year_month <= month).map(point => [point.year_month, point.value]))
-    const keys = [...recorded.keys()]
-    if (!keys.length) return
-    const range = monthRange(keys[0], keys[keys.length - 1])
-    return { months: range, values: range.map(key => recorded.get(key) ?? null) }
-  }
-  return { months, read, span }
+  return { months, read }
 }
 
 export function householdMonth(db: Database, points: readonly DataPoint[], month: string): HouseholdMonth {
-  const { months, read, span } = balanceWindow(points, month, 11)
+  const { months, read } = balanceWindow(points, month, 11)
   const expenses = (db.budget?.months[month]?.costs ?? []).flatMap(({ id, property_id, name, amount_cents }) =>
     property_id ? [{ id, property_id, label: name, amount_cents }] : [])
   return {
@@ -45,10 +42,7 @@ export function householdMonth(db: Database, points: readonly DataPoint[], month
     persons: db.persons.map(({ id, name }) => ({ id, name })),
     categories: db.categories,
     assets: db.assets,
-    balances: db.assets.map(asset => ({
-      ...read(asset),
-      span: isActiveItem(asset, month) ? undefined : span(asset),
-    })),
+    balances: db.assets.map(read),
   }
 }
 

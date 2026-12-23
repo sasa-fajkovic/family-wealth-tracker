@@ -19,6 +19,7 @@ function distinct<T>(rows: T[], key: (row: T) => string) {
   return new Set(rows.map(key)).size === rows.length
 }
 
+const noteSchema = z.string().optional()
 const costLine = z.object({
   id: idSchema, name: displayName, category_id: idSchema, amount_cents: centsSchema,
   day: daySchema.optional(), icon: iconSchema.optional(), property_id: idSchema.optional(),
@@ -35,12 +36,13 @@ const repeats = z.object({
 }).strict() satisfies z.ZodType<Repeats>
 const entries = z.object({
   copied_from: monthSchema.optional(),
-  costs: z.array(costLine).refine(rows => distinct(rows, row => row.id), 'Each cost needs its own id in a month'),
-  pockets: z.array(z.object({ pocket_id: idSchema, amount_cents: centsSchema }).strict())
+  costs: z.array(costLine.extend({ note: noteSchema })).refine(rows => distinct(rows, row => row.id), 'Each cost needs its own id in a month'),
+  pockets: z.array(z.object({ pocket_id: idSchema, amount_cents: centsSchema, day: daySchema.optional(), note: noteSchema }).strict())
     .refine(rows => distinct(rows, row => row.pocket_id), 'Use one line per pocket in a month'),
-  wealth: z.array(z.object({ asset_id: idSchema, amount_cents: centsSchema, day: daySchema.optional() }).strict())
+  wealth: z.array(z.object({ asset_id: idSchema, amount_cents: centsSchema, day: daySchema.optional(), note: noteSchema }).strict())
     .refine(rows => distinct(rows, row => row.asset_id), 'Use one line per asset or debt in a month'),
   income_days: z.record(idSchema, daySchema).optional(),
+  income_notes: z.record(idSchema, z.string()).optional(),
 }).strict() satisfies z.ZodType<MonthEntries>
 
 const pocket = z.object({
@@ -48,12 +50,16 @@ const pocket = z.object({
   kept_in: keptInSchema.optional(), archived: z.boolean().optional(),
 }).strict()
 
-const owned = z.object({ kind: z.enum(['pocket', 'wealth']), id: idSchema }).strict()
 const movementFields = {
   date: dateSchema,
-  from: z.discriminatedUnion('kind', [z.object({ kind: z.enum(['available', 'existing']) }).strict(), owned]) satisfies z.ZodType<MoveFrom>,
+  from: z.discriminatedUnion('kind', [
+    z.object({ kind: z.enum(['available', 'existing']) }).strict(),
+    z.object({ kind: z.enum(['pocket', 'wealth']), id: idSchema }).strict(),
+  ]) satisfies z.ZodType<MoveFrom>,
   to: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('available') }).strict(), owned,
+    z.object({ kind: z.literal('available') }).strict(),
+    z.object({ kind: z.literal('pocket'), id: idSchema }).strict(),
+    z.object({ kind: z.literal('wealth'), id: idSchema.optional() }).strict(),
     z.object({ kind: z.literal('spent'), category_id: idSchema.optional() }).strict(),
   ]) satisfies z.ZodType<MoveTo>,
   amount_cents: z.int().positive(),

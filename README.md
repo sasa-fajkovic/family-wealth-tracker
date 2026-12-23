@@ -11,7 +11,7 @@ These six screens show the fictional household in the [local demo walkthrough](#
 
 | Home | Budget plan |
 |---|---|
-| ![Fictional household home screen in light theme with this month's money in and out, net worth trend, costs, pockets and next payments](docs/demo/home.png) | ![December plan with income, costs, pockets and wealth lines and zero euros left to allocate](docs/demo/plan.png) |
+| ![Fictional household home screen in light theme with this month's money in and out, net worth trend, costs, pockets and next payments](docs/demo/home.png) | ![December plan with income, costs, pockets and wealth lines and zero euros of income left](docs/demo/plan.png) |
 
 | Pockets | Ledger |
 |---|---|
@@ -155,8 +155,8 @@ docker run -d --name wealthtrack-demo \
 
 Open [the demo on localhost](http://127.0.0.1:8081) and create an account for the demo. Use the month printed by the initializer. All names, balances, transactions and documents in this household are invented.
 
-1. In **Budget › Plan**, change **Groceries** from €620 to €600 and press Enter. **Left to allocate** shows €20. Open the menu of **Holiday** and choose **Add the rest**, and it is back to zero.
-2. Edit **Cloudstep gym**, change **Day** from 12 to 13 and save. **Calendar** shows the new date.
+1. In **Budget › Plan**, open **Food** and change **Groceries** from €620 to €600 and press Enter. **Income left** shows €20. Open the menu of **Holiday** and choose **Add the rest**, and it is back to zero.
+2. Open **Memberships**, edit **Cloudstep gym**, change **Day** from 12 to 13 and save. **Calendar** shows the new date.
 3. Go to the next month in **Plan**. It is empty, so choose **Copy** with the name of the demo month. Your monthly lines are there with your changes. The quarterly broadcast fee is due and paid from **Bills**, and the new dishwasher was planned just once. €45 is left because the school trip was a move, and moves are not copied. The month after that is already filled: the gym costs €35 and Lantern Works pays €3,320.
 4. In **Budget › Pockets** of the demo month, choose **Spent** next to **Holiday** and enter €150. The balance goes down, **Ledger** lists the move and the plan stays the same.
 5. Open **Wealth › Projections › How this works › What if?**. The scenario starts with balances from the preceding month. Switch **View owner** between **Whole household**, **Clover** and **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent of €300 in months +1 through +4. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available on **Home**.
@@ -208,10 +208,10 @@ Open [http://localhost:5173](http://localhost:5173) and create the account for t
 WealthTrack uses the Willow interface on desktop and mobile. Choose light or dark mode from the top bar or **Household › Settings**.
 
 1. Create your account when you first open the app. Under **Household › People**, choose **Add person** for each member.
-2. Add accounts, income sources or debts under **Household**. You can add a category or person while filling out the form.
+2. Add accounts, income sources or debts under **Household**. You can add a category or person while filling out the form. A debt with an expected end falls to zero by that month in the projections.
 3. Choose a month under **Budget › Plan**. Enter your income and give every euro a purpose: a cost, a pocket, an investment or a debt payment. Amounts are saved when you leave the field.
 4. Start the next month with **Copy** and change what is different. Every month has its own amounts, so earlier months stay as they are. A bill or income that repeats every few months or years is added when it is due. See [copy or clear one month](docs/budget-contract.md#copy-or-clear-one-month).
-5. Under **Budget › Pockets**, see what you have set aside, move money and record what you spent. **Ledger** lists the whole month.
+5. Under **Budget › Pockets**, see what you have set aside, move money and record what you spent. **Ledger** lists the whole month. Click a line to change it or add a note.
 6. Under **Wealth**, update balances, review history and open projections.
 
 Press **⌘ K** or **Ctrl K** for quick entry. In **Wealth › Update balances**, press **⌘ S** or **Ctrl S** to save changes.
@@ -289,7 +289,7 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 | `snapshots/` | Prior file versions retained before writes |
 | `database.yaml.transaction.json` | Temporary durable journal for paired YAML/CSV updates; recovered before serving requests |
 
-A budget from an earlier version is [converted at startup](docs/budget-contract.md#older-data). Back up the data directory before you upgrade. An earlier version does not start with converted data, repeating items or costs paid from a pocket, so going back needs that backup.
+A budget from an earlier version is [converted at startup](docs/budget-contract.md#older-data). Back up the data directory before you upgrade. An earlier version does not start with converted data or with [anything added since](docs/budget-contract.md#older-data), such as repeating items or notes on lines, so going back needs that backup.
 
 ## Environment variables
 
@@ -333,6 +333,7 @@ assets:
     include_in_current_wealth: null
     include_in_projections: null
     closed_at: null
+    expected_end: null               # debts only: YYYY-MM in which it is paid off
     notes: ''                        # optional
     created_at: 2024-01-15T10:00:00Z
 ```
@@ -359,6 +360,10 @@ assets:
   Future-only assets remain zero until their first planned month.
   Future entries beyond the displayed horizon still define interpolation bounds,
   so overlapping forecast months stay identical when the horizon changes.
+- A debt with an `expected_end` falls in a straight line from its last known
+  balance, recorded or planned, to zero in that month and stays there, in every
+  growth scenario. An `expected_end` that is not after the current month and the
+  last planned balance is ignored. **What if?** follows the budget payments instead.
 - `asset.projected_yearly_growth !== null` overrides the category default.
   `0` is a valid override; do not check with truthiness.
 

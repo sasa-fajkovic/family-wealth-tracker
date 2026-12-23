@@ -1,16 +1,11 @@
 import type {
   BudgetMonth, BudgetOverview, BudgetTotals, CostRow, ExpectedRow, IncomeRow, LedgerEnd, LedgerLine, MonthSummary, PocketHistory, UpcomingRow, WealthRow,
 } from '../../../contracts/budget.js'
-import { daysInMonth, type Movement } from '../models/budget.js'
-import { contentOf, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData } from './budgetData.js'
+import type { Movement } from '../models/budget.js'
+import { contentOf, dated, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData } from './budgetData.js'
 import { pocketRows } from './pockets.js'
 import { carriedMonth, costMonths, earlierMonth, hasBegun, incomeMonths, isAwaited, laterRows } from './repeats.js'
 import { adjacentMonth } from './utils.js'
-
-function dated(month: string, day?: number) {
-  if (!day) return { date: null }
-  return { day, date: month + '-' + String(Math.min(day, daysInMonth(month))).padStart(2, '0') }
-}
 
 function incomeRows(data: BudgetData, month: string, { entries, income } = contentOf(data, month)): IncomeRow[] {
   const days = new Map(Object.entries(entries.income_days ?? {}))
@@ -20,9 +15,10 @@ function incomeRows(data: BudgetData, month: string, { entries, income } = conte
   return [...income].map(([asset_id, amount_cents]) => {
     const { asset, category, owner, style } = data.items.get(asset_id)!
     const repeat = repeats.get(asset_id)
+    const note = entries.income_notes?.[asset_id]
     return {
       asset_id, name: asset.name, owner_id: asset.person_id, owner, category_id: category.id, category: category.name, ...style,
-      amount_cents, previous_cents: previous?.get(asset_id) ?? null, ...dated(month, days.get(asset_id)),
+      amount_cents, previous_cents: previous?.get(asset_id) ?? null, ...dated(month, days.get(asset_id)), ...(note && { note }),
       ...(repeat && { every: repeat.every }), ...(continued.has(asset_id) && { continued: true }), ...earlierMonth(data, repeat, month, incomeMonths(data, asset_id)),
     }
   })
@@ -56,7 +52,7 @@ function wealthRows(data: BudgetData, month: string, { entries } = contentOf(dat
 function moveEnd(data: BudgetData, end: Movement['from'] | Movement['to']): LedgerEnd {
   const { categories, items, budget } = data
   if (end.kind === 'pocket') return { ...end, label: budget.pockets.find(p => p.id === end.id)?.name }
-  if (end.kind === 'wealth') {
+  if (end.kind === 'wealth' && end.id) {
     const { asset, category } = items.get(end.id)!
     return { ...end, label: asset.name, ...itemOwner(data, end.id), category: category.name }
   }
@@ -68,26 +64,29 @@ function moveLine(data: BudgetData, { id, date, from, to, amount_cents, note }: 
   return { id, source: 'move', date, from: moveEnd(data, from), to: moveEnd(data, to), amount_cents, note }
 }
 
-function planLine(id: string, date: string | null, amount_cents: number, end: Pick<LedgerLine, 'from'> | Pick<LedgerLine, 'to'>): LedgerLine {
-  return { id, source: 'plan', date, from: { kind: 'available' }, to: { kind: 'available' }, ...end, amount_cents, note: '' }
+type Planned = Pick<CostRow, 'date' | 'amount_cents' | 'note'>
+
+function planLine(id: string, { date, amount_cents, note = '' }: Planned, end: Pick<LedgerLine, 'from'> | Pick<LedgerLine, 'to'>): LedgerLine {
+  return { id, source: 'plan', date, from: { kind: 'available' }, to: { kind: 'available' }, ...end, amount_cents, note }
 }
 
-function costLine(month: string, { id, name, category, pocket_id, pocket, date, amount_cents }: CostRow) {
-  return planLine(`cost:${id}:${month}`, date, amount_cents,
+function costLine(month: string, row: CostRow) {
+  const { id, name, category, pocket_id, pocket } = row
+  return planLine(`cost:${id}:${month}`, row,
     { to: { kind: 'cost', id, label: name, category }, ...(pocket_id && { from: { kind: 'pocket', id: pocket_id, label: pocket } }) })
 }
 
-function pocketLine(month: string, pocket: { id: string; name: string }, amount: number) {
-  return planLine(`pocket:${pocket.id}:${month}`, null, amount, { to: { kind: 'pocket', id: pocket.id, label: pocket.name } })
+function pocketLine(month: string, row: Planned & { id: string; name: string }) {
+  return planLine(`pocket:${row.id}:${month}`, row, { to: { kind: 'pocket', id: row.id, label: row.name } })
 }
 
 function monthLedger(data: BudgetData, month: string, { income, costs, pockets, wealth }: Pick<BudgetMonth, 'income' | 'costs' | 'pockets' | 'wealth'>) {
   const lines = [
-    ...income.map(row => planLine(`income:${row.asset_id}:${month}`, row.date, row.amount_cents,
+    ...income.map(row => planLine(`income:${row.asset_id}:${month}`, row,
       { from: { kind: 'income', id: row.asset_id, label: row.name, ...itemOwner(data, row.asset_id), category: row.category } })),
     ...costs.map(row => costLine(month, row)),
-    ...pockets.filter(row => row.amount_cents).map(row => pocketLine(month, row, row.amount_cents)),
-    ...wealth.map(row => planLine(`wealth:${row.asset_id}:${month}`, row.date, row.amount_cents,
+    ...pockets.filter(row => row.amount_cents).map(row => pocketLine(month, row)),
+    ...wealth.map(row => planLine(`wealth:${row.asset_id}:${month}`, row,
       { to: { kind: 'wealth', id: row.asset_id, label: row.name, ...itemOwner(data, row.asset_id), category: data.items.get(row.asset_id)!.category.name } })),
     ...(data.moves.get(month) ?? []).map(move => moveLine(data, move)),
   ]
@@ -194,8 +193,8 @@ export function pocketHistory(data: BudgetData, id: string): PocketHistory | und
   if (!pocket) return
   const lines: (LedgerLine & { month: string; delta_cents: number })[] = []
   for (const month of data.filled) {
-    const amount = entriesOf(data, month).pockets.find(line => line.pocket_id === id)?.amount_cents
-    if (amount) lines.push({ ...pocketLine(month, pocket, amount), month, delta_cents: amount })
+    const line = entriesOf(data, month).pockets.find(line => line.pocket_id === id)
+    if (line?.amount_cents) lines.push({ ...pocketLine(month, { ...pocket, ...line, ...dated(month, line.day) }), month, delta_cents: line.amount_cents })
     for (const row of costRows(data, month)) {
       if (row.pocket_id === id && row.amount_cents) lines.push({ ...costLine(month, row), month, delta_cents: -row.amount_cents })
     }

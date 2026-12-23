@@ -5,7 +5,7 @@ import type { Asset, Category, DataPoint } from '../models/index.js'
 import { indexObservations, type ObservationIndex } from './observations.js'
 import { isActiveInMonth } from './closure.js'
 import { resolveInclusion } from './inclusion.js'
-import { toMonthKey, monthRange } from './utils.js'
+import { monthIndex, monthRange, toMonthKey } from './utils.js'
 
 // ── addOneMonth (private) ─────────────────────────────────────────────────────
 // Integer carry loop — DST-safe, no new Date().
@@ -119,11 +119,13 @@ export function buildProjection(
     const included = inclusion.effective_include_in_projections && isActiveInMonth(asset, months[0])
     const metadata = {
       asset_id: asset.id, category_id: asset.category_id, closed_at: asset.closed_at ?? null, ...inclusion,
+      annual_growth: resolveGrowthRate(asset, categories) * rateMultiplier,
       projection_start_month: included ? opening ? months[0] : planned[0]?.year_month ?? null : null,
     }
     return { asset, metadata, opening, planned, included }
   })
   const asset_metadata = inputs.map(input => input.metadata)
+  const asset_series: ProjectionBlock['asset_series'] = []
 
   // 3. Build series: one per category (mirrors aggregateSummary categories.map pattern)
   const series: ProjectionSeries[] = categories.map(cat => {
@@ -133,9 +135,8 @@ export function buildProjection(
 
     for (const { asset, metadata, opening, planned } of catAssets) {
       const seed = opening?.value ?? 0
-
-      const annualRate = resolveGrowthRate(asset, categories) * rateMultiplier
-      const monthlyRate = compoundMonthlyRate(annualRate)
+      const assetValues: (number | null)[] = Array(months.length).fill(null)
+      const monthlyRate = compoundMonthlyRate(metadata.annual_growth)
       // Safety clamps by category type:
       //  - assets cannot be worth less than 0 (a depreciating car bottoms out at 0)
       //  - liabilities cannot be worth more than 0 (a paid-off debt bottoms out at 0;
@@ -152,11 +153,11 @@ export function buildProjection(
           : (x: number) => finite(x)
       // Keep every future anchor, including those beyond the displayed horizon.
       // The same projected month must use the same interpolation bounds at any horizon.
-      const [anchorYear, anchorMonth] = latestMonth.split('-').map(Number)
-      const plannedValues = planned.map(point => {
-        const [year, month] = point.year_month.split('-').map(Number)
-        return { index: (year - anchorYear) * 12 + month - anchorMonth - 1, value: point.value }
-      })
+      const last = planned.at(-1) ?? opening
+      const end = cat.type === 'liability' && last && last.value < 0 && asset.expected_end
+      const paidOff = end && end > latestMonth && end > last.year_month ? [{ year_month: end, value: 0 }] : []
+      const plannedValues = [...planned, ...paidOff].map(({ year_month, value }) =>
+        ({ index: monthIndex(year_month) - monthIndex(projStart), value }))
       let v = seed
       let prevI = opening ? -1 : null
       let prevV = seed
@@ -174,10 +175,14 @@ export function buildProjection(
           v = clamp(v * (1 + monthlyRate))
         }
         if (!Number.isFinite(v)) throw new RangeError('Projection exceeds finite numeric range')
-        if (metadata.projection_start_month && months[i] >= metadata.projection_start_month) available[i] = true
+        if (metadata.projection_start_month && months[i] >= metadata.projection_start_month) {
+          available[i] = true
+          assetValues[i] = Math.round(v * 100) / 100
+        }
         values[i] += v
         if (!Number.isFinite(values[i])) throw new RangeError('Projection exceeds finite numeric range')
       }
+      if (metadata.projection_start_month) asset_series.push({ asset_id: asset.id, category_id: cat.id, values: assetValues })
     }
 
     return { category_id: cat.id, category_name: cat.name, color: cat.color, values, available }
@@ -190,5 +195,5 @@ export function buildProjection(
 
   if (totals.some(value => !Number.isFinite(value))) throw new RangeError('Projection exceeds finite numeric range')
   const available = months.map((_, index) => series.some(category => category.available[index]))
-  return { months, series, totals, available, asset_metadata, asOf, method: 'compound-growth-with-planned-interpolation' }
+  return { months, series, totals, available, asset_series, asset_metadata, asOf, method: 'compound-growth-with-planned-interpolation' }
 }

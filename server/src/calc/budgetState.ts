@@ -5,8 +5,10 @@ import { digest } from '../util/digest.js'
 
 export function filledMonths(months: Budget['months']): Budget['months'] {
   return Object.fromEntries(Object.entries(months)
-    .map(([month, { income_days = {}, ...entries }]) => [month, { ...entries, ...(Object.keys(income_days).length && { income_days }) }] as const)
-    .filter(([, { costs, pockets, wealth, income_days }]) => costs.length || pockets.length || wealth.length || income_days)
+    .map(([month, { income_days = {}, income_notes = {}, ...entries }]) => [month, {
+      ...entries, ...(Object.keys(income_days).length && { income_days }), ...(Object.keys(income_notes).length && { income_notes }),
+    }] as const)
+    .filter(([, { costs, pockets, wealth, income_days, income_notes }]) => costs.length || pockets.length || wealth.length || income_days || income_notes)
     .sort(([a], [b]) => a.localeCompare(b)))
 }
 
@@ -19,15 +21,15 @@ export function plannedMonths(months: Budget['months']) {
 
 export function withRecordedDays(budget: Budget, points: readonly DataPoint[], previous: readonly DataPoint[] = []): Budget {
   const recorded = new Set(points.map(p => p.asset_id + ':' + p.year_month))
-  const stale = Object.entries(budget.months).flatMap(([month, { income_days }]) =>
-    Object.entries(income_days ?? {}).filter(([id]) => !recorded.has(id + ':' + month)).map(([id, day]) => ({ month, id, day })))
+  const stale = Object.entries(budget.months).flatMap(([month, entries]) => (['income_days', 'income_notes'] as const).flatMap(field =>
+    Object.entries(entries[field] ?? {}).filter(([id]) => !recorded.has(id + ':' + month)).map(([id, value]) => ({ month, field, id, value }))))
   if (!stale.length) return budget
   const months = structuredClone(budget.months)
-  for (const { month, id, day } of stale) {
-    delete months[month].income_days![id]
+  for (const { month, field, id, value } of stale) {
+    delete months[month][field]![id]
     const old = previous.find(p => p.asset_id === id && p.year_month === month)
     const moved = points.find(p => p.id === old?.id)?.year_month
-    if (moved) months[moved] = { ...months[moved] ?? { costs: [], pockets: [], wealth: [] }, income_days: { ...months[moved]?.income_days, [id]: day } }
+    if (moved) months[moved] = { ...months[moved] ?? { costs: [], pockets: [], wealth: [] }, [field]: { ...months[moved]?.[field], [id]: value } }
   }
   return { ...budget, months: filledMonths(months) }
 }

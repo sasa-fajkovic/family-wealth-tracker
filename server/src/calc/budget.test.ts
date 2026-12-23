@@ -49,6 +49,7 @@ const holiday = { kind: 'pocket', id: 'holiday' } as const
 const car = { kind: 'pocket', id: 'car' } as const
 const fund = { kind: 'wealth', id: 'fund' } as const
 const loan = { kind: 'wealth', id: 'loan' } as const
+const investing = { kind: 'wealth' } as const
 const spent = { kind: 'spent', category_id: 'food' } as const
 
 test('every euro of income gets a purpose and left is what remains', () => {
@@ -98,14 +99,17 @@ test('moves between every pair of places change only the figures they touch', ()
     [available, holiday, { moved_out: 700, left: -700, holiday: 700 }],
     [available, fund, { moved_out: 700, left: -700 }],
     [available, loan, { moved_out: 700, left: -700 }],
+    [available, investing, { moved_out: 700, left: -700 }],
     [available, spent, { moved_out: 700, left: -700, spent: 700, kept: -700 }],
     [existing, available, { moved_in: 700, left: 700 }],
     [existing, holiday, { holiday: 700 }],
     [existing, fund, {}],
+    [existing, investing, {}],
     [existing, spent, { spent: 700, kept: -700 }],
     [holiday, available, { moved_in: 700, left: 700, holiday: -700 }],
     [holiday, car, { holiday: -700, car: 700 }],
     [holiday, fund, { holiday: -700 }],
+    [holiday, investing, { holiday: -700 }],
     [holiday, spent, { spent: 700, kept: -700, holiday: -700 }],
     [fund, available, { moved_in: 700, left: 700 }],
     [fund, holiday, { holiday: 700 }],
@@ -125,6 +129,7 @@ test('moves between every pair of places change only the figures they touch', ()
     }, expected, `${from.kind} to ${to.kind}`)
     const line = ledger.find(row => row.source === 'move')!
     assert.deepEqual([line.from.kind, line.to.kind, line.amount_cents, line.date], [from.kind, to.kind, 700, '2024-05-10'])
+    if (to === investing) assert.deepEqual(line.to, { kind: 'wealth' })
   }
 })
 
@@ -214,6 +219,52 @@ test('the ledger lists undated plan lines by section, then everything by date', 
   assert.deepEqual(ledger[4].to, { kind: 'wealth', id: 'loan', label: 'Home Loan', category: 'Loans' })
   assert.deepEqual([ledger[8].from, ledger[8].to], [{ kind: 'pocket', id: 'holiday', label: 'Holiday' }, { kind: 'spent', id: 'food', category: 'Food' }])
   assert.deepEqual(ledger[6].from, { kind: 'existing' })
+})
+
+test('rows, the ledger and the pocket history carry the note and the day of a line', () => {
+  const plan = household({ pockets, months: { '2024-02': month({
+    costs: [{ id: 'tent', name: 'Tent', category_id: 'home', amount_cents: 100, pocket_id: 'holiday', day: 20, note: 'Two people' }, { id: 'food', name: 'Food', category_id: 'food', amount_cents: 50 }],
+    pockets: [{ pocket_id: 'holiday', amount_cents: 200, day: 31, note: 'For June' }, { pocket_id: 'car', amount_cents: 0, note: 'Nothing this month' }],
+    wealth: [{ asset_id: 'loan', amount_cents: 400, day: 1, note: 'Extra payment' }],
+    income_days: { lantern: 25 }, income_notes: { lantern: 'With bonus' },
+  }) } }, [point('lantern', '2024-02', 20), point('studio', '2024-02', 10)])
+  const { income, costs, pockets: rows, wealth, ledger } = show(plan, '2024-02')
+  assert.deepEqual([...income, ...costs, ...rows, ...wealth].map(row => row.note), ['With bonus', undefined, 'Two people', undefined, 'For June', 'Nothing this month', 'Extra payment'])
+  assert.deepEqual(rows.map(row => [row.day, row.date]), [[31, '2024-02-29'], [undefined, null]])
+  assert.deepEqual(ledger.map(line => [line.id, line.date, line.note]), [
+    ['income:studio:2024-02', null, ''], ['cost:food:2024-02', null, ''], ['wealth:loan:2024-02', '2024-02-01', 'Extra payment'],
+    ['cost:tent:2024-02', '2024-02-20', 'Two people'], ['income:lantern:2024-02', '2024-02-25', 'With bonus'], ['pocket:holiday:2024-02', '2024-02-29', 'For June'],
+  ])
+  assert.deepEqual(pocketHistory(readBudget(plan.db, plan.points), 'holiday')?.lines.map(line => [line.id, line.date, line.note, line.balance_cents]), [
+    ['pocket:holiday:2024-02', '2024-02-29', 'For June', 100], ['cost:tent:2024-02', '2024-02-20', 'Two people', -100],
+  ])
+})
+
+test('a copied month takes the days of its source and never a note', () => {
+  const plan = household({ pockets, months: {
+    '2024-05': month({
+      costs: [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 100, note: 'New lease' }],
+      pockets: [{ pocket_id: 'holiday', amount_cents: 200, day: 12, note: 'For June' }], wealth: [{ asset_id: 'fund', amount_cents: 300, note: 'Extra' }],
+      income_days: { lantern: 25 }, income_notes: { lantern: 'With bonus', studio: 'Late' },
+    }),
+    '2024-06': month({ costs: [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 90, note: 'Replaced' }], income_notes: { studio: 'Paid twice' } }),
+  } }, [point('lantern', '2024-05', 20), point('studio', '2024-05', 10), point('studio', '2024-06', 11)])
+  const { db } = copyMonth(plan, '2024-06', '2024-05')
+  assert.deepEqual(db.budget?.months['2024-06'], {
+    copied_from: '2024-05', costs: [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 100 }],
+    pockets: [{ pocket_id: 'holiday', amount_cents: 200, day: 12 }], wealth: [{ asset_id: 'fund', amount_cents: 300 }],
+    income_days: { lantern: 25 }, income_notes: { studio: 'Paid twice' },
+  })
+  assert.deepEqual(db.budget?.months['2024-05'], plan.db.budget?.months['2024-05'])
+})
+
+test('a month with only a note on its income is not filled', () => {
+  const costs = [{ id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 100 }]
+  const plan = household({ months: { '2024-05': month({ costs }), '2024-06': month({ income_notes: { lantern: 'First salary' } }) } }, [point('lantern', '2024-06', 20)])
+  const june = show(plan, '2024-06')
+  assert.deepEqual([june.filled, june.filled_months, june.copy_from, june.income[0].note], [false, ['2024-05'], '2024-05', 'First salary'])
+  const { db } = patchMonth(plan, '2024-06', { income: [{ asset_id: 'lantern', amount_cents: 2000, note: '' }] })
+  assert.deepEqual(Object.keys(db.budget!.months), ['2024-05'])
 })
 
 test('pocket history keeps a running balance, newest first', () => {

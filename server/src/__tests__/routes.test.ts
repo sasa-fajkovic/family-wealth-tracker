@@ -264,7 +264,7 @@ describe('GET /api/v1/data-points/months/:month', () => {
     assert.equal((await get('/api/v1/data-points/months/2024-06?include=all')).status, 400)
   })
 
-  test('closed and archived household items carry the months they were recorded in', async () => {
+  test('every item with an entry carries its values from the first entry on, a closed or archived one up to its last entry', async () => {
     const { balanceMonth, householdMonth } = await import('../calc/balanceMonth.js')
     const job = { ...seedDb.assets[0], id: 'first-job', category_id: 'salary' }
     const db = { ...seedDb, assets: [
@@ -279,23 +279,32 @@ describe('GET /api/v1/data-points/months/:month', () => {
     const points = [
       entry('first-job', '2016-02', 0), entry('first-job', '2015-11', 1200), entry('first-job', '2015-12', 1250),
       entry('archived-job', '2015-11', 900), entry('archived-job', '2016-01', 950),
-      entry('one-month-job', '2015-06', 400), entry('current-job', '2015-11', 2000),
+      entry('one-month-job', '2015-06', 400), entry('current-job', '2015-11', 2000), entry('current-job', '2016-04', 2100), entry('unpaid-job', '2025-01', 0),
     ]
     const spans = (month: string) => {
-      const body = JSON.parse(JSON.stringify(householdMonth(db, points, month))) as import('../../../contracts/household.js').HouseholdMonth
-      return Object.fromEntries(body.balances.filter(balance => 'span' in balance).map(balance => [balance.asset_id, balance.span]))
+      const wealth = { ...db, categories: db.categories.map(category => ({ ...category, type: 'asset' as const })) }
+      const [cards, rows] = [householdMonth(db, points, month).balances, balanceMonth(wealth, points, month).entries].map(balances =>
+        Object.fromEntries(balances.filter(balance => 'span' in balance).map(balance => [balance.asset_id, balance.span])))
+      assert.deepEqual(cards, rows)
+      return cards
     }
     const archived = { months: ['2015-11', '2015-12', '2016-01'], values: [900, null, 950] }
     const single = { months: ['2015-06'], values: [400] }
-    assert.deepEqual(spans('2024-06'), {
+    assert.deepEqual(spans('2016-06'), {
       'first-job': { months: ['2015-11', '2015-12', '2016-01', '2016-02'], values: [1200, 1250, null, 0] },
       'archived-job': archived,
       'one-month-job': single,
+      'current-job': { months: ['2015-11', '2015-12', '2016-01', '2016-02', '2016-03', '2016-04', '2016-05', '2016-06'], values: [2000, null, null, null, null, 2100, null, null] },
     })
-    assert.deepEqual(spans('2016-02'), { 'archived-job': archived, 'one-month-job': single })
-    assert.deepEqual(spans('2015-12'), { 'archived-job': { months: ['2015-11'], values: [900] }, 'one-month-job': single })
+    assert.deepEqual(spans('2016-02'), {
+      'first-job': { months: ['2015-11', '2015-12', '2016-01', '2016-02'], values: [1200, 1250, null, 0] }, 'archived-job': archived, 'one-month-job': single,
+      'current-job': { months: ['2015-11', '2015-12', '2016-01', '2016-02'], values: [2000, null, null, null] },
+    })
+    assert.deepEqual(spans('2015-12'), {
+      'first-job': { months: ['2015-11', '2015-12'], values: [1200, 1250] }, 'archived-job': { months: ['2015-11'], values: [900] }, 'one-month-job': single,
+      'current-job': { months: ['2015-11', '2015-12'], values: [2000, null] },
+    })
     assert.deepEqual(spans('2015-05'), {})
-    assert.ok(balanceMonth(db, points, '2024-06').entries.every(row => !('span' in row)))
   })
 
   test('returns only the selected balance and its earlier context', async () => {

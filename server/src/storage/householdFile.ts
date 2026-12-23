@@ -109,7 +109,10 @@ function plans({ budget }: Database) {
   ])
   const { costs = [], income = [] } = budget?.repeats ?? {}
   const repeats = [...costs.map(item => ({ id: `repeat:cost:${item.id}`, item })), ...income.map(item => ({ id: `repeat:income:${item.asset_id}`, item }))]
-  const days = months.flatMap(([month, { income_days }]) => Object.entries(income_days ?? {}).map(([id, item]) => ({ id: `day:${id}:${month}`, item })))
+  const days = months.flatMap(([month, { income_days, income_notes }]) => [
+    ...Object.entries(income_days ?? {}).map(([id, item]) => ({ id: `day:${id}:${month}`, item })),
+    ...Object.entries(income_notes ?? {}).map(([id, item]) => ({ id: `note:${id}:${month}`, item })),
+  ])
   return { lines, details: [...days, ...repeats], pockets: budget?.pockets ?? [], movements: budget?.movements ?? [] }
 }
 
