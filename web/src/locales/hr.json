@@ -528,8 +528,6 @@
   "lastUsed": "Zadnje korištenje",
   "later": "Kasnije",
   "laterEntries": "kasnijih unosa.",
-  "leave": "Napusti",
-  "leaveWithoutSaving": "Napustiti bez spremanja?",
   "ledger": "Promet",
   "liabilityAnnualProjectionRateMustBeZeroOr": "Stopa duga mora biti nula ili negativna",
   "liabilityValueMustBeZeroOrNegative": "Dug mora biti nula ili negativan",
@@ -834,7 +832,6 @@
   "setTo": "Postavi na {amount}",
   "showAllLines": "Prikaži sve ({count})",
   "showHistory": "Prikaži povijest",
-  "someAmountsAreNotSaved": "Neki iznosi nisu spremljeni. Ako sada odeš, bit će izgubljeni.",
   "spent": "Potrošeno",
   "spentFrom": "Potrošeno iz {name}",
   "spentOnOptional": "Potrošeno na (neobavezno)",
@@ -1096,5 +1093,8 @@
   "monthNoPlan": "{month}, još nema plana",
   "errorPropertyLinks": "Odaberi nekretninu iz imovine. Ako je još povezana, ukloni poveznice prije brisanja ili promjene.",
   "projectionBasis": "Stanja do danas ({month}) temelje se na zadnjem unosu za svaki račun. Godišnje stope rasta obračunavaju se mjesečno uz ukamaćivanje. Budući unosi određuju stanja za te mjesece, a prognoza popunjava praznine.",
-  "onlyPlannedYet": "Zasad samo planirani iznosi"
+  "onlyPlannedYet": "Zasad samo planirani iznosi",
+  "backTo": "Vrati na {amount}",
+  "day": "Dan",
+  "linkedProperty": "Povezana nekretnina"
 }

@@ -8,9 +8,12 @@ import { leftState, type LineKey } from '../../utils/budgetAmounts'
 
 const props = defineProps<{ month: string; totals?: BudgetTotals; edits: BudgetEdits }>()
 const emit = defineEmits<{ restored: [key: LineKey] }>()
-const { error, status, note, undo, retry, restore } = props.edits
+const { changes, problem, status, note, undo, invalid, save, discard, restore } = props.edits
 const state = computed(() => props.totals ? leftState(props.totals) : 'none')
 const undoButton = ref<HTMLButtonElement>()
+const saveButton = ref<HTMLButtonElement>()
+const statusText = ref<HTMLElement>()
+const canSave = computed(() => status.value !== 'saving' && changes.value.length > 0 && !changes.value.some(invalid))
 
 async function bringBack() {
   const key = undo.value!.key
@@ -19,15 +22,27 @@ async function bringBack() {
   await nextTick()
   if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-line="${CSS.escape(key)}"] input`)?.focus()
 }
+async function finish(step: () => unknown) {
+  await step()
+  await nextTick()
+  if (document.activeElement === document.body) (saveButton.value ?? statusText.value)?.focus({ preventScroll: true })
+}
+function keys(event: KeyboardEvent) {
+  if (event.isComposing || event.key.toLowerCase() !== 's' || !(event.ctrlKey || event.metaKey) || document.querySelector('.p-dialog-mask')) return
+  event.preventDefault()
+  if (canSave.value) void finish(save)
+}
 function measureKeyboard() {
   const { height, offsetTop, scale } = window.visualViewport!
   document.documentElement.style.setProperty('--keyboard', (scale > 1 ? 0 : Math.max(0, window.innerHeight - height - offsetTop)) + 'px')
 }
 onMounted(() => {
+  window.addEventListener('keydown', keys)
   window.visualViewport?.addEventListener('resize', measureKeyboard)
   window.visualViewport?.addEventListener('scroll', measureKeyboard)
 })
 onUnmounted(() => {
+  window.removeEventListener('keydown', keys)
   window.visualViewport?.removeEventListener('resize', measureKeyboard)
   window.visualViewport?.removeEventListener('scroll', measureKeyboard)
   document.documentElement.style.removeProperty('--keyboard')
@@ -42,14 +57,18 @@ defineExpose({ focusUndo: () => undoButton.value?.focus({ preventScroll: true })
       <span><small>{{ monthName(month) }}</small>{{ state === 'over' ? $t('morePlannedThanIncome') : $t('incomeLeft') }}</span>
       <strong>{{ budgetMoney(totals.left_cents) }}</strong>
     </p>
-    <p id="plan-status" class="bar-status" role="status">
+    <p id="plan-status" ref="statusText" class="bar-status" role="status" tabindex="-1">
       <span v-if="status === 'saving'">{{ $t('saving') }}</span>
-      <span v-else-if="status === 'error'" class="bar-error">{{ $t('notSaved') }}<small>{{ error }}</small></span>
+      <span v-else-if="status === 'error'" class="bar-error">{{ $t('notSaved') }}<small>{{ problem?.text }}</small></span>
       <span v-else-if="status === 'invalid'" class="bar-error">{{ $t('notSaved') }}<small>{{ $t('invalidMoney') }}</small></span>
-      <span v-else-if="status === 'draft'">{{ $t('notSavedYet') }}</span>
+      <span v-else-if="status === 'draft'">{{ changes.length }} {{ $t(changes.length === 1 ? 'unsavedChange' : 'unsavedChanges') }}</span>
       <span v-else-if="status === 'saved'" class="bar-saved"><Check aria-hidden="true" />{{ note || $t('saved') }}</span>
     </p>
-    <button v-if="error" type="button" @mousedown.prevent @click="retry">{{ $t('retry') }}</button>
+    <button v-if="problem?.again" type="button" @mousedown.prevent @click="problem.again()">{{ $t('retry') }}</button>
+    <div v-if="changes.length" class="bar-actions">
+      <button type="button" :disabled="status === 'saving'" @mousedown.prevent @click="finish(discard)">{{ $t('discard') }}</button>
+      <button ref="saveButton" type="button" class="bar-save" :disabled="!canSave" @mousedown.prevent @click="finish(save)">{{ $t('save') }}</button>
+    </div>
     <button v-else-if="undo && status !== 'saving'" ref="undoButton" type="button" @mousedown.prevent @click="bringBack">{{ $t('undo') }}</button>
   </div>
 </template>

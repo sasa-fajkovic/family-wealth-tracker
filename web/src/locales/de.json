@@ -528,8 +528,6 @@
   "lastUsed": "Zuletzt verwendet",
   "later": "Später",
   "laterEntries": "spätere Einträge.",
-  "leave": "Verlassen",
-  "leaveWithoutSaving": "Ohne Speichern verlassen?",
   "ledger": "Buchungen",
   "liabilityAnnualProjectionRateMustBeZeroOr": "Schuldenrate muss null oder negativ sein",
   "liabilityValueMustBeZeroOrNegative": "Schulden müssen null oder negativ sein",
@@ -834,7 +832,6 @@
   "setTo": "Auf {amount} setzen",
   "showAllLines": "Alle {count} anzeigen",
   "showHistory": "Verlauf anzeigen",
-  "someAmountsAreNotSaved": "Einige Beträge sind nicht gespeichert. Wenn du jetzt gehst, gehen sie verloren.",
   "spent": "Ausgegeben",
   "spentFrom": "Aus {name} ausgegeben",
   "spentOnOptional": "Ausgegeben für (optional)",
@@ -1096,5 +1093,8 @@
   "monthNoPlan": "{month}, noch kein Plan",
   "errorPropertyLinks": "Wähle eine Immobilie aus dem Vermögen. Ist sie noch verknüpft, entferne die Verknüpfungen, bevor du sie löschst oder änderst.",
   "projectionBasis": "Stände bis {month} verwenden den letzten Eintrag pro Konto. Jahresraten werden monatlich aufgezinst. Zukünftige Einträge bestimmen den Stand im jeweiligen Monat. Die Prognose füllt die Lücken.",
-  "onlyPlannedYet": "Bisher nur geplante Beträge"
+  "onlyPlannedYet": "Bisher nur geplante Beträge",
+  "backTo": "Zurück auf {amount}",
+  "day": "Tag",
+  "linkedProperty": "Verknüpfte Immobilie"
 }

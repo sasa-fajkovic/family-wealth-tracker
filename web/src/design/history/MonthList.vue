@@ -9,7 +9,7 @@ import { revealElement } from '../../utils/reveal'
 import ItemLines from './ItemLines.vue'
 import { byYear, type ItemLine, type MonthRow } from './history'
 
-const props = defineProps<{ rows: MonthRow[]; single?: boolean; debt?: boolean; income?: string }>()
+const props = defineProps<{ rows: MonthRow[]; single?: boolean; debt?: boolean; line?: string }>()
 const emit = defineEmits<{ edit: [line: ItemLine, month: string] }>()
 const open = defineModel<Set<string>>('open', { default: () => new Set() })
 const today = currentMonth()
@@ -19,9 +19,9 @@ const planned = computed(() => props.rows.filter(row => row.month > today))
 const recorded = computed(() => props.rows.filter(row => row.month <= today))
 const groups = computed(() => [
   ...(planned.value.length ? [{ year: '', amount: 0, change: null, rows: planned.value.slice().reverse() }] : []),
-  ...byYear(recorded.value, !!props.income),
+  ...byYear(recorded.value, !!props.line),
 ])
-const size = (row: MonthRow) => Math.abs((props.income ? row.amount : row.change) ?? 0)
+const size = (row: MonthRow) => Math.abs((props.line ? row.amount : row.change) ?? 0)
 const largest = computed(() => {
   const sizes = props.rows.map(size).sort((a, b) => a - b)
   return sizes[Math.ceil(sizes.length * .95) - 1] || .01
@@ -41,7 +41,7 @@ function toggle(month: string) {
   open.value = next
 }
 function control(row: MonthRow) {
-  if (props.income) return { is: ActionLink, props: { to: { path: '/budget', query: { month: row.month, item: 'income:' + props.income } } } }
+  if (props.line) return { is: ActionLink, props: { to: { path: '/budget', query: { month: row.month, item: props.line } } } }
   if (!props.single) return { is: 'button', props: { type: 'button', 'aria-expanded': open.value.has(row.month), onClick: () => toggle(row.month) } }
   const line = row.changed[0] ?? row.unchanged[0]
   if (line.ended) return { is: 'div', props: {} }
@@ -64,7 +64,7 @@ defineExpose({ reveal })
 
 <template>
   <div ref="list" class="month-list">
-    <section v-for="group in groups" :key="group.year" class="wt-card year" :class="{ single, income }">
+    <section v-for="group in groups" :key="group.year" class="wt-card year" :class="{ single, income: line }">
       <header v-if="group.year">
         <h2>{{ group.year }}</h2>
         <span v-if="group.change !== null" class="change" :class="tone(group.change)">{{ group.change ? formatSignedEur(group.change) : formatEur(0) }}</span>
@@ -78,8 +78,8 @@ defineExpose({ reveal })
           <component :is="control(row).is" v-bind="control(row).props" class="month-line">
             <ChevronRight v-if="!single" aria-hidden="true" />
             <span class="name">{{ monthLabel(+row.month.slice(5), 'long') }} <small :class="{ 'sr-only': group.year }">{{ row.month.slice(0, 4) }}</small></span>
-            <span class="track" :class="[tone(row.change), { whole: income, still: !size(row) }]" aria-hidden="true"><i v-if="size(row)" :class="{ cut: size(row) > largest }" :style="{ width: Math.min(1, size(row) / largest) * (income ? 100 : 50) + '%' }"></i></span>
-            <span v-if="!income" class="change" :class="tone(row.change)">{{ row.change ? formatSignedEur(row.change) : '' }}</span>
+            <span class="track" :class="[tone(row.change), { whole: line, still: !size(row) }]" aria-hidden="true"><i v-if="size(row)" :class="{ cut: size(row) > largest }" :style="{ width: Math.min(1, size(row) / largest) * (line ? 100 : 50) + '%' }"></i></span>
+            <span v-if="!line" class="change" :class="tone(row.change)">{{ row.change ? formatSignedEur(row.change) : '' }}</span>
             <strong>{{ formatEur(row.amount) }}</strong>
           </component>
           <div v-if="!single && open.has(row.month)" class="month-items">

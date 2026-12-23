@@ -29,7 +29,7 @@ const options = props.household.assets
   .map(asset => ({ value: asset.id, label: itemName(asset) }))
 
 const item = ref(options.some(({ value }) => value === props.action.id) ? props.action.id! : '')
-const amount = ref(row ? amountInput(row.amount_cents).replace('.', ',') : '')
+const amount = ref(props.action.amount ?? (row ? amountInput(row.amount_cents).replace('.', ',') : ''))
 const day = ref(String(row?.day ?? props.action.day ?? ''))
 const note = ref(row?.note ?? '')
 const name = computed(() => row?.name ?? options.find(({ value }) => value === item.value)?.label)

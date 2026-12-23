@@ -9,10 +9,10 @@ import {
 import type { BatchUpsertResult } from '../api/client'
 import type { BalanceMonth } from '../types/index'
 import { currentMonth, isMonth } from '../utils/budget'
-import Button from 'primevue/button'
-import Dialog from 'primevue/dialog'
 import { useDataRefresh } from '../composables/useDataRefresh'
+import { useUnsavedChoice } from '../composables/useUnsavedChoice'
 import PageShell from '../components/ui/PageShell.vue'
+import UnsavedDialog from '../components/ui/UnsavedDialog.vue'
 import { parseAmount } from '../utils/format'
 import { hasObservation } from '../utils/observations'
 
@@ -86,12 +86,11 @@ const itemsToSaveCount = computed(() => rows.value.filter(row => row.inputValue 
 const displayedMonth = computed(() => rowsMonth.value)
 const isPlannedMonth = computed(() => displayedMonth.value > currentMonth())
 const dirty = computed(() => itemsToSaveCount.value > 0)
-const pendingDecision = ref<((decision: 'save' | 'discard' | 'stay') => void) | null>(null)
-function decide(value: 'save' | 'discard' | 'stay') { pendingDecision.value?.(value); pendingDecision.value = null }
+const { asking, ask, choose } = useUnsavedChoice()
 async function allowLeave(): Promise<boolean> {
-  if (saving.value || pendingDecision.value) return false
+  if (saving.value) return false
   if (!dirty.value) return true
-  const decision = await new Promise<'save' | 'discard' | 'stay'>(resolve => { pendingDecision.value = resolve })
+  const decision = await ask()
   if (decision === 'stay') return false
   if (decision === 'discard') return true
   await saveAll()
@@ -315,10 +314,7 @@ async function saveAll(): Promise<void> {
 
 <template>
   <PageShell>
-    <Dialog :visible="!!pendingDecision" @keydown.esc.stop="decide('stay')" modal :header="$t('unsavedChangesLabel')" :closable="false" :draggable="false" :style="{ width: 'calc(100vw - 2rem)', maxWidth: '26rem' }">
-      <p>{{ $t('saveYourChangesBeforeLeavingThisMonth') }}</p>
-      <template #footer><Button :label="$t('stay')" autofocus severity="secondary" outlined @click="decide('stay')" /><Button :label="$t('discard')" severity="danger" text @click="decide('discard')" /><Button :label="$t('save')" @click="decide('save')" /></template>
-    </Dialog>
+    <UnsavedDialog :visible="asking" @choose="choose" />
     <!-- ── Header ──────────────────────────────────────────────────────────── -->
     <EntryBook
       v-model:search="search" v-model:person="filterPersonId" v-model:category="filterCategoryId"

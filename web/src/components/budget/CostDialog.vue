@@ -34,7 +34,7 @@ const homes = properties(props.household.categories, props.household.assets)
 
 const name = ref(row?.name ?? '')
 const category = ref(row?.category ?? categories.find(({ id, name }) => id === props.action.category || name === props.action.category)?.name ?? '')
-const amount = ref(row ? amountInput(row.amount_cents).replace('.', ',') : '')
+const amount = ref(props.action.amount ?? (row ? amountInput(row.amount_cents).replace('.', ',') : ''))
 const day = ref(String(row?.day ?? props.action.day ?? ''))
 const note = ref(listed?.note ?? '')
 const icon = ref<IconId | undefined>(row?.icon)

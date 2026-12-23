@@ -528,8 +528,6 @@
   "lastUsed": "Last used",
   "later": "Later",
   "laterEntries": "later entries.",
-  "leave": "Leave",
-  "leaveWithoutSaving": "Leave without saving?",
   "ledger": "Ledger",
   "liabilityAnnualProjectionRateMustBeZeroOr": "Liability annual projection rate must be zero or negative",
   "liabilityValueMustBeZeroOrNegative": "Liability — value must be zero or negative",
@@ -834,7 +832,6 @@
   "setTo": "Set to {amount}",
   "showAllLines": "Show all {count}",
   "showHistory": "Show history",
-  "someAmountsAreNotSaved": "Some amounts are not saved. If you leave now, they are lost.",
   "spent": "Spent",
   "spentFrom": "Spent from {name}",
   "spentOnOptional": "Spent on (optional)",
@@ -1096,5 +1093,8 @@
   "monthNoPlan": "{month}, no plan yet",
   "errorPropertyLinks": "Choose a property in Assets. Remove existing links before deleting or changing a property.",
   "projectionBasis": "Balances through {month} use the latest entry for each account. Annual growth rates compound monthly. Future entries set the balance for those months and the forecast fills the gaps between them.",
-  "onlyPlannedYet": "Only planned amounts so far"
+  "onlyPlannedYet": "Only planned amounts so far",
+  "backTo": "Back to {amount}",
+  "day": "Day",
+  "linkedProperty": "Linked property"
 }

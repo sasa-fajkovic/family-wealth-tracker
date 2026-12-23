@@ -25,7 +25,7 @@ test('income typed in the plan is the income on the income page', async ({ page,
   await expect(left).toHaveText('1.900,00 €')
   const salaryAmount = page.getByRole('textbox', { name: 'Lantern Works (€)', exact: true })
   await salaryAmount.fill('3250,50')
-  await salaryAmount.press('Enter')
+  await page.locator('.plan-bar').getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.locator('.bar-status')).toHaveText('Saved')
   await expect(left).toHaveText('2.150,50 €')
   expect((await getMonth(request, month)).totals).toMatchObject({ income_cents: 325050, left_cents: 215050 })

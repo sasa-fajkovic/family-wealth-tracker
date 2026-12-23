@@ -1,3 +1,4 @@
+import type { RouteLocationRaw } from 'vue-router'
 import type { CostRow, ExpectedRow, IncomeRow, MonthEdit, PocketRow, WealthRow } from '../types/budget'
 import type { IconId } from '../types'
 import { tr } from '../i18n'
@@ -74,6 +75,12 @@ export function wealthLine(row: WealthRow): PlanLine {
 }
 
 const expectedTypes = { income: 'income', cost: 'costs', wealth: 'asset' } as const
+
+export function linePage({ kind, id }: PlanLine, month: string): RouteLocationRaw {
+  if (kind === 'pocket') return { path: '/pockets', query: { month, pocket: id } }
+  if (kind === 'cost') return { path: '/costs', query: { month, item: id } }
+  return { path: '/data-points', query: { month, asset: id, from: 'plan' } }
+}
 
 export function expectedLine({ kind, item_id, label, detail, icon, color, date, amount_cents, repeats }: ExpectedRow): PlanLine {
   return {

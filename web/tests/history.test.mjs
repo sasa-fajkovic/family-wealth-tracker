@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { byYear, historyItems, incomeRows, lastYear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
+import { byYear, costRows, costTrace, historyItems, incomeRows, lastYear, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
 
 const categories = [
   { id: 'cash', name: 'Cash', type: 'asset' },
@@ -104,4 +104,18 @@ test('a change since a month has a percentage above zero, and a debt that falls 
   assert.deepEqual(figure(true, 200, 100), ['Paid off since Jan 2026', '100,00 €', '50 %', 'up'])
   assert.deepEqual(figure(true, 200, 250), ['Since Jan 2026', '+50,00 €', '+25 %', 'down'])
   assert.deepEqual(figure(true, 200, 200), ['Since Jan 2026', '0,00 €', '', undefined])
+})
+
+test('a cost has a row for every month it is planned in, with the months between them empty in the chart', () => {
+  const costs = (...lines) => ({ costs: lines.map(([id, amount_cents]) => ({ id, amount_cents })), pockets: [], wealth: [] })
+  const rows = costRows({ '2026-05': costs(['rent', 120050]), '2026-01': costs(['rent', 110000], ['bakery', 500]), '2026-02': costs(['bakery', 500]), '2026-03': costs(['rent', 110000]) }, 'rent')
+  assert.deepEqual(rows.map(row => [row.month, row.amount]), [['2026-01', 1100], ['2026-03', 1100], ['2026-05', 1200.5]])
+  assert.deepEqual(costRows({ '2026-02': costs(['bakery', 500]) }, 'rent'), [])
+  assert.equal(rowNear(rows, '2026-04').month, '2026-03')
+  assert.equal(rowNear(rows, '2026-05').month, '2026-05')
+  assert.equal(rowNear(rows, '2025-12').month, '2026-01')
+  assert.equal(rowNear([], '2026-01'), undefined)
+  assert.deepEqual(costTrace(rows, '2026-04', '2026-04'), { months: ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05'], values: [1100, null, 1100, null, 1200.5], now: 3 })
+  assert.deepEqual(costTrace(rows.slice(2), '2026-05', '2026-04'), { months: ['2026-05'], values: [1200.5], now: -1 })
+  assert.deepEqual(costTrace(rows, '2026-06', '2026-06').months.at(-1), '2026-06')
 })

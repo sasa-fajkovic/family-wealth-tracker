@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changedMonths, dueMonths, everyLabel, everyText, intervals, repeatEdit } from '../src/utils/repeats.ts'
+import { changedMonths, dueMonths, everyLabel, everyText, intervals, nextDue, repeatEdit } from '../src/utils/repeats.ts'
 
 const data = { month: '2026-12', filled: true, filled_months: ['2026-11', '2026-12'] }
 const quarterly = { every: 3, next: '2027-01' }
@@ -8,6 +8,12 @@ const quarterly = { every: 3, next: '2027-01' }
 test('just once comes first, and every interval has a name that also reads well inside a sentence', () => {
   assert.deepEqual(intervals.map(everyLabel), ['Just once', 'Every month', 'Every 2 months', 'Every 3 months', 'Every 6 months', 'Every year', 'Every 2 years'])
   assert.equal(everyText(12), 'every year')
+})
+
+test('the month after a payment is found from any month of the schedule', () => {
+  const due = after => nextDue({ every: 3, first: '2026-11' }, after)
+  assert.deepEqual(['2026-05', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02'].map(due), ['2026-11', '2026-11', '2027-02', '2027-02', '2027-02', '2027-05'])
+  assert.equal(nextDue({ every: 12, first: '2026-01' }, '2026-01'), '2027-01')
 })
 
 test('the next due month is within one period, and a later one that is already planned stays available', () => {

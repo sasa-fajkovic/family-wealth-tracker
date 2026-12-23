@@ -1,5 +1,5 @@
 import { tr } from '../i18n.ts'
-import type { BudgetMonth, CostRow, RepeatEdit } from '../types/budget'
+import type { BudgetMonth, CostRepeat, CostRow, RepeatEdit } from '../types/budget'
 import { monthIndex, monthName, shiftMonth } from './budget.ts'
 
 export type Interval = RepeatEdit['every']
@@ -32,6 +32,11 @@ export function dueMonths(month: string, every: Interval, before?: Schedule) {
   const months = Array.from({ length: every > 1 ? every : 0 }, (_, index) => shiftMonth(month, index))
   if (before && before.every === every && every > 1 && !months.includes(before.next)) months.push(before.next)
   return months
+}
+
+export function nextDue({ every, first }: Pick<CostRepeat, 'every' | 'first'>, after: string) {
+  const periods = Math.floor((monthIndex(after) - monthIndex(first)) / every) + 1
+  return shiftMonth(first, Math.max(0, periods) * every)
 }
 
 export function repeatEdit({ every, next }: Schedule, before?: Schedule): RepeatEdit | undefined {

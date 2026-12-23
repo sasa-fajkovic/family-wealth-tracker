@@ -141,7 +141,7 @@ test('a note stays in its own month', async ({ page, request }) => {
   await form.getByLabel('Note for January 2031 (optional)', { exact: true }).fill('Guests all week')
   await save(form)
   await openPlan(page, '2031-01')
-  await expect(page.getByRole('button', { name: 'Edit Groceries', exact: true })).toBeVisible()
+  await expect(page.locator('.plan-row').getByRole('link', { name: 'Groceries', exact: true })).toBeVisible()
   await expect(page.getByText('Guests all week')).toHaveCount(0)
 
   await page.goto('/budget?month=2031-02')

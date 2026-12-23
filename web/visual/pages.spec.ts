@@ -11,13 +11,18 @@ const click = (selector: string): Open => async page => {
   await page.locator(selector).evaluateAll(matches => matches.forEach(match => (match as HTMLElement).click()))
 }
 const button = (name: string | RegExp): Open => page => page.getByRole('button', { name }).first().click()
+const type = (amounts: Record<string, string>): Open => async page => { for (const [name, value] of Object.entries(amounts)) await page.getByRole('textbox', { name: name + ' (€)', exact: true }).fill(value) }
 const inTurn = (...steps: Open[]): Open => async page => { for (const step of steps) await step(page) }
 const menu = (name: string, action: string) => inTurn(button('More options for ' + name), page => page.getByRole('menuitem', { name: action }).click())
+
+const changed = inTurn(click('.cost-tools > button'), type({ Rent: '1300', Groceries: '580,5', Holiday: '250' }))
 
 const pages: Record<string, View> = {
   home: ['/'],
   plan: ['/budget'],
   'plan-open': ['/budget', click('.cost-tools > button')],
+  'plan-changed': ['/budget', changed],
+  'plan-invalid': ['/budget', inTurn(changed, type({ Rent: '1,234' }))],
   'plan-empty': ['/budget?month=2024-03'],
   'plan-ahead': ['/budget?month=2024-04'],
   'plan-income-only': ['/budget?month=2023-07'],
@@ -32,6 +37,7 @@ const pages: Record<string, View> = {
   history: ['/data-points'],
   'history-month': ['/data-points', inTurn(click('[data-month="2023-12"] .month-line'), click('[data-month="2023-12"] summary'))],
   ...Object.fromEntries(['aster-holdings', 'briar-studio', 'briar-loan', 'lantern'].map((item): [string, View] => ['item-' + item, ['/data-points?asset=' + item]])),
+  cost: ['/costs?item=studio-upkeep'],
   projections: ['/projections'],
   'projections-open': ['/projections', click('.fc-assumptions summary, .change-group > summary')],
   'asset-mix': ['/projections?view=mix'],
@@ -51,6 +57,7 @@ const dialogs: Record<string, View> = {
   'edit-wealth': ['/budget?item=wealth:aster-holdings'],
   move: ['/budget?add=move'],
   copy: ['/budget?copy=1'],
+  'unsaved-changes': ['/budget', inTurn(changed, click('.wt-section-tabs a[href^="/pockets"]'))],
   'clear-month': ['/budget', menu('February 2024', 'Clear month')],
   'remove-income': ['/budget', menu('Lantern Works', 'Remove')],
   'quick-add': ['/', button('Quick add')],
@@ -65,6 +72,7 @@ const dialogs: Record<string, View> = {
 }
 
 const withRepeats: Record<string, View> = {
+  'cost-repeating': ['/costs?item=broadcast-fee'],
   'pockets-bills': ['/pockets', click('[data-pocket=bills] .pocket-open')],
 }
 
@@ -84,7 +92,7 @@ async function fillBill(page: Page) {
   await page.keyboard.press('Tab')
 }
 
-const { plan, 'plan-open': planOpen, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections } = pages
+const { plan, 'plan-open': planOpen, 'plan-changed': planChanged, cost, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections } = pages
 
 async function settleCharts(page: Page) {
   const { width, height } = page.viewportSize()!
@@ -125,8 +133,8 @@ shoot(withRepeats, { fullPage: true, needsRepeats: true })
 shoot(dialogs)
 shoot({ ...repeating, 'add-bill': ['/budget?add=cost', fillBill] }, { needsRepeats: true })
 for (const language of ['de', 'hr']) {
-  shoot({ plan, 'plan-open': planOpen, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections }, { fullPage: true, language })
-  shoot({ 'edit-cost': dialogs['edit-cost'] }, { language })
+  shoot({ plan, 'plan-open': planOpen, 'plan-changed': planChanged, cost, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections }, { fullPage: true, language })
+  shoot({ 'edit-cost': dialogs['edit-cost'], 'unsaved-changes': dialogs['unsaved-changes'] }, { language })
   shoot(repeating, { language, needsRepeats: true })
 }
 
