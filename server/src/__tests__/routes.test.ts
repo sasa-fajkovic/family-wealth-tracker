@@ -235,11 +235,11 @@ describe('GET /api/v1/data-points/months/:month', () => {
     assert.equal(list('2024-06').value, 0)
     assert.equal(list('2024-07').active, false)
     assert.deepEqual(list('2024-07').previous, { year_month: '2024-06', value: 0 })
-    assert.deepEqual(list('2024-07').history, [null,-7,null,null,null,0])
+    assert.deepEqual(list('2024-07').span?.values, [-7,null,null,null,0])
     assert.equal(JSON.stringify(list('2024-06')).includes('private'), false)
   })
 
-  test('household cards share a month with their owners, categories and eleven previous months', async () => {
+  test('household cards share a month with their owners and categories', async () => {
     const load = async (month: string) => {
       const res = await get('/api/v1/data-points/months/' + month + '?include=household')
       assert.equal(res.status, 200)
@@ -250,16 +250,13 @@ describe('GET /api/v1/data-points/months/:month', () => {
       assert.deepEqual(result.assets.map(asset => asset.id), result.balances.map(balance => balance.asset_id))
       assert.deepEqual(result.categories, seedDb.categories)
       assert.deepEqual(result.persons, seedDb.persons)
-      assert.equal(result.history_months.length, 11)
-      assert.equal(item.history.length, 11)
       return item
     }
     assert.equal((await load('2024-05')).value, null)
     assert.equal((await load('2024-06')).value, 1000)
     const earlier = await load('2025-05')
-    assert.deepEqual(earlier.history, [1000, ...Array(10).fill(null)])
+    assert.deepEqual(earlier.span?.values, [1000, ...Array(11).fill(null)])
     const later = await load('2025-06')
-    assert.deepEqual(later.history, Array(11).fill(null))
     assert.deepEqual(later.previous, { year_month: '2024-06', value: 1000 })
     assert.equal((await get('/api/v1/data-points/months/2024-06?include=all')).status, 400)
   })
@@ -320,14 +317,13 @@ describe('GET /api/v1/data-points/months/:month', () => {
     const before = await load('2024-05')
     assert.equal(before.item.value, null)
     assert.equal(before.item.previous, null)
-    assert.deepEqual(before.item.history, Array(6).fill(null))
+    assert.equal(before.item.span, undefined)
     const current = await load('2024-06')
     assert.equal(current.item.value, 1000)
     assert.equal(current.item.previous, null)
     const after = await load('2024-08')
-    assert.deepEqual(after.result.history_months, ['2024-02','2024-03','2024-04','2024-05','2024-06','2024-07'])
     assert.equal(after.item.value, null)
-    assert.deepEqual(after.item.history, [null,null,null,null,1000,null])
+    assert.deepEqual(after.item.span, { months: ['2024-06','2024-07','2024-08'], values: [1000,null,null] })
     assert.deepEqual(after.item.previous, { year_month: '2024-06', value: 1000 })
     assert.deepEqual((await load('2025-03')).item.previous, after.item.previous)
     assert.equal((await get('/api/v1/data-points/months/2024-13')).status, 400)

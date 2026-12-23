@@ -68,7 +68,6 @@ export interface MonthlyBalance {
   active: boolean
   value: number | null
   previous: Pick<DataPoint, 'year_month' | 'value'> | null
-  history: (number | null)[]
 }
 
 export interface BalanceEntry extends MonthlyBalance {
@@ -82,7 +81,6 @@ export interface BalanceEntry extends MonthlyBalance {
 export interface HouseholdMonth {
   property_expenses?: { id: string; property_id: string; label: string; amount_cents: number }[]
   month: string
-  history_months: string[]
   persons: Person[]
   categories: Category[]
   assets: Asset[]
@@ -91,7 +89,6 @@ export interface HouseholdMonth {
 
 export interface BalanceMonth {
   month: string
-  history_months: string[]
   persons: Person[]
   categories: (Pick<Category, 'id' | 'name' | 'color' | 'icon'> & { type: 'asset' | 'liability' })[]
   entries: BalanceEntry[]

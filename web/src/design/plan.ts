@@ -37,21 +37,21 @@ function joined(...parts: (string | false | undefined)[]) {
 }
 
 export function incomeLine(row: IncomeRow): PlanLine {
-  const { asset_id, name, owner, icon, color, icon_color, date, day, amount_cents, previous_cents, every, earlier } = row
+  const { asset_id, name, owner, icon, color, icon_color, date, day, amount_cents, previous_cents, every, earlier, note } = row
   return {
     key: lineKey('income', asset_id), kind: 'income', id: asset_id, name, detail: joined(owner, every !== undefined && everyText(every)), type: 'income', icon, color, itemColor: icon_color, date,
     cents: amount_cents, previous: previous_cents, repeats: !!every, every, earlier,
-    restore: every ? undefined : { income: [{ asset_id, amount_cents, day, repeat: every === 0 ? { every } : undefined }] },
+    restore: every ? undefined : { income: [{ asset_id, amount_cents, day, note, repeat: every === 0 ? { every } : undefined }] },
   }
 }
 
 export function costLine(row: CostRow): PlanLine {
-  const { id, name, category_id, icon, category_icon, color, date, day, property_id, amount_cents, previous_cents, every, ended, pocket_id, pocket, earlier } = row
+  const { id, name, category_id, icon, category_icon, color, date, day, property_id, amount_cents, previous_cents, every, ended, pocket_id, pocket, earlier, note } = row
   const next = ended ? 0 : every
   return {
     key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), every !== undefined && everyText(every)), type: 'costs', icon: icon ?? category_icon, color, date,
     cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, pocket, earlier,
-    restore: next ? undefined : { costs: [{ id, name, category_id, amount_cents, day, icon, property_id, pocket_id, repeat: next === 0 ? { every: next } : undefined }] },
+    restore: next ? undefined : { costs: [{ id, name, category_id, amount_cents, day, note, icon, property_id, pocket_id, repeat: next === 0 ? { every: next } : undefined }] },
   }
 }
 
@@ -61,15 +61,15 @@ export function pocketLine(row: PocketRow, color: string, month: string): PlanLi
     key: lineKey('pocket', id), kind: 'pocket', id, name, type: 'pocket', icon, color, itemColor: icon_color, date: null,
     detail: joined(tr('balanceIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
     warning: pocketWarning(row, month),
-    cents: amount_cents, previous: previous_cents, was: 'lastSetAside', restore: { pockets: [{ pocket_id: id, amount_cents }] },
+    cents: amount_cents, previous: previous_cents, was: 'lastSetAside',
   }
 }
 
 export function wealthLine(row: WealthRow): PlanLine {
-  const { asset_id, name, owner, kind, icon, color, icon_color, date, day, amount_cents, previous_cents } = row
+  const { asset_id, name, owner, kind, icon, color, icon_color, date, day, amount_cents, previous_cents, note } = row
   return {
     key: lineKey('wealth', asset_id), kind: 'wealth', id: asset_id, name, detail: owner, type: kind, icon, color, itemColor: icon_color, date,
-    cents: amount_cents, previous: previous_cents, restore: { wealth: [{ asset_id, amount_cents, day }] },
+    cents: amount_cents, previous: previous_cents, restore: { wealth: [{ asset_id, amount_cents, day, note }] },
   }
 }
 

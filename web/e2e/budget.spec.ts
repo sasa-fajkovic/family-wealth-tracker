@@ -677,6 +677,30 @@ test('investments and debt payments are planned without changing recorded balanc
   expect(points.filter((row: { asset_id: string }) => [ids.fund, ids.loan].includes(row.asset_id))).toEqual([])
 })
 
+test('undo brings a removed line back with its day and note', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  await editMonth(request, '2031-01', {
+    income: [{ asset_id: ids.salary, amount_cents: 300000, day: 1, note: 'With the bonus' }],
+    costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 110000, day: 3, note: 'New contract' }],
+    wealth: [{ asset_id: ids.fund, amount_cents: 50000, day: 5, note: 'Two funds' }],
+  })
+  const lines = async () => {
+    const { income, costs, wealth } = await getMonth(request, '2031-01')
+    return [income, costs, wealth].map(([row]) => row && [row.amount_cents, row.day, row.note])
+  }
+  const before = await lines()
+  expect(before).toEqual([[300000, 1, 'With the bonus'], [110000, 3, 'New contract'], [50000, 5, 'Two funds']])
+  await openPlan(page, '2031-01')
+  for (const [index, name] of ['Lantern Works', 'Rent', 'Index fund'].entries()) {
+    await menu(page, name, 'Remove')
+    if (!index) await confirmation(page).getByRole('button', { name: 'Remove', exact: true }).click()
+    await expect(amount(page, name)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(amount(page, name)).toBeVisible()
+    await expect.poll(lines).toEqual(before)
+  }
+})
+
 test('a filled month is replaced by a copy only after a clear warning, and can be cleared', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })

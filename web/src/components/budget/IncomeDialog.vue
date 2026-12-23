@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { isActiveItem } from '../../../../server/src/shared/household'
-import { itemRole } from '../../../../server/src/shared/itemRoles'
 import { createAsset, createCategory, createPerson, editBudgetMonth } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { changeBudgetMonth } from '../../composables/useBudgetMonth'
@@ -73,7 +72,7 @@ async function categoryId() {
   const known = categories.value.find(item => item.name.toLowerCase() === wanted.toLowerCase())
   if (known) return known.id
   const color = palette.find(shade => categories.value.every(item => item.color !== shade)) ?? palette[0]
-  const added = await createCategory({ name: wanted, type: 'cash-inflow', color, projected_yearly_growth: 0, item_role: itemRole({ name: wanted, type: 'cash-inflow' }) })
+  const added = await createCategory({ name: wanted, type: 'cash-inflow', color, projected_yearly_growth: 0 })
   categories.value.push(added)
   return added.id
 }
