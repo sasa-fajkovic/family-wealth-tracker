@@ -1368,8 +1368,9 @@ test('a busy six-week calendar fits a laptop and keeps every payment accessible'
   const payments = (region: Locator) => region.locator('.calendar-payment:visible')
   await expect(last).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  for (const [width, height, count] of [[1280, 600, 1], [1366, 668, 1], [1440, 800, 1], [1920, 1080, 3]]) {
+  for (const [width, height, count] of [[1280, 600, 1], [1366, 668, 1], [1440, 820, 2], [1920, 1040, 3]]) {
     await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
     await expect(payments(last)).toHaveCount(count)
     await expect(last.getByRole('button', { name: /^\+\d+ more/ })).toContainText(`+${5 - count} more`)
     await expect(last).toBeInViewport({ ratio: 1 })
