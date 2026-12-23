@@ -9,12 +9,12 @@ export function sparkPoints(values: readonly (number | null)[]) {
   }))
 }
 
-export function sparkSegments(points: ReturnType<typeof sparkPoints>) {
+export function sparkSegments(points: ReturnType<typeof sparkPoints>, join = false) {
   const parts: { x: number; y: number }[][] = []
   let current: { x: number; y: number }[] = []
   for (const { x, y } of points) {
     if (y === null) {
-      current = []
+      if (!join) current = []
       continue
     }
     if (!current.length) parts.push(current)

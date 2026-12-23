@@ -380,13 +380,13 @@ test('money that was moved explains the difference between the parts and what is
   await page.goto('/budget?month=2031-01')
   await expect(page.locator('.plan-tile.left')).toContainText('−45,00 € moved out')
   const moves = page.getByRole('region', { name: 'Moves this month' })
-  await expect(moves.getByRole('listitem')).toHaveText([/Index fund\s+Spent · Food.*Dentist\s*1\.500,00/s, /To allocate\s+Spent.*−45,00/s])
+  await expect(moves.getByRole('listitem')).toHaveText([/Index fund\s+Spent · Food.*Dentist\s*1\.500,00/s, /Income left\s+Spent.*−45,00/s])
   await page.goto('/?month=2031-01')
   await page.locator('.money-lines').getByRole('link', { name: 'Moved out −45,00 €' }).click()
   await expect(page).toHaveURL('/ledger?month=2031-01&show=moves')
   await expect(page.getByRole('button', { name: 'Moves', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.ledger')).not.toContainText('Rent')
-  await page.getByRole('button', { name: 'Invest & pay off', exact: true }).click()
+  await page.getByRole('button', { name: 'Investing & loans', exact: true }).click()
   await expect(page).toHaveURL('/ledger?month=2031-01&show=wealth')
 })
 
@@ -457,7 +457,7 @@ test('the leave question goes away when a slow save finishes', async ({ page, re
   expect((await getMonth(request, '2031-01')).costs[0].amount_cents).toBe(101000)
 })
 
-test('left to allocate reaches zero, goes below zero and can be added to a pocket', async ({ page, request }) => {
+test('the income left reaches zero, goes below zero and can be added to a pocket', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
   await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
@@ -465,7 +465,7 @@ test('left to allocate reaches zero, goes below zero and can be added to a pocke
   const tile = page.locator('.plan-tile.left')
   const bar = page.locator('.plan-bar')
   await expect(tile).toContainText('Still needs a purpose')
-  await expect(bar).toContainText('Left to allocate400,00 €')
+  await expect(bar).toContainText('Income left400,00 €')
   await amount(page, 'Holidays').fill('12-')
   await menu(page, 'Holidays', 'Add the rest (400,00 €)')
   await expect(amount(page, 'Holidays')).toHaveValue('800,00')
@@ -478,9 +478,9 @@ test('left to allocate reaches zero, goes below zero and can be added to a pocke
   await page.keyboard.press('Escape')
   await amount(page, 'Groceries').fill('600,01')
   await expect(tile).toContainText('−0,01 €')
-  await expect(tile).toContainText('Too much allocated')
+  await expect(tile).toContainText('More planned than income')
   await amount(page, 'Groceries').blur()
-  await expect(bar).toContainText('Too much allocated−0,01 €')
+  await expect(bar).toContainText('More planned than income−0,01 €')
   await expect(bar).toContainText('January 2031')
   expect((await getMonth(request, '2031-01')).totals.left_cents).toBe(-1)
   const month = page.locator('.months [aria-current]')
@@ -489,7 +489,7 @@ test('left to allocate reaches zero, goes below zero and can be added to a pocke
   await menu(page, 'Index fund', 'Plan 0,01 € less here')
   await expect(amount(page, 'Index fund')).toHaveValue('499,99')
   await expect(left(page)).toHaveText('0,00 €')
-  await expect(month).toHaveAccessibleName('January 2031, nothing left to allocate')
+  await expect(month).toHaveAccessibleName('January 2031, no income left')
   await expect(month).toHaveClass('filled')
 })
 
@@ -640,7 +640,7 @@ test('investments and debt payments are planned without changing recorded balanc
   const add = page.getByRole('button', { name: 'Add investment or debt payment' })
   for (const [name, value] of [['Index fund', '300'], ['Car loan', '200']]) {
     await add.click()
-    const form = dialog(page, 'Invest or pay off')
+    const form = dialog(page, 'Investing & loans')
     await form.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(form.getByRole('alert')).toHaveText('Choose an option.')
     await choose(form.getByRole('combobox', { name: 'Asset or debt' }), name)
@@ -648,10 +648,10 @@ test('investments and debt payments are planned without changing recorded balanc
     await form.getByLabel('Amount (€)', { exact: true }).fill(value)
     await save(form)
   }
-  const wealth = part(page, 'Invest & pay off')
+  const wealth = part(page, 'Investing & loans')
   await expect(wealth.getByRole('listitem')).toHaveCount(2)
   await expect(left(page)).toHaveText('490,00 €')
-  await expect(page.locator('.plan-tile').filter({ hasText: 'Invest & pay off' })).toContainText(/Invest\s[\d.,]+\s€ · Pay\soff\s[\d.,]+\s€/)
+  await expect(page.locator('.plan-tile').filter({ hasText: 'Investing & loans' })).toContainText(/Investing\s[\d.,]+\s€ · Loans\s[\d.,]+\s€/)
   await add.click()
   await expect(dialog(page).getByRole('combobox', { name: 'Asset or debt' })).toContainText('All assets and debts are already here')
   await dialog(page).getByRole('button', { name: 'Cancel' }).click()
@@ -714,7 +714,7 @@ test('a whole year can be filled ahead, one copy after the other', async ({ page
       await page.getByRole('button', { name: 'Next month' }).click()
       await page.getByRole('button', { name: 'Copy ' + names[index - 1], exact: true }).click()
     }
-    await expect(page.locator('.months [aria-current]')).toHaveAccessibleName(`${name}, nothing left to allocate`)
+    await expect(page.locator('.months [aria-current]')).toHaveAccessibleName(`${name}, no income left`)
     await expect(left(page)).toHaveText('0,00 €')
     await expect(page.locator('[data-line^="pocket:"]')).toContainText(`Balance ${(index + 1) * 800}`.replace(/(\d)(\d{3})$/, '$1.$2'))
   }
@@ -844,19 +844,19 @@ test('money taken back from a pocket shows in the plan as a move', async ({ page
   const move = dialog(page, 'Move money')
   await expect(move.getByRole('combobox', { name: 'From', exact: true })).toHaveText('Holidays · 600,00 €')
   await move.getByLabel('Amount (€)', { exact: true }).fill('50')
-  await choose(move.getByRole('combobox', { name: 'To', exact: true }), 'To allocate · 400,00 €')
+  await choose(move.getByRole('combobox', { name: 'To', exact: true }), 'Income left · 400,00 €')
   await move.getByRole('button', { name: 'Move', exact: true }).click()
   await expect(move).toBeHidden()
   await expect(left(page)).toHaveText('450,00 €')
   const note = page.locator('.saved-note')
-  await expect(note).toContainText('50,00 € moved: Holidays → To allocate')
+  await expect(note).toContainText('50,00 € moved: Holidays → Income left')
   await expect(note.getByRole('link', { name: 'View move' })).toHaveAttribute('href', '/ledger?month=2031-01&show=moves')
   await expect(page.locator('.plan-tile.left')).toContainText('+50,00 € moved in')
   const moves = page.getByRole('region', { name: 'Moves this month' })
   await expect(moves).toContainText('+50,00 €')
   await moves.getByRole('link', { name: 'Open ledger' }).click()
   await expect(page).toHaveURL('/ledger?month=2031-01&show=moves')
-  await expect(page.getByRole('row').filter({ hasText: 'To allocate' }).filter({ hasText: '50,00 €' }).first()).toBeVisible()
+  await expect(page.getByRole('row').filter({ hasText: 'Income left' }).filter({ hasText: '50,00 €' }).first()).toBeVisible()
 })
 
 test('investments with the same name show whose they are', async ({ page, request }) => {
@@ -949,7 +949,7 @@ test('the ledger lists the plan and every move, filters them and edits a move', 
   await expect(rows).toHaveCount(7)
   const filters = page.getByRole('group', { name: 'Show', exact: true })
   await expect(filters.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  for (const [name, count] of [['Income', 1], ['Costs', 3], ['Pockets', 3], ['Invest & pay off', 1], ['Moves', 2]] as const) {
+  for (const [name, count] of [['Income', 1], ['Costs', 3], ['Pockets', 3], ['Investing & loans', 1], ['Moves', 2]] as const) {
     await filters.getByRole('button', { name, exact: true }).click()
     await expect(filters.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(rows).toHaveCount(count)
@@ -1002,7 +1002,7 @@ test('the calendar puts day 31 on the last day of February and lists lines witho
   const undated = page.getByRole('region', { name: 'No day' })
   await expect(last.locator('[data-line="cost:rent"]')).toContainText('1.100,00 €')
   await expect(page.locator('[data-date="2032-02-01"]').getByRole('button', { name: /^Lantern Works .*Income 3.000,00\s€$/ })).toBeVisible()
-  await expect(page.locator('[data-date="2032-02-05"]').getByRole('button', { name: /^Index fund .*Invest or pay off 500,00\s€$/ })).toBeVisible()
+  await expect(page.locator('[data-date="2032-02-05"]').getByRole('button', { name: /^Index fund .*Investing & loans 500,00\s€$/ })).toBeVisible()
   await expect(undated.locator('.calendar-payment')).toHaveText([/Groceries/])
   await expect(page.getByText('Holidays')).toHaveCount(0)
 
@@ -1112,7 +1112,7 @@ test('forms fit a small screen, choices stay reachable and focus returns', async
   await page.getByRole('button', { name: 'Start empty' }).click()
   for (let theme = 0; theme < 2; theme++) {
     for (const [opener, title] of [
-      ['Add income', 'Add income'], ['Add cost', 'Add cost'], ['Add pocket', 'New pocket'], ['Add investment or debt payment', 'Invest or pay off'],
+      ['Add income', 'Add income'], ['Add cost', 'Add cost'], ['Add pocket', 'New pocket'], ['Add investment or debt payment', 'Investing & loans'],
     ]) {
       const add = page.getByRole('button', { name: opener, exact: true })
       await add.focus()
@@ -1341,7 +1341,7 @@ test('links from elsewhere open the right form once', async ({ page, request }) 
   const holidays = await addPocket(request, { name: 'Holidays' })
   await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
   for (const [query, title] of [
-    ['add=income', 'Add income'], ['add=cost&category=' + ids.food, 'Add cost'], ['add=wealth', 'Invest or pay off'], ['add=pocket', 'New pocket'],
+    ['add=income', 'Add income'], ['add=cost&category=' + ids.food, 'Add cost'], ['add=wealth', 'Investing & loans'], ['add=pocket', 'New pocket'],
     [`add=move&from=pocket:${holidays.id}&to=spent`, 'Spent from Holidays'], ['item=cost:rent', 'Edit Rent'], ['copy=2031-01', 'Copy into January 2031'],
   ]) {
     await page.goto('/budget?month=2031-01&' + query)
@@ -1355,6 +1355,30 @@ test('links from elsewhere open the right form once', async ({ page, request }) 
   await page.goto('/budget?month=2031-01&focus=pockets')
   await expect(page.getByRole('heading', { name: 'Pockets', exact: true })).toBeFocused()
   await expect(page).toHaveURL('/budget?month=2031-01')
+})
+
+test('a category link from Home brings the category to the top, also when Budget was open before', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  const plan = willowMonth(ids, holidays.id)
+  const many = (category_id: string, name: string) => Array.from({ length: 25 }, (_, index) =>
+    ({ id: `${name.toLowerCase()}-${index}`, name: `${name} ${index + 1}`, category_id, amount_cents: 100 }))
+  await editMonth(request, '2031-01', { ...plan, costs: [...plan.costs!, ...many(ids.housing, 'Repair'), ...many(ids.food, 'Snack')] })
+  const home = page.getByRole('link', { name: 'Home', exact: true }).first()
+  const food = page.locator(`[data-group="${ids.food}"]`)
+  const belowHeader = async () => (await food.boundingBox())!.y - (await page.locator('.house-nav').boundingBox())!.height
+  await page.goto('/budget?month=2031-01')
+  await expect(page.getByRole('heading', { name: 'Costs', exact: true })).toBeVisible()
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 760 })
+    await home.click()
+    await page.locator('.envelopes.costs').getByRole('link', { name: /^Food/ }).click()
+    await expect(page).toHaveURL('/budget?month=2031-01')
+    await expect(food.getByRole('button').first()).toBeFocused()
+    expect(await belowHeader()).toBeGreaterThanOrEqual(0)
+    expect(await belowHeader()).toBeLessThan(24)
+    expect(await food.evaluate(element => element.getAnimations().length)).toBe(1)
+  }
 })
 
 test('old review links open the plan', async ({ page }) => {

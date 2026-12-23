@@ -23,7 +23,7 @@ test('both ends of a move survive the way through the form', () => {
 })
 
 test('the ends read as plain words', () => {
-  assert.equal(endLabel({ kind: 'available' }), 'To allocate')
+  assert.equal(endLabel({ kind: 'available' }), 'Income left')
   assert.equal(endLabel({ kind: 'spent' }), 'Spent')
   assert.equal(endLabel({ kind: 'spent', category: 'Children' }), 'Spent · Children')
   assert.equal(endLabel({ kind: 'pocket', id: 'holidays', label: 'Holidays' }), 'Holidays')
@@ -31,20 +31,20 @@ test('the ends read as plain words', () => {
 
 test('a move shows both balances before it is saved', () => {
   assert.deepEqual(after(move('pocket:holidays', 'pocket:gadgets')), [['Holidays', 83100, 73100], ['Gadgets', 15000, 25000]])
-  assert.deepEqual(after(move('available', 'pocket:gadgets')), [['Left to allocate', 20000, 10000], ['Gadgets', 15000, 25000]])
+  assert.deepEqual(after(move('available', 'pocket:gadgets')), [['Income left', 20000, 10000], ['Gadgets', 15000, 25000]])
   assert.deepEqual(after(move('pocket:holidays', 'spent', 100000)), [['Holidays', 83100, -16900]])
   assert.deepEqual(after(move('existing', 'pocket:gadgets')), [['Gadgets', 15000, 25000]])
-  assert.deepEqual(after(move('available', 'wealth:etf')), [['Left to allocate', 20000, 10000]])
+  assert.deepEqual(after(move('available', 'wealth:etf')), [['Income left', 20000, 10000]])
 })
 
 test('editing a move takes its old amount back first', () => {
   const old = move('pocket:holidays', 'pocket:gadgets')
   assert.deepEqual(after(move('pocket:holidays', 'pocket:gadgets', 4000), old), [['Holidays', 93100, 89100], ['Gadgets', 5000, 9000]])
   assert.deepEqual(after(move('pocket:holidays', 'spent', 93100), old), [['Holidays', 93100, 0]])
-  assert.deepEqual(after(move('available', 'spent', 5000), move('available', 'spent')), [['Left to allocate', 30000, 25000]])
+  assert.deepEqual(after(move('available', 'spent', 5000), move('available', 'spent')), [['Income left', 30000, 25000]])
 })
 
-test('moves of other months change pocket balances from then on, and left to allocate only in their own month', () => {
-  assert.deepEqual(after(move('available', 'pocket:gadgets', 10000, '2026-10')), [['Left to allocate', 20000, 20000], ['Gadgets', 15000, 25000]])
-  assert.deepEqual(after(move('available', 'pocket:gadgets', 10000, '2026-12')), [['Left to allocate', 20000, 20000], ['Gadgets', 15000, 15000]])
+test('moves of other months change pocket balances from then on, and the income left only in their own month', () => {
+  assert.deepEqual(after(move('available', 'pocket:gadgets', 10000, '2026-10')), [['Income left', 20000, 20000], ['Gadgets', 15000, 25000]])
+  assert.deepEqual(after(move('available', 'pocket:gadgets', 10000, '2026-12')), [['Income left', 20000, 20000], ['Gadgets', 15000, 15000]])
 })

@@ -174,7 +174,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
             <Glyph :icon="row.icon" :index="i" :color="colors.get(row.categoryId)" :item-color="row.iconColor" :name="row.assetName + ' ' + row.categoryName" :type="row.categoryType" />
             <div><b>{{ row.assetName }}</b><p>{{ row.personName }}<span v-if="groupBy !== 'categoryName'" class="entry-category"> · {{ row.categoryName }}</span></p></div>
           </div>
-          <BalanceTrace :name="row.assetName" :color="colors.get(row.categoryId)" :months="historyMonths" :values="row.history" />
+          <BalanceTrace :name="row.assetName" :color="colors.get(row.categoryId)" :months="historyMonths" :values="row.history" :debt="row.categoryType === 'liability'" />
           <div class="entry-previous">
             <button v-if="row.prevValue !== null && row.prevMonth" type="button" :disabled="saving" :title="$t('copyPreviousAmount')" :aria-label="$t('copyPreviousAmountFor') + ' ' + row.assetName" @click="emit('input',row,amountText(row.prevValue))">
               <Copy /><span>{{ formatEur(row.prevValue) }}<small :class="{ older: row.prevMonth !== lastMonth }">{{ formatMonth(row.prevMonth,'short') }}</small></span>

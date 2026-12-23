@@ -231,7 +231,7 @@ test.describe('Willow', () => {
       if (url.pathname.startsWith('/api/v1/')) requests.push(url.pathname + url.search)
     })
     await page.goto('/admin?view=assets&month=2027-01&person=' + person.id)
-    const trace = page.getByRole('slider', { name: 'Recent balances for ' + bank.name })
+    const trace = page.getByRole('slider', { name: 'Recorded balances for ' + bank.name })
     await trace.press('End')
     await expect(trace).toHaveAttribute('aria-valuetext', /Jan 2027, 0/)
     await trace.press('ArrowLeft')
@@ -272,7 +272,7 @@ test.describe('Willow', () => {
     const field = page.getByLabel(name + ' amount', { exact: true })
     await expect(field).toHaveValue('')
     expect(reads).toEqual(['/api/v1/data-points/months/2027-01'])
-    const slider = page.getByRole('slider', { name: 'Recent balances for ' + name })
+    const slider = page.getByRole('slider', { name: 'Recorded balances for ' + name })
     await slider.press('End')
     await expect(slider).toHaveAttribute('aria-valuetext', /Dec 2026, 0/)
     await slider.press('ArrowLeft')
@@ -714,7 +714,7 @@ test.describe('Willow', () => {
     const envelopes = (part: string) => page.locator('.envelopes.' + part)
     await expect(page.locator('.money-summary')).toContainText('87%')
     await expect(lines.getByRole('link')).toHaveText([
-      /Income\s*3.000,00/, /Costs\s*1.700,00/, /Pockets\s*400,00/, /Invest & pay off\s*500,00/, /Left to allocate\s*400,00/,
+      /Income\s*3.000,00/, /Costs\s*1.700,00/, /Pockets\s*400,00/, /Investing & loans\s*500,00/, /Income left\s*400,00/,
     ])
     await expect(envelopes('costs').locator('.envelope-rows a')).toHaveText([/Housing\s*1.100,00/, /Food\s*600,00/])
     await expect(envelopes('pockets').locator('.envelope-rows a')).toHaveText([/Holidays\s*400,00/])

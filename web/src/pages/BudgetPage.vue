@@ -25,6 +25,7 @@ import { tr } from '../i18n'
 import { budgetMoney, monthName } from '../utils/budget'
 import { costGroups, sumCents } from '../utils/budgetAmounts'
 import { focusMonth, moveBetweenAmounts } from '../utils/budgetInput'
+import { highlight, revealElement } from '../utils/reveal'
 import { startsWords } from '../utils/search'
 
 const searchable = 15
@@ -115,15 +116,14 @@ function focusHeading(part: PlanPart) {
   document.querySelector<HTMLElement>(`#plan-${part} h2`)?.focus({ preventScroll: true })
 }
 function jump(part: PlanPart) {
-  document.getElementById('plan-' + part)?.scrollIntoView({ block: 'start' })
-  focusHeading(part)
+  const section = document.getElementById('plan-' + part)
+  if (section) void revealElement(section, { focus: section.querySelector('h2') })
 }
 function reveal(target: string) {
   const part = planParts.find(name => name === target)
   if (part) return jump(part)
   const row = findRow(target)
-  row?.scrollIntoView({ block: 'center' })
-  row?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
+  if (row) void revealElement(row, { focus: row.querySelector('button') })
 }
 function findRow(target: string) {
   const row = document.querySelector<HTMLElement>(`[data-line="${CSS.escape(target)}"], [data-group="${CSS.escape(target)}"]`)
@@ -138,7 +138,7 @@ watch(lastSaved, async saved => {
   await nextTick()
   const row = findRow(saved.key)
   row?.scrollIntoView({ block: 'nearest' })
-  row?.animate([{ backgroundColor: 'var(--wt-selected)', boxShadow: '0 0 0 .4rem var(--wt-selected)' }, {}], { duration: 2400, easing: 'ease-in' })
+  if (row) highlight(row)
 }, { flush: 'post' })
 watch([() => route.fullPath, () => !!view.value && !switching.value], ([path, ready]) => {
   if (!ready) return
@@ -200,7 +200,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
               </ul>
               <p v-else>{{ $t('noPocketsYet') }}</p>
             </PlanSection>
-            <PlanSection part="wealth" :title="$t('investAndPayOff')" :total="view.totals.wealth_cents" :add-label="$t('addInvestmentOrPayment')" @add="add('wealth', $event)">
+            <PlanSection part="wealth" :title="$t('investingAndLoans')" :total="view.totals.wealth_cents" :add-label="$t('addInvestmentOrPayment')" @add="add('wealth', $event)">
               <ul v-if="wealth.length">
                 <PlanRow v-for="line in wealth" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" @edit="edit(line, $event)" />
               </ul>

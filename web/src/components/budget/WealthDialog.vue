@@ -45,7 +45,7 @@ const remove = row && (async () => {
 </script>
 
 <template>
-  <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('investOrPayOff')" :save="save" :remove="remove" @close="$emit('close')">
+  <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('investingAndLoans')" :save="save" :remove="remove" @close="$emit('close')">
     <ChoiceField v-if="!row" v-model="item" :label="$t('assetOrDebt')" :options="options" :placeholder="options.length ? $t('chooseAssetOrDebt') : $t('noAssetsOrDebtsLeft')" required />
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" :autofocus="!!row" />

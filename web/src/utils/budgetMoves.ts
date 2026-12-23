@@ -27,7 +27,7 @@ export function moveTo(key: string, category_id: string): MoveTo {
 }
 
 export function endLabel({ kind, label, owner, category }: LedgerEnd) {
-  if (kind === 'available') return tr('toAllocate')
+  if (kind === 'available') return tr('incomeLeft')
   if (kind === 'existing') return tr('moneyYouAlreadyHad')
   if (kind === 'spent') return category ? `${tr('spent')} · ${category}` : tr('spent')
   return [label, owner].filter(Boolean).join(' · ')
@@ -51,6 +51,6 @@ export function balancePreview(data: BudgetMonth, move: MoveSketch) {
     const pocket = data.pockets.find(row => endKey({ kind: 'pocket', id: row.id }) === key)
     if (!pocket && key !== 'available') return []
     const before = pocket ? pocket.balance_cents : data.totals.left_cents
-    return [{ key, name: pocket?.name ?? tr('leftToAllocate'), before, after: before + effect(move, key, data.month) }]
+    return [{ key, name: pocket?.name ?? tr('incomeLeft'), before, after: before + effect(move, key, data.month) }]
   })
 }

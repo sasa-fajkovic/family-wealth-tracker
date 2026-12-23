@@ -727,10 +727,10 @@ test.describe('Home this-month cards', () => {
     })
     await page.goto('/')
     const panel = page.getByRole('heading', { name: 'Money in & out' }).locator('../..')
-    for (const name of ['Income', 'Costs', 'Pockets', 'Invest & pay off', 'Left to allocate']) {
-      await expect(panel.getByRole('link', { name: startsWith(name) })).toHaveAttribute('href', /^\/budget\?month=2027-01/)
+    for (const name of ['Income', 'Costs', 'Pockets', 'Investing & loans', 'Income left']) {
+      await expect(panel.getByRole('link').filter({ has: page.getByText(name, { exact: true }) })).toHaveAttribute('href', /^\/budget\?month=2027-01/)
     }
-    await expect(panel.getByRole('link', { name: /^Income/ })).toContainText('1.500')
+    await expect(panel.getByRole('link', { name: 'Income 1.500,00 €' })).toBeVisible()
     const next = page.getByRole('heading', { name: 'Up next' }).locator('../..')
     await expect(next).toContainText('900,00')
     await expect(next.locator('.scheduled-rows a')).toContainText(['20 JanRent', '2 FebPhone', '20 FebRent'])
@@ -745,7 +745,7 @@ test.describe('Home this-month cards', () => {
     await page.goto('/')
     const retry = page.getByRole('button', { name: 'Try again' })
     await expect(retry).toBeVisible()
-    await expect(page.getByRole('link', { name: /^Income/ })).toContainText('—')
+    await expect(page.getByRole('link', { name: 'Income —' })).toBeVisible()
     await expect(page.getByTestId('home-net-worth')).toContainText('€')
     const response = page.waitForResponse(r => r.url().endsWith('/budget/overview?month=2027-01') && r.ok())
     await retry.click()

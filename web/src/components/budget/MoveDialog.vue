@@ -47,7 +47,7 @@ const kept = computed(() => [
     .filter(asset => kinds.has(asset.category_id) && (isActiveItem(asset, month) || [old?.from, old?.to].includes('wealth:' + asset.id)))
     .map(asset => ({ value: endKey({ kind: 'wealth', id: asset.id }), label: itemName(asset) })),
 ])
-const available = computed(() => ({ value: 'available', label: `${tr('toAllocate')} · ${budgetMoney(balances.value.totals.left_cents)}` }))
+const available = computed(() => ({ value: 'available', label: `${tr('incomeLeft')} · ${budgetMoney(balances.value.totals.left_cents)}` }))
 const sources = computed(() => [available.value, ...kept.value, { value: 'existing', label: tr('moneyYouAlreadyHad') }].filter(({ value }) => value !== to.value))
 const targets = computed(() => [{ value: 'spent', label: tr('spent') }, available.value, ...kept.value].filter(({ value }) => value !== from.value))
 const categories = [{ value: '', label: tr('noCategory') },

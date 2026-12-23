@@ -202,14 +202,13 @@ test('closed and archived cards chart the months they were recorded in', async (
   await expect(period(summer)).toHaveText('Jul 2013')
   await expect(card(summer).locator('.house-spark circle')).toHaveCount(1)
   await expect(period(unpaid)).toHaveCount(0)
-  await expect(card(unpaid).getByLabel('No recent entries')).toBeVisible()
-  await expect(period(current)).toHaveCount(0)
-  await expect(page.getByRole('slider', { name: `Recent balances for ${current}` })).toHaveAttribute('max', '11')
+  await expect(card(unpaid).getByLabel('No entries yet')).toBeVisible()
+  await expect(period(current)).toHaveText('Jan 2027')
 
   await page.goto('/admin?view=income&month=2014-11')
   await expect(page.getByRole('region', { name: 'Active income sources' })).toContainText(bakery)
-  await expect(period(bakery)).toHaveCount(0)
-  await expect(page.getByRole('slider', { name: `Recent balances for ${bakery}` })).toHaveAttribute('aria-valuetext', /^Nov 2014, 1\.300,00/)
+  await expect(period(bakery)).toHaveText('Oct 2014 – Nov 2014')
+  await expect(page.getByRole('slider', { name: `Recorded balances for ${bakery}` })).toHaveAttribute('aria-valuetext', /^Nov 2014, 1\.300,00/)
   await expect(period(kiosk)).toHaveCount(0)
 
   await page.goto('/admin?view=debts&month=2027-01')
@@ -223,4 +222,27 @@ test('closed and archived cards chart the months they were recorded in', async (
   await page.evaluate(() => localStorage.setItem('willow-language', 'de'))
   await page.goto('/admin?view=income&month=2027-01')
   await expect(period(bakery)).toHaveText('Okt 2014 – Dez 2015')
+})
+
+test('the chart of a debt falls from the first entry to zero in its expected end', async ({ page, request }) => {
+  const suffix = Date.now()
+  const person = await create(request, 'persons', { name: `Owing person ${suffix}` })
+  const category = await create(request, 'categories', { name: `Owing group ${suffix}`, type: 'liability', projected_yearly_growth: 0, color: '#f43f5e' })
+  const debt = await create(request, 'assets', { name: `Piano loan ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
+  for (const [year_month, value] of [['2026-10', -900], ['2026-12', -600]]) await create(request, 'data-points', { asset_id: debt.id, year_month, value })
+  const card = page.getByRole('article').filter({ hasText: debt.name })
+  const trace = page.getByRole('slider', { name: `Recorded balances for ${debt.name}` })
+  await page.goto('/admin?view=debts&month=2027-01')
+  await expect(card.locator('.trace-period')).toHaveText('Oct 2026 – Jan 2027')
+  await expect(card.locator('.house-spark polyline')).toHaveCount(1)
+
+  expect((await request.patch(`/api/v1/assets/${debt.id}`, { data: { expected_end: '2027-03' } })).ok()).toBeTruthy()
+  await page.reload()
+  await expect(card.locator('.trace-period')).toHaveText('Oct 2026 – Mar 2027')
+  await expect(card.locator('.house-spark polyline')).toHaveCount(2)
+  await expect(trace).toHaveAttribute('aria-valuetext', /^Jan 2027, 600,00/)
+  for (const [key, text] of [['Home', /^Oct 2026, 900,00/], ['ArrowRight', /^Nov 2026, No entry$/], ['End', /^Mar 2027, expected, 0,00/], ['ArrowLeft', /^Feb 2027, expected, 300,00/]] as const) {
+    await trace.press(key)
+    await expect(trace).toHaveAttribute('aria-valuetext', text)
+  }
 })

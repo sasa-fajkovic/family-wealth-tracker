@@ -110,7 +110,7 @@ html[data-design] .inline-new svg { height: .9rem; width: .9rem; }
   gap: .85rem;
   padding: clamp(1.05rem,1.42vw,1.4rem);
   container-type: inline-size;
-  grid-template-columns: minmax(0,1.75fr) minmax(0,1fr);
+  grid-template-columns: minmax(0,1.3fr) minmax(0,1fr);
   grid-template-areas: "name name" "cat owner" "value chart" "actions actions";
 }
 [data-design=willow] .inventory-item:hover { border-color: color-mix(in srgb,var(--tint) 58%,var(--wt-surface)); }

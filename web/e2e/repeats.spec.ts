@@ -218,7 +218,7 @@ test('a month started by hand says what is missing and gets what is due', async 
   const note = 'February 2031 is not filled yet. Copy a month first to get your monthly costs.'
   await page.goto('/budget?month=2031-02')
   await page.getByRole('button', { name: 'Start empty' }).click()
-  for (const [part, title] of [['wealth', 'Invest or pay off'], ['pockets', 'New pocket'], ['costs', 'Add cost']]) {
+  for (const [part, title] of [['wealth', 'Investing & loans'], ['pockets', 'New pocket'], ['costs', 'Add cost']]) {
     await page.locator(`#plan-${part} .plan-add`).click()
     await expect(dialog(page, title)).toContainText(note)
     if (part !== 'costs') await page.keyboard.press('Escape')

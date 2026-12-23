@@ -13,7 +13,7 @@ type Reach = Pick<CostRow, 'continued' | 'earlier'>
 const names = {
   1: 'everyMonth', 2: 'every2Months', 3: 'every3Months', 6: 'every6Months', 12: 'everyYear', 24: 'every2Years', 0: 'justOnce',
 } as const
-export const intervals: Interval[] = [1, 2, 3, 6, 12, 24, 0]
+export const intervals: Interval[] = [0, 1, 2, 3, 6, 12, 24]
 
 export function everyLabel(every: Interval) {
   return tr(names[every])

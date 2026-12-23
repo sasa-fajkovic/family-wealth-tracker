@@ -39,7 +39,6 @@ export function provideInventory(month: Readonly<Ref<string>>) {
     categories: computed(() => snapshot.value?.categories ?? []),
     people: computed(() => snapshot.value?.persons ?? []),
     balances: computed(() => new Map(current.value?.balances.map(balance => [balance.asset_id, balance]))),
-    months: computed(() => current.value ? [...current.value.history_months, current.value.month] : []),
   }
   provide(inventoryKey, inventory)
   return inventory

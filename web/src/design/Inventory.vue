@@ -20,7 +20,7 @@ import Glyph from './Glyph.vue'
 type Entry = Asset & { categoryName: string; personName: string }
 const props = defineProps<{ rows: Entry[]; kind: Exclude<Category['type'], 'expense'>; people: Person[]; categories: Category[]; archiving: boolean }>()
 defineEmits<{ create: []; edit: [item: Entry]; remove: [item: Entry]; archive: [item: Entry] }>()
-const { balances, reading, month, months, categories: allTypes, items } = inject(inventoryKey)!
+const { balances, reading, month, categories: allTypes, items } = inject(inventoryKey)!
 const homes = computed(() => new Map(properties(allTypes.value, items.value).map(item => [item.id, item])))
 const selectedHome = ref<string>()
 const home = computed(() => selectedHome.value && homes.value.get(selectedHome.value))
@@ -63,8 +63,8 @@ function detail(item: Entry) {
   const active = isActiveItem(item, month.value)
   const group = categoryById.value.get(item.category_id)
   const recorded = point?.value != null
-  const values = point ? [...point.history, point.value] : []
-  return { item, latest, active, recorded, color: group?.color, icon: item.icon ?? group?.icon, values }
+  const trace = point?.span ?? { months: [], values: [] }
+  return { item, latest, active, recorded, color: group?.color, icon: item.icon ?? group?.icon, trace }
 }
 const visible = computed(() => {
   const term = search.value.toLowerCase().trim()
@@ -170,7 +170,7 @@ async function submit() {
           <span class="inventory-owner">{{ row.item.personName }}</span>
           <span class="inventory-group"><i :style="{ background: row.color }"></i>{{ row.item.categoryName }}</span>
           <div class="inventory-chart">
-            <BalanceTrace :name="row.item.name" :color="row.color" :months="months" :values="row.values" :span="balances.get(row.item.id)?.span" />
+            <BalanceTrace :name="row.item.name" :color="row.color" v-bind="row.trace" :debt="debtGroups" :income="type === 'income'" :end="row.active ? row.item.expected_end : undefined" />
           </div>
           <component :is="amountCell(row).is" v-bind="amountCell(row).props" class="inventory-value" @click="type !== 'income' && row.active && start(row)">
             <b v-if="reading && !row.latest">—</b>

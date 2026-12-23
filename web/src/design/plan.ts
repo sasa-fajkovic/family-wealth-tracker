@@ -7,7 +7,7 @@ import { everyText, type Interval } from '../utils/repeats'
 
 export const planParts = ['income', 'costs', 'pockets', 'wealth'] as const
 export type PlanPart = typeof planParts[number]
-export const partLabels = { income: 'income', costs: 'costs', pockets: 'pockets', wealth: 'investAndPayOff' } as const
+export const partLabels = { income: 'income', costs: 'costs', pockets: 'pockets', wealth: 'investingAndLoans' } as const
 
 export interface PlanLine {
   key: LineKey

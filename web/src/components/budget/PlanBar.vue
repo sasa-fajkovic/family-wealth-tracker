@@ -37,7 +37,7 @@ defineExpose({ focusUndo: () => undoButton.value?.focus({ preventScroll: true })
   <div class="plan-bar" :class="state">
     <p v-if="totals" class="bar-left">
       <CircleCheck v-if="state === 'done'" aria-hidden="true" />
-      <span><small>{{ monthName(month) }}</small>{{ state === 'over' ? $t('tooMuchAllocated') : $t('leftToAllocate') }}</span>
+      <span><small>{{ monthName(month) }}</small>{{ state === 'over' ? $t('morePlannedThanIncome') : $t('incomeLeft') }}</span>
       <strong>{{ budgetMoney(totals.left_cents) }}</strong>
     </p>
     <p id="plan-status" class="bar-status" role="status">

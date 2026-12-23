@@ -9,7 +9,7 @@ import { leftState, sumCents } from '../../utils/budgetAmounts'
 
 const props = defineProps<{ data: BudgetMonth }>()
 defineEmits<{ select: [part: PlanPart] }>()
-const notes = { over: 'tooMuchAllocated', rest: 'stillNeedsAPurpose', done: 'everythingHasAPurpose' }
+const notes = { over: 'morePlannedThanIncome', rest: 'stillNeedsAPurpose', done: 'everythingHasAPurpose' }
 const totals = computed(() => props.data.totals)
 const state = computed(() => leftState(totals.value))
 const moved = computed(() => totals.value.moved_in_cents - totals.value.moved_out_cents)
@@ -28,7 +28,7 @@ const notCopied = computed(() => props.data.copied_from && totals.value.left_cen
       <small v-if="part === 'wealth' && split">{{ $t('investedAndPaidOff', split) }}</small>
     </button>
     <div class="wt-card plan-tile left" :class="state">
-      <span><CircleCheck v-if="state === 'done'" class="plan-icon" aria-hidden="true" /><PlanIcon v-else part="left" />{{ $t('leftToAllocate') }}</span>
+      <span><CircleCheck v-if="state === 'done'" class="plan-icon" aria-hidden="true" /><PlanIcon v-else part="left" />{{ $t('incomeLeft') }}</span>
       <strong data-testid="budget-remaining">{{ budgetMoney(totals.left_cents) }}</strong>
       <small v-if="state !== 'none'">{{ $t(notes[state]) }}</small>
       <small v-if="notCopied">{{ $t('movesNotCopied', { month: monthName(data.copied_from!) }) }}</small>

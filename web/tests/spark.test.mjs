@@ -24,3 +24,9 @@ test('a single month is one dot where the latest month goes', () => {
   assert.deepEqual(rest, [])
   assert.deepEqual(segment, { start: { x: 112, y: 17 }, end: { x: 112, y: 17 }, line: '112,17' })
 })
+
+test('a joined line runs across missing months through the recorded ones', () => {
+  const points = sparkPoints([null, 10, null, null, 40, null])
+  assert.deepEqual(sparkSegments(points, true), [{ start: points[1], end: points[4], line: `${points[1].x},30 ${points[4].x},4` }])
+  assert.equal(sparkSegments(points).length, 2)
+})
