@@ -69,19 +69,19 @@ h3 { font-weight: 600; }
 .projection-at-end span, small, .landmarks span { color: var(--wt-text-muted); font-size: .79rem; }
 .outcomes, .landmarks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
 button { min-width: 0; text-align: left; overflow-wrap: anywhere; border-radius: .75rem; }
-button:focus-visible { outline: 2px solid var(--wt-action); outline-offset: 2px; }
+button:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: 2px; }
 .outcomes { margin-bottom: .5rem; }
 .outcomes button { padding: .7rem .85rem; background: color-mix(in srgb, var(--wt-text-muted) 6%, transparent); border: 1px solid transparent; }
 .outcomes button[aria-pressed=true], .outcomes button:hover { background: color-mix(in srgb, var(--series) 10%, transparent); }
 .outcomes button[aria-pressed=true] { border-color: color-mix(in srgb, var(--series) 50%, transparent); }
 .outcomes span, .landmarks strong { display: flex; align-items: center; gap: .32rem; font-size: .86rem; font-weight: 600; }
-.outcomes span { color: var(--wt-action); }
+.outcomes span { color: var(--wt-accent); }
 .outcomes button:last-child span { color: var(--wt-positive); }
 .outcomes strong { display: block; margin-top: .25rem; font-size: clamp(1.05rem, 4.7cqw, 1.56rem); font-weight: 700; letter-spacing: -.035em; }
 .landmarks { margin-top: .75rem; padding-top: .6rem; border-top: 1px solid var(--wt-surface-border); }
 .landmarks button { display: grid; align-content: start; gap: .15rem; padding: .45rem .6rem; }
-.landmarks button:hover { background: color-mix(in srgb, var(--wt-action) 8%, transparent); }
-.landmarks strong { color: var(--wt-action); }
+.landmarks button:hover { background: var(--wt-hover); }
+.landmarks strong { color: var(--wt-accent); }
 .landmarks strong.shortfall { color: var(--wt-danger, #c2413b); }
 .landmarks svg { flex: none; }
 @container (max-width: 29rem) {

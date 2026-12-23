@@ -66,14 +66,35 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
 </script>
 
 <template>
-  <PageShell class="family-home">
+  <PageShell class="family-home wide-page">
     <header class="family-welcome">
       <h1 class="sr-only">{{ $t('home') }}</h1>
       <Season :month="month" />
       <MonthPicker :month="month" :label="$t('planMonth')" @select="selectMonth" />
     </header>
     <p v-if="errors.length" role="alert">{{ errors.join(' ') }} <button class="family-text-link" @click="refresh">{{ $t('tryAgain') }}</button></p>
-    <div class="family-grid" :class="{ 'no-plan': empty }">
+    <section class="worth">
+      <header>
+        <h2>{{ $t('netWorthLabel') }}</h2>
+        <RouterLink :to="target('/analytics')">{{ $t('wealth') }}<ArrowRight /></RouterLink>
+        <strong class="worth-amount" data-testid="home-net-worth">{{ wealth == null ? '—' : formatEur(wealth) }}</strong>
+        <div class="worth-change">
+          <span v-if="change === 0">{{ $t('noChange') }}</span>
+          <b v-else-if="change != null" :class="{ warning: change < 0 }">
+            <component :is="change < 0 ? TrendingDown : TrendingUp" />{{ formatSignedEur(change) }}
+          </b>
+          <span v-if="summary">{{ $t(change != null ? 'in' : 'asOf') }} {{ formatMonth(period) }}</span>
+          <RouterLink v-if="coverage && coverage.observed < coverage.total" class="missing-balances"
+            :to="target('/monthly-update', { month: period, missing: '1' })">
+            {{ coverage.observed }} {{ $t('of') }} {{ coverage.total }} {{ $t('recordedEnterMissing') }}
+          </RouterLink>
+        </div>
+      </header>
+      <Trend v-if="recent.length" :points="recent" @open="router.push({path:'/monthly-update',query:{month:$event}})" />
+      <div v-else-if="!summary && !errors.length" class="worth-wait" />
+      <RouterLink v-else-if="summary && !coverage?.total" class="family-text-link" :to="target('/monthly-update', { month: period })"><Plus />{{ $t('enterBalances') }}</RouterLink>
+    </section>
+    <div class="family-grid wide-field" :class="{ 'no-plan': empty }">
       <section class="wt-card family-panel overview" :aria-busy="!plan && !errors.length">
         <header>
           <h2>{{ empty ? $t('startABudget') : $t('moneyInOut') }}</h2>
@@ -108,27 +129,6 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
             </div>
           </div>
         </div>
-      </section>
-
-      <section class="wt-card family-panel worth">
-        <header>
-          <h2>{{ $t('netWorthLabel') }}</h2>
-          <RouterLink :to="target('/analytics')">{{ $t('wealth') }}<ArrowRight /></RouterLink>
-        </header>
-        <strong class="worth-amount" data-testid="home-net-worth">{{ wealth == null ? '—' : formatEur(wealth) }}</strong>
-        <div class="worth-change">
-          <span v-if="change === 0">{{ $t('noChange') }}</span>
-          <b v-else-if="change != null" :class="{ warning: change < 0 }">
-            <component :is="change < 0 ? TrendingDown : TrendingUp" />{{ formatSignedEur(change) }}
-          </b>
-          <span v-if="summary">{{ $t(change != null ? 'in' : 'asOf') }} {{ formatMonth(period) }}</span>
-          <RouterLink v-if="coverage && coverage.observed < coverage.total" class="missing-balances"
-            :to="target('/monthly-update', { month: period, missing: '1' })">
-            {{ coverage.observed }} {{ $t('of') }} {{ coverage.total }} {{ $t('recordedEnterMissing') }}
-          </RouterLink>
-        </div>
-        <Trend v-if="recent.length" :points="recent" @open="router.push({path:'/monthly-update',query:{month:$event}})" />
-        <RouterLink v-else-if="summary && !coverage?.total" class="family-text-link" :to="target('/monthly-update', { month: period })"><Plus />{{ $t('enterBalances') }}</RouterLink>
       </section>
 
       <section class="wt-card family-panel schedule">

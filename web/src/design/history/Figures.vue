@@ -15,7 +15,7 @@ defineProps<{ items: Figure[] }>()
 <style scoped>
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .55rem; margin-bottom: 1rem; }
 .figures > div { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: .28rem; min-width: 0; padding: .8rem 1rem; border-radius: var(--wt-radius); background: var(--wt-hover); }
-.figures > div:first-child { background: var(--wt-selected); }
+.figures > div:first-child { background: var(--garden); }
 dt { font-size: .82rem; font-weight: 500; line-height: 1.4; color: var(--wt-text-muted); }
 dd { font: var(--display-weight) clamp(1.2rem, 1.9vw, 1.6rem)/1.2 var(--type); font-variant-numeric: tabular-nums; letter-spacing: -.03em; overflow-wrap: anywhere; }
 dd small { font-size: .9rem; font-weight: 600; letter-spacing: 0; white-space: nowrap; }

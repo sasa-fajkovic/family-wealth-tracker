@@ -24,7 +24,7 @@
 .insights .insight-range > div { max-width: 100%; }
 .insights .insight-range .wt-control-strip:first-child { flex: 1 1 auto; }
 .insights .insight-range > .wt-control-strip:first-child { min-width: min(100%, 22rem); }
-.insights :is(.insight-hero,.insight-pair) { gap: var(--panel-gap); }
+.insights .insight-pair { gap: var(--panel-gap); }
 .insights .wt-chart-card:not(.wt-chart-fullscreen) { padding: var(--panel-pad); }
 .insights .wt-chart-title :is(h2,.text-sm), .insights .wt-card h2, .insights .scenario h2, .insights .scenario legend { font: var(--display-weight) 1.15rem/1.26 var(--type); letter-spacing: -.025em; color: var(--wt-text); }
 .insights .wt-chart-title .wt-chart-name { white-space: normal; overflow-wrap: anywhere; }
@@ -38,9 +38,7 @@
 .insights .wt-chart-title .text-xs { margin-top: .2rem; font-size: .795rem; color: var(--wt-text-muted); }
 .insights .wt-chart-title:hover :is(h2,.text-sm) { color: var(--wt-accent); }
 .insights .wt-chart-card:not(.wt-chart-fullscreen) > .wt-chart-heading { margin-bottom: 1rem; align-items: center; }
-.insights .insight-hero { grid-template-columns: minmax(0,1fr); }
-.insights .insight-hero .wt-chart-card:first-child canvas { cursor: pointer; }
-.insights :is(.insight-pair,.insight-hero) .wt-chart-card:not(.wt-chart-fullscreen) .wt-chart-plot { height: clamp(12rem,29vh,19rem); }
+.wealth-parts { display: grid; gap: var(--panel-gap); margin-bottom: 1rem; }
 .insights .insight-pair .wt-chart-card:not(.wt-chart-fullscreen) .wt-chart-plot { height: clamp(10rem,21vh,15rem); }
 .insights details summary { color: var(--wt-text-muted); font-weight: 600; font-size: .82rem; }
 .insights details summary:hover { color: var(--wt-accent); }
@@ -52,9 +50,11 @@
 .insights .scenario .plan-grid { gap: .65rem; }
 .insights .income-next { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .insights .house-callout { justify-content: space-between; }
-@media (min-width: 1024px) {
-  .insights .insight-hero { grid-template-columns: minmax(0,1.85fr) minmax(18rem,1fr); }
-  [data-design=willow] .insights .insight-hero { grid-template-columns: minmax(0,1.85fr) minmax(24.25rem,1fr); align-items: start; }
+@media (min-width: 1180px) {
+  .wealth-parts { grid-template-columns: minmax(24.25rem,1fr) minmax(0,2fr); }
+  .wealth-parts .wt-chart-card:not(.wt-chart-fullscreen) { display: flex; flex-direction: column; }
+  .wealth-parts .insight-pair .wt-chart-card:not(.wt-chart-fullscreen) > div:last-child { flex: 1; display: flex; flex-direction: column; }
+  .wealth-parts .insight-pair .wt-chart-card:not(.wt-chart-fullscreen) .wt-chart-plot { flex: 1 0 12rem; height: auto; }
 }
 @media (max-width: 780px) {
   .insights .insight-heading .wt-link-button { font-size: .8rem; padding: .5rem .65rem; }
@@ -62,7 +62,6 @@
   .insights .insight-range { padding: .5rem; }
   .insights .insight-range > .wt-control-strip:first-child { width: 100%; min-width: 0; }
   .insights .insight-range .wt-control-strip { max-width: 100%; }
-  .insights .insight-hero .wt-chart-card:not(.wt-chart-fullscreen) .wt-chart-plot { height: 13.25rem; }
 }
 
 .insight-filters { container-type: inline-size; }

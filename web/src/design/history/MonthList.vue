@@ -105,7 +105,7 @@ header, .month-line { display: grid; grid-template-columns: 1.1rem minmax(0, .8f
 header { padding-block: .85rem; }
 h2 { grid-column: 1/-3; font: var(--display-weight) 1.2rem/1.3 var(--type); letter-spacing: -.025em; color: var(--wt-text); }
 h2 button { display: flex; align-items: center; gap: .75rem; }
-h2 small { padding: .15rem .6rem; border-radius: 1rem; font-size: .78rem; font-weight: 600; letter-spacing: 0; background: var(--wt-selected); color: var(--wt-accent); }
+h2 small { padding: .15rem .6rem; border-radius: 1rem; font-size: .78rem; font-weight: 600; letter-spacing: 0; background: var(--wt-hover); color: var(--wt-accent); }
 header strong { grid-column: -2/-1; font-size: 1.05rem; font-weight: 650; }
 .month { border-top: 1px solid var(--wt-surface-border); }
 .month-line { font-size: .92rem; color: var(--wt-text); }

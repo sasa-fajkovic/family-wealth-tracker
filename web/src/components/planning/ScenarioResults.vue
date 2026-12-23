@@ -84,9 +84,9 @@ header, dl div, li { display: flex; justify-content: space-between; gap: .45rem;
 header { margin-bottom: .8rem; }
 h3, .total { font-weight: 600; }
 .stepper { display: flex; align-items: end; gap: .3rem; max-width: 100%; }
-.stepper button { width: 2rem; height: 2.6rem; color: var(--wt-action); border-radius: .5rem; display: grid; place-items: center; }
+.stepper button { width: 2rem; height: 2.6rem; color: var(--wt-accent); border-radius: .5rem; display: grid; place-items: center; }
 .stepper button:disabled { color: var(--wt-text-muted); opacity: .44; }
-.stepper button:enabled:hover { background: color-mix(in srgb, var(--wt-action) 10%, transparent); }
+.stepper button:enabled:hover { background: var(--wt-hover); }
 .stepper svg { width: 1.15rem; }
 dl div, li { padding: .5rem 0; border-top: 1px solid var(--wt-surface-border); font-size: .88rem; overflow-wrap: anywhere; }
 li span { flex: 1 1 9rem; }

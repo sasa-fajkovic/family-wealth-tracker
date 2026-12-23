@@ -12,7 +12,7 @@
   gap: clamp(.55rem,1.4vw,1.65rem);
 }
 .house-brand { display: inline-flex; gap: .45rem; align-items: center; font: var(--display-weight) 1.68rem/1 var(--type); letter-spacing: -.04em; }
-.house-brand .house-mark { width: 2.1rem; height: 2.1rem; color: var(--wt-accent); }
+.house-brand .house-mark { width: 2.1rem; height: 2.1rem; color: var(--chart-main); }
 .house-nav nav { display: flex; align-items: center; gap: .22rem; margin-right: auto; }
 .house-nav nav a, .house-nav-tools button, .house-add, .house-dock a {
   display: flex;

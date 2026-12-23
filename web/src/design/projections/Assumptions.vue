@@ -67,7 +67,7 @@ const rows = computed(() => {
 .fc-assumptions p { color: var(--wt-text-muted); margin: .65rem 0 .9rem; }
 .fc-assumptions summary { list-style: none; display: flex; gap: .55rem; align-items: center; cursor: pointer; font-weight: 600; }
 .fc-assumptions summary::-webkit-details-marker { display: none; }
-.fc-assumptions summary:hover { color: var(--wt-action); }
+.fc-assumptions summary:hover { color: var(--wt-accent); }
 .fc-assumptions[open] > summary svg, details[open] > summary svg { transform: rotate(90deg); }
 .fc-assumptions svg { flex: none; }
 .fc-assumptions details { border-top: 1px solid var(--wt-surface-border); }

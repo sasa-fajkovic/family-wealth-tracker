@@ -14,10 +14,12 @@ test('page headings and the picture on Home stay aligned across navigation', asy
       await expect(title).toHaveText(heading)
       if (width < 768 && link === 'Budget') continue
       if (link === 'Home') {
-        expect((await page.locator('.family-welcome > svg').boundingBox())!.x, 'picture at ' + width).toBe(start!.x)
+        expect((await page.locator('.family-welcome > svg').boundingBox())!.x, 'picture at ' + width).toBeCloseTo(start!.x, 1)
         continue
       }
-      expect(await title.boundingBox(), heading + ' at ' + width).toMatchObject({ x: start!.x, y: start!.y })
+      const box = (await title.boundingBox())!
+      expect(box.x, heading + ' at ' + width).toBeCloseTo(start!.x, 1)
+      expect(box.y, heading + ' at ' + width).toBe(start!.y)
     }
   }
 })

@@ -30,24 +30,13 @@ html[data-family] .calendar-map .date-dots i { width: .34rem; }
     margin: 0;
     border-radius: .7rem;
   }
-  html[data-family] .month-calendar:not(.as-agenda) .weekday-labels span { font-weight: 670; font-size: .8rem; letter-spacing: .01em; text-align: center; }
-  html[data-family] .month-calendar:not(.as-agenda) .calendar-day { --payment-height: 1.4rem; padding: .18rem .3rem; min-height: clamp(3.2rem,8.35svh,5.75rem); }
+  html[data-family] .month-calendar:not(.as-agenda) .calendar-day { --payment-height: 1.4rem; padding: .35rem .5rem; min-height: clamp(3.2rem,8.35svh,5.75rem); }
   html[data-family] .day-heading .calendar-add { gap: .32rem; }
   html[data-family] .month-calendar:not(.as-agenda) .calendar-day:not(.empty-day) .calendar-add time { font-weight: 710; }
   html[data-family] .month-calendar:not(.as-agenda) .calendar-day:not(.is-today) .calendar-add time { color: var(--wt-text); }
   html[data-family] .month-calendar:not(.as-agenda) .empty-day:not(.is-today) .calendar-add time { color: var(--wt-text-muted); font-weight: 520; }
   html[data-family] .month-calendar .day-header:has(.expand-day) .day-now { display: none; }
   html[data-family] .month-calendar:not(.as-agenda) .calendar-day:hover { box-shadow: inset 0 0 0 1.5px color-mix(in srgb,var(--wt-accent) 48%,transparent); }
-  html[data-family] .month-calendar .calendar-day.is-today { background: var(--wt-selected); box-shadow: inset 0 0 0 1.5px var(--wt-accent); }
-  html[data-family=willow] .month-calendar:not(.as-agenda) { overflow: visible; border: 0; box-shadow: none; background: transparent; border-radius: 0; }
-  html[data-family=willow] .weekday-labels, html[data-family=willow] .month-calendar:not(.as-agenda) .calendar-days { gap: .35rem; }
-  html[data-family=willow] .weekday-labels { margin-bottom: .35rem; }
-  html[data-family=willow] .weekday-labels span { border-radius: 1rem; padding-block: .32rem; background: var(--garden); color: var(--wt-positive); }
-  html[data-family=willow] .weekday-labels span:nth-last-child(-n+2) { background: var(--apricot); color: var(--wt-text); }
-  html[data-family=willow] .calendar-days .calendar-day { border-radius: .85rem; box-shadow: inset 0 0 0 1px var(--wt-surface-border); }
-  html[data-family=willow] .month-calendar:not(.as-agenda) .calendar-day:nth-child(7n - 1),
-  html[data-family=willow] .month-calendar:not(.as-agenda) .calendar-day:nth-child(7n) { background: color-mix(in srgb,var(--chart-out) 6%,var(--wt-surface)); }
-  html[data-family=willow] .month-calendar:not(.as-agenda) .calendar-day.is-today { background: var(--garden); }
   html[data-family=willow] .calendar-payment { border-radius: .84rem; padding-inline: .52rem; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
@@ -57,7 +46,6 @@ html[data-family] .calendar-map .date-dots i { width: .34rem; }
 }
 @media (min-width: 768px) and (max-height: 690px) {
   html[data-family] .month-calendar:not(.as-agenda) .calendar-day { --payment-height: 1.26rem; min-height: 2.75rem; padding-block: .07rem; }
-  html[data-family] .month-calendar:not(.as-agenda) .weekday-labels span { padding-block: .21rem; }
 }
 @media (max-width: 767px) {
   html[data-family] .calendar-day .day-header { margin-bottom: .25rem; }

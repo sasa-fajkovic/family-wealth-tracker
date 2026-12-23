@@ -9,14 +9,14 @@
 .entry-progress progress::-webkit-progress-value { background: var(--chart-main); border-radius: .45rem; }
 .entry-progress label { display: flex; align-items: center; gap: .4rem; cursor: pointer; min-height: 2.4rem; }
 .entry-progress .copy-amount { margin: 0; }
-.entry-chip { background: var(--wt-selected); color: var(--wt-accent); display: inline-flex; align-items: center; text-align: left; gap: .35rem; font-weight: 600; padding: .45rem .63rem; border-radius: var(--wt-radius); }
+.entry-chip { background: var(--wt-hover); color: var(--wt-accent); display: inline-flex; align-items: center; text-align: left; gap: .35rem; font-weight: 600; padding: .45rem .63rem; border-radius: var(--wt-radius); }
 .entry-groups { display: grid; gap: var(--panel-gap); }
 .entry-book > * { min-width: 0; }
 .entry-row { display: grid; grid-template-columns: minmax(0,1.3fr) auto minmax(10rem, .73fr) minmax(8rem,.55fr) 4.65rem; gap: .8rem; align-items: center; padding: .68rem 1.2rem; }
 .entry-row { border-top: 1px solid var(--wt-surface-border); align-items: center; font-variant-numeric: tabular-nums; scroll-margin-block: 8rem 11rem; }
 .entry-row:last-child { border-radius: 0 0 var(--card-radius) var(--card-radius); }
 .entry-row:is(:hover,:focus-within) { background: var(--wt-hover); }
-.entry-row.changed .entry-cell input { border-color: var(--wt-accent); color: var(--wt-accent); background: color-mix(in srgb, var(--wt-selected) 62%,var(--wt-surface)); }
+.entry-row.changed .entry-cell input { border-color: var(--wt-accent); color: var(--wt-accent); background: var(--garden); }
 .entry-row.invalid .entry-cell input { border-color: var(--wt-danger); }
 .entry-row [role=alert] { color: var(--wt-danger); font-size: .82rem; grid-column: 1 / -1; margin: 0; }
 .entry-item { display: flex; align-items: center; gap: .65rem; grid-column: span 2; overflow-wrap: anywhere; }
@@ -42,7 +42,7 @@
 .entry-actions > :is(a,button):hover { color: var(--wt-accent); background: var(--wt-selected); }
 .entry-save.wt-card.has-edits { position: sticky; bottom: .8rem; z-index: 4; box-shadow: 0 -.3rem 1.25rem #1624450c,0 .15rem .5rem #1425430f; }
 .entry-save .p-button { margin-left: auto; }
-[data-design=willow] .entry-progress { background: var(--wt-selected); }
+[data-design=willow] .entry-progress { background: var(--garden); }
 @media (max-width: 975px) {
   .entry-save.wt-card.has-edits { bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
