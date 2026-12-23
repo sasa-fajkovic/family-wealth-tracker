@@ -67,9 +67,9 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
   .budget-tools .p-button, .to-this-month { padding-inline: .7rem; }
   .budget-tools:empty { display: none; }
   .to-this-month { display: block; }
-  .plan-name button { min-height: 2.75rem; }
-  .plan-name button:has(+ small) { padding-block: .35rem 1.25rem; }
-  .plan-name button + small { margin-top: -1.25rem; pointer-events: none; }
+  .plan-name a { min-height: 2.75rem; align-content: center; }
+  .plan-name a:has(+ small) { padding-block: .35rem 1.25rem; }
+  .plan-name a + small { margin-top: -1.25rem; pointer-events: none; }
 }
 
 .plan { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--budget-gap); }
@@ -145,10 +145,11 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 .plan-row .house-glyph, .pocket-row .house-glyph { width: 2.1rem; height: 2.1rem; }
 .plan-row .house-glyph svg, .pocket-row .house-glyph svg { width: 1.05rem; height: 1.05rem; }
 .plan-name { display: grid; justify-items: start; min-width: 0; line-height: 1.3; }
-.plan-name button { text-align: left; font-size: .91rem; font-weight: 570; overflow-wrap: anywhere; border-radius: .3rem; }
-.plan-name button:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .18em; }
-:lang(de) :is(.group-head span, .plan-name button) { hyphens: auto; hyphenate-limit-chars: 14; }
+.plan-name a { text-align: left; font-size: .91rem; font-weight: 570; overflow-wrap: anywhere; border-radius: .3rem; }
+.plan-name a:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .18em; }
+:lang(de) :is(.group-head span, .plan-name a) { hyphens: auto; hyphenate-limit-chars: 14; }
 .plan-name small { color: var(--wt-text-muted); font-size: .77rem; overflow-wrap: anywhere; }
+.plan-name .changed { color: var(--wt-accent); font-weight: 570; }
 .month-moves li { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding-block: .4rem; font-size: .88rem; }
 .month-moves li + li { border-top: 1px solid var(--wt-surface-border); }
 .month-moves svg { display: inline; width: .9rem; height: .9rem; vertical-align: -.1em; color: var(--wt-text-muted); }
@@ -195,7 +196,9 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 .bar-error { display: block; color: var(--wt-danger); font-weight: 650; }
 .bar-error small { display: block; font-size: .76rem; font-weight: 480; }
 .plan-bar button { min-height: 2.2rem; padding-inline: .8rem; border-radius: 2rem; color: var(--wt-accent); background: var(--wt-selected); font-weight: 650; font-size: .82rem; }
-.plan-bar button:hover { background: var(--wt-action); color: var(--wt-on-action); }
+.plan-bar button:enabled:hover, .plan-bar .bar-save { background: var(--wt-action); color: var(--wt-on-action); }
+.plan-bar button:disabled { opacity: .5; }
+.bar-actions { display: flex; gap: .4rem; }
 @media (max-width: 767px) {
   .plan-bar { flex-wrap: wrap; gap: .15rem .5rem; padding-inline: .9rem; min-height: 2.75rem; border-radius: 1.4rem; font-size: .82rem; }
   .plan-bar:has(button, .bar-error) { padding-block: .45rem; }

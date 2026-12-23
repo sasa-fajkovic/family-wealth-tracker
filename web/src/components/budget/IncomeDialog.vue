@@ -48,7 +48,7 @@ const schedule = ref<Schedule>({ every: 1, next: month })
 const known = computed(() => row ?? later.find(({ id }) => id === source.value))
 const before = computed<Schedule | undefined>(() => known.value && { every: known.value.every ?? 1, next: 'next' in known.value ? known.value.next : month })
 watch(known, item => {
-  amount.value = item ? amountInput(item.amount_cents).replace('.', ',') : ''
+  amount.value = props.action.amount ?? (item ? amountInput(item.amount_cents).replace('.', ',') : '')
   day.value = String((item ?? props.action).day ?? '')
   schedule.value = before.value ?? { every: 1, next: month }
 }, { immediate: true })

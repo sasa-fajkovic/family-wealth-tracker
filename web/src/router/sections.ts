@@ -10,6 +10,7 @@ export interface Section {
   label: string
   path: string
   tabs: SectionTab[]
+  inside?: string[]
 }
 
 export const sections: Section[] = [
@@ -24,6 +25,7 @@ export const sections: Section[] = [
       { label: tr('calendar'), path: '/calendar' },
       { label: tr('income'), path: '/income', anyMonth: true },
     ],
+    inside: ['/costs'],
   },
   {
     label: tr('wealth'),
@@ -39,7 +41,7 @@ export const sections: Section[] = [
 ]
 
 export function sectionOf(path: string) {
-  return sections.find(section => section.path === path || section.tabs.some(tab => tab.path === path))
+  return sections.find(section => section.path === path || section.tabs.some(tab => tab.path === path) || section.inside?.includes(path))
 }
 
 export function pageTitle(path: string) {

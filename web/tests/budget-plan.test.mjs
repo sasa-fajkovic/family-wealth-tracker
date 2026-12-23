@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { costGroups, inputCents, leftState, lineAmount, lineEdit, pocketPlaces, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
+import { costGroups, inputCents, leftState, lineAmount, lineEdit, linesEdit, pocketPlaces, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
 
 const month = {
   month: '2026-11',
@@ -48,6 +48,18 @@ test('one changed line produces an edit for only that line', () => {
   assert.equal(lineAmount(month, 'cost:gone'), undefined)
 })
 
+test('several changed lines go into one edit', () => {
+  assert.deepEqual(linesEdit([
+    { key: 'cost:c2', cents: 65000 }, { key: 'income:lantern', cents: 310000 }, { key: 'cost:c1', cents: 0 }, { key: 'wealth:etf', cents: 5 }, { key: 'pocket:holidays', cents: 2 },
+  ]), {
+    income: [{ asset_id: 'lantern', amount_cents: 310000 }],
+    costs: [{ id: 'c2', amount_cents: 65000 }, { id: 'c1', amount_cents: 0 }],
+    pockets: [{ pocket_id: 'holidays', amount_cents: 2 }],
+    wealth: [{ asset_id: 'etf', amount_cents: 5 }],
+  })
+  assert.deepEqual(linesEdit([{ key: 'pocket:holidays', cents: 2 }]), { income: [], costs: [], pockets: [{ pocket_id: 'holidays', amount_cents: 2 }], wealth: [] })
+})
+
 test('unchanged amounts keep the totals of the server', () => {
   assert.deepEqual(withAmounts(month, () => undefined), month)
 })
@@ -62,6 +74,16 @@ test('typed amounts update the totals and the pocket balance before they are sav
   assert.deepEqual(pockets[0], { id: 'holidays', amount_cents: 172500, in_cents: 177500, out_cents: 2000, balance_cents: 225500 })
   assert.equal(costs[1].amount_cents, 0)
   assert.equal(month.costs[1].amount_cents, 62000)
+})
+
+test('what a short pocket still needs follows the typed amounts', () => {
+  const short = { month: '2027-02', amount_cents: 1000 }
+  const bills = { ...month, pockets: [{ ...month.pockets[0], short }] }
+  const missing = cents => withAmounts(bills, key => key === 'pocket:holidays' ? cents : undefined).pockets[0].short
+  assert.deepEqual(withAmounts(bills, () => undefined), bills)
+  assert.deepEqual(missing(30400), { ...short, amount_cents: 600 })
+  assert.deepEqual(missing(29000), { ...short, amount_cents: 2000 })
+  assert.equal(missing(31000), undefined)
 })
 
 test('a bill paid from a pocket changes the balance of the pocket and never what is left', () => {

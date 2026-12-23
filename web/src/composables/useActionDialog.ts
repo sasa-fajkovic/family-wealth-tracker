@@ -13,6 +13,7 @@ export interface BudgetAction {
   month: string
   form: BudgetForm
   id?: string
+  amount?: string
   category?: string
   day?: number
   from?: string

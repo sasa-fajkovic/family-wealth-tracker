@@ -1,5 +1,6 @@
 import { tr } from '../../i18n.ts'
 import type { Asset, Category, DataPoint, Person } from '../../types'
+import type { Budget } from '../../types/budget'
 import { currentMonth, monthIndex, shiftMonth } from '../../utils/budget.ts'
 import { owed } from '../../utils/debts.ts'
 import { formatEur, formatMonth, formatSignedEur } from '../../utils/format.ts'
@@ -137,6 +138,22 @@ export function incomeRows(points: DataPoint[], id: string): MonthRow[] {
   return [...entriesByItem(points).get(id)?.values() ?? []]
     .sort((a, b) => a.year_month.localeCompare(b.year_month))
     .map(point => ({ month: point.year_month, amount: point.value, change: null, changed: [], unchanged: [] }))
+}
+
+export function costRows(months: Budget['months'], id: string): MonthRow[] {
+  return Object.keys(months).sort().flatMap(month => months[month].costs
+    .filter(cost => cost.id === id)
+    .map(cost => ({ month, amount: cost.amount_cents / 100, change: null, changed: [], unchanged: [] })))
+}
+
+export function rowNear(rows: MonthRow[], month: string): MonthRow | undefined {
+  return rows.filter(row => row.month <= month).pop() ?? rows[0]
+}
+
+export function costTrace(rows: MonthRow[], until: string, today = currentMonth()) {
+  const amounts = new Map(rows.map(row => [row.month, row.amount]))
+  const months = monthsBetween(rows[0].month, [until, rows[rows.length - 1].month].sort().pop()!)
+  return { months, values: months.map(month => amounts.get(month) ?? null), now: months.filter(month => month <= today).length - 1 }
 }
 
 export function byYear(rows: MonthRow[], sum = false): YearGroup[] {

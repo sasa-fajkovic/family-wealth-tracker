@@ -7,7 +7,7 @@ import de from '../src/locales/de.json' with { type: 'json' }
 import hr from '../src/locales/hr.json' with { type: 'json' }
 
 const left = (page: Page) => page.getByTestId('budget-remaining')
-const line = (page: Page, name: string) => page.locator('.plan-row').filter({ has: page.getByRole('button', { name: 'Edit ' + name, exact: true }) })
+const line = (page: Page, name: string) => page.locator('.plan-row').filter({ has: page.getByRole('link', { name, exact: true }) })
 const status = (page: Page) => page.locator('.bar-status')
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true })
 const confirmation = (page: Page) => page.locator('dialog.danger-confirm')
@@ -74,7 +74,8 @@ test('a bill every three months is saved for each month, paid from its pocket an
   await expect(line(page, 'Broadcast fee')).toHaveCount(0)
   await expect(left(page)).toHaveText('−18,36 €')
   await page.getByRole('textbox', { name: 'Holidays (€)' }).fill('381,64')
-  await page.getByRole('textbox', { name: 'Holidays (€)' }).blur()
+  await page.locator('.plan-bar').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(status(page)).toHaveText('Saved')
   await expect(left(page)).toHaveText('0,00 €')
 
   for (const month of ['2031-02', '2031-03', '2031-04', '2031-05', '2031-06']) {
@@ -178,7 +179,7 @@ test('a later income that already has an amount is changed in its own month', as
   const amounts = async (month: string) => (await getMonth(request, month)).income.map(row => row.amount_cents)
   expect(await amounts('2031-03')).toEqual([65000])
 
-  await line(page, 'Lantern Works').getByRole('button', { name: 'Edit Lantern Works' }).click()
+  await menu(page, 'Lantern Works', 'Edit')
   const wages = dialog(page, 'Edit Lantern Works')
   await expect(wages).toContainText('This changes January 2031 and later months that have no amount yet.')
   await wages.getByLabel('Amount (€)').fill('3200')
@@ -191,7 +192,7 @@ test('a change says what happens to filled months and to earlier months that are
   await addFee(request, housing, '2031-02')
   await copy(page, '2031-05')
   const also = 'This also changes earlier months that are not filled yet, starting with February 2031.'
-  const open = async () => { await line(page, 'Broadcast fee').getByRole('button', { name: 'Edit Broadcast fee' }).click() }
+  const open = () => menu(page, 'Broadcast fee', 'Edit')
   await open()
   const form = dialog(page, 'Edit Broadcast fee')
   await expect(form).toContainText('This changes May 2031 and later months that are not filled yet. ' + also)
@@ -260,7 +261,7 @@ test('later items change, move, lose one month or stop', async ({ page, request 
   await copy(page, '2031-03')
   await expect(page.getByRole('textbox', { name: 'Broadcast fee (€)' })).toHaveValue('58,00')
 
-  await line(page, 'Broadcast fee').getByRole('button', { name: 'Edit Broadcast fee' }).click()
+  await menu(page, 'Broadcast fee', 'Edit')
   await choose(field(form, 'Next due'), 'April 2031')
   await expect(form).toContainText('This removes it from March 2031.')
   await save(form)
@@ -286,7 +287,7 @@ test('later items change, move, lose one month or stop', async ({ page, request 
   await expect(line(page, 'Broadcast fee')).toContainText('from Bills · every 2 months')
   expect(await next('2031-04')).toEqual([])
 
-  await line(page, 'Broadcast fee').getByRole('button', { name: 'Edit Broadcast fee' }).click()
+  await menu(page, 'Broadcast fee', 'Edit')
   await form.getByRole('button', { name: 'Stop or remove…' }).click()
   await confirmation(page).getByRole('button', { name: 'Remove April 2031 and later' }).click()
   await expect(form).toBeHidden()
@@ -437,7 +438,10 @@ test('the keyboard comes back to where a repeating item was opened', async ({ pa
   await expect(fee).toBeFocused()
 
   await copy(page, '2031-02')
-  await openAndClose(line(page, 'Broadcast fee').getByRole('button', { name: 'Edit Broadcast fee' }))
+  await menu(page, 'Broadcast fee', 'Edit')
+  await page.keyboard.press('Escape')
+  await expect(form).toBeHidden()
+  await expect(line(page, 'Broadcast fee').getByRole('button', { name: 'More options for Broadcast fee' })).toBeFocused()
   await page.goto('/calendar?month=2031-05')
   await openAndClose(page.getByRole('button', { name: /^Broadcast fee/ }))
 })
@@ -492,7 +496,7 @@ test('a bill that no longer repeats changes only its own month', async ({ page, 
   await editMonth(request, '2031-04', { costs: [{ id, amount_cents: null, later: true }] })
   await openPlan(page, '2031-01')
   await expect(line(page, 'Broadcast fee')).toContainText('every 3 months')
-  await page.getByRole('button', { name: 'Edit Broadcast fee', exact: true }).click()
+  await menu(page, 'Broadcast fee', 'Edit')
   const form = dialog(page, 'Edit Broadcast fee')
   await expect(field(form, 'Repeats')).toContainText('Just once')
   await expect(form).toContainText('This only changes January 2031.')

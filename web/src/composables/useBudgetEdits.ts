@@ -1,14 +1,15 @@
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowReactive, shallowRef, watch, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { editBudgetMonth, isSigningIn } from '../api/client'
 import { householdMonth } from '../design/month'
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
-import { lineAmount, lineEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
+import { amountInput } from '../utils/budget'
+import { lineAmount, lineEdit, linesEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
 import type { PlanLine } from '../design/plan'
 import type { Removed } from './useRemoval'
 import { changeBudgetMonth, monthCopies, startedMonths } from './useBudgetMonth'
-import { useDangerConfirm } from './useDangerConfirm'
+import { useUnsavedChoice } from './useUnsavedChoice'
 
 const patience = 4000
 
@@ -16,27 +17,25 @@ export type BudgetEdits = ReturnType<typeof useBudgetEdits>
 
 export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undefined>) {
   const typed = reactive(new Map<LineKey, string>())
-  const waiting = shallowReactive(new Map<LineKey, { amount: number }>())
-  const failed = reactive(new Map<LineKey, string>())
   const running = ref(0)
-  const problem = shallowRef<{ text: string; again: () => unknown }>()
+  const problem = shallowRef<{ text: string; again?: () => unknown }>()
   const saved = ref(false)
   const note = ref('')
   const undo = shallowRef<{ key: LineKey; edit: MonthEdit }>()
-  const confirm = useDangerConfirm()
+  const { asking, ask, choose } = useUnsavedChoice()
 
-  const recorded = (key: LineKey) => waiting.get(key)?.amount ?? (data.value && lineAmount(data.value, key)) ?? 0
+  const recorded = (key: LineKey) => (data.value && lineAmount(data.value, key)) ?? 0
   const written = (key: LineKey) => typed.get(key)?.trim() ?? ''
-  const invalid = (key: LineKey) => !!written(key) && typedCents(written(key)) === undefined
-  const view = computed(() => data.value && withAmounts(data.value, key => typedCents(written(key)) ?? waiting.get(key)?.amount))
-  const drafted = computed(() => [...typed.keys()].some(key => written(key) && typedCents(written(key)) !== recorded(key)))
-  const unsaved = computed(() => waiting.size > 0 || drafted.value)
-  const error = computed(() => problem.value?.text ?? [...failed.values()].pop())
+  const amount = (key: LineKey) => typedCents(written(key))
+  const invalid = (key: LineKey) => !!written(key) && amount(key) === undefined
+  const changed = (key: LineKey) => !!written(key) && amount(key) !== recorded(key)
+  const view = computed(() => data.value && withAmounts(data.value, amount))
+  const changes = computed(() => [...typed.keys()].filter(changed))
   const status = computed(() => {
     if (running.value) return 'saving'
-    if (error.value) return 'error'
-    if ([...typed.keys()].some(invalid)) return 'invalid'
-    if (drafted.value) return 'draft'
+    if (problem.value) return 'error'
+    if (changes.value.some(invalid)) return 'invalid'
+    if (changes.value.length) return 'draft'
     return saved.value ? 'saved' : 'idle'
   })
 
@@ -46,7 +45,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     running.value++
     try {
       await changeBudgetMonth(period, revision => {
-        if (!edit.income) startedMonths.add(period)
+        if (edit.costs?.length || edit.pockets?.length || edit.wealth?.length) startedMonths.add(period)
         return editBudgetMonth(period, { ...edit, revision })
       })
       saved.value = true
@@ -58,44 +57,44 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     }
   }
 
-  async function save(key: LineKey) {
-    const line = waiting.get(key)
-    if (!line) return
-    failed.delete(key)
-    const reason = await send(lineEdit(key, line.amount))
-    if (waiting.get(key) !== line) return
-    if (reason) failed.set(key, reason)
-    else waiting.delete(key)
-  }
-
-  function setAmount(key: LineKey, amount: number) {
-    typed.delete(key)
+  async function save() {
+    if (running.value || changes.value.some(invalid)) return
+    const lines = changes.value.map(key => ({ key, text: typed.get(key), cents: amount(key)! }))
+    if (!lines.length) return
     undo.value = undefined
-    if (amount === recorded(key) && !failed.has(key)) return
-    waiting.set(key, { amount })
-    void save(key)
+    const reason = await send(linesEdit(lines))
+    if (reason) problem.value = { text: reason }
+    else for (const { key, text } of lines) if (typed.get(key) === text) typed.delete(key)
   }
 
-  function commit(key: LineKey) {
-    if (typed.has(key) && !written(key)) return cancel(key)
-    const amount = typedCents(written(key))
-    if (amount === undefined) return
-    setAmount(key, amount)
+  function type(key: LineKey, text: string) {
+    typed.set(key, text)
+    if (!problem.value?.again) problem.value = undefined
+  }
+
+  function leave(key: LineKey) {
+    if (!changed(key)) typed.delete(key)
+  }
+
+  function setAmount(key: LineKey, cents: number) {
+    type(key, amountInput(cents).replace('.', ','))
+    leave(key)
   }
 
   function cancel(key: LineKey) {
     typed.delete(key)
-    if (failed.delete(key)) waiting.delete(key)
+    if (!typed.size && !problem.value?.again) problem.value = undefined
   }
 
-  function retry() {
-    void problem.value?.again()
-    for (const key of [...failed.keys()]) void save(key)
+  function discard() {
+    typed.clear()
+    problem.value = undefined
   }
 
   async function remove(line: PlanLine, removed: Removed) {
-    const { key, cents, restore } = line
+    const { key, restore } = line
     const { note: done, ...scope } = removed
+    const cents = recorded(key)
     cancel(key)
     undo.value = undefined
     problem.value = undefined
@@ -125,11 +124,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   }
 
   function dropLines() {
-    for (const key of [...typed.keys(), ...waiting.keys()].filter(key => !key.startsWith('income:'))) {
-      typed.delete(key)
-      waiting.delete(key)
-      failed.delete(key)
-    }
+    for (const key of [...typed.keys()].filter(key => !key.startsWith('income:'))) typed.delete(key)
     problem.value = undefined
     note.value = ''
     undo.value = undefined
@@ -139,17 +134,20 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     for (const key of typed.keys()) if (next && lineAmount(next, key) === undefined) typed.delete(key)
   })
 
-  async function mayLeave() {
-    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
-    const end = Date.now() + patience
+  async function finished(wait = Infinity) {
+    const end = Date.now() + wait
     while (running.value && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 20))
-    if (unsaved.value && !await confirm({
-      title: tr('leaveWithoutSaving'), message: tr('someAmountsAreNotSaved'), action: tr('leave'), settled: () => !unsaved.value,
-    })) return false
-    typed.clear()
-    waiting.clear()
-    failed.clear()
-    problem.value = undefined
+  }
+  watch(changes, list => { if (asking.value && !list.length) choose('save') })
+
+  async function mayLeave() {
+    await finished(patience)
+    if (changes.value.length) {
+      const choice = await ask()
+      if (choice === 'save') await finished().then(save)
+      if (choice === 'stay' || (choice === 'save' && changes.value.length)) return false
+    }
+    discard()
     saved.value = false
     note.value = ''
     undo.value = undefined
@@ -157,12 +155,15 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   }
 
   function warn(event: BeforeUnloadEvent) {
-    if (unsaved.value && !isSigningIn()) event.preventDefault()
+    if ((changes.value.length || running.value) && !isSigningIn()) event.preventDefault()
   }
   onBeforeRouteLeave(mayLeave)
   onBeforeRouteUpdate(to => householdMonth(to.query.month) === month.value || mayLeave())
   onMounted(() => window.addEventListener('beforeunload', warn))
   onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
 
-  return { view, typed, waiting, failed, error, status, note, undo, invalid, commit, cancel, setAmount, retry, remove, restore, settle, dropLines }
+  return {
+    view, typed, changes, problem, status, note, undo, asking, choose,
+    recorded, invalid, changed, type, leave, cancel, setAmount, save, discard, remove, restore, settle, dropLines,
+  }
 }

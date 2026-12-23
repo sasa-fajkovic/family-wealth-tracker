@@ -38,6 +38,16 @@ export function lineEdit(key: LineKey, amount_cents: number | null, scope: LineS
   return { wealth: [{ asset_id: id, amount_cents }] }
 }
 
+export function linesEdit(lines: { key: LineKey; cents: number }[]): MonthEdit {
+  const edits = lines.map(({ key, cents }) => lineEdit(key, cents))
+  return {
+    income: edits.flatMap(({ income = [] }) => income),
+    costs: edits.flatMap(({ costs = [] }) => costs),
+    pockets: edits.flatMap(({ pockets = [] }) => pockets),
+    wealth: edits.flatMap(({ wealth = [] }) => wealth),
+  }
+}
+
 export function lineAmount({ income, costs, pockets, wealth }: BudgetMonth, key: LineKey) {
   return income.find(row => lineKey('income', row.asset_id) === key)?.amount_cents
     ?? costs.find(row => lineKey('cost', row.id) === key)?.amount_cents
@@ -64,7 +74,12 @@ export function withAmounts(month: BudgetMonth, amounts: Amounts): BudgetMonth {
     const amount_cents = amounts(lineKey('pocket', row.id)) ?? row.amount_cents
     const change = amount_cents - row.amount_cents
     const bills = paid(costs, row.id) - paid(month.costs, row.id)
-    return { ...row, amount_cents, in_cents: row.in_cents + change, out_cents: row.out_cents + bills, balance_cents: row.balance_cents + change - bills }
+    const { short, ...pocket } = row
+    const missing = short ? short.amount_cents - change + bills : 0
+    return {
+      ...pocket, amount_cents, in_cents: row.in_cents + change, out_cents: row.out_cents + bills, balance_cents: row.balance_cents + change - bills,
+      ...(short && missing > 0 && { short: { ...short, amount_cents: missing } }),
+    }
   })
   const { moved_in_cents, moved_out_cents, spent_cents } = month.totals
   const income_cents = sumCents(income)
