@@ -129,7 +129,7 @@ const trendOptions = computed((): ChartOptions<'line'> => {
 </template>
 
 <style scoped>
-.wt-chart-card.wealth-trend { padding: 0; border: 0; border-radius: 0; background: var(--wt-bg); box-shadow: none; }
+.wt-chart-card.wealth-trend { margin-bottom: -1px; padding: 0; border: 0; border-radius: 0; background: var(--wt-bg); box-shadow: none; }
 .wealth-trend.wt-chart-fullscreen { padding: 1rem 0 0 !important; }
 .wt-chart-fullscreen .trend-changes { flex: 1; }
 .as-of { color: var(--wt-text-muted); font-size: .82rem; }
