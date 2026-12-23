@@ -91,7 +91,7 @@ function visible(day: number) {
 </script>
 
 <template>
-  <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
+  <BudgetLayout :class="{ 'full-calendar': !agenda && (!data || lines.length) }" :month="month" :switching="switching" :data="data" @select="selectMonth">
     <template v-if="hasDated" #tools>
       <button type="button" class="calendar-view" :aria-pressed="agenda" :aria-label="$t('agendaView')" :title="agenda ? $t('showCalendar') : $t('showAllNamesInAList')"
         @click="agenda = !agenda">
@@ -155,10 +155,9 @@ function visible(day: number) {
 .calendar-frame { display: contents; }
 .calendar-view { display: flex; gap: .45rem; align-items: center; justify-content: center; padding-inline: .9rem; min-height: 2.5rem; font-size: .85rem; font-weight: 600; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); border-radius: var(--wt-radius); }
 .calendar-view:hover, .calendar-view[aria-pressed=true] { color: var(--wt-accent); background: var(--wt-selected); }
-.month-calendar { border-radius: var(--wt-radius); border: 1px solid var(--wt-surface-border); overflow: clip; background: var(--wt-surface-border); }
 .weekday-labels, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
 .weekday-labels { font-size: .75rem; font-weight: 600; margin-bottom: 1px; }
-.weekday-labels span { background: var(--wt-surface); padding: .25rem .5rem; color: var(--wt-text-muted); }
+.weekday-labels span { background: var(--wt-surface); padding: .4rem .75rem; color: var(--wt-text-muted); }
 .calendar-day { display: flex; flex-direction: column; min-width: 0; background: var(--wt-surface); }
 .day-header { display: flex; justify-content: space-between; align-items: center; }
 .day-heading { margin: 0; padding-inline: .25rem; font-size: .8125rem; font-weight: 600; }
@@ -174,10 +173,14 @@ function visible(day: number) {
 .agenda-date { display: none; }
 .day-payments { display: contents; }
 @media (min-width: 768px) {
+  .full-calendar :deep(.wt-page-inner) { display: flex; flex-direction: column; max-width: none; min-height: inherit; padding-inline: 0; padding-bottom: var(--wt-bottom-bar); }
+  .full-calendar :deep(:is(.budget-toolbar, .budget-months, .plan-error, .calendar-note, .empty-month, .copy-note, [role=status])) { margin-inline: var(--page-inset); }
+  .full-calendar :deep(.month-body) { flex: 1; display: flex; flex-direction: column; }
+  .month-calendar:not(.as-agenda) { flex: 1; display: flex; flex-direction: column; background: var(--wt-surface-border); }
+  .month-calendar:not(.as-agenda) .calendar-days { flex: 1; }
   .calendar-day { min-height: clamp(4rem, 9.5svh, 5.5rem); padding: 0 .25rem .125rem; --payment-height: 1.375rem; }
   .day-header, .day-header .expand-day { min-height: 1.25rem; }
   .month-calendar:not(.as-agenda) .extra-payment, .unscheduled:not(.show-all) .extra-payment { display: none; }
-  .month-calendar.as-agenda { border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
   .as-agenda :is(.empty-day, .weekday-labels, .expand-day, .desktop-number, .outside-month) { display: none; }
   .as-agenda .calendar-days { display: flex; flex-direction: column; gap: .55rem; }
   .as-agenda .calendar-days .calendar-day:not(.empty-day) {
@@ -196,16 +199,18 @@ function visible(day: number) {
   .as-agenda .calendar-add { min-height: 2rem; padding-inline: .5rem; }
   .as-agenda .calendar-day :deep(.calendar-payment) { min-height: 2.25rem; padding-block: .35rem; }
   .unscheduled { grid-template-columns: auto 1fr auto; align-items: center; padding: .25rem .5rem; }
+  .full-calendar .unscheduled.wt-card { z-index: 2; margin: 0; padding: .5rem var(--page-inset); border-width: 1px 0 0; border-radius: 0; }
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  .full-calendar .unscheduled:not(:has([aria-expanded=true])) { position: sticky; bottom: var(--wt-bottom-bar); }
 }
 @media (min-width: 768px) and (max-height: 660px) {
-  html[data-design=willow] .month-calendar .weekday-labels span { padding-block: .2rem; }
-  html[data-design=willow] .unscheduled.wt-card { padding-block: .3rem; }
+  .full-calendar .unscheduled.wt-card { padding-block: .3rem; }
   .weekday-labels span, .unscheduled { padding-block: .125rem; }
   .calendar-day { --payment-height: 1.25rem; }
 }
 @media (max-width: 767px) {
   .calendar-view, .calendar-day.other-date, .unscheduled.other-date { display: none; }
-  .month-calendar { border: 0; border-radius: 0; background: transparent; overflow: visible; }
   .weekday-labels, .desktop-number, .empty-day, .outside-month, .expand-day { display: none; }
   .agenda-date { display: inline; }
   .calendar-days { display: flex; flex-direction: column; gap: .65rem; }

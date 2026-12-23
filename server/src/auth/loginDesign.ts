@@ -5,18 +5,18 @@ export const loginMark = `<div class="brand">WealthTrack<svg viewBox="0 0 180 10
 export const loginStyle = `
 :root {
   color-scheme: light;
-  --bg: #f5f6ef; --surface: #fffffc; --text: #1c332d; --accent: #15674f;
+  --bg: #f5f6ef; --surface: #fffffc; --text: #1c332d; --accent: #c4331d; --focus: #1c332d;
   --banner: #15674f; --leaves: #ace2bd;
-  --on-accent: #fff; --error: #b42318;
+  --on-accent: #fff; --error: #a1264f;
   --muted: color-mix(in srgb,var(--text) 75%,var(--surface));
   --border: color-mix(in srgb,var(--text) 16%,var(--surface));
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #15161a; --surface: #212329; --text: #f5f5f8; --accent: #acc3ff;
+    --bg: #15161a; --surface: #212329; --text: #f5f5f8; --accent: #f2c230; --focus: #f2c230;
     --banner: #303e68; --leaves: #acc3ff;
-    --on-accent: #152040; --error: #ffa698;
+    --on-accent: #211a02; --error: #ffa698;
   }
 }
 * { box-sizing: border-box; }
@@ -28,7 +28,7 @@ h1 { margin: 0 0 1.5rem; font-size: 1.5rem; font-weight: 700; letter-spacing: -.
 label { display: block; margin-bottom: 1rem; color: var(--muted); font-size: .875rem; font-weight: 500; }
 input,button { width: 100%; border-radius: .65rem; font: inherit; font-size: 1rem; min-height: 2.9rem; }
 input { display: block; margin-top: .35rem; padding: .6rem .75rem; color: var(--text); background: var(--surface); border: 1px solid color-mix(in srgb,var(--text) 36%,var(--surface)); }
-input:focus,button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus,button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button { margin-top: .5rem; padding: .65rem; color: var(--on-accent); background: var(--accent); border: 0; font-weight: 600; cursor: pointer; }
 button:hover { background: color-mix(in srgb, var(--accent) 84%, var(--text)); }
 .message { margin: 0 0 1rem; color: var(--error); font-size: .875rem; }

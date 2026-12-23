@@ -26,7 +26,7 @@ function bends(points: Point[]) {
   return kept
 }
 
-function curve(points: Point[]) {
+export function curve(points: Point[]) {
   const steps = points.slice(1).map((point, i) => ({ width: point.x - points[i].x, slope: (point.y - points[i].y) / (point.x - points[i].x) }))
   const slopes = points.map((_, i) => {
     const [before, after] = [steps[i - 1], steps[i]]

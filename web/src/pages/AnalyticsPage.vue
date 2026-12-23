@@ -25,12 +25,10 @@ function openMonth(month: string) {
 </script>
 
 <template>
-  <PageShell class="insights insight-wealth">
+  <PageShell class="insights insight-wealth wide-page">
+    <div class="wide-top">
       <InsightsHeading view="wealth" />
-      <!-- Controls -->
       <InsightFilters :persons="people" />
-
-      <!-- Errors / warnings -->
       <div v-if="error" class="mb-4">
         <Message severity="error" class="w-full">{{ $t('couldNotLoadAnalyticsData') }}</Message>
         <div class="mt-2">
@@ -41,37 +39,21 @@ function openMonth(month: string) {
         <Message severity="warn" class="w-full text-sm">{{ $t('personFilterUnavailable') }} {{ peopleError }}</Message>
         <Button :label="$t('retry')" :aria-label="$t('retryPersonFilter')" text :disabled="peopleLoading" @click="loadPeople" />
       </div>
+      <Skeleton v-if="loading" height="9rem" border-radius="1rem" />
+    </div>
 
-      <!-- Loading -->
-      <template v-if="loading">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-          <Skeleton v-for="i in 4" :key="i" height="72px" border-radius="8px" />
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-          <Skeleton height="320px" border-radius="8px" />
-          <Skeleton height="320px" border-radius="8px" />
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-          <Skeleton height="320px" border-radius="8px" />
-          <Skeleton height="320px" border-radius="8px" />
-        </div>
-        <Skeleton height="320px" border-radius="8px" class="mb-4" />
-      </template>
-
+    <NetWorthTrend v-if="data && !loading" :timeline="timeline ?? data" @open="openMonth" />
+    <div v-if="loading || data" class="wide-field">
+      <Skeleton v-if="loading" height="24rem" border-radius="1rem" />
       <template v-else-if="data">
-        <!-- Row 1: Net Worth Trend + Allocation Doughnut -->
-        <div class="insight-hero grid gap-4 mb-4">
-          <NetWorthTrend :timeline="timeline ?? data" @open="openMonth" />
+        <div class="wealth-parts">
           <AssetMix :data="data" />
+          <WealthTrendCards :data="timeline ?? data" class="insight-pair" @point-click="openMonth" />
         </div>
-
         <p class="insight-note">{{ $t('changesIncludeNewAndRemovedItemsAsWell') }}</p>
-        <WealthTrendCards :data="timeline ?? data" class="insight-pair mb-4" @point-click="openMonth" />
-
         <BalanceExplorer :summary="data" :people="people" />
-
-        <!-- Empty state -->
         <EmptyState v-if="data.series.length === 0" icon="pi pi-chart-line" :title="$t('noDataAvailable')" :message="$t('addAssetsAndDataPointsToSeeAnalytics')" />
       </template>
+    </div>
   </PageShell>
 </template>

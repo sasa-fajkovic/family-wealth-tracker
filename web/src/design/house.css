@@ -43,6 +43,7 @@ html[data-design] {
   --wt-gutter: clamp(1rem, 2.45vw, 2.75rem);
   --wt-page-max: 86rem;
   --nav-height: 4.5rem;
+  --page-inset: max(var(--wt-gutter), (100% - var(--wt-page-max)) / 2, env(safe-area-inset-left), env(safe-area-inset-right));
   --p-primary-color: var(--wt-accent);
   --p-primary-contrast-color: var(--wt-on-action);
   --p-highlight-background: var(--wt-selected);

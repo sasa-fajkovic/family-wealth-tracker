@@ -39,7 +39,8 @@ const active = defineModel<HighlightView>()
 .highlights { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .55rem; }
 .highlights > div { background: var(--wt-hover); padding: .8rem clamp(.52rem,1.8cqi,1rem); border-radius: var(--wt-radius); display: grid; align-content: space-between; gap: .28rem; min-width: 0; }
 .highlights > div { position: relative; }
-.highlights:not(:has(button)) > div:first-child, .highlights > div.active { background: var(--wt-selected); }
+.highlights:not(:has(button)) > div:first-child { background: var(--garden); }
+.highlights > div.active { background: var(--wt-selected); }
 .highlights button { display: flex; align-items: center; gap: .45rem; text-align: left; }
 .highlights button::after { content: ''; position: absolute; inset: 0; border-radius: var(--wt-radius); }
 .highlights button:hover::after, .highlights button:focus-visible::after { box-shadow: inset 0 0 0 2px var(--wt-accent); }

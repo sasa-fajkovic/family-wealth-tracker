@@ -88,6 +88,26 @@ test('analytics drilldown and trend charts use available space at desktop and mo
   await expect.poll(fullscreenMatchesBitmap).toBe(true)
 })
 
+test('the net worth chart runs from one window edge to the other on Home and Wealth', async ({ page, request }) => {
+  const person = await create(request, 'persons', { name: `Wide person ${randomUUID()}` })
+  const category = await create(request, 'categories', { name: `Wide category ${randomUUID()}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
+  const asset = await create(request, 'assets', { name: 'Wide asset', category_id: category.id, person_id: person.id, projected_yearly_growth: null })
+  const now = new Date()
+  const month = (offset: number) => { const date = new Date(now.getFullYear(), now.getMonth() + offset, 1); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` }
+  await create(request, 'data-points/batch', { items: [{ asset_id: asset.id, year_month: month(-1), value: 1000 }, { asset_id: asset.id, year_month: month(0), value: 1500 }] })
+  for (const [path, drawing] of [['/', '.house-trace'], ['/analytics', '.wealth-trend canvas']]) {
+    await page.goto(path)
+    for (const width of [1920, 1280, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(async () => {
+        const box = await page.locator(drawing).boundingBox()
+        return box && [Math.round(box.x), Math.round(box.width)]
+      }).toEqual([0, width])
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+  }
+})
+
 test('analytics shows period baseline from the summary contract', async ({ page }) => {
   await page.route('**/api/v1/summary?*', async route => {
     const response = await route.fetch()

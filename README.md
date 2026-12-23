@@ -11,7 +11,7 @@ These six screens show the fictional household in the [local demo walkthrough](#
 
 | Home | Budget plan |
 |---|---|
-| ![Fictional household home screen in light theme with this month's money in and out, net worth trend, costs, pockets and next payments](docs/demo/home.png) | ![December plan with income, costs, pockets and wealth lines and zero euros of income left](docs/demo/plan.png) |
+| ![Fictional household home screen in light theme with the net worth chart across the page, this month's money in and out, next payments, costs and pockets](docs/demo/home.png) | ![December plan with income, costs, pockets and wealth lines and zero euros of income left](docs/demo/plan.png) |
 
 | Pockets | Ledger |
 |---|---|

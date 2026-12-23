@@ -79,7 +79,7 @@ p, small { color: var(--wt-text-muted); font-size: .875rem; line-height: 1.55; }
 .includes { gap: .45rem; }
 .includes span { gap: .42rem; background: color-mix(in srgb,var(--chart-in) 10%,var(--wt-surface)); font-size: .8rem; font-weight: 600; padding: .6rem .72rem; border-radius: var(--wt-radius); }
 .includes span:nth-child(1) { background: color-mix(in srgb,var(--chart-fund) 10%,var(--wt-surface)); }
-.includes span:nth-child(2) { background: var(--wt-selected); }
+.includes span:nth-child(2) { background: var(--wt-hover); }
 .includes svg { color: var(--wt-positive); }
 .includes span:nth-child(1) svg { color: color-mix(in srgb,var(--chart-fund) 70%,var(--wt-text)); }
 .includes span:nth-child(2) svg { color: var(--wt-accent); }

@@ -1085,6 +1085,17 @@ test('the calendar puts day 31 on the last day of February and lists lines witho
   await expect(page.locator('[data-date="2032-02-05"]').getByRole('button', { name: /^Index fund .*Investing & loans 500,00\s€$/ })).toBeVisible()
   await expect(undated.locator('.calendar-payment')).toHaveText([/Groceries/])
   await expect(page.getByText('Holidays')).toHaveCount(0)
+  for (const [width, height] of [[1440, 900], [2200, 1200], [800, 1000]]) {
+    await page.setViewportSize({ width, height })
+    const bottom = height - (width < 950 ? 60 : 0)
+    await expect.poll(() => page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0])
+    const grid = (await page.locator('.calendar-days').boundingBox())!
+    const strip = (await undated.boundingBox())!
+    expect([grid.x, grid.width, strip.x, strip.width]).toEqual([0, width, 0, width])
+    expect(Math.abs(strip.y - grid.y - grid.height)).toBeLessThanOrEqual(1)
+    expect(Math.abs(strip.y + strip.height - bottom)).toBeLessThanOrEqual(1)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
 
   await undated.locator('[data-line="cost:groceries"]').click()
   const edit = dialog(page, 'Edit Groceries')
@@ -1357,8 +1368,9 @@ test('a busy six-week calendar fits a laptop and keeps every payment accessible'
   const payments = (region: Locator) => region.locator('.calendar-payment:visible')
   await expect(last).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  for (const [width, height, count] of [[1280, 600, 1], [1366, 668, 1], [1440, 800, 1], [1920, 1080, 3]]) {
+  for (const [width, height, count] of [[1280, 600, 1], [1366, 668, 1], [1440, 820, 2], [1920, 1040, 3]]) {
     await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
     await expect(payments(last)).toHaveCount(count)
     await expect(last.getByRole('button', { name: /^\+\d+ more/ })).toContainText(`+${5 - count} more`)
     await expect(last).toBeInViewport({ ratio: 1 })

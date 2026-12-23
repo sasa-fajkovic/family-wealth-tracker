@@ -194,7 +194,7 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 .bar-saved svg { width: .95rem; height: .95rem; color: var(--wt-positive); }
 .bar-error { display: block; color: var(--wt-danger); font-weight: 650; }
 .bar-error small { display: block; font-size: .76rem; font-weight: 480; }
-.plan-bar button { min-height: 2.2rem; padding-inline: .8rem; border-radius: 2rem; color: var(--wt-accent); background: var(--wt-selected); font-weight: 650; font-size: .82rem; }
+.plan-bar button { min-height: 2.2rem; padding-inline: .8rem; border-radius: 2rem; color: var(--wt-accent); background: var(--wt-hover); font-weight: 650; font-size: .82rem; }
 .plan-bar button:enabled:hover, .plan-bar .bar-save { background: var(--wt-action); color: var(--wt-on-action); }
 .plan-bar button:disabled { opacity: .5; }
 .bar-actions { display: flex; gap: .4rem; }
@@ -218,8 +218,6 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 .copy-note p[role=alert] { flex-basis: 100%; color: var(--wt-danger); }
 .copy-note .p-button { gap: .5rem; }
 
-html[data-design] .month-calendar { border-radius: var(--card-radius); box-shadow: var(--shadow); }
-html[data-design] .weekday-labels span { padding-inline: .75rem; background: var(--wt-surface); color: var(--wt-text-muted); }
 html[data-design] .calendar-day .day-heading { padding-inline: 0; min-width: 0; flex: 1; }
 html[data-design] .calendar-day .day-header { gap: .3rem; }
 .calendar-add { display: flex; align-items: center; justify-content: space-between; gap: .25rem; width: 100%; color: var(--wt-control-text); min-height: 1.4rem; border-radius: .45rem; padding-right: .25rem; }
@@ -233,7 +231,7 @@ html[data-design] .calendar-payment { border-radius: .4rem; }
 html[data-design] .calendar-payment:hover { color: var(--wt-accent); background: var(--wt-selected); }
 @media (min-width: 768px) {
   html[data-design] .calendar-day:nth-child(7n), html[data-design] .calendar-day:nth-child(7n - 1) { background: color-mix(in srgb, var(--wt-bg) 57%, var(--wt-surface)); }
-  html[data-design] .calendar-day.is-today { background: var(--wt-hover); }
+  html[data-design] .calendar-day.is-today { background: var(--wt-selected); }
   html[data-design] .is-today .calendar-add time { background: var(--wt-action); color: var(--wt-on-action); }
   html[data-design] .calendar-day .calendar-payment:hover { background: var(--wt-selected); }
   html[data-design] .day-header:has(.expand-day) .calendar-add svg { display: none; }
@@ -243,7 +241,6 @@ html[data-design] .calendar-payment:hover { color: var(--wt-accent); background:
 }
 @media (max-width: 767px) {
   html[data-design] .calendar-day:not(.empty-day) { padding: .5rem; border-radius: var(--card-radius); }
-  html[data-design] .month-calendar { box-shadow: none; }
   .calendar-add { min-height: 2.45rem; padding-inline: .5rem; }
   .calendar-add time { border-radius: 0; }
 }
@@ -279,14 +276,9 @@ html[data-design=willow] .budget-page .calendar-payment:is(:hover,:focus-visible
   box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--tint) 70%,var(--wt-surface));
 }
 @media (min-width: 768px) {
-  html[data-design=willow] .weekday-labels span { padding-block: .45rem; background: var(--wt-hover); color: var(--wt-accent); font-weight: 650; font-size: .79rem; }
-  html[data-design=willow] .weekday-labels span:nth-last-child(-n+2) { background: color-mix(in srgb,var(--chart-fund) 14%,var(--wt-surface)); color: var(--wt-text); }
-  html[data-design=willow] .month-calendar .calendar-day { padding: .18rem .32rem; min-height: clamp(3rem,8.5svh,5.75rem); }
-  html[data-design=willow] .month-calendar :is(.calendar-day:nth-child(7n - 1),.calendar-day:nth-child(7n)) { background: color-mix(in srgb,var(--chart-fund) 5%,var(--wt-surface)); }
-  html[data-design=willow] .month-calendar .calendar-day.is-today { box-shadow: inset 0 0 0 1.5px var(--wt-accent); background: var(--wt-hover); }
   html[data-design=willow] .calendar-day .day-header { margin-bottom: .15rem; }
   html[data-design=willow] .day-header .calendar-add { font-weight: 650; }
-  html[data-design=willow] .day-header .expand-day { background: var(--wt-selected); padding: 0 .45rem; }
+  html[data-design=willow] .day-header .expand-day { background: var(--wt-hover); padding: 0 .45rem; }
   html[data-design=willow] .day-header .expand-day:hover { background: var(--wt-action); color: var(--wt-on-action); }
   html[data-design=willow] .unscheduled { padding: .6rem .8rem; }
 }

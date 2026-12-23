@@ -44,7 +44,7 @@ html[data-family] .entry-progress { padding-block: .65rem; }
 }
 .balance-group .entry-row:is(:hover, :focus-within) { border-color: color-mix(in srgb,var(--tint) 62%,var(--wt-surface-border)); }
 .balance-group .entry-row:focus-within { z-index: 1; }
-.balance-group .entry-row.changed { background: color-mix(in srgb,var(--wt-selected) 42%,var(--wt-surface)); }
+.balance-group .entry-row.changed { background: color-mix(in srgb,var(--garden) 42%,var(--wt-surface)); }
 .balance-group .entry-row .entry-cell input.wt-field { font-size: 1.04rem; letter-spacing: -.025em; font-weight: 625; }
 .balance-amount {
   pointer-events: none;

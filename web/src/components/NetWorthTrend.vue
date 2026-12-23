@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { Line } from '../design/charts'
 import type { ChartData, ChartOptions, TooltipItem } from 'chart.js'
 import ChartCard from './ui/ChartCard.vue'
-import { areaPaint, trendStyle } from '../design/plot'
+import { chartEdge, landPaint, trendStyle } from '../design/plot'
 import ChangeBreakdown from '../design/ChangeBreakdown.vue'
 import InsightHighlights, { type HighlightView } from '../design/InsightHighlights.vue'
 import type { SummaryResponse } from '../types'
@@ -34,6 +34,13 @@ watch(() => props.timeline, () => {
   view.value = 'trend'
 })
 
+const horizon = computed(() => {
+  void theme.value
+  const css = getComputedStyle(document.documentElement)
+  const token = (name: string) => css.getPropertyValue('--' + name).trim()
+  return { field: token('field'), crest: token('field-top'), today: today.value }
+})
+
 const trendData = computed((): ChartData<'line'> => {
   const t = getChartTokens(theme.value === 'dark')
   return {
@@ -42,7 +49,7 @@ const trendData = computed((): ChartData<'line'> => {
       label: tr('netWorth'),
       data: values.value,
       borderColor: t.totalLine,
-      backgroundColor: areaPaint(t.totalLine, '33'),
+      backgroundColor: ({ chart }) => landPaint(chart, horizon.value),
       fill: 'start',
       tension: .2,
       borderWidth: 3,
@@ -57,6 +64,7 @@ const trendOptions = computed((): ChartOptions<'line'> => {
   return {
     responsive: true,
     maintainAspectRatio: false,
+    layout: { padding: ({ chart }) => ({ top: 8, right: chartEdge(chart.width) }) },
     interaction: { mode: 'index', intersect: false },
     onClick: (_event, hits) => {
       const month = hits.length && props.timeline.months[hits[0].index]
@@ -72,6 +80,7 @@ const trendOptions = computed((): ChartOptions<'line'> => {
         },
       },
       plannedMarker: { index: today.value, dark: theme.value === 'dark' },
+      horizon: horizon.value,
     },
     scales: {
       x: {
@@ -84,6 +93,7 @@ const trendOptions = computed((): ChartOptions<'line'> => {
       y: {
         grid: { color: t.grid },
         border: { display: false },
+        afterFit: scale => { scale.width = Math.max(scale.width, chartEdge(scale.chart.width)) },
         ticks: {
           color: t.tick,
           font: { size: 11 },
@@ -97,8 +107,7 @@ const trendOptions = computed((): ChartOptions<'line'> => {
 </script>
 
 <template>
-  <ChartCard :title="$t('netWorthOverTime')" class="wealth-trend"
-    :subtitle="undefined">
+  <ChartCard :title="$t('netWorthOverTime')" class="wealth-trend">
     <template v-if="current" #actions>
       <span class="as-of">{{ $t('asOf') }} {{ formatMonth(current, 'short') }}</span>
     </template>
@@ -107,22 +116,30 @@ const trendOptions = computed((): ChartOptions<'line'> => {
       { view: 'period', label: timeline.period_start_month ? $t('since') + ' ' + formatMonth(timeline.period_start_month, 'short') : $t('periodChange'), amount: timeline.period_delta_available ? timeline.period_delta_abs : null, change: true },
       { view: 'month', label: $t('monthlyChange'), amount: monthlyChange, change: true },
     ]" />
-    <ChangeBreakdown v-if="changeStart >= 0" :key="view" :timeline="timeline" :start="changeStart" :end="today" />
-    <div v-else class="wt-chart-plot">
-      <Line v-if="first >= 0" :aria-label="$t('netWorthTrendChart')" :data="trendData" :options="trendOptions" />
-      <div v-else class="inventory-empty">
-        <button type="button" class="wt-link-button" @click="emit('open', current)">{{ $t('recordBalances') }}</button>
-      </div>
+    <div v-if="changeStart >= 0" class="trend-changes">
+      <ChangeBreakdown :key="view" class="wt-card" :timeline="timeline" :start="changeStart" :end="today" />
+    </div>
+    <div v-else-if="first >= 0" class="wt-chart-plot">
+      <Line :aria-label="$t('netWorthTrendChart')" :data="trendData" :options="trendOptions" />
+    </div>
+    <div v-else class="trend-changes">
+      <button type="button" class="wt-link-button" @click="emit('open', current)">{{ $t('recordBalances') }}</button>
     </div>
   </ChartCard>
 </template>
 
 <style scoped>
+.wt-chart-card.wealth-trend { padding: 0; border: 0; border-radius: 0; background: var(--wt-bg); box-shadow: none; }
+.wealth-trend.wt-chart-fullscreen { padding: 1rem 0 0 !important; }
+.wt-chart-fullscreen .trend-changes { flex: 1; }
 .as-of { color: var(--wt-text-muted); font-size: .82rem; }
-.wealth-trend :deep(.summary-metrics) { margin-bottom: 1.1rem; }
-.wealth-trend.wt-chart-card:not(.wt-chart-fullscreen) .wt-chart-plot { height: clamp(14rem,36vh,21rem); }
-.wealth-trend .wt-chart-plot { min-height: 11rem; }
+.wealth-trend > :deep(.wt-chart-heading), .wealth-trend :deep(.summary-metrics) { margin-inline: var(--page-inset); }
+.wealth-trend :deep(.highlights > div:not(.active)) { background: var(--wt-surface); }
+.wealth-trend .wt-chart-plot { height: clamp(15rem, 40vh, 25rem); min-height: 12rem; margin-top: 1rem; }
+.trend-changes { margin-top: 1.25rem; padding: var(--panel-gap) var(--page-inset) 0; background: var(--field); }
+.trend-changes > .wt-card { padding: var(--panel-pad); }
+.trend-changes > .wt-link-button { margin-block: 2rem 1rem; }
 @media (max-width: 640px) {
-  .wealth-trend.wt-chart-card:not(.wt-chart-fullscreen) .wt-chart-plot { height: clamp(10rem,23vh,14rem); }
+  .wealth-trend .wt-chart-plot { height: clamp(13rem, 32vh, 17rem); }
 }
 </style>
