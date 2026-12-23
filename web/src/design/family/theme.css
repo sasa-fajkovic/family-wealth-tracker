@@ -78,8 +78,6 @@ html[data-family] .house-nav { background: var(--wt-bg); border: none; }
 html[data-family] .house-brand { color: var(--wt-accent); }
 html[data-family] .house-nav :is(.house-add, nav a, .house-nav-tools button) { border-radius: 2rem; min-height: 2.45rem; }
 html[data-family] .house-glyph { border-radius: 50%; }
-html[data-family] .house-preferences { grid-template-columns: 1fr; }
-html[data-family] .house-preferences > :first-child { padding-block: .9rem; }
 @media (min-width: 950px) {
   html[data-family] .house-shell .house-nav { gap: clamp(.55rem, 1.2vw, 1rem); }
   html[data-family] .house-shell .house-nav nav a { min-height: 2.2rem; font-size: .855rem; font-weight: 570; }

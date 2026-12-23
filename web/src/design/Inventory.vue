@@ -11,7 +11,6 @@ import { owed } from '../utils/debts'
 import { itemColor } from '../utils/itemColor'
 import { inventoryKey } from './inventory'
 import type { Category, Asset, Person } from '../types'
-import { properties } from '../../../server/src/shared/itemRoles'
 import FilterBar from './FilterBar.vue'
 import BalanceTrace from './BalanceTrace.vue'
 import { formatEur, formatMonth } from '../utils/format'
@@ -20,8 +19,8 @@ import Glyph from './Glyph.vue'
 type Entry = Asset & { categoryName: string; personName: string }
 const props = defineProps<{ rows: Entry[]; kind: Exclude<Category['type'], 'expense'>; people: Person[]; categories: Category[]; archiving: boolean }>()
 defineEmits<{ create: []; edit: [item: Entry]; remove: [item: Entry]; archive: [item: Entry] }>()
-const { balances, reading, month, categories: allTypes, items } = inject(inventoryKey)!
-const homes = computed(() => new Map(properties(allTypes.value, items.value).map(item => [item.id, item])))
+const { balances, reading, month, items } = inject(inventoryKey)!
+const names = computed(() => new Map(items.value.map(({ id, name }) => [id, name])))
 const route = useRoute()
 const search = ref('')
 const person = ref<string | null>('')
@@ -54,6 +53,7 @@ function clear() {
   category.value = ''
 }
 
+const muted = 'var(--wt-text-muted)'
 const categoryById = computed(() => new Map(props.categories.map(c => [c.id, c])))
 function detail(item: Entry) {
   const point = balances.value.get(item.id)
@@ -62,7 +62,8 @@ function detail(item: Entry) {
   const group = categoryById.value.get(item.category_id)
   const recorded = point?.value != null
   const trace = { months: [], values: [], ...point?.span, planned: point?.planned }
-  return { item, latest, active, recorded, color: group?.color, tint: itemColor(item, group), icon: item.icon ?? group?.icon, trace }
+  const colors = active ? { color: group?.color, fill: item.icon_color, tint: itemColor(item, group) } : { color: muted, fill: undefined, tint: muted }
+  return { item, latest, active, recorded, ...colors, icon: item.icon ?? group?.icon, trace }
 }
 const visible = computed(() => {
   const term = search.value.toLowerCase().trim()
@@ -88,10 +89,10 @@ const sections = computed(() => {
       { title: tr('archivedIncomeSources'), closed: true, items: visible.value.filter(row => row.item.archived) },
     ].filter(group => group.items.length)
   }
-  if (!debtGroups.value) return [{ title: '', closed: false, items: visible.value }]
+  if (type.value === 'income') return [{ title: '', closed: false, items: visible.value }]
   return [
-    { title: tr('activeDebts'), closed: false, items: visible.value.filter(row => row.active) },
-    { title: tr('closedDebts'), closed: true, items: visible.value.filter(row => !row.active) },
+    { title: debtGroups.value ? tr('activeDebts') : '', closed: false, items: visible.value.filter(row => row.active) },
+    { title: tr(debtGroups.value ? 'closedDebts' : 'closedAssets'), closed: true, items: visible.value.filter(row => !row.active) },
   ].filter(group => group.items.length)
 })
 const itemPage = (item: Entry) => ({ path: '/data-points', query: { asset: item.id } })
@@ -125,18 +126,18 @@ function amountCell({ item, active, latest }: ReturnType<typeof detail>) {
         <Archive v-if="group.closed" aria-hidden="true" /><Banknote v-else-if="type === 'income'" aria-hidden="true" /><CreditCard v-else aria-hidden="true" />
         {{ group.title }} <span>{{ group.items.length }}</span>
       </h2>
-      <section class="inventory-list" :class="{ 'is-closed': group.closed }" :aria-label="group.title || $t('itemListTitle', { noun })">
+      <section class="inventory-list" :aria-label="group.title || $t('itemListTitle', { noun })">
         <header class="inventory-head">
           <span>{{ $t('item') }}</span><span>{{ $t('owner') }}</span><span>{{ $t('category') }}</span>
           <span class="inventory-chart">{{ $t('recordedPeriod') }}</span>
           <span class="inventory-value">{{ $t('lastRecorded') }}</span><span></span>
         </header>
-        <article v-for="(row, index) in group.items" :key="row.item.id" class="inventory-item"
+        <article v-for="(row, index) in group.items" :key="row.item.id" class="inventory-item" :class="{ 'is-closed': !row.active }"
           :style="{ '--tint': row.tint }">
           <RouterLink class="inventory-name" :to="itemPage(row.item)" :aria-label="row.item.name">
-            <Glyph :type="type" :icon="row.icon" :color="row.color" :item-color="row.item.icon_color" :index="index" :name="row.item.name + ' ' + row.item.categoryName" />
+            <Glyph :type="type" :icon="row.icon" :color="row.color" :item-color="row.fill" :index="index" :name="row.item.name + ' ' + row.item.categoryName" />
             <span><b>{{ row.item.name }}</b><small v-if="row.item.archived">{{ $t('archived') }}</small><small v-else-if="row.item.closed_at">{{ row.active ? $t('closesAfter') + ' ' : $t('closed') + ' ' }}{{ formatMonth(row.item.closed_at, 'short') }}</small>
-              <small v-else-if="row.item.property_id">{{ homes.get(row.item.property_id)?.name }}</small>
+              <small v-else-if="row.item.property_id">{{ names.get(row.item.property_id) }}</small>
               <small v-else-if="row.item.notes" :title="row.item.notes">{{ row.item.notes }}</small></span>
           </RouterLink>
           <span class="inventory-owner">{{ row.item.personName }}</span>

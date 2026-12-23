@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { properties } from '../../../../server/src/shared/itemRoles'
 import { editBudgetMonth } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { changeBudgetMonth } from '../../composables/useBudgetMonth'
@@ -10,6 +9,7 @@ import type { HouseholdMonth, IconId } from '../../types'
 import type { BudgetMonth, CostEdit } from '../../types/budget'
 import { amountInput, budgetMoney, monthName } from '../../utils/budget'
 import { inputCents, lineKey, typedCents } from '../../utils/budgetAmounts'
+import { assetsIn } from '../../utils/household'
 import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
 import ChoiceField from '../ui/ChoiceField.vue'
 import IconField from '../ui/IconField.vue'
@@ -30,7 +30,7 @@ const planned = listed ? undefined : props.data.later.costs.find(cost => cost.id
 const row = listed ?? planned
 const known = new Set([...props.data.costs, ...props.data.later.costs].map(({ id }) => id))
 const categories = props.household.categories.filter(category => category.type === 'expense')
-const homes = properties(props.household.categories, props.household.assets)
+const assets = assetsIn(props.household.categories, props.household.assets)
 
 const name = ref(row?.name ?? '')
 const category = ref(row?.category ?? categories.find(({ id, name }) => id === props.action.category || name === props.action.category)?.name ?? '')
@@ -38,14 +38,14 @@ const amount = ref(props.action.amount ?? (row ? amountInput(row.amount_cents).r
 const day = ref(String(row?.day ?? props.action.day ?? ''))
 const note = ref(listed?.note ?? '')
 const icon = ref<IconId | undefined>(row?.icon)
-const property = ref(row?.property_id ?? '')
+const owner = ref(row?.property_id ?? '')
 const before: Schedule | undefined = row && { every: listed?.ended ? 0 : row.every ?? 1, next: planned?.next ?? month }
 const schedule = ref<Schedule>(before ?? { every: 1, next: month })
 const income = tr('thisMonthsIncome')
 const paidFrom = ref(row?.pocket ?? income)
 const saving = ref(true)
 const group = computed(() => categories.find(({ name }) => name.toLowerCase() === category.value.trim().toLowerCase()))
-const propertyOptions = [{ value: '', label: tr('noProperty') }, ...homes.map(home => ({ value: home.id, label: home.name }))]
+const owners = [{ value: '', label: tr('noAsset') }, ...assets.map(({ id, name }) => ({ value: id, label: name }))]
 
 const pocketName = computed(() => paidFrom.value.trim() === income ? '' : paidFrom.value.trim())
 const pocket = computed(() => pockets.find(({ name }) => name.toLowerCase() === pocketName.value.toLowerCase()))
@@ -69,7 +69,7 @@ async function save() {
   const from = pocket.value ? { pocket_id: pocket.value.id } : pocketName.value ? { pocket: pocketName.value } : undefined
   const { costs, later } = await send({
     id: row?.id, name: name.value.trim(), amount_cents: inputCents(amount.value), day: Number(day.value) || null,
-    icon: icon.value ?? null, property_id: property.value || null, repeat: repeatEdit(schedule.value, before), ...(from ?? { pocket_id: null }),
+    icon: icon.value ?? null, property_id: owner.value || null, repeat: repeatEdit(schedule.value, before), ...(from ?? { pocket_id: null }),
     ...(group.value ? { category_id: group.value.id } : { category: category.value.trim() }),
     ...(share.value && saving.value && { share_cents: share.value }), ...(noted.value && { note: note.value.trim() }),
   })
@@ -108,7 +108,7 @@ function selectDefault({ target }: Event) {
       <input v-model="saving" type="checkbox">
       <span>{{ $t('putMoreInto', { amount: budgetMoney(share), name: pocket?.name ?? pocketName, month: monthName(month), before: budgetMoney(setAside), after: budgetMoney(setAside + share) }) }}<small>{{ $t('copiesKeepIt') }}{{ laterFilled ? ' ' + $t('filledStayAsTheyAre') : '' }}</small></span>
     </label>
-    <ChoiceField v-if="homes.length" v-model="property" :label="$t('linkedPropertyOptional')" :options="propertyOptions" />
+    <ChoiceField v-if="assets.length" v-model="owner" :label="$t('belongsToOptional')" :options="owners" />
     <NoteField v-if="noted" v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
     <UnfilledNote v-if="!row" :data="data" />
   </BudgetForm>

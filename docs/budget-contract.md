@@ -38,7 +38,7 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
 ```
 
 - **Income** amounts are not part of the budget. They are the data points of `cash-inflow` items in `datapoints.csv`. The budget keeps only an optional payment day in `income_days` and an optional note in `income_notes`. A day or a note without a recorded amount in its month is removed. Both move with the amount when its month changes.
-- **Costs** use a category of type `expense`. The `id` is unique in its month and stays the same when a month is copied, so the same `id` in two months is the same cost. `property_id` links a cost to a property. `pocket_id` means the cost is paid from that pocket and not from the income of the month.
+- **Costs** use a category of type `expense`. The `id` is unique in its month and stays the same when a month is copied, so the same `id` in two months is the same cost. `property_id` links a cost to an asset, such as a home or a car. `pocket_id` means the cost is paid from that pocket and not from the income of the month.
 - **Repeats** are the costs and income that are not due every month. See [repeating items](#repeating-items).
 - **Pockets** are money with a purpose. `kept_in` is a free note about where the money is. It is never checked against a balance.
 - **Wealth lines** are money to invest or to pay off a debt. They reference an item in an `asset` or `liability` category and never change a recorded balance.

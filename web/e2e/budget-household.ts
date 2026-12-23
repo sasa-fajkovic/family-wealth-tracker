@@ -11,7 +11,7 @@ async function create<T = { id: string }>(request: APIRequestContext, path: stri
 export async function willowHousehold(request: APIRequestContext) {
   const add = async (path: string, data: object) => (await create(request, path, data)).id
   const category = (name: string, type: string, color: string) =>
-    add('/categories', { name, type, color, projected_yearly_growth: 0, item_role: 'name' })
+    add('/categories', { name, type, color, projected_yearly_growth: 0 })
   const asset = (name: string, category_id: string, person_id: string) =>
     add('/assets', { name, category_id, person_id, projected_yearly_growth: null })
   const aster = await add('/persons', { name: 'Aster Willow' })

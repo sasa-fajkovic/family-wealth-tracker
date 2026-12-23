@@ -1,7 +1,7 @@
-import { editMonth, willowHousehold } from './budget-household'
+import { editMonth, monthFromNow, willowHousehold } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
-import { formatMonth } from '../src/utils/format'
+import { formatMonth, monthLabel } from '../src/utils/format'
 
 /**
  * Smoke tests against the built Hono app, including API-backed CRUD flows.
@@ -57,7 +57,7 @@ test.describe('Home', () => {
   test('loads the monthly overview and month controls', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveTitle('Home — WealthTrack')
-    await expect(page.getByRole('heading', { name: 'Your month', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: monthLabel(Number(monthFromNow(0).slice(5)), 'long'), level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('button', { name: /^Plan month:/ })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Net worth' })).toBeVisible()

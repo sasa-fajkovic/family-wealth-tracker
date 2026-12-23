@@ -7,7 +7,7 @@ import { ArrowLeftRight, ArrowRight, Copy, Plus, TrendingDown, TrendingUp } from
 import PageShell from '../../components/ui/PageShell.vue'
 import MonthPicker from '../../components/ui/MonthPicker.vue'
 import { budgetMoney, currentMonth, signedMoney } from '../../utils/budget'
-import { formatDay, formatEur, formatMonth, formatSignedEur } from '../../utils/format'
+import { formatDay, formatEur, formatMonth, formatSignedEur, monthLabel } from '../../utils/format'
 import { useHousehold } from '../useHousehold'
 import { allocationLabel } from '../flow'
 import { partLabels, planParts } from '../plan'
@@ -68,8 +68,8 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
 <template>
   <PageShell class="family-home">
     <header class="family-welcome">
-      <h1 class="wt-page-title">{{ $t('yourMonth') }}</h1>
-      <Season />
+      <h1 class="wt-page-title">{{ monthLabel(+month.slice(5), 'long') }}</h1>
+      <Season :month="month" />
       <MonthPicker :month="month" :label="$t('planMonth')" @select="selectMonth" />
     </header>
     <p v-if="errors.length" role="alert">{{ errors.join(' ') }} <button class="family-text-link" @click="refresh">{{ $t('tryAgain') }}</button></p>

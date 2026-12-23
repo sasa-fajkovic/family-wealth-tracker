@@ -1,6 +1,6 @@
 import { isValidIBAN } from 'ibantools'
 import { z } from 'zod'
-import { itemRoles, properties, roleOptions } from '../shared/itemRoles.js'
+import { itemRoles } from '../shared/itemRoles.js'
 import { ObservationIndex } from '../calc/observations.js'
 import { hasRecordedClosingZero } from '../calc/closure.js'
 import type { CostLine } from '../../../contracts/budget.js'
@@ -87,15 +87,14 @@ export function duplicateKeys(points: DataPoint[]): string[] {
 }
 
 function validateLinks(db: Database) {
-  const homes = new Set(properties(db.categories, db.assets).map(item => item.id))
   const kinds = new Map(db.categories.map(group => [group.id, group.type]))
   const items = new Map(db.assets.map(item => [item.id, kinds.get(item.category_id)]))
   const check = (valid: boolean, field: string, record: string, message: string) => {
     if (!valid) throw new ValidationError([{ field, record, message }])
   }
-  const checkProperty = (record: string, id?: string | null, allowed = true) => check(!id || (allowed && homes.has(id)), 'property_id', record,
-    'Choose a property in Assets. Remove existing links before deleting or changing a property.')
-  for (const item of db.assets) checkProperty(item.id, item.property_id, items.get(item.id) !== 'asset')
+  const checkLink = (record: string, id?: string | null, allowed = true) => check(!id || (allowed && items.get(id) === 'asset'), 'property_id', record,
+    'Only an asset can have linked debts, income and costs. Remove its links before deleting or changing it.')
+  for (const item of db.assets) checkLink(item.id, item.property_id, items.get(item.id) !== 'asset')
   if (!db.budget) return
   const pockets = new Set(db.budget.pockets.map(pocket => pocket.id))
   const checkCategory = (record: string, id: string) => check(kinds.get(id) === 'expense', 'category_id', record, 'Choose an expense category.')
@@ -104,7 +103,7 @@ function validateLinks(db: Database) {
   const checkIncome = (record: string, field: string, id: string) => check(items.get(id) === 'cash-inflow', field, record, 'Choose an income source.')
   const checkCost = (line: CostLine) => {
     checkCategory(line.id, line.category_id)
-    checkProperty(line.id, line.property_id)
+    checkLink(line.id, line.property_id)
     if (line.pocket_id) checkPocket(line.id, line.pocket_id)
   }
   db.budget.repeats?.costs.forEach(checkCost)
@@ -137,11 +136,6 @@ export function validateDatabase(value: unknown): Database {
     for (const record of db[collection]) {
       if (seen.has(record.id)) throw new ValidationError([{ record: record.id, field: `${collection}.id`, message: 'Duplicate entity id' }])
       seen.add(record.id)
-    }
-  }
-  for (const group of db.categories) {
-    if (group.item_role && !roleOptions[group.type].includes(group.item_role)) {
-      throw new ValidationError([{ record: group.id, field: 'item_role', message: 'Choose an item label for this category.' }])
     }
   }
   const expenseCategories = new Set(db.categories.filter(c => c.type === 'expense').map(c => c.id))

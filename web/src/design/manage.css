@@ -16,6 +16,7 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
 .member-card header button:hover { color: var(--wt-accent); background: var(--wt-selected); }
 .member-card header .remove:hover { color: var(--wt-danger); background: var(--wt-danger-bg); }
 .member-face { display: grid; flex: none; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; background: color-mix(in srgb,var(--tint) 21%,var(--wt-surface)); color: color-mix(in srgb,var(--tint) 43%,var(--wt-text)); margin-right: .4rem; }
+.member-rows { display: grid; gap: .75rem; align-content: start; }
 .member-list { display: flex; gap: .4rem; flex-wrap: wrap; align-content: flex-start; }
 .member-list span { color: var(--wt-control-text); background: var(--wt-bg); border-radius: calc(var(--wt-radius) * .75); padding: .37rem .58rem; font-size: .79rem; font-weight: 500; overflow-wrap: anywhere; }
 .member-card footer { margin-top: auto; justify-content: space-between; border-top: 1px solid var(--wt-surface-border); padding-top: .9rem; }
@@ -62,7 +63,9 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
 [data-design=willow] .member-card { background: linear-gradient(160deg, color-mix(in srgb,var(--tint) 11%,var(--wt-surface)),var(--wt-surface) 73%); }
 [data-design=willow] .member-card .member-list a { display: inline-flex; gap: .45rem; align-items: center; padding: .42rem .68rem; border-radius: 1.25rem; font-size: .79rem; font-weight: 500; color: var(--wt-text); border: 1px solid var(--wt-surface-border); background: var(--wt-surface); overflow-wrap: anywhere; }
 [data-design=willow] .member-card .member-list a:hover { color: var(--wt-accent); border-color: var(--wt-accent); }
+[data-design=willow] .member-card .is-closed :is(a,span) { color: var(--wt-text-muted); background: color-mix(in srgb,var(--wt-text-muted) 13%,var(--wt-surface)); border-style: dashed; }
 [data-design=willow] .member-list i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--chip,var(--tint)); flex: none; }
+[data-design=willow] .is-closed i { background: var(--wt-text-muted); opacity: .6; }
 
 [data-design=willow] .house-settings h2 { font: var(--display-weight) 1.15rem/1.26 var(--type); letter-spacing: -.025em; }
 [data-design=willow] .house-settings section { min-width: 0; overflow-wrap: anywhere; }

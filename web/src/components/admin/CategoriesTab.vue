@@ -6,7 +6,7 @@ import { ref, computed, inject } from 'vue'
 import { ArrowRight, Pencil, Plus, Search, Trash2 } from '@lucide/vue'
 import { inventoryKey } from '../../design/inventory'
 import { createCategory, updateCategory, ApiError } from '../../api/client'
-import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
+import type { Asset, Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import CategoryModal from './CategoryModal.vue'
 import Glyph from '../../design/Glyph.vue'
 import Button from 'primevue/button'
@@ -18,6 +18,7 @@ import { useMonthPlan } from '../../composables/useBudgetMonth'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import EmptyState from '../ui/EmptyState.vue'
 import { formatMonth } from '../../utils/format'
+import { isActiveItem } from '../../utils/household'
 
 type ModalState = { mode: 'create' } | { mode: 'edit'; item: Category }
 
@@ -28,7 +29,7 @@ const { plan } = useMonthPlan(month)
 const query = ref('')
 const views = { asset: 'assets', liability: 'debts', 'cash-inflow': 'income' }
 const byCategory = computed(() => {
-  const groups = new Map<string, { id: string; name: string; category_id: string }[]>()
+  const groups = new Map<string, Pick<Asset, 'id' | 'name' | 'category_id' | 'archived' | 'closed_at'>[]>()
   for (const item of [...inventory.items.value, ...plan.value?.costs ?? []]) {
     const group = groups.get(item.category_id) ?? []
     group.push(item)
@@ -36,6 +37,11 @@ const byCategory = computed(() => {
   }
   return groups
 })
+function itemRows(id: string) {
+  const items = byCategory.value.get(id) ?? []
+  const active = items.filter(item => isActiveItem(item, month.value))
+  return [{ closed: false, items: active }, { closed: true, items: items.filter(item => !active.includes(item)) }].filter(({ items }) => items.length)
+}
 const { loading, error } = inventory
 function groupLink(row: Category) {
   return row.type === 'expense'
@@ -136,13 +142,13 @@ defineExpose({ openCreate })
           <button type="button" :title="$t('editCategory')" :aria-label="$t('editCategory') + ' ' + row.name" @click="saveError = null; modal = { mode: 'edit', item: row }"><Pencil /></button>
           <button type="button" :title="$t('deleteCategory')" :aria-label="$t('deleteCategory') + ' ' + row.name" class="remove" @click="removing = row"><Trash2 /></button>
         </header>
-        <div class="member-list">
-          <template v-for="item in byCategory.get(row.id)?.slice(0,4)" :key="item.id">
-            <ActionLink :to="itemLink(row, item.id)">
+        <div class="member-rows">
+          <div v-for="{ closed, items } in itemRows(row.id)" :key="String(closed)" class="member-list" :class="{ 'is-closed': closed }" :role="closed ? 'group' : undefined" :aria-label="closed ? $t('closed') : undefined">
+            <ActionLink v-for="item in items.slice(0,4)" :key="item.id" :to="itemLink(row, item.id)">
               <i aria-hidden="true"></i>{{ item.name }}
             </ActionLink>
-          </template>
-          <span v-if="(byCategory.get(row.id)?.length ?? 0) > 4">+{{ byCategory.get(row.id)!.length - 4 }}</span>
+            <span v-if="items.length > 4">+{{ items.length - 4 }}</span>
+          </div>
           <p v-if="!byCategory.has(row.id)">{{ row.type === 'expense' ? $t('noCostsInMonth', { month: formatMonth(month) }) : $t('noItemsYet') }}</p>
         </div>
         <footer>

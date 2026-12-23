@@ -1,16 +1,16 @@
 import { expect, test } from '@playwright/test'
 
-test('visible page headings stay aligned with Your month across navigation', async ({ page }) => {
+test('visible page headings stay aligned with the month on Home across navigation', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Primary', exact: true })
   const title = page.locator('main h1')
   await page.goto('/?month=2027-09')
   for (const [width, height] of [[1440, 810], [1440, 900], [820, 1180], [480, 800], [390, 844]]) {
     await page.setViewportSize({ width, height })
-    await expect(title).toHaveText('Your month')
+    await expect(title).toHaveText('September')
     await page.evaluate(() => document.fonts.ready)
     const home = await title.boundingBox()
     for (const [link, heading] of [
-      ['Budget', 'Budget'], ['Wealth', 'Wealth'], ['Household', 'Assets'], ['Home', 'Your month'],
+      ['Budget', 'Budget'], ['Wealth', 'Wealth'], ['Household', 'Assets'], ['Home', 'September'],
     ]) {
       await nav.getByRole('link', { name: link, exact: true }).click()
       await expect(title).toHaveText(heading)

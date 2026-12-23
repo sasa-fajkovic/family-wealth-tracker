@@ -190,7 +190,7 @@ test('a new cost gets an id and finds or creates its category', async () => {
     await refused(patch('2024-02', { costs: [cost] }), 400, /Enter a name, a category and an amount/)
   }
   await refused(patch('2024-02', { costs: [{ name: 'X', category_id: 'salary', amount_cents: 1 }] }), 400, /expense category/)
-  await refused(patch('2024-02', { costs: [{ name: 'X', category_id: 'home', amount_cents: 1, property_id: 'fund' }] }), 400, /Choose a property/)
+  await refused(patch('2024-02', { costs: [{ name: 'X', category_id: 'home', amount_cents: 1, property_id: 'lantern' }] }), 400, /Only an asset can have linked/)
 })
 
 test('a stale revision is refused, also when only income changed', async () => {
@@ -366,7 +366,7 @@ test('replacing or renaming a cost category follows every month and move', async
   const { budget } = await state()
   assert.deepEqual(Object.values(budget.months).map(entries => entries.costs.map(line => line.category_id)), [['home', 'home'], ['home', 'home']])
   assert.deepEqual(budget.movements[0].to, { kind: 'spent', category_id: 'home' })
-  await refused(send('DELETE', '/categories/homes?reassign_to=funds'), 400, /Choose a property/)
+  await ok(send('DELETE', '/categories/homes?reassign_to=funds&expected_count=1'))
 })
 
 test('the overview shows the month, the property only its own costs', async () => {

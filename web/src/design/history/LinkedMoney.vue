@@ -9,20 +9,20 @@ import { formatMonth } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
 import { inventoryKey } from '../inventory'
 
-const props = defineProps<{ property: Asset }>()
+const props = defineProps<{ asset: Asset }>()
 const { items, categories, month, balances, propertyExpenses } = inject(inventoryKey)!
 const { plan, error } = useMonthPlan(month)
-const linked = computed(() => items.value.filter(item => item.property_id === props.property.id))
+const linked = computed(() => items.value.filter(item => item.property_id === props.asset.id))
 const linkedIds = computed(() => new Set(linked.value.map(item => item.id)))
 const debtTypes = computed(() => new Set(categories.value.filter(type => type.type === 'liability').map(type => type.id)))
-const costs = computed(() => propertyExpenses.value.filter(cost => cost.property_id === props.property.id && cost.amount_cents))
+const costs = computed(() => propertyExpenses.value.filter(cost => cost.property_id === props.asset.id && cost.amount_cents))
 
 function latest(item: Asset) {
   const point = balances.value.get(item.id)
   const value = point?.value ?? point?.previous?.value
   return value == null ? null : Math.round(Math.abs(value) * 100)
 }
-const value = computed(() => latest(props.property))
+const value = computed(() => latest(props.asset))
 const debts = computed(() => linked.value
   .filter(item => debtTypes.value.has(item.category_id) && isActiveItem(item, month.value))
   .map(item => ({ id: item.id, name: item.name, cents: latest(item) })))
@@ -44,7 +44,7 @@ const net = computed(() => payments.value.reduce((sum, row) => sum + row.cents, 
 </script>
 
 <template>
-  <section class="wt-card property">
+  <section v-if="debts.length || payments.length || (error && linked.length)" class="wt-card linked-money">
     <template v-if="debts.length">
       <h2>{{ $t('valueAndLoans') }}</h2>
       <p class="line"><span>{{ $t('valueLabel') }}</span><b>{{ value === null ? '—' : budgetMoney(value) }}</b></p>
@@ -61,12 +61,11 @@ const net = computed(() => payments.value.reduce((sum, row) => sum + row.cents, 
       </ActionLink>
       <p class="line total"><span>{{ $t('leftOver') }}</span><b>{{ signedMoney(net) }}</b></p>
     </template>
-    <p v-if="!debts.length && plan && !payments.length" class="hint">{{ $t('howToLinkProperty') }}</p>
   </section>
 </template>
 
 <style scoped>
-.property { padding: var(--panel-pad); }
+.linked-money { padding: var(--panel-pad); }
 h2 { margin-bottom: .3rem; }
 .total + h2 { margin-top: 1.4rem; }
 .line { display: flex; justify-content: space-between; gap: .75rem; align-items: center; padding: .5rem 0; font-size: .92rem; color: var(--wt-text); }
@@ -76,5 +75,4 @@ a.line:hover > span { text-decoration: underline; }
 b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 small { display: block; font-size: .78rem; color: var(--wt-text-muted); }
 .total { border-top: 1px solid var(--wt-surface-border); font-weight: 600; }
-.hint { font-size: .86rem; line-height: 1.5; color: var(--wt-text-muted); }
 </style>

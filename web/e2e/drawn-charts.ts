@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { Chart } from 'chart.js'
 
 export function drawnCharts(page: Page) {
@@ -22,6 +22,16 @@ export function drawnCharts(page: Page) {
     const root = document.getElementById('root')
     if (root) visit(Reflect.get(root, '_vnode'))
     return [...charts]
+  })
+}
+
+export function drawnLine(card: Locator) {
+  return card.locator('.house-spark path[stroke]').last().evaluate((line: SVGPathElement) => {
+    const length = line.getTotalLength()
+    return Array.from({ length: 101 }, (_, i) => {
+      const { x, y } = line.getPointAtLength(length * i / 100)
+      return { x, y: Math.round(y * 10) / 10 }
+    })
   })
 }
 

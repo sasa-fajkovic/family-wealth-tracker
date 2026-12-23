@@ -15,9 +15,9 @@ defineProps<{ name: string; back: { to: RouteLocationRaw; label: string } }>()
     </div>
     <div class="item-actions"><slot name="actions" /></div>
   </header>
-  <div class="item-top" :class="{ alone: !$slots.side }">
+  <div class="item-top">
     <section class="wt-card item-card"><slot /></section>
-    <div v-if="$slots.side" class="item-side"><slot name="side" /></div>
+    <div class="item-side"><slot name="side" /></div>
   </div>
 </template>
 
@@ -37,8 +37,9 @@ defineProps<{ name: string; back: { to: RouteLocationRaw; label: string } }>()
 }
 .item-top { display: grid; gap: var(--panel-gap); grid-template-columns: minmax(0, 1fr); align-items: start; margin-bottom: var(--panel-gap); }
 @media (min-width: 1024px) {
-  .item-top:not(.alone) { grid-template-columns: minmax(0, 1.85fr) minmax(18rem, 1fr); }
+  .item-top:not(:has(.item-side:empty)) { grid-template-columns: minmax(0, 1.85fr) minmax(18rem, 1fr); }
 }
 .item-card { padding: var(--panel-pad); min-width: 0; }
 .item-side { display: grid; gap: var(--panel-gap); min-width: 0; }
+.item-side:empty { display: none; }
 </style>

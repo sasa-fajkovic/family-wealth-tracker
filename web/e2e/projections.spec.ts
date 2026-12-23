@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { choose } from './choose'
+import { drawnLine } from './drawn-charts'
 import { formatMonth } from '../src/utils/format'
 import { expect, test } from './household-fixture'
 
@@ -73,10 +74,9 @@ test('a debt with an expected end falls to zero and stays there', async ({ page,
   await expect(page.locator('.fc-balance .fc-row').filter({ hasText: 'Net worth' })).toHaveText('Net worth4.400,00 €')
   await slider.press('Home')
   await expect(tile.locator('.fc-number')).toHaveText('1.200,00 €')
-  const heights = await tile.locator('polyline').last().evaluate(line => (line.getAttribute('points') ?? '').split(' ').map(point => Number(point.split(',')[1])))
-  expect(heights).toHaveLength(121)
-  expect(heights[0]).toBe(4)
-  expect(heights.slice(12)).toEqual(Array(109).fill(30))
+  const line = await drawnLine(tile)
+  expect(line[0].y).toBe(4)
+  expect(new Set(line.filter(({ x }) => x > 28).map(({ y }) => y))).toEqual(new Set([30]))
   await expect(tile).toContainText(`${short(0)} – ${short(120)}`)
 })
 
@@ -110,7 +110,7 @@ test('asset mix keeps its order, moves a dot with the slider and opens a card in
   await slider.press('Home')
   await expect(names).toHaveText(order)
   await expect(card(page, 'Share plans').locator('.fc-number')).toHaveText('—')
-  await expect(card(page, 'Share plans').locator('polyline')).toHaveCount(1)
+  await expect(card(page, 'Share plans').locator('.house-spark path[stroke]')).toHaveCount(1)
   expect(await dot()).toBe(4)
   await vehicles.getByRole('link', { name: /Camper van/ }).click()
   await expect(page).toHaveURL('/data-points?asset=' + ids.get('Camper van'))
