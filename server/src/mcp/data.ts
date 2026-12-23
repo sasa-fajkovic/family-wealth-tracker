@@ -98,6 +98,7 @@ export function listAssets(db: Database, points: DataPoint[], currentMonth: stri
         ...inclusion,
         ...(asset.archived && { archived: true }),
         closed_at: asset.closed_at ?? null,
+        expected_end: asset.expected_end ?? null,
         show_from: asset.show_from ?? null,
         show_until: asset.show_until ?? null,
         notes: asset.notes ?? null,

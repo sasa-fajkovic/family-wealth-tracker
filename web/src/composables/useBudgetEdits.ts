@@ -45,8 +45,10 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     note.value = ''
     running.value++
     try {
-      await changeBudgetMonth(period, revision => editBudgetMonth(period, { ...edit, revision }))
-      if (!edit.income) startedMonths.add(period)
+      await changeBudgetMonth(period, revision => {
+        if (!edit.income) startedMonths.add(period)
+        return editBudgetMonth(period, { ...edit, revision })
+      })
       saved.value = true
       problem.value = undefined
     } catch (cause) {

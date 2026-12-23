@@ -18,7 +18,6 @@ test('admin creates and edits people, categories and assets without server-owned
   await page.getByRole('link', { name: 'Categories' }).click()
   await page.getByRole('button', { name: 'Add category' }).click()
   await page.getByRole('dialog').getByRole('textbox').first().fill(`UI Category ${suffix}`)
-  await page.getByRole('button', { name: 'Growth and totals' }).click()
   await page.getByRole('dialog').getByRole('spinbutton').fill('5')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText(`UI Category ${suffix}`)).toBeVisible()
@@ -27,8 +26,7 @@ test('admin creates and edits people, categories and assets without server-owned
   await page.getByRole('dialog').getByRole('textbox').first().fill(`UI Asset ${suffix}`)
   await choose(page.getByRole('combobox', { name: 'Category', exact: true }), 'UI Category ' + suffix)
   await choose(page.getByRole('combobox', { name: 'Person', exact: true }), 'UI Person ' + suffix)
-  await page.getByRole('button', { name: 'Notes, dates and settings' }).click()
-  await page.locator('#asset-notes').fill('A note to clear')
+  await page.getByLabel('Notes (optional)').fill('A note to clear')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText(`UI Asset ${suffix}`)).toBeVisible()
   for (const kind of ['Person', 'Category', 'Asset']) {
@@ -37,9 +35,8 @@ test('admin creates and edits people, categories and assets without server-owned
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('textbox').first().fill(`UI ${kind} edited ${suffix}`)
     if (kind === 'Asset') {
-      await dialog.getByRole('button', { name: 'Notes, dates and settings' }).click()
-      await expect(page.locator('#asset-notes')).toHaveValue('A note to clear')
-      await page.locator('#asset-notes').fill('')
+      await expect(page.getByLabel('Notes (optional)')).toHaveValue('A note to clear')
+      await page.getByLabel('Notes (optional)').fill('')
     }
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByText(`UI ${kind} edited ${suffix}`)).toBeVisible()

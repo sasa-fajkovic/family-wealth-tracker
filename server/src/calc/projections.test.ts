@@ -365,6 +365,64 @@ describe('projection horizon consistency', () => {
   })
 })
 
+describe('a debt with an expected end', () => {
+  const asOf = '2024-06'
+  const loans: Category = { ...makeCategory('loans', -0.06), type: 'liability' }
+  const debt = (expected_end?: string | null, extra: Partial<Asset> = {}): Asset => ({ ...makeAsset('loan', 'loans'), expected_end, ...extra })
+  const project = (asset: Asset, points: DataPoint[], multiplier = 1, years = 1) => buildProjection([asset], [loans], points, years, multiplier, asOf)
+
+  test('falls in a straight line from the latest balance to zero, in every scenario and over every horizon', () => {
+    const points = [makeDP('loan', '2024-04', -8000)]
+    for (const multiplier of [0.5, 1, 1.5]) {
+      const { totals, series, asset_series } = project(debt('2024-10'), points, multiplier)
+      assert.deepEqual(totals, [-6000, -4000, -2000, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+      assert.deepEqual([series[0].values, asset_series[0].values], [totals, totals])
+      assert.ok(series[0].available.every(Boolean))
+    }
+    const [short, long] = [1, 10].map(years => project(debt('2028-02'), [makeDP('loan', asOf, -44000)], 1, years).totals)
+    assert.deepEqual(short, long.slice(0, 12))
+    assert.deepEqual([long[0], long[42], long[43], long.at(-1)], [-43000, -1000, 0, 0])
+  })
+
+  test('falls from the last planned balance when that is later', () => {
+    const planned = [makeDP('loan', asOf, -1000), makeDP('loan', '2024-08', -900)]
+    assert.deepEqual(project(debt('2024-11'), planned).totals.slice(0, 7), [-950, -900, -600, -300, 0, 0, 0])
+    const future = project(debt('2024-10'), [makeDP('loan', '2024-08', -200)])
+    assert.deepEqual([future.totals.slice(0, 5), future.asset_series[0].values.slice(0, 5)], [[0, -200, -100, 0, 0], [null, -200, -100, 0, 0]])
+  })
+
+  test('is ignored when it is over, before a planned balance, on a paid debt or on another kind of item', () => {
+    const points = [makeDP('loan', asOf, -1000), makeDP('loan', '2024-09', -700)]
+    const usual = project(debt(), points).totals
+    for (const end of [null, '2024-05', '2024-06', '2024-08', '2024-09']) assert.deepEqual(project(debt(end), points).totals, usual, String(end))
+    assert.ok(project(debt('2024-10'), [makeDP('loan', asOf, 0)]).totals.every(value => value === 0))
+    const house = [makeDP('loan', asOf, 1000)]
+    assert.deepEqual(buildProjection([debt('2024-10')], [makeCategory('loans', 0)], house, 1, 1, asOf).totals, Array(12).fill(1000))
+  })
+
+  test('stops at its closing month', () => {
+    const { asset_series } = project(debt('2024-09', { closed_at: '2024-09' }), [makeDP('loan', asOf, -300), makeDP('loan', '2024-09', 0)])
+    assert.deepEqual(asset_series[0].values.slice(0, 5), [-200, -100, 0, null, null])
+  })
+})
+
+describe('projected values per item', () => {
+  test('add up to their category and are null while not available', () => {
+    const categories = [makeCategory('cat1', 0.12), makeCategory('cat2', 0)]
+    const assets: Asset[] = [
+      makeAsset('fund'), makeAsset('later', 'cat1', 0), makeAsset('savings', 'cat2'), makeAsset('empty', 'cat2'),
+      { ...makeAsset('hidden', 'cat2'), include_in_projections: false },
+    ]
+    const points = [makeDP('fund', '2024-06', 1000), makeDP('later', '2024-08', 300), makeDP('savings', '2024-06', 50.004), makeDP('hidden', '2024-06', 9)]
+    const { series, asset_series, asset_metadata } = buildProjection(assets, categories, points, 1, 1.5, '2024-06')
+    assert.deepEqual(asset_series.map(item => [item.asset_id, item.category_id, item.values.length]), [['fund', 'cat1', 12], ['later', 'cat1', 12], ['savings', 'cat2', 12]])
+    const [fund, later, savings] = asset_series.map(item => item.values)
+    assert.deepEqual([fund[11], later.slice(0, 3), savings[0]], [1180, [null, 300, 300], 50])
+    series[0].values.forEach((value, i) => assert.ok(Math.abs(value - fund[i]! - (later[i] ?? 0)) <= 0.01))
+    assert.deepEqual(asset_metadata.map(item => Math.round(item.annual_growth * 1000) / 1000), [0.18, 0, 0, 0, 0])
+  })
+})
+
 describe('projection numeric and timestamp integrity', () => {
   test('rejects overflow while accumulating assets within a category', () => {
     const assets = [makeAsset('a1'), makeAsset('a2')]

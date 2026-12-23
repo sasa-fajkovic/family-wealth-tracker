@@ -3,7 +3,8 @@ import { tr } from '../../i18n'
 import { computed } from 'vue'
 import { ChevronRight } from '@lucide/vue'
 import type { Category, ProjectionComparison, ProjectionsResponse } from '../../types'
-import { pctFmt } from '../../utils/formatters'
+import { rateFmt } from '../../utils/formatters'
+import { owed } from '../../utils/debts'
 import { formatMonth } from '../../utils/format'
 import { amount } from './model'
 import { useMonthLink } from '../month'
@@ -30,8 +31,10 @@ const rows = computed(() => {
       const projected = meta?.effective_include_in_projections ?? a.include_in_projections ?? c.include_in_projections ?? true
       const forecast = !projected ? tr('excluded') : a.closed_at === projection.asOf ? tr('closed') : !start ? tr('noStartingBalance') : tr('from') + ' ' + formatMonth(start, 'short')
       return {
-        ...a, forecast, rate: (a.projected_yearly_growth ?? c.projected_yearly_growth) * props.multiplier,
-        current: !now ? tr('excluded') : !row || row.observation_status === 'missing' ? tr('noEntry') : amount(row.value),
+        ...a, forecast,
+        growth: a.expected_end && a.expected_end > projection.asOf ? tr('until', { month: formatMonth(a.expected_end, 'short') })
+          : rateFmt.format((a.projected_yearly_growth ?? c.projected_yearly_growth) * props.multiplier) + ' ' + tr(a.projected_yearly_growth === null ? 'inheritedRate' : 'customRate'),
+        current: !now ? tr('excluded') : !row || row.observation_status === 'missing' ? tr('noEntry') : amount(c.type === 'liability' ? owed(row.value) : row.value),
       }
     })
     return { ...c, assets }
@@ -42,17 +45,18 @@ const rows = computed(() => {
 <template>
   <details class="fc-card fc-assumptions">
     <summary class="fc-title"><ChevronRight />{{ $t('howThisWorks') }}</summary>
-    <p>{{ $t('balancesThrough') }} {{ formatMonth(data.projection.asOf) }} {{ $t('useTheLatestEntryForEachAccountAnnual') }}</p>
+    <p>{{ $t('projectionBasis', { month: formatMonth(data.projection.asOf) }) }}</p>
+    <p>{{ $t('debtsFallToZero') }}</p>
     <p>{{ $t('budgetAllocationsDonTAutomaticallyIncreaseBalancesUse') }} <RouterLink class="fc-link" :to="monthLink({ path: '/projections', query: { view: 'planning' } })">{{ $t('whatIf') }}</RouterLink> {{ $t('toTryChangingIncomeSpendingOrInvestments') }}</p>
     <details v-for="category in rows" :key="category.id">
       <summary><ChevronRight /><i class="fc-dot" :style="{ background: category.color }" />{{ category.name }}
-        <small>{{ hidden.has(category.id) ? $t('hidden') : pctFmt.format(category.projected_yearly_growth * multiplier) + ' ' + $t('perYear') }}</small>
+        <small>{{ hidden.has(category.id) ? $t('hidden') : rateFmt.format(category.projected_yearly_growth * multiplier) + ' ' + $t('perYear') }}</small>
       </summary>
       <div v-for="row in category.assets" :key="row.id" class="fc-assumption">
         <strong>{{ row.name }}</strong>
         <span>{{ $t('today') }} {{ row.current }}</span>
         <span>{{ $t('forecast') }} {{ row.forecast }}</span>
-        <span>{{ pctFmt.format(row.rate) }} {{ $t(row.projected_yearly_growth === null ? 'inheritedRate' : 'customRate') }}</span>
+        <span>{{ row.growth }}</span>
       </div>
     </details>
   </details>

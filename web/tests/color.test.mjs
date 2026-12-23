@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readableInk, relativeLuminance } from '../src/utils/color.ts'
+import { itemColor } from '../src/utils/itemColor.ts'
 
 test('an icon stays readable on any chosen color', () => {
   const contrast = (a, b) => {
@@ -14,4 +15,12 @@ test('an icon stays readable on any chosen color', () => {
   }
   assert.equal(readableInk('#FEF9C3'), '#111827')
   assert.equal(readableInk('#111827'), '#ffffff')
+})
+
+test('an item keeps its own color and otherwise takes the one of its category', () => {
+  const savings = { color: '#35736c' }
+  assert.equal(itemColor({ icon_color: '#f97316' }, savings), '#f97316')
+  assert.equal(itemColor({ icon_color: null }, savings), '#35736c')
+  assert.equal(itemColor({}, savings), '#35736c')
+  assert.equal(itemColor(undefined, undefined), undefined)
 })

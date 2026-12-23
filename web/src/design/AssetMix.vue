@@ -4,6 +4,7 @@ import ChartCard from '../components/ui/ChartCard.vue'
 import DistributionRing from './DistributionRing.vue'
 import type { SummaryResponse } from '../types'
 import { formatEur } from '../utils/format'
+import { owed } from '../utils/debts'
 import { hasObservation } from '../utils/observations'
 
 const props = defineProps<{ data: SummaryResponse }>()
@@ -26,7 +27,7 @@ const hasDebt = computed(() => hasObservation(props.data, props.data.months.leng
       </div>
       <div v-if="hasDebt">
         <dt>{{ $t('debt') }}</dt>
-        <dd>{{ formatEur(data.total_liabilities) }}</dd>
+        <dd>{{ formatEur(owed(data.total_liabilities)) }}</dd>
       </div>
     </dl>
   </ChartCard>

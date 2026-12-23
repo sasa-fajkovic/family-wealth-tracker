@@ -2,6 +2,7 @@ import { inject, nextTick, provide, shallowRef, watch, type InjectionKey } from 
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { householdMonth } from '../design/month'
 import type { Category } from '../types'
+import { currentMonth } from '../utils/budget'
 import { focusMonth } from '../utils/budgetInput'
 
 const budgetForms = ['income', 'cost', 'wealth', 'pocket', 'move', 'copy'] as const
@@ -47,7 +48,7 @@ export function provideActionDialog() {
     }
     if (path !== '/admin' || !query.add || !['income', 'debts', 'assets'].includes(String(query.view))) return false
     const kind = query.view === 'income' ? 'cash-inflow' : query.view === 'debts' ? 'liability' : 'asset'
-    show({ kind, month, category: text(query.category), person: text(query.person) }, opener)
+    show({ kind, month: route.path === '/admin' ? currentMonth() : month, category: text(query.category), person: text(query.person) }, opener)
     return true
   }
   function close() {

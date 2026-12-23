@@ -40,7 +40,7 @@ test('monthly changes distinguish a missing prior observation from a recorded ze
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await page.getByRole('button', { name: 'Explain monthly change' }).click()
   const changes = page.getByRole('region', { name: 'What changed' })
-  for (const [index, expected] of [[0, '+100,00'], [2, '+20,00'], [3, '+15,00']] as const) {
+  for (const [index, expected] of [[0, '+100,00'], [2, '+20,00'], [3, '−15,00']] as const) {
     await expect(changes.locator('details').filter({ hasText: rows[index].name })).toContainText(expected)
   }
   await expect(changes).toContainText('1 item has a balance only at one of the two dates: +200,00')

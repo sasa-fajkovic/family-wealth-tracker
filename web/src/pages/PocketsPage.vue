@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftRight, Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import { getBudgetState, updatePocket } from '../api/client'
@@ -12,7 +13,10 @@ import { tr } from '../i18n'
 import type { Pocket } from '../types/budget'
 import { budgetMoney, monthName } from '../utils/budget'
 import { pocketPlaces } from '../utils/budgetAmounts'
+import { revealElement } from '../utils/reveal'
 
+const route = useRoute()
+const router = useRouter()
 const { show } = useActionDialog()
 const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
 const rows = computed(() => data.value?.pockets ?? [])
@@ -25,6 +29,21 @@ watch(budgetVersion, async () => {
   archived.value = await getBudgetState().then(({ budget }) => budget.pockets.filter(pocket => pocket.archived), () => [])
 }, { immediate: true })
 
+const opened = reactive<Record<string, boolean>>({})
+const wanted = ref<string>()
+watch([() => route.query.pocket, () => !!data.value && !switching.value], ([pocket, ready]) => {
+  if (!ready || !pocket) return
+  void router.replace({ query: { month: month.value } })
+  wanted.value = String(pocket)
+  opened[wanted.value] = true
+}, { immediate: true })
+async function reveal(id: string) {
+  if (id !== wanted.value) return
+  wanted.value = undefined
+  await nextTick()
+  const row = document.querySelector<HTMLElement>(`[data-pocket="${CSS.escape(id)}"]`)
+  if (row) void revealElement(row, { focus: row.querySelector('button') })
+}
 function openForm(form: 'pocket' | 'move', event: Event) {
   show({ kind: 'budget', month: month.value, form }, event.currentTarget as HTMLElement)
 }
@@ -59,7 +78,7 @@ async function restore(id: string) {
       <section v-for="place in places" :key="place.name" class="wt-card pocket-place" :aria-label="place.name || $t('pockets')">
         <h2 v-if="places.length > 1 || place.name"><span>{{ place.name ? $t('keptIn', { name: place.name }) : $t('noPlaceSet') }}</span><b>{{ budgetMoney(place.total) }}</b></h2>
         <ul>
-          <PocketRow v-for="row in place.rows" :key="row.id" :row="row" :data="data" :color="color(row)" />
+          <PocketRow v-for="row in place.rows" :key="row.id" :row="row" :data="data" :color="color(row)" v-model:open="opened[row.id]" @loaded="reveal(row.id)" />
         </ul>
       </section>
       <details v-if="archived.length" class="archived-pockets">

@@ -1,4 +1,4 @@
-import type { BudgetMonth, RepeatRow } from '../../../contracts/budget.js'
+import type { BudgetMonth, CostLine, RepeatRow } from '../../../contracts/budget.js'
 import { acceptsMonthlyEntry } from '../shared/household.js'
 import { contentOf, entriesOf, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { adjacentMonth, monthIndex } from './utils.js'
@@ -18,6 +18,10 @@ export function isAwaited({ filled, current }: Pick<BudgetData, 'filled' | 'curr
   return month >= current && !filled.includes(month)
 }
 
+function withoutNote<T extends { note?: string }>({ note: _note, ...line }: T) {
+  return line
+}
+
 export function carriedMonth(data: BudgetData, month: string, from = lastFilled(data, month) ?? ''): MonthContent {
   const { entries, income } = contentOf(data, from)
   const repeats = data.budget.repeats ?? { costs: [], income: [] }
@@ -27,14 +31,15 @@ export function carriedMonth(data: BudgetData, month: string, from = lastFilled(
   const repeated = new Set(repeats.costs.filter(replaces).map(repeat => repeat.id))
   const planned = new Set(repeats.income.filter(replaces).map(repeat => repeat.asset_id))
   const costs = [
-    ...entries.costs.filter(line => line.every === undefined && !repeated.has(line.id)),
+    ...entries.costs.filter(line => line.every === undefined && !repeated.has(line.id)).map(withoutNote),
     ...repeats.costs.filter(repeat => isDue(repeat, month)).map(({ first: _first, since: _since, ...line }) => line),
   ].map(({ pocket_id, ...line }) => ({ ...line, ...(pocket_id && !archived.has(pocket_id) && { pocket_id }) }))
   const due = repeats.income.filter(repeat => isDue(repeat, month) && open(repeat.asset_id))
   const monthly = (id: string) => open(id) && !planned.has(id)
   return {
     entries: {
-      costs, pockets: entries.pockets.filter(line => !archived.has(line.pocket_id)), wealth: entries.wealth.filter(line => open(line.asset_id)),
+      costs, pockets: entries.pockets.filter(line => !archived.has(line.pocket_id)).map(withoutNote),
+      wealth: entries.wealth.filter(line => open(line.asset_id)).map(withoutNote),
       income_days: Object.fromEntries([
         ...Object.entries(entries.income_days ?? {}).filter(([id]) => monthly(id)), ...due.flatMap(({ asset_id, day }) => day ? [[asset_id, day] as const] : []),
       ]),
@@ -88,7 +93,7 @@ export function laterRows(data: BudgetData, month: string): BudgetMonth['later']
     costs: sorted(costs.flatMap(({ first, since: _since, ...line }): RepeatRow[] => {
       const coming = comingMonths(data, { first, every: line.every }, month, costMonths(data, line.id))
       if (!coming || entriesOf(data, month).costs.some(cost => cost.id === line.id)) return []
-      const planned = entriesOf(data, coming.next).costs.find(cost => cost.id === line.id) ?? line
+      const planned = withoutNote<CostLine>(entriesOf(data, coming.next).costs.find(cost => cost.id === line.id) ?? line)
       const { name, color, icon } = data.categories.get(planned.category_id)!
       return [{ ...planned, every: line.every, ...coming, category: name, color, ...(icon && { category_icon: icon }), ...pocketName(data, planned.pocket_id) }]
     })),

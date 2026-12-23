@@ -147,7 +147,7 @@ test.describe('Admin page', () => {
     await expect(page.getByRole('button', { name: 'Add debt' }).first()).toBeVisible()
   })
 
-  test('validates liability data points and renders negative values', async ({ page, request }) => {
+  test('validates liability data points and shows the amount owed', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Debt Person') })
     const category = await createJson(request, '/api/v1/categories', {
       name: uniqueName('Debt Category'),
@@ -178,7 +178,8 @@ test.describe('Admin page', () => {
     await page.getByRole('combobox', { name: 'Filter by person' }).click()
     await page.getByRole('option', { name: person.name, exact: true }).click()
     await expect(rowContaining(page, asset.name)).toBeVisible()
-    await expect(rowContaining(page, '-1.000,00')).toBeVisible()
+    await expect(rowContaining(page, asset.name)).toContainText('1.000,00 €')
+    await expect(page.getByRole('main')).not.toContainText('−1.000,00')
   })
 })
 
@@ -397,8 +398,8 @@ test.describe('Projections page', () => {
   test('growth scenarios are selectable with their household labels', async ({ page }) => {
     await page.goto('/projections')
     const rates = page.getByRole('combobox', { name: 'Growth rates' })
-    for (const label of ['Half rates', 'Higher rates', 'Usual rates']) {
-      await choose(rates, label)
+    for (const label of ['0.5 × rates', '1.5 × rates', '1 × rates']) {
+      await choose(rates, new RegExp('^' + label.replace('.', '\\.')))
       await expect(rates).toContainText(label)
     }
   })
@@ -727,10 +728,10 @@ test.describe('Home this-month cards', () => {
     })
     await page.goto('/')
     const panel = page.getByRole('heading', { name: 'Money in & out' }).locator('../..')
-    for (const name of ['Income', 'Costs', 'Pockets', 'Invest & pay off', 'Left to allocate']) {
-      await expect(panel.getByRole('link', { name: startsWith(name) })).toHaveAttribute('href', /^\/budget\?month=2027-01/)
+    for (const name of ['Income', 'Costs', 'Pockets', 'Investing & loans', 'Income left']) {
+      await expect(panel.getByRole('link').filter({ has: page.getByText(name, { exact: true }) })).toHaveAttribute('href', /^\/budget\?month=2027-01/)
     }
-    await expect(panel.getByRole('link', { name: /^Income/ })).toContainText('1.500')
+    await expect(panel.getByRole('link', { name: 'Income 1.500,00 €' })).toBeVisible()
     const next = page.getByRole('heading', { name: 'Up next' }).locator('../..')
     await expect(next).toContainText('900,00')
     await expect(next.locator('.scheduled-rows a')).toContainText(['20 JanRent', '2 FebPhone', '20 FebRent'])
@@ -745,7 +746,7 @@ test.describe('Home this-month cards', () => {
     await page.goto('/')
     const retry = page.getByRole('button', { name: 'Try again' })
     await expect(retry).toBeVisible()
-    await expect(page.getByRole('link', { name: /^Income/ })).toContainText('—')
+    await expect(page.getByRole('link', { name: 'Income —' })).toBeVisible()
     await expect(page.getByTestId('home-net-worth')).toContainText('€')
     const response = page.waitForResponse(r => r.url().endsWith('/budget/overview?month=2027-01') && r.ok())
     await retry.click()
@@ -1027,10 +1028,10 @@ test('income average includes recorded zero and negative months and excludes pla
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await expect(page.getByText('2 of 12 months recorded')).toBeVisible()
   const avg = page.getByText('Monthly average').locator('..')
-  await expect(avg).toContainText('-50,00')
+  await expect(avg).toContainText('−50,00')
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toBeVisible()
   await page.getByRole('button', { name: 'Show planned', exact: true }).click()
-  await expect(avg).toContainText('-50,00')
+  await expect(avg).toContainText('−50,00')
   await expect(page.getByText('2 of 12 months recorded')).toBeVisible()
   await page.getByRole('button', { name: startsWith(source.name), pressed: true }).click()
   await expect(page.getByText('No sources selected')).toBeVisible()

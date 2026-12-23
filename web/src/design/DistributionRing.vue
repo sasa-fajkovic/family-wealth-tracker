@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ArrowUpRight, ChevronDown } from '@lucide/vue'
+import { ArrowRight, ChevronDown } from '@lucide/vue'
 import Ring from './Ring.vue'
 import { formatCompactEur, formatShare } from '../utils/formatters'
 import { formatEur } from '../utils/format'
@@ -71,7 +71,7 @@ function showMore() {
           <strong>{{ formatEur(item.value) }}</strong>
           <small>{{ share(item) }}</small>
           <template v-if="action">
-            <ArrowUpRight aria-hidden="true" />
+            <ArrowRight aria-hidden="true" />
             <span class="sr-only">{{ action }}</span>
           </template>
         </button>

@@ -5,6 +5,7 @@ import { householdMonth, useMonthLink } from '../design/month'
 import InsightsHeading from '../design/InsightsHeading.vue'
 import { ref, computed, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { ArrowRight } from '@lucide/vue'
 import { incomeHistory, type IncomeGrouping } from '../utils/income'
 import EmptyState from '../components/ui/EmptyState.vue'
 import InsightFilters from '../components/InsightFilters.vue'
@@ -104,7 +105,7 @@ function planLink(month: string) {
         />
         <div class="house-callout">
           <span>{{ $t('incomeComesFromThePlan') }}</span>
-          <RouterLink :to="planLink(householdMonth(route.query.month))">{{ $t('planIncome') }}</RouterLink>
+          <RouterLink :to="planLink(householdMonth(route.query.month))">{{ $t('planIncome') }}<ArrowRight aria-hidden="true" /></RouterLink>
         </div>
       </template>
   </PageShell>

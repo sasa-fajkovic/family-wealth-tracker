@@ -40,8 +40,8 @@ test('projection rate sensitivity labels explain assumptions and retain API scen
   await expect(page.getByText(/Budget allocations don’t automatically increase balances/)).toBeVisible()
   await expect(page.getByText(/Annual growth rates compound monthly/)).toBeVisible()
   const rates = page.getByRole('combobox', { name: 'Growth rates' })
-  for (const [label, scenario] of [['Half rates', 'conservative'], ['Usual rates', 'base'], ['Higher rates', 'aggressive']] as const) {
-    await choose(rates, label)
+  for (const [label, scenario] of [['0.5 × rates', 'conservative'], ['1 × rates', 'base'], ['1.5 × rates', 'aggressive']] as const) {
+    await choose(rates, new RegExp('^' + label.replace('.', '\\.')))
     await expect(rates).toHaveText(label)
     const result = scenario === 'base' ? data.projection : data.alternatives[scenario]
     expect(result.months).toEqual(data.projection.months)

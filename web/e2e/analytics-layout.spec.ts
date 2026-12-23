@@ -68,7 +68,7 @@ test('analytics drilldown and trend charts use available space at desktop and mo
   }
   await page.setViewportSize({ width: 1024, height: 900 })
   const firstCard = page.getByTestId('trend-assets')
-  await firstCard.getByRole('button', { name: /^Assets Trend/ }).click()
+  await firstCard.getByRole('button', { name: /^Assets/ }).click()
   await expect(firstCard.getByRole('button', { name: 'Close fullscreen' })).toBeVisible()
   const fullscreenMatchesBitmap = () => firstCard.locator('canvas').evaluate(canvas => {
     const rect = canvas.getBoundingClientRect()

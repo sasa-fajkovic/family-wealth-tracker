@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type {
-  CostEdit, CostLine, CostRepeat, IncomeEdit, IncomeRepeat, MonthEdit, MovementInput, PocketEdit, RepeatEdit, Repeats, WealthEdit, WealthLine,
+  CostEdit, CostLine, CostRepeat, IncomeEdit, IncomeRepeat, MonthEdit, MovementInput, PocketEdit, PocketLine, RepeatEdit, Repeats, WealthEdit, WealthLine,
 } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 import { emptyBudget, type Budget, type Pocket } from '../models/budget.js'
@@ -71,7 +71,7 @@ function findOrAddPocket(pockets: Pocket[], id?: string, name?: string) {
 function change<T extends object>(target: T, values: { [K in keyof T]?: T[K] | null }): T {
   for (const key of Object.keys(values) as (keyof T)[]) {
     const value = values[key]
-    if (value === null) delete target[key]
+    if (value === null || value === '') delete target[key]
     else if (value !== undefined) target[key] = value as T[keyof T]
   }
   return target
@@ -109,7 +109,7 @@ function sinceMonth(repeat: { since?: string } | undefined, month: string, month
   return repeat.since && [repeat.since, month].sort()[0]
 }
 
-function editIncome(draft: Draft, { asset_id, amount_cents, day, repeat: schedule, later: stop }: IncomeEdit) {
+function editIncome(draft: Draft, { asset_id, amount_cents, day, note, repeat: schedule, later: stop }: IncomeEdit) {
   const { db, budget, repeats, month, later, current } = draft
   const source = db.assets.find(a => a.id === asset_id)
   if (!source || kindOf(db, source) !== 'cash-inflow') throw new RangeError('Choose an income source.')
@@ -122,6 +122,7 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, repeat: schedul
   const clear = (key: string) => {
     draft.points = draft.points.filter(p => p.asset_id !== asset_id || p.year_month !== key)
     delete budget.months[key]?.income_days?.[asset_id]
+    delete budget.months[key]?.income_notes?.[asset_id]
   }
   if (amount_cents === null) {
     clear(month)
@@ -142,6 +143,7 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, repeat: schedul
     draft.points = known ? draft.points.map(p => p.asset_id === asset_id && p.year_month === key ? { ...p, value: point.value, updated_at: point.updated_at } : p)
       : [...draft.points, point]
     change(entriesIn(budget, key).income_days ??= {}, { [asset_id]: known ? day : usualDay })
+    if (key === month) change(entriesIn(budget, key).income_notes ??= {}, { [asset_id]: note })
   }
   if (!schedule || (isSameSchedule(repeat, schedule) && (!here || schedule.first === month))) {
     const due = here || !repeat?.every || isDue(repeat, month)
@@ -200,7 +202,7 @@ function editCost(draft: Draft, edit: CostEdit) {
   }
   const { every, first } = schedule
   const latest = continued ? repeat ?? line : line ?? repeat
-  const next = change<ScheduledLine>({ ...latest ?? created }, { ...values, every: every === 1 ? null : every, first: null, since: null })
+  const next = change<ScheduledLine>({ ...latest ?? created }, { ...values, every: every === 1 ? null : every, note: null, first: null, since: null })
   const expected = every > 1 && !!repeat && isAwaited(draft, month)
   for (const key of [month, ...later]) {
     const { costs } = entriesIn(budget, key)
@@ -227,16 +229,18 @@ function addShare({ budget, repeats, month }: Draft, id: string | undefined, sha
   else pockets.push({ pocket_id, amount_cents: share })
 }
 
-function editPocket({ budget, month }: Draft, { pocket_id, pocket, amount_cents }: PocketEdit) {
+function editPocket({ budget, month }: Draft, { pocket_id, pocket, amount_cents, day, note }: PocketEdit) {
   const lines = entriesIn(budget, month).pockets
   const { id } = findOrAddPocket(budget.pockets, pocket_id, pocket)
   const current = lines.find(line => line.pocket_id === id)
-  if (amount_cents === null) remove(lines, current)
-  else if (current) current.amount_cents = amount_cents
-  else lines.push({ pocket_id: id, amount_cents })
+  if (amount_cents === null) return remove(lines, current)
+  if (!current && amount_cents === undefined) throw new RangeError('Enter an amount for this pocket.')
+  const line: PocketLine = current ?? { pocket_id: id, amount_cents: amount_cents! }
+  if (!current) lines.push(line)
+  change(line, { amount_cents, day, note })
 }
 
-function editWealth({ db, budget, month }: Draft, { asset_id, amount_cents, day }: WealthEdit) {
+function editWealth({ db, budget, month }: Draft, { asset_id, amount_cents, day, note }: WealthEdit) {
   const lines = entriesIn(budget, month).wealth
   const current = lines.find(line => line.asset_id === asset_id)
   if (amount_cents === null) return remove(lines, current)
@@ -244,7 +248,7 @@ function editWealth({ db, budget, month }: Draft, { asset_id, amount_cents, day 
   if (!current && amount_cents === undefined) throw new RangeError('Enter an amount for this asset or debt.')
   const line: WealthLine = current ?? { asset_id, amount_cents: amount_cents! }
   if (!current) lines.push(line)
-  change(line, { amount_cents, day })
+  change(line, { amount_cents, day, note })
 }
 
 function missingIncome(points: DataPoint[], month: string, income: ReadonlyMap<string, number>) {
@@ -279,6 +283,10 @@ export function patchMonth(
   for (const [i, { share_cents }] of costs.entries()) if (share_cents) addShare(draft, ids[i], share_cents)
   for (const edit of wealth) editWealth(draft, edit)
   if (isAwaited(draft, month) && plannedMonths(budget.months).includes(month)) addDueItems(draft, readBudget(db, points, current), { income, costs })
+  for (const [i, { note }] of costs.entries()) {
+    const line = budget.months[month]?.costs.find(row => row.id === ids[i])
+    if (line) change(line, { note })
+  }
   return { db: withBudget(draft.db, () => budget), points: draft.points }
 }
 
@@ -287,7 +295,9 @@ export function copyMonth({ db, points }: Household, month: string, from: string
   const data = readBudget(db, points)
   if (!data.filled.includes(from)) throw new RangeError('This month has no entries to copy. Choose another month.')
   const { entries, income } = structuredClone(carriedMonth(data, month, from))
-  entries.income_days = { ...entriesOf(data, month).income_days, ...entries.income_days }
+  const { income_days, income_notes } = entriesOf(data, month)
+  entries.income_days = { ...income_days, ...entries.income_days }
+  entries.income_notes = income_notes
   return {
     db: withBudget(db, ({ months }) => ({ months: { ...months, [month]: { copied_from: from, ...entries } } })),
     points: [...points, ...missingIncome(points, month, income)],
@@ -299,5 +309,5 @@ export function clearMonth(db: Database, month: string): Database {
 }
 
 export function checkMove(db: Database, { date, from, to }: MovementInput) {
-  for (const end of [from, to]) if (end.kind === 'wealth') checkWealth(db, end.id, date.slice(0, 7))
+  for (const end of [from, to]) if (end.kind === 'wealth' && end.id) checkWealth(db, end.id, date.slice(0, 7))
 }

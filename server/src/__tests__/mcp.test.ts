@@ -399,6 +399,7 @@ describe('MCP read tools', () => {
     assert.equal(projection.months.length, 3)
     assert.equal(projection.totals.length, 3)
     assert.deepEqual(projection.baseline, { month: NOW, total: 1100 + 300 - 5000, last_recorded_month: '2026-11' })
+    assert.deepEqual(Object.keys(projection), ['scenario', 'as_of', 'method', 'baseline', 'months', 'totals', 'categories'])
 
     const budget = data<{ income: { asset_id: string }[]; costs: { id: string }[]; totals: { left_cents: number } }>(await call(client, 'get_budget_month', { month: '2026-11' }))
     assert.deepEqual([budget.income[0].asset_id, budget.costs[0].id, budget.totals.left_cents], ['alice-salary', 'rent', 280000])
@@ -499,6 +500,12 @@ describe('MCP write tools', () => {
     assert.equal(cleared.notes, undefined)
     assert.equal(cleared.name, 'World Index Fund')
     assert.match(errorText(await call(client, 'update_asset', { id: 'index-fund', person_id: 'nobody' })), /Person not found/)
+    assert.match(errorText(await call(client, 'update_asset', { id: 'index-fund', expected_end: '2040-01' })), /Only a debt/)
+    for (const expected_end of ['2040-01', null]) {
+      data(await call(client, 'update_asset', { id: 'home-loan', expected_end }))
+      const { assets } = data<{ assets: { id: string; expected_end: string | null }[] }>(await call(client, 'list_assets'))
+      assert.equal(assets.find(row => row.id === 'home-loan')?.expected_end, expected_end)
+    }
     assert.match(errorText(await call(client, 'update_asset', { id: 'index-fund', show_from: '2026-11', show_until: '2026-10' })), /show_from/)
 
     const category = data<{ category: { name: string; color: string; projected_yearly_growth: number } }>(await call(client, 'update_category', { id: 'cash', projected_yearly_growth: 0.03 }))
@@ -527,7 +534,7 @@ describe('MCP write tools', () => {
   })
 
   test('fills, copies and clears budget months with revision checks', async () => {
-    type Month = { revision: string; filled: boolean; copied_from?: string; totals: Record<string, number>; costs: { id: string; name: string; category: string; amount_cents: number }[]; income: { asset_id: string; amount_cents: number }[] }
+    type Month = { revision: string; filled: boolean; copied_from?: string; totals: Record<string, number>; costs: { id: string; name: string; category: string; amount_cents: number }[]; income: { asset_id: string; amount_cents: number }[]; ledger: { note: string }[] }
     const client = await connect(writeKey.key)
     const march = data<Month>(await call(client, 'update_budget_month', { month: '2026-03',
       income: [{ asset_id: 'alice-salary', amount_cents: 390000, day: 25 }],
@@ -541,11 +548,16 @@ describe('MCP write tools', () => {
 
     const changed = data<Month>(await call(client, 'update_budget_month', { month: '2026-03', revision: march.revision, costs: [{ id: 'rent', amount_cents: 115000 }] }))
     assert.deepEqual(changed.costs.map(row => row.amount_cents), [115000, 4900])
+    const noted = data<Month>(await call(client, 'update_budget_month', { month: '2026-03',
+      costs: [{ id: 'rent', note: ' With parking ' }], pockets: [{ pocket_id: 'holiday', day: 12, note: 'For June' }], wealth: [{ asset_id: 'home-loan', note: 'Extra' }],
+      income: [{ asset_id: 'alice-salary', amount_cents: 390000, note: 'With bonus' }] }))
+    assert.deepEqual(noted.ledger.map(row => row.note).filter(Boolean).sort(), ['Extra', 'For June', 'With bonus', 'With parking'])
     assert.match(errorText(await call(client, 'update_budget_month', { month: '2026-03', revision: march.revision, costs: [{ id: 'rent', amount_cents: 1 }] })), /changed since you read it/)
     assert.match(errorText(await call(client, 'copy_budget_month', { month: '2026-04', from: '2026-03', revision: march.revision })), /changed since you read it/)
     assert.match(errorText(await call(client, 'update_budget_month', { month: '2026-03', costs: [{ amount_cents: 100 }] })), /Enter a name, a category and an amount/)
 
-    const april = data<Month>(await call(client, 'copy_budget_month', { month: '2026-04', from: '2026-03', revision: changed.revision }))
+    const april = data<Month>(await call(client, 'copy_budget_month', { month: '2026-04', from: '2026-03', revision: noted.revision }))
+    assert.ok(april.ledger.every(row => row.note === ''))
     assert.equal(april.copied_from, '2026-03')
     assert.deepEqual(april.income.map(row => [row.asset_id, row.amount_cents]), [['alice-salary', 390000]])
     assert.deepEqual(april.totals, changed.totals)
@@ -595,6 +607,10 @@ describe('MCP write tools', () => {
     data(await call(client, 'update_money_move', { id: move.id, date: '2026-03-10', from: { kind: 'pocket', id: 'rainy-day' }, to: { kind: 'available' }, amount_cents: 50000 }))
     assert.equal(await balance(), 0)
     assert.match(errorText(await call(client, 'add_money_move', { date: '2026-03-10', from: { kind: 'available' }, to: { kind: 'available' }, amount_cents: 1 })), /two different places/)
+    assert.ok(await refused(call(client, 'add_money_move', { date: '2026-03-10', from: { kind: 'wealth' }, to: { kind: 'available' }, amount_cents: 1 })))
+    const invested = data<{ move: { id: string; to: unknown } }>(await call(client, 'add_money_move', { date: '2026-03-10', from: { kind: 'existing' }, to: { kind: 'wealth' }, amount_cents: 1 })).move
+    assert.deepEqual(invested.to, { kind: 'wealth' })
+    data(await call(client, 'delete_money_move', { id: invested.id }))
     assert.match(errorText(await call(client, 'update_money_move', { id: 'nope', date: '2026-03-10', from: { kind: 'existing' }, to: { kind: 'available' }, amount_cents: 1 })), /Move not found/)
     assert.match(errorText(await call(client, 'delete_pocket', { id: 'rainy-day' })), /Archive this pocket instead/)
     assert.match(errorText(await call(client, 'save_pocket', { id: 'rainy-day', starting: { date: '2026-03-01', amount_cents: 1 } })), /only for a new pocket/)

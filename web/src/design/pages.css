@@ -20,7 +20,8 @@
 .house-title > div:first-child { margin-right: auto; }
 .house-title p { color: var(--wt-text-muted); margin: .2rem 0 0; font-size: .88rem; }
 .house-callout { padding: .8rem 1rem; margin-top: 1rem; border-radius: var(--wt-radius); font-size: .86rem; background: var(--wt-selected); }
-.house-callout a { font-weight: 600; color: var(--wt-accent); }
+.house-callout a { display: inline-flex; align-items: center; gap: .34rem; font-weight: 600; color: var(--wt-accent); }
+.house-callout a svg { width: 1rem; height: 1rem; }
 .house-callout a:hover { text-decoration: underline; }
 html[data-design] .p-dialog :is(label:not(.inline-flex,.wt-choice), legend) { font-family: var(--type); font-size: .83rem; color: var(--wt-control-text); font-weight: 600; }
 html[data-design] .p-dialog .p-dialog-header { padding: 1.25rem 1.4rem; gap: .6rem; }
@@ -43,14 +44,11 @@ html[data-design] :where(input[type=checkbox], input[type=radio]) { accent-color
   html[data-design=willow] .wt-sheet .p-dialog-content { padding: 0 1rem .75rem; }
   html[data-design=willow] .wt-sheet .p-dialog-footer { padding: .7rem 1rem; }
   html[data-design=willow] .wt-sheet .p-dialog-footer .p-button { min-height: 2.75rem; }
-  html[data-design=willow] .wt-sheet .more-fields { margin-bottom: 0; }
 }
 @media (max-width: 640px) and (max-height: 680px) {
   html[data-design=willow] .wt-sheet .p-dialog-header { padding-block: .45rem; }
   html[data-design=willow] .wt-sheet .p-dialog-footer { padding-top: .5rem; }
   html[data-design=willow] .wt-sheet .p-dialog-content { padding-bottom: .45rem; }
-  html[data-design=willow] .wt-sheet .first-amount { gap: .35rem; }
-  html[data-design=willow] .wt-sheet .more-fields { margin-top: .3rem; }
 }
 @media (max-width: 559px) {
   html[data-design] .p-dialog .p-dialog-header { padding: 1rem; }

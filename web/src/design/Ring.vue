@@ -7,7 +7,7 @@ const props = defineProps<{
   active?: string
   interactive?: boolean
 }>()
-defineEmits<{ preview: [id?: string]; select: [id: string] }>()
+const emit = defineEmits<{ preview: [id?: string]; select: [id: string] }>()
 const total = computed(() => props.slices.reduce((sum, s) => sum + Math.max(0, s.value), 0))
 const arcs = computed(() => {
   let progress = 0
@@ -20,6 +20,10 @@ const arcs = computed(() => {
     return { ...s, start, length: length - gap }
   })
 })
+function preview(event: PointerEvent, id?: string) {
+  if (props.interactive && event.pointerType !== 'touch') emit('preview', id)
+}
+const current = computed(() => arcs.value.find(arc => arc.id && arc.id === props.active)?.id)
 </script>
 <template>
   <div class="house-ring">
@@ -29,8 +33,8 @@ const arcs = computed(() => {
         <circle v-for="arc in arcs" :key="arc.id ?? arc.label" cx="60" cy="60" r="50" :stroke="arc.color" pathLength="100"
           :style="{ '--span': arc.length * 8 + 'ms', '--delay': arc.start * 8 + 'ms' }"
           :stroke-dasharray="arc.length + ' ' + (100 - arc.length)" :stroke-dashoffset="-arc.start"
-          :class="{ dimmed: active && active !== arc.id, current: active && active === arc.id }"
-          @pointerenter="interactive && $emit('preview', arc.id)" @click="interactive && arc.id && $emit('select', arc.id)" />
+          :class="{ dimmed: current && current !== arc.id, current: current && current === arc.id }"
+          @pointerenter="preview($event, arc.id)" @click="interactive && arc.id && $emit('select', arc.id)" />
       </g>
     </svg>
     <div><slot /></div>

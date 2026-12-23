@@ -5,8 +5,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Banknote, CreditCard, Landmark, Settings2, Tags, Users } from '@lucide/vue'
 import { provideInventory } from '../design/inventory'
-import { usePlanningMonth } from '../composables/useBudgetMonth'
-import MonthPicker from '../components/ui/MonthPicker.vue'
+import { currentMonth } from '../utils/budget'
 import Button from 'primevue/button'
 import HouseholdBackup from '../components/admin/HouseholdBackup.vue'
 import Tabs from 'primevue/tabs'
@@ -30,12 +29,11 @@ type CreateAction = {
 const adminViews = ['assets', 'debts', 'income', 'categories', 'people', 'account']
 const route = useRoute()
 const router = useRouter()
-const { month, selectMonth } = usePlanningMonth()
-const inventory = provideInventory(month)
+const inventory = provideInventory(ref(currentMonth()))
 const activeTab = computed({
   get: () => String(Math.max(0, adminViews.indexOf(String(route.query.view)))),
   set: (value: string) => {
-    void router.push({ query: { month: month.value, view: adminViews[Number(value)] } })
+    void router.push({ query: { view: adminViews[Number(value)] } })
   },
 })
 const counts = computed(() => {
@@ -43,7 +41,7 @@ const counts = computed(() => {
   const total = { asset: 0, 'cash-inflow': 0, liability: 0, category: inventory.categories.value.length, person: inventory.people.value.length }
   for (const item of inventory.items.value) {
     const kind = kinds.get(item.category_id)
-    if (kind && kind !== 'expense' && (kind === 'asset' || isActiveItem(item, month.value))) total[kind]++
+    if (kind && kind !== 'expense' && (kind === 'asset' || isActiveItem(item, inventory.month.value))) total[kind]++
   }
   return total
 })
@@ -103,11 +101,10 @@ function onImported() {
         <h1 class="wt-page-title">{{ area.title }}</h1>
         <p>{{ area.help }}</p>
       </div>
-      <MonthPicker v-if="activeTab !== '5'" :month="month" :label="$t('balanceMonth')" @select="selectMonth" />
       <Button v-if="area.count !== null" :label="createButtonLabel" icon="pi pi-plus" @click="openCreateDialog" />
     </header>
     <nav class="house-manage" :aria-label="$t('householdManagement')">
-      <RouterLink v-for="(item,i) in areas" :key="item.title" :to="{path:'/admin', query:{ month, view:adminViews[i] }}" custom v-slot="{href,navigate}">
+      <RouterLink v-for="(item,i) in areas" :key="item.title" :to="{path:'/admin', query:{ view:adminViews[i] }}" custom v-slot="{href,navigate}">
         <a :href="href" :aria-current="activeTab === String(i) ? 'page' : undefined" @click="navigate">
           <component :is="item.icon" aria-hidden="true" />
           <span>{{ item.title }}</span><b v-if="item.count !== null">{{ item.count }}</b>
@@ -124,7 +121,7 @@ function onImported() {
           <TabPanel value="1" class="!px-0 !py-4"><AssetsTab ref="liabilityTabRef" category-type="liability" /></TabPanel>
           <TabPanel value="2" class="!px-0 !py-4"><AssetsTab ref="incomeTabRef" category-type="cash-inflow" /></TabPanel>
           <TabPanel value="3" class="!px-0 !py-4"><CategoriesTab ref="categoriesTabRef" /></TabPanel>
-          <TabPanel value="4" class="!px-0 !py-4"><PeopleTab ref="peopleTabRef" :month="month" /></TabPanel>
+          <TabPanel value="4" class="!px-0 !py-4"><PeopleTab ref="peopleTabRef" /></TabPanel>
           <TabPanel value="5" class="!px-0 !py-4"><AccountTab /></TabPanel>
         </TabPanels>
       </Tabs>

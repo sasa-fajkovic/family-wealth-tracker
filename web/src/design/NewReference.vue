@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
 import { computed, nextTick, ref } from 'vue'
-import { itemRole } from '../../../server/src/shared/itemRoles'
 import { Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import { createCategory } from '../api/client'
@@ -38,7 +37,7 @@ async function submit() {
   if (!clean || saving.value) return
   saving.value = true
   try {
-    const record = await createCategory({ item_role: itemRole({name: clean, type: props.kind}), name: clean, color: color.value, icon: icon.value, type: props.kind, projected_yearly_growth: 0 })
+    const record = await createCategory({ name: clean, color: color.value, icon: icon.value, type: props.kind, projected_yearly_growth: 0 })
     notifyReferenceDataChanged()
     emit('created', record.id)
     void open(false)

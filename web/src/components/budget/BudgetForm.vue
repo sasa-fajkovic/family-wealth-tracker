@@ -50,7 +50,7 @@ async function run(task?: Task) {
 
 <template>
   <Dialog visible modal :header="title" :draggable="false" :dismissable-mask="!saving && !changed" :closable="!saving" :close-on-escape="!saving"
-    :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }" :style="{ width: '30rem', maxWidth: '95vw' }"
+    :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }" :style="{ width: '30rem', maxWidth: '95vw', maxHeight: '96%' }"
     @show="focusChoice" @update:visible="emit('close')">
     <form :id="id" class="wt-fields budget-form" @input="changed = true" @keydown.esc.capture="escape" @submit.prevent="run(props.save)">
       <fieldset :disabled="saving"><slot /></fieldset>

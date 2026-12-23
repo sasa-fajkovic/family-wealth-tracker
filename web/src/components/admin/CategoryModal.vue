@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { itemLabels } from '../../utils/itemLabels'
 import { tr } from '../../i18n'
 import { ref, computed, watch } from 'vue'
-import { itemRole, roleOptions, type ItemRole } from '../../../../server/src/shared/itemRoles'
+import { isProperty } from '../../../../server/src/shared/itemRoles'
 import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import { categoryOptions } from './householdCategories'
 import { palette } from '../../utils/palette'
@@ -11,7 +10,6 @@ import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
 import ColorPicker from 'primevue/colorpicker'
-import Select from 'primevue/select'
 import Button from 'primevue/button'
 import ToggleSwitch from 'primevue/toggleswitch'
 
@@ -38,7 +36,6 @@ function pickUniqueColor(): string {
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
-const more = ref(false)
 const icon = ref(props.item?.icon ?? undefined)
 const name = ref(props.mode === 'edit' ? props.item!.name : '')
 const rateInput = ref<number | null>(
@@ -48,14 +45,12 @@ const color = ref(props.mode === 'edit' ? props.item!.color : pickUniqueColor())
 const categoryType = ref<Category['type']>(
   props.mode === 'edit' ? props.item!.type : props.preferredKind === 'expense' || props.preferredKind === 'cash-inflow' || props.preferredKind === 'liability' ? props.preferredKind : 'asset'
 )
-const role = ref<ItemRole | undefined>(props.item && itemRole(props.item))
-const labelChoice = computed({
-  get: () => role.value ?? itemRole({ name: name.value, type: categoryType.value }),
-  set: (value: ItemRole) => { role.value = value },
+const chosen = ref(props.item && isProperty(props.item))
+const property = computed({
+  get: () => categoryType.value === 'asset' && (chosen.value ?? isProperty({ name: name.value, type: 'asset' })),
+  set: (value: boolean) => { chosen.value = value },
 })
-const labels = computed(() => roleOptions[categoryType.value].map(value => ({ value, label: itemLabels[value] })))
 watch(categoryType, type => {
-  role.value = undefined
   if (type !== 'asset') rateInput.value = 0
 })
 const includeCurrent = ref(props.item?.include_in_current_wealth ?? true)
@@ -69,7 +64,7 @@ const slugConflict = computed(() => {
   if (!slug) return false
   return props.existingCategories?.some(c => c.type === categoryType.value && (c.id === slug || c.name.toLowerCase() === name.value.trim().toLowerCase())) ?? false
 })
-const isLiability = computed(() => categoryType.value === 'liability')
+const counted = computed(() => categoryType.value === 'asset' || categoryType.value === 'liability')
 const colorHex = computed({
   get: () => color.value.replace('#', ''),
   set: (v: string) => { color.value = '#' + v },
@@ -93,31 +88,16 @@ function handleSubmit() {
     return
   }
   validationError.value = null
-  const iconChange = icon.value === (props.item?.icon ?? undefined) ? {} : { icon: icon.value ?? null }
-  const storedRate = rateInput.value / 100
-  if (props.mode === 'create') {
-    props.onSave({
-      ...iconChange,
-      name: name.value.trim(),
-      projected_yearly_growth: storedRate,
-      color: color.value,
-      type: categoryType.value,
-      item_role: labelChoice.value,
-      include_in_current_wealth: includeCurrent.value,
-      include_in_projections: includeProjection.value,
-    })
-  } else {
-    props.onSave({
-      ...iconChange,
-      name: name.value.trim(),
-      projected_yearly_growth: storedRate,
-      color: color.value,
-      type: categoryType.value,
-      item_role: labelChoice.value,
-      include_in_current_wealth: includeCurrent.value,
-      include_in_projections: includeProjection.value,
-    })
-  }
+  props.onSave({
+    ...(icon.value !== (props.item?.icon ?? undefined) && { icon: icon.value ?? null }),
+    name: name.value.trim(),
+    projected_yearly_growth: rateInput.value / 100,
+    color: color.value,
+    type: categoryType.value,
+    item_role: property.value ? 'property' : 'name',
+    include_in_current_wealth: includeCurrent.value,
+    include_in_projections: includeProjection.value,
+  })
 }
 </script>
 
@@ -131,67 +111,57 @@ function handleSubmit() {
     modal
     :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
   >
-    <fieldset v-return-focus class="mb-4" :disabled="saving">
-      <legend class="mb-1">{{ $t('type') }}</legend>
-      <div class="category-choices">
-        <label v-for="option in categoryOptions" :key="option.value">
-          <input v-model="categoryType" type="radio" name="type-category" :value="option.value" required />
-          {{ option.label }}
-        </label>
-      </div>
-    </fieldset>
-    <div class="mb-3 flex items-end gap-3">
-      <IconField v-model="icon" :disabled="saving"
-        kind="category" :name="name" :color="color"
-        :section="categoryType === 'cash-inflow' ? 'income' : categoryType === 'expense' ? 'costs' : categoryType" />
-      <div class="min-w-0 flex-1">
-        <label for="category-name" class="mb-1 block">{{ $t('categoryName') }}</label>
-        <InputText id="category-name" :autofocus="true" @keydown.enter.prevent="!saving && handleSubmit()" v-model="name" class="w-full" />
-      </div>
-    </div>
-    <div v-if="slugConflict" class="mb-3">
-      <label for="category-slug" class="mb-1 block">{{ $t('idSlugReadOnly') }}</label>
-      <input id="category-slug" type="text" :value="slugPreview" readonly class="wt-field w-full cursor-not-allowed" />
-      <p v-if="slugConflict" class="text-xs text-red-600 mt-1">{{ $t('aCategoryWithId') }}{{ slugPreview }}{{ $t('alreadyExists') }}</p>
-    </div>
-    <div v-if="labels.length > 1" class="mb-3">
-      <label id="item-name-label" class="mb-1 block">{{ $t('itemLabel') }}</label>
-      <Select v-model="labelChoice" aria-labelledby="item-name-label" :options="labels" option-label="label" option-value="value" class="w-full" />
-      <p v-if="labelChoice === 'property'" class="mt-1 text-xs">{{ $t('youCanLinkDebtsIncomeAndExpensesTo') }}</p>
-    </div>
-    <div class="mb-4">
-      <label class="mb-1 block">{{ $t('color') }}</label>
-      <div class="flex items-center gap-3">
-        <ColorPicker v-model="colorHex" format="hex" />
-        <div class="house-swatches">
-          <button v-for="swatch in palette.slice(0,8)" :key="swatch" type="button" :aria-label="$t('chooseColor') + ' ' + swatch" :aria-pressed="color === swatch" :style="{background:swatch}" @click="color = swatch" />
+    <form id="category-form" v-return-focus class="item-form" novalidate @submit.prevent="handleSubmit">
+      <fieldset class="form-field" :disabled="saving">
+        <legend>{{ $t('type') }}</legend>
+        <div class="category-choices">
+          <label v-for="option in categoryOptions" :key="option.value">
+            <input v-model="categoryType" type="radio" name="type-category" :value="option.value" required />
+            {{ option.label }}
+          </label>
         </div>
-        <span class="text-sm font-medium text-gray-500 dark:text-zinc-400">{{ color }}</span>
+      </fieldset>
+      <div class="name-pair">
+        <IconField v-model="icon" :disabled="saving"
+          kind="category" :name="name" :color="color"
+          :section="categoryType === 'cash-inflow' ? 'income' : categoryType === 'expense' ? 'costs' : categoryType" />
+        <label class="form-field" for="category-name">{{ $t('categoryName') }}<InputText id="category-name" v-model="name" autofocus autocomplete="off" /></label>
       </div>
-    </div>
-    <button v-if="categoryType === 'asset' || categoryType === 'liability'" type="button" class="more-fields" :aria-expanded="more" @click="more = !more">
-      {{ more ? $t('hideDetails') : isLiability ? $t('totals') : $t('growthAndTotals') }}<i :class="more ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" />
-    </button>
-    <div v-if="categoryType === 'asset' || categoryType === 'liability'" v-show="more">
-    <div v-if="categoryType === 'asset'" class="mb-3">
-      <label for="category-rate" class="mb-1 block">{{ $t('annualProjectionRate') }}</label>
-      <InputNumber v-model="rateInput" input-id="category-rate" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" :min="-100" :max="100" class="w-full" :placeholder="$t('eG8')" />
-      <p class="mt-1 text-xs text-gray-500 dark:text-zinc-400">{{ $t('anAssumedAnnualRateForFutureBalancesNot') }}</p>
-    </div>
-    <fieldset class="mb-4 space-y-3 rounded-lg border border-gray-200 p-3 dark:border-zinc-700">
-      <legend class="px-1">{{ $t('inclusionDefaults') }}</legend>
-      <div class="flex items-center gap-3"><ToggleSwitch v-model="includeCurrent" input-id="category-include-current" /><label for="category-include-current" class="inline-flex min-h-11 items-center text-sm">{{ $t('includeInCurrentWealth') }}</label></div>
-      <div class="flex items-center gap-3"><ToggleSwitch v-model="includeProjection" input-id="category-include-projections" /><label for="category-include-projections" class="inline-flex min-h-11 items-center text-sm">{{ $t('includeInProjections') }}</label></div>
-      <p class="m-0 text-xs text-gray-500 dark:text-zinc-400">{{ $t('currentWealthInclusionAlsoAppliesToHistoricalWealth') }}</p>
-      <p v-if="!includeCurrent && includeProjection" class="m-0 text-xs text-gray-500 dark:text-zinc-400">{{ $t('startsProjectionsAtTheFirstEntryAfterThe') }}</p>
-    </fieldset>
-    </div>
-    <p v-if="validationError" class="text-xs text-red-600 mt-2">{{ validationError }}</p>
-    <p v-if="saveError" class="text-xs text-red-600 mt-2">{{ saveError }}</p>
+      <label v-if="slugConflict" class="form-field" for="category-slug">{{ $t('idSlugReadOnly') }}
+        <input id="category-slug" type="text" :value="slugPreview" readonly class="wt-field cursor-not-allowed" />
+        <span role="alert">{{ $t('aCategoryWithId') }}{{ slugPreview }}{{ $t('alreadyExists') }}</span>
+      </label>
+      <div class="form-field">
+        <span>{{ $t('color') }}</span>
+        <div class="flex items-center gap-3">
+          <ColorPicker v-model="colorHex" format="hex" />
+          <div class="house-swatches">
+            <button v-for="swatch in palette.slice(0,8)" :key="swatch" type="button" :aria-label="$t('chooseColor') + ' ' + swatch" :aria-pressed="color === swatch" :style="{background:swatch}" @click="color = swatch" />
+          </div>
+          <span class="form-hint">{{ color }}</span>
+        </div>
+      </div>
+      <label v-if="categoryType === 'asset'" class="form-switch inline-flex" for="category-property">
+        <ToggleSwitch v-model="property" input-id="category-property" />
+        <span>{{ $t('propertySwitch') }}<small class="form-hint">{{ $t('propertySwitchHelp') }}</small></span>
+      </label>
+      <div v-if="categoryType === 'asset'" class="form-field">
+        <label for="category-rate">{{ $t('annualProjectionRate') }}</label>
+        <InputNumber v-model="rateInput" input-id="category-rate" suffix=" %" :min-fraction-digits="0" :max-fraction-digits="4" :min="-100" :max="100" />
+        <p class="form-hint">{{ $t('anAssumedAnnualRateForFutureBalancesNot') }}</p>
+      </div>
+      <fieldset v-if="counted" class="form-field">
+        <legend>{{ $t('countsIn') }}</legend>
+        <label class="form-switch inline-flex" for="category-include-current"><ToggleSwitch v-model="includeCurrent" input-id="category-include-current" />{{ $t('netWorthLabel') }}</label>
+        <label class="form-switch inline-flex" for="category-include-projections"><ToggleSwitch v-model="includeProjection" input-id="category-include-projections" />{{ $t('projections') }}</label>
+        <p class="form-hint">{{ $t('countsForAllItems') }}<template v-if="!includeCurrent && includeProjection"> {{ $t('countsFromFirstFutureEntry') }}</template></p>
+      </fieldset>
+      <p v-if="validationError || saveError" role="alert">{{ validationError || saveError }}</p>
+    </form>
     <template #footer>
       <div class="flex flex-wrap justify-end gap-2">
         <Button :label="$t('cancel')" severity="secondary" outlined @click="onCancel" type="button" />
-        <Button :label="saving ? $t('saving') : $t('save')" :disabled="saving || slugConflict" @click="handleSubmit" type="button" />
+        <Button form="category-form" :label="saving ? $t('saving') : $t('save')" :disabled="saving || slugConflict" type="submit" />
       </div>
     </template>
   </Dialog>

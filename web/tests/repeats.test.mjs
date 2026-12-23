@@ -5,8 +5,8 @@ import { changedMonths, dueMonths, everyLabel, everyText, intervals, repeatEdit 
 const data = { month: '2026-12', filled: true, filled_months: ['2026-11', '2026-12'] }
 const quarterly = { every: 3, next: '2027-01' }
 
-test('every interval has a name that also reads well inside a sentence', () => {
-  assert.deepEqual(intervals.map(everyLabel), ['Every month', 'Every 2 months', 'Every 3 months', 'Every 6 months', 'Every year', 'Every 2 years', 'Just once'])
+test('just once comes first, and every interval has a name that also reads well inside a sentence', () => {
+  assert.deepEqual(intervals.map(everyLabel), ['Just once', 'Every month', 'Every 2 months', 'Every 3 months', 'Every 6 months', 'Every year', 'Every 2 years'])
   assert.equal(everyText(12), 'every year')
 })
 

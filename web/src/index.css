@@ -86,6 +86,7 @@
     box-shadow: none;
   }
   .wt-fields :is(input:not([type="checkbox"], [type="radio"]), textarea) { width: 100%; }
+  .note-text { white-space: pre-line; overflow-wrap: anywhere; }
   .wt-native-select { position: relative; display: inline-grid; min-width: 0; }
   .wt-native-select select { width: 100%; }
   @media (forced-colors: none) {

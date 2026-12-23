@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test'
 import { choose } from './choose'
-import { formatMonth } from '../src/utils/format'
+import { formatEur, formatMonth } from '../src/utils/format'
 import { chartValue } from './drawn-charts'
 import { expect, test } from './household-fixture'
 
@@ -61,7 +61,9 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   await page.goto('/data-points')
   await page.getByRole('combobox', { name: 'Filter by item' }).click()
   await page.getByRole('option', { name: asset.name, exact: true }).click()
-  await expect(page.getByRole('article').filter({ hasText: asset.name })).toHaveCount(2)
+  await expect(page).toHaveURL('/data-points?asset=' + asset.id)
+  await expect(page.locator('[data-month]')).toHaveCount(2)
+  await expect(page.locator(`[data-month="${month(-2)}"]`)).toContainText('500,00')
 
   await page.goto('/admin')
   await page.getByRole('link', { name: /^Debts \d+/ }).click()
@@ -120,7 +122,6 @@ test('future closure remains active through its month and income may close with 
   await page.getByRole('link', { name: /^Income \d+/ }).click()
   await page.getByRole('button', { name: `Edit income source ${income.name}` }).click()
   dialog = page.getByRole('dialog', { name: 'Edit income source' })
-  await expect(dialog.getByText('Advanced', { exact: true })).toHaveCount(0)
   await dialog.getByRole('checkbox', { name: 'Closed', exact: true }).check()
   await expect(dialog.getByText(/Record a final zero value/)).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Save' }).click()
@@ -174,16 +175,16 @@ test('closed and archived cards chart the months they were recorded in', async (
   const kiosk = await item('cash-inflow', 'Kiosk job', [['2016-03', 800], ['2016-05', 900]], { archived: true })
   const summer = await item('cash-inflow', 'Summer job', [['2013-07', 650]], { closed_at: '2013-07' })
   const unpaid = await item('cash-inflow', 'Unpaid job', [], { closed_at: '2013-07' })
-  const current = await item('cash-inflow', 'Current job', [['2027-01', 2000]])
+  const current = await item('cash-inflow', 'Current job', [[month(0), 2000]])
   const loan = await item('liability', 'Bike loan', [['2016-01', -500], ['2016-04', 0]], { closed_at: '2016-04' })
   const deposit = await item('asset', 'Fixed deposit', [['2017-02', 1000], ['2018-02', 0]], { closed_at: '2018-02' })
   const card = (name: string) => page.getByRole('article').filter({ hasText: name })
   const period = (name: string) => card(name).locator('.trace-period')
 
-  await page.goto('/admin?view=income&month=2027-01')
+  await page.goto('/admin?view=income')
   const closed = page.getByRole('region', { name: 'Closed income sources' })
   await expect(closed.locator('.inventory-head')).toContainText('Recorded period')
-  await expect(page.getByRole('region', { name: 'Active income sources' }).locator('.inventory-head')).toContainText('Last 12 months')
+  await expect(page.getByRole('region', { name: 'Active income sources' }).locator('.inventory-head')).toContainText('Recorded period')
   await expect(period(bakery)).toHaveText('Oct 2014 – Dec 2015')
   const trace = page.getByRole('slider', { name: `Recorded balances for ${bakery}` })
   await expect(trace).toHaveAttribute('max', '14')
@@ -202,25 +203,42 @@ test('closed and archived cards chart the months they were recorded in', async (
   await expect(period(summer)).toHaveText('Jul 2013')
   await expect(card(summer).locator('.house-spark circle')).toHaveCount(1)
   await expect(period(unpaid)).toHaveCount(0)
-  await expect(card(unpaid).getByLabel('No recent entries')).toBeVisible()
-  await expect(period(current)).toHaveCount(0)
-  await expect(page.getByRole('slider', { name: `Recent balances for ${current}` })).toHaveAttribute('max', '11')
+  await expect(card(unpaid).getByLabel('No entries yet')).toBeVisible()
+  await expect(period(current)).toHaveText(formatMonth(month(0), 'short'))
 
-  await page.goto('/admin?view=income&month=2014-11')
-  await expect(page.getByRole('region', { name: 'Active income sources' })).toContainText(bakery)
-  await expect(period(bakery)).toHaveCount(0)
-  await expect(page.getByRole('slider', { name: `Recent balances for ${bakery}` })).toHaveAttribute('aria-valuetext', /^Nov 2014, 1\.300,00/)
-  await expect(period(kiosk)).toHaveCount(0)
-
-  await page.goto('/admin?view=debts&month=2027-01')
+  await page.goto('/admin?view=debts')
   await expect(page.getByRole('region', { name: 'Closed debts' }).locator('.inventory-head')).toContainText('Recorded period')
   await expect(period(loan)).toHaveText('Jan 2016 – Apr 2016')
-  await page.goto('/admin?view=assets&month=2027-01')
+  await page.goto('/admin?view=assets')
   await expect(period(deposit)).toHaveText('Feb 2017 – Feb 2018')
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(period(deposit)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.evaluate(() => localStorage.setItem('willow-language', 'de'))
-  await page.goto('/admin?view=income&month=2027-01')
+  await page.goto('/admin?view=income')
   await expect(period(bakery)).toHaveText('Okt 2014 – Dez 2015')
+})
+
+test('the chart of a debt falls from the first entry to zero in its expected end', async ({ page, request }) => {
+  const suffix = Date.now()
+  const person = await create(request, 'persons', { name: `Owing person ${suffix}` })
+  const category = await create(request, 'categories', { name: `Owing group ${suffix}`, type: 'liability', projected_yearly_growth: 0, color: '#f43f5e' })
+  const debt = await create(request, 'assets', { name: `Piano loan ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
+  for (const [offset, value] of [[-3, -900], [-1, -600]]) await create(request, 'data-points', { asset_id: debt.id, year_month: month(offset), value })
+  const short = (offset: number) => formatMonth(month(offset), 'short')
+  const card = page.getByRole('article').filter({ hasText: debt.name })
+  const trace = page.getByRole('slider', { name: `Recorded balances for ${debt.name}` })
+  await page.goto('/admin?view=debts')
+  await expect(card.locator('.trace-period')).toHaveText(`${short(-3)} – ${short(0)}`)
+  await expect(card.locator('.house-spark polyline')).toHaveCount(1)
+
+  expect((await request.patch(`/api/v1/assets/${debt.id}`, { data: { expected_end: month(2) } })).ok()).toBeTruthy()
+  await page.reload()
+  await expect(card.locator('.trace-period')).toHaveText(`${short(-3)} – ${short(2)}`)
+  await expect(card.locator('.house-spark polyline')).toHaveCount(2)
+  await expect(trace).toHaveAttribute('aria-valuetext', short(0) + ', ' + formatEur(600))
+  for (const [key, text] of [['Home', short(-3) + ', ' + formatEur(900)], ['ArrowRight', short(-2) + ', No entry'], ['End', short(2) + ', expected, ' + formatEur(0)], ['ArrowLeft', short(1) + ', expected, ' + formatEur(300)]] as const) {
+    await trace.press(key)
+    await expect(trace).toHaveAttribute('aria-valuetext', text)
+  }
 })

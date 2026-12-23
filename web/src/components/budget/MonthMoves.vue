@@ -17,11 +17,11 @@ function amount({ from, to, amount_cents }: LedgerLine) {
   <section v-if="moves.length" class="wt-card plan-section" aria-labelledby="moves-title">
     <header>
       <h2 id="moves-title">{{ $t('movesThisMonth') }}</h2>
-      <RouterLink :to="{ path: '/ledger', query: { month: data.month, show: 'moves' } }">{{ $t('openLedger') }}</RouterLink>
+      <RouterLink :to="{ path: '/ledger', query: { month: data.month, show: 'moves' } }">{{ $t('openLedger') }}<ArrowRight aria-hidden="true" /></RouterLink>
     </header>
     <ul class="month-moves">
       <li v-for="move in moves" :key="move.id">
-        <span>{{ endLabel(move.from) }} <ArrowRight :aria-label="$t('movedTo')" /> {{ endLabel(move.to) }}<small>{{ [move.date && dayLabel(move.date), move.note].filter(Boolean).join(' · ') }}</small></span>
+        <span>{{ endLabel(move.from) }} <ArrowRight :aria-label="$t('movedTo')" /> {{ endLabel(move.to) }}<small class="note-text">{{ [move.date && dayLabel(move.date), move.note].filter(Boolean).join(' · ') }}</small></span>
         <b>{{ amount(move) }}</b>
       </li>
     </ul>

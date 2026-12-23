@@ -34,7 +34,7 @@ function choose(icon?: IconId) {
 
 <template>
   <div class="icon-field">
-    <span v-if="!compact">{{ $t('icon') }}</span>
+    <span v-if="!compact">{{ $t(colored ? 'iconAndColor' : 'icon') }}</span>
     <button type="button" aria-haspopup="dialog" :disabled="locked || disabled" :aria-label="label" :title="label" @click="open = true">
       <Glyph :name="automaticName" :icon="model ?? fallback" :color="tint" :item-color="itemColor" :type="section" />
       <Pencil aria-hidden="true" class="pencil" :size="15" />

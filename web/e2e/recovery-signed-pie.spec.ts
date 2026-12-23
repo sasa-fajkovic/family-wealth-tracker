@@ -32,7 +32,7 @@ test('setup failures persist through chart reloads and recover independently', a
     ['/analytics', 'Retry person filter', 'Person filter unavailable'],
     ['/data-points', 'Retry', 'Could not load data'],
   ]) {
-    const unblock = await block(page, path === '/' ? 'summary?*' : 'persons', path === '/income' ? 500 : 0)
+    const unblock = await block(page, path === '/' ? 'summary?*' : path === '/data-points' ? 'data-points' : 'persons', path === '/income' ? 500 : 0)
     await page.goto(path)
     await expect(page.getByText(error, { exact: false })).toBeVisible()
     if (path === '/') {
@@ -52,9 +52,9 @@ test('setup failures persist through chart reloads and recover independently', a
     } else {
       await page.getByRole('combobox', { name: 'Filter by item' }).click()
       await page.getByRole('option', { name: asset.name, exact: true }).click()
-      const row = page.getByRole('article').filter({ hasText: asset.name })
-      await expect(row).toContainText(person.name)
-      await expect(row).toContainText(category.name)
+      const item = page.locator('main').filter({ has: page.getByRole('heading', { name: asset.name }) })
+      await expect(item).toContainText(category.name)
+      await expect(item).toContainText(person.name)
     }
     await page.unrouteAll({ behavior: 'wait' })
   }
@@ -106,12 +106,12 @@ test('income totals, source shares and the timeline include signed amounts', asy
   const deduction = page.getByRole('button', { name: startsWith(negative.name) })
   const pay = page.getByRole('button', { name: startsWith(asset.name) })
   await expect(total).toContainText('800,00')
-  await expect(deduction).toContainText('-200,00')
+  await expect(deduction).toContainText('−200,00')
   await expect(pay).toContainText('1.000,00')
   const latest = () => chartValue(page, 'Line chart of income by month', month())
   await expect.poll(latest).toBe(800)
   await pay.click()
-  await expect(total).toContainText('-200,00')
+  await expect(total).toContainText('−200,00')
   await expect.poll(latest).toBe(-200)
   await expect(deduction).toHaveAttribute('aria-pressed', 'true')
   await deduction.click()

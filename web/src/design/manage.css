@@ -37,11 +37,6 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
 @media (max-width: 460px) {
   .house-admin .house-title { column-gap: .5rem; }
   .house-admin .house-title > .p-button { font-size: .825rem; padding-inline: .68rem; }
-  .house-admin .house-title:has(.wt-month-picker) p { display: none; }
-  .house-admin .house-title .wt-month-picker { order: 2; width: 100%; }
-  .house-admin .house-title :is(.wt-period-group, .wt-month-trigger) { flex: 1; }
-  .house-admin .house-title .wt-month-trigger { min-width: 0; }
-  .house-admin .house-title .wt-period-current { flex: none; }
 }
 @media (max-width: 560px) {
   .house-manage svg { display: none; }
@@ -106,10 +101,6 @@ html[data-family=willow] .house-categories .member-card { padding: clamp(1rem,1.
 html[data-family=willow] .house-categories header { flex-wrap: wrap; gap: .55rem .2rem; }
 html[data-family=willow] .house-categories .house-glyph { margin-right: auto; }
 html[data-family=willow] .house-categories header > div { min-width: 0; overflow-wrap: anywhere; flex-basis: 100%; order: 1; }
-html[data-family=willow] .inventory-actions a { white-space: nowrap; }
-html[data-family=willow] .inventory-actions:has(.inventory-status) { gap: 0; }
-html[data-family=willow] .inventory-status { gap: .28rem; padding-inline: .4rem; }
-html[data-family=willow] .inventory-status + a { padding-inline: .15rem; margin-left: 0; }
 @supports (grid-template-rows: subgrid) {
   html[data-family=willow] .inventory-item { grid-row: span 4; grid-template-rows: subgrid; container-type: normal; }
   html[data-family=willow] .inventory-item .inventory-value { container-type: inline-size; justify-self: stretch; }
@@ -124,8 +115,7 @@ html[data-family=willow] .inventory-status + a { padding-inline: .15rem; margin-
 [data-family] .house-manage b { background: var(--paper); }
 [data-family] .inventory-item .inventory-value .inventory-add { align-items: center; color: var(--wt-accent); font-size: .92rem; letter-spacing: -.012em; }
 [data-family] .inventory-actions button, [data-family] .member-card header button { width: 2.5rem; height: 2.5rem; }
-[data-family] .inventory-actions a { height: 2.5rem; }
-[data-family] .inventory-actions .inventory-status { margin-right: .25rem; }
+[data-family] .inventory-actions .edit { width: auto; }
 [data-family] .member-card header button.remove:hover { background: var(--wt-danger-bg); color: var(--wt-danger); }
 @media (max-width: 700px) {
   [data-family] .house-admin .house-title p { display: none; }

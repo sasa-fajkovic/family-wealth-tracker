@@ -235,11 +235,11 @@ describe('GET /api/v1/data-points/months/:month', () => {
     assert.equal(list('2024-06').value, 0)
     assert.equal(list('2024-07').active, false)
     assert.deepEqual(list('2024-07').previous, { year_month: '2024-06', value: 0 })
-    assert.deepEqual(list('2024-07').history, [null,-7,null,null,null,0])
+    assert.deepEqual(list('2024-07').span?.values, [-7,null,null,null,0])
     assert.equal(JSON.stringify(list('2024-06')).includes('private'), false)
   })
 
-  test('household cards share a month with their owners, categories and eleven previous months', async () => {
+  test('household cards share a month with their owners and categories', async () => {
     const load = async (month: string) => {
       const res = await get('/api/v1/data-points/months/' + month + '?include=household')
       assert.equal(res.status, 200)
@@ -250,21 +250,18 @@ describe('GET /api/v1/data-points/months/:month', () => {
       assert.deepEqual(result.assets.map(asset => asset.id), result.balances.map(balance => balance.asset_id))
       assert.deepEqual(result.categories, seedDb.categories)
       assert.deepEqual(result.persons, seedDb.persons)
-      assert.equal(result.history_months.length, 11)
-      assert.equal(item.history.length, 11)
       return item
     }
     assert.equal((await load('2024-05')).value, null)
     assert.equal((await load('2024-06')).value, 1000)
     const earlier = await load('2025-05')
-    assert.deepEqual(earlier.history, [1000, ...Array(10).fill(null)])
+    assert.deepEqual(earlier.span?.values, [1000, ...Array(11).fill(null)])
     const later = await load('2025-06')
-    assert.deepEqual(later.history, Array(11).fill(null))
     assert.deepEqual(later.previous, { year_month: '2024-06', value: 1000 })
     assert.equal((await get('/api/v1/data-points/months/2024-06?include=all')).status, 400)
   })
 
-  test('closed and archived household items carry the months they were recorded in', async () => {
+  test('every item with an entry carries its values from the first entry on, a closed or archived one up to its last entry', async () => {
     const { balanceMonth, householdMonth } = await import('../calc/balanceMonth.js')
     const job = { ...seedDb.assets[0], id: 'first-job', category_id: 'salary' }
     const db = { ...seedDb, assets: [
@@ -279,23 +276,43 @@ describe('GET /api/v1/data-points/months/:month', () => {
     const points = [
       entry('first-job', '2016-02', 0), entry('first-job', '2015-11', 1200), entry('first-job', '2015-12', 1250),
       entry('archived-job', '2015-11', 900), entry('archived-job', '2016-01', 950),
-      entry('one-month-job', '2015-06', 400), entry('current-job', '2015-11', 2000),
+      entry('one-month-job', '2015-06', 400), entry('current-job', '2015-11', 2000), entry('current-job', '2016-04', 2100), entry('unpaid-job', '2025-01', 0),
     ]
     const spans = (month: string) => {
-      const body = JSON.parse(JSON.stringify(householdMonth(db, points, month))) as import('../../../contracts/household.js').HouseholdMonth
-      return Object.fromEntries(body.balances.filter(balance => 'span' in balance).map(balance => [balance.asset_id, balance.span]))
+      const wealth = { ...db, categories: db.categories.map(category => ({ ...category, type: 'asset' as const })) }
+      const [cards, rows] = [householdMonth(db, points, month).balances, balanceMonth(wealth, points, month).entries].map(balances =>
+        Object.fromEntries(balances.filter(balance => 'span' in balance).map(balance => [balance.asset_id, balance.span])))
+      assert.deepEqual(cards, rows)
+      return cards
     }
     const archived = { months: ['2015-11', '2015-12', '2016-01'], values: [900, null, 950] }
     const single = { months: ['2015-06'], values: [400] }
-    assert.deepEqual(spans('2024-06'), {
+    assert.deepEqual(spans('2016-06'), {
       'first-job': { months: ['2015-11', '2015-12', '2016-01', '2016-02'], values: [1200, 1250, null, 0] },
       'archived-job': archived,
       'one-month-job': single,
+      'current-job': { months: ['2015-11', '2015-12', '2016-01', '2016-02', '2016-03', '2016-04', '2016-05', '2016-06'], values: [2000, null, null, null, null, 2100, null, null] },
     })
-    assert.deepEqual(spans('2016-02'), { 'archived-job': archived, 'one-month-job': single })
-    assert.deepEqual(spans('2015-12'), { 'archived-job': { months: ['2015-11'], values: [900] }, 'one-month-job': single })
+    assert.deepEqual(spans('2016-02'), {
+      'first-job': { months: ['2015-11', '2015-12', '2016-01', '2016-02'], values: [1200, 1250, null, 0] }, 'archived-job': archived, 'one-month-job': single,
+      'current-job': { months: ['2015-11', '2015-12', '2016-01', '2016-02'], values: [2000, null, null, null] },
+    })
+    assert.deepEqual(spans('2015-12'), {
+      'first-job': { months: ['2015-11', '2015-12'], values: [1200, 1250] }, 'archived-job': { months: ['2015-11'], values: [900] }, 'one-month-job': single,
+      'current-job': { months: ['2015-11', '2015-12'], values: [2000, null] },
+    })
     assert.deepEqual(spans('2015-05'), {})
-    assert.ok(balanceMonth(db, points, '2024-06').entries.every(row => !('span' in row)))
+  })
+
+  test('only a debt with an expected end brings its planned amounts along', async () => {
+    const { householdMonth } = await import('../calc/balanceMonth.js')
+    const loan = { ...seedDb.assets[0], id: 'loan' }
+    const db = { ...seedDb, assets: [{ ...loan, expected_end: '2025-01' }, { ...loan, id: 'open-loan' }] }
+    const points = ['loan', 'open-loan'].flatMap(asset_id => [['2024-06', -900], ['2024-09', -400]].map(([year_month, value]) =>
+      ({ id: `${asset_id}-${year_month}`, asset_id, year_month: String(year_month), value: Number(value), created_at: '2024-01-01Z', updated_at: '2024-01-01Z' })))
+    const planned = (month: string) => householdMonth(db, points, month).balances.map(balance => balance.planned)
+    assert.deepEqual(planned('2024-07'), [[{ year_month: '2024-09', value: -400 }], undefined])
+    assert.deepEqual(planned('2024-09'), [undefined, undefined])
   })
 
   test('returns only the selected balance and its earlier context', async () => {
@@ -311,14 +328,13 @@ describe('GET /api/v1/data-points/months/:month', () => {
     const before = await load('2024-05')
     assert.equal(before.item.value, null)
     assert.equal(before.item.previous, null)
-    assert.deepEqual(before.item.history, Array(6).fill(null))
+    assert.equal(before.item.span, undefined)
     const current = await load('2024-06')
     assert.equal(current.item.value, 1000)
     assert.equal(current.item.previous, null)
     const after = await load('2024-08')
-    assert.deepEqual(after.result.history_months, ['2024-02','2024-03','2024-04','2024-05','2024-06','2024-07'])
     assert.equal(after.item.value, null)
-    assert.deepEqual(after.item.history, [null,null,null,null,1000,null])
+    assert.deepEqual(after.item.span, { months: ['2024-06','2024-07','2024-08'], values: [1000,null,null] })
     assert.deepEqual(after.item.previous, { year_month: '2024-06', value: 1000 })
     assert.deepEqual((await load('2025-03')).item.previous, after.item.previous)
     assert.equal((await get('/api/v1/data-points/months/2024-13')).status, 400)

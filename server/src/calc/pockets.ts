@@ -1,6 +1,6 @@
 import type { PocketBill, PocketRow, RepeatRow } from '../../../contracts/budget.js'
 import type { Budget, MonthEntries, Movement } from '../models/budget.js'
-import { emptyMonth, entriesOf, lastFilled, type BudgetData } from './budgetData.js'
+import { dated, emptyMonth, entriesOf, lastFilled, type BudgetData } from './budgetData.js'
 import { carriedMonth, isAwaited, plannedMonth } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
@@ -79,7 +79,7 @@ function shortages(data: BudgetData, month: string, needed: ReadonlyMap<string, 
 }
 
 export function pocketRows(data: BudgetData, month: string, later: RepeatRow[]): PocketRow[] {
-  const lines = new Map(entriesOf(data, month).pockets.map(line => [line.pocket_id, line.amount_cents]))
+  const lines = new Map(entriesOf(data, month).pockets.map(line => [line.pocket_id, line]))
   const previous = new Map(entriesOf(data, lastFilled(data, month) ?? '').pockets.map(line => [line.pocket_id, line.amount_cents]))
   const flows = pocketFlows(data.budget, month)
   const bills = pocketBills(data, month, later)
@@ -88,10 +88,11 @@ export function pocketRows(data: BudgetData, month: string, later: RepeatRow[]):
   return data.budget.pockets.flatMap(pocket => {
     const { used, ...flow } = flows.get(pocket.id)!
     if (pocket.archived && !used) return []
+    const { amount_cents = 0, day, note } = lines.get(pocket.id) ?? {}
     const paid = bills.get(pocket.id)
     const short = shortage?.get(pocket.id)
     return [{
-      ...pocket, amount_cents: lines.get(pocket.id) ?? 0, previous_cents: previous.get(pocket.id) ?? null, ...flow,
+      ...pocket, amount_cents, ...dated(month, day), ...(note && { note }), previous_cents: previous.get(pocket.id) ?? null, ...flow,
       balance_cents: flow.opening_cents + flow.in_cents - flow.out_cents,
       ...(paid && { bills: paid, needed_cents: needed.get(pocket.id), ...(short && { short }) }),
     }]

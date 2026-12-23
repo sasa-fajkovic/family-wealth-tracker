@@ -1,11 +1,16 @@
 import type { Database, DataPoint } from '../models/index.js'
-import type { MonthEntries, Movement } from '../models/budget.js'
+import { daysInMonth, type MonthEntries, type Movement } from '../models/budget.js'
 import { sharesName } from '../shared/household.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { budgetState, plannedMonths } from './budgetState.js'
 import { ObservationIndex } from './observations.js'
 
 export const emptyMonth: MonthEntries = { costs: [], pockets: [], wealth: [] }
+
+export function dated(month: string, day?: number) {
+  if (!day) return { date: null }
+  return { day, date: month + '-' + String(Math.min(day, daysInMonth(month))).padStart(2, '0') }
+}
 
 export function readBudget(db: Database, points: readonly DataPoint[], current = deriveMonthBounds([]).currentMonth) {
   const { revision, budget } = budgetState(db, points)

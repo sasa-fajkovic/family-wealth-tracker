@@ -43,6 +43,7 @@ export const assetSchema = z.object({
   include_in_current_wealth: z.boolean().nullable().optional(),
   include_in_projections: z.boolean().nullable().optional(),
   closed_at: monthSchema.nullable().optional(),
+  expected_end: monthSchema.nullable().optional(),
   projected_yearly_growth: growthSchema.nullable(), notes: z.string().optional(), created_at: timestamp,
   show_from: monthSchema.optional(), show_until: monthSchema.optional(),
 }).strict().refine(a => !a.show_from || !a.show_until || a.show_from <= a.show_until, {
@@ -112,12 +113,14 @@ function validateLinks(db: Database) {
     entries.costs.forEach(checkCost)
     for (const line of entries.pockets) checkPocket(month, line.pocket_id)
     for (const line of entries.wealth) checkWealth(month, line.asset_id)
-    for (const id of Object.keys(entries.income_days ?? {})) checkIncome(month, 'income_days', id)
+    for (const field of ['income_days', 'income_notes'] as const) {
+      for (const id of Object.keys(entries[field] ?? {})) checkIncome(month, field, id)
+    }
   }
   for (const { id, from, to } of db.budget.movements) {
     for (const end of [from, to]) {
       if (end.kind === 'pocket') checkPocket(id, end.id)
-      if (end.kind === 'wealth') checkWealth(id, end.id)
+      if (end.kind === 'wealth' && end.id) checkWealth(id, end.id)
       if (end.kind === 'spent' && end.category_id) checkCategory(id, end.category_id)
     }
   }
@@ -148,6 +151,9 @@ export function validateDatabase(value: unknown): Database {
     if (!category) throw new ValidationError([{ record: asset.id, field: 'category_id', message: 'Asset references missing category' }])
     if (asset.archived && category.type !== 'cash-inflow') {
       throw new ValidationError([{ record: asset.id, field: 'archived', message: 'Only income sources can be archived. Restore this source first.' }])
+    }
+    if (asset.expected_end && category.type !== 'liability') {
+      throw new ValidationError([{ record: asset.id, field: 'expected_end', message: 'Only a debt can have an expected end. Clear it first.' }])
     }
     if (!db.persons.some(p => p.id === asset.person_id)) throw new ValidationError([{ record: asset.id, field: 'person_id', message: 'Asset references missing person' }])
     if (category.type === 'liability' && (asset.projected_yearly_growth ?? category.projected_yearly_growth) > 0) {

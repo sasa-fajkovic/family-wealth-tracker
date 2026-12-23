@@ -40,6 +40,7 @@ export interface Asset {
   include_in_current_wealth?: boolean | null
   include_in_projections?: boolean | null
   closed_at?: string | null
+  expected_end?: string | null
   person_id: string
   created_at: string
   show_from?: string
@@ -67,7 +68,7 @@ export interface MonthlyBalance {
   active: boolean
   value: number | null
   previous: Pick<DataPoint, 'year_month' | 'value'> | null
-  history: (number | null)[]
+  planned?: Pick<DataPoint, 'year_month' | 'value'>[]
 }
 
 export interface BalanceEntry extends MonthlyBalance {
@@ -81,7 +82,6 @@ export interface BalanceEntry extends MonthlyBalance {
 export interface HouseholdMonth {
   property_expenses?: { id: string; property_id: string; label: string; amount_cents: number }[]
   month: string
-  history_months: string[]
   persons: Person[]
   categories: Category[]
   assets: Asset[]
@@ -90,7 +90,6 @@ export interface HouseholdMonth {
 
 export interface BalanceMonth {
   month: string
-  history_months: string[]
   persons: Person[]
   categories: (Pick<Category, 'id' | 'name' | 'color' | 'icon'> & { type: 'asset' | 'liability' })[]
   entries: BalanceEntry[]

@@ -1,4 +1,5 @@
-import type { BudgetMonth, LedgerEnd, MoveFrom, MoveTo } from '../types/budget'
+import type { BudgetAction, BudgetForm } from '../composables/useActionDialog'
+import type { BudgetMonth, LedgerEnd, LedgerLine, MoveFrom, MoveTo } from '../types/budget'
 import { tr } from '../i18n.ts'
 
 type End = Pick<LedgerEnd, 'kind' | 'id'>
@@ -10,7 +11,7 @@ export interface MoveSketch {
 }
 
 export function endKey({ kind, id }: End) {
-  return kind === 'pocket' || kind === 'wealth' ? `${kind}:${id}` : kind
+  return id && (kind === 'pocket' || kind === 'wealth') ? `${kind}:${id}` : kind
 }
 
 function owned(key: string) {
@@ -23,14 +24,22 @@ export function moveFrom(key: string): MoveFrom {
 }
 
 export function moveTo(key: string, category_id: string): MoveTo {
-  return owned(key) ?? (key === 'spent' ? { kind: 'spent', ...(category_id && { category_id }) } : { kind: 'available' })
+  if (key === 'spent') return { kind: 'spent', ...(category_id && { category_id }) }
+  return owned(key) ?? { kind: key === 'wealth' ? 'wealth' : 'available' }
 }
 
 export function endLabel({ kind, label, owner, category }: LedgerEnd) {
-  if (kind === 'available') return tr('toAllocate')
+  if (kind === 'available') return tr('incomeLeft')
   if (kind === 'existing') return tr('moneyYouAlreadyHad')
   if (kind === 'spent') return category ? `${tr('spent')} · ${category}` : tr('spent')
+  if (kind === 'wealth' && !label) return tr('investingAndLoans')
   return [label, owner].filter(Boolean).join(' · ')
+}
+
+export function lineForm({ id, source }: Pick<LedgerLine, 'id' | 'source'>): Pick<BudgetAction, 'form' | 'id'> {
+  if (source === 'move') return { form: 'move', id }
+  const [form, item] = id.split(':')
+  return { form: form as BudgetForm, id: item }
 }
 
 function effect(move: MoveSketch | undefined, key: string, month: string) {
@@ -51,6 +60,6 @@ export function balancePreview(data: BudgetMonth, move: MoveSketch) {
     const pocket = data.pockets.find(row => endKey({ kind: 'pocket', id: row.id }) === key)
     if (!pocket && key !== 'available') return []
     const before = pocket ? pocket.balance_cents : data.totals.left_cents
-    return [{ key, name: pocket?.name ?? tr('leftToAllocate'), before, after: before + effect(move, key, data.month) }]
+    return [{ key, name: pocket?.name ?? tr('incomeLeft'), before, after: before + effect(move, key, data.month) }]
   })
 }

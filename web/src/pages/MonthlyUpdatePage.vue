@@ -13,12 +13,12 @@ import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import { useDataRefresh } from '../composables/useDataRefresh'
 import PageShell from '../components/ui/PageShell.vue'
-import { amountText, parseAmount } from '../utils/format'
+import { parseAmount } from '../utils/format'
 import { hasObservation } from '../utils/observations'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-import { monthlyRows, canReuse, type MonthlyRow, type NetWorth, type SaveSummary } from '../design/balances'
+import { balanceText, monthlyRows, canReuse, type MonthlyRow, type NetWorth, type SaveSummary } from '../design/balances'
 import EntryBook from '../design/EntryBook.vue'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -31,7 +31,6 @@ const initialMonth = readQueryString('month')
 const selectedMonth = ref(initialMonth && isValidYearMonth(initialMonth) ? initialMonth : householdMonth(undefined))
 const categories = ref<BalanceMonth['categories']>([])
 const persons = ref<BalanceMonth['persons']>([])
-const historyMonths = ref<string[]>([])
 const rows = ref<MonthlyRow[]>([])
 const rowsMonth = ref(selectedMonth.value)
 
@@ -136,7 +135,6 @@ async function loadMonthData(): Promise<void> {
     rows.value = monthlyRows(snapshot)
     categories.value = snapshot.categories
     persons.value = snapshot.persons
-    historyMonths.value = snapshot.history_months
     rowsMonth.value = month
     if (!queryApplied) {
       queryApplied = true
@@ -182,7 +180,7 @@ watch(selectedMonth, () => {
   saveSummary.value = null
   saveError.value = null
   if (dirty.value) {
-    for (const row of rows.value) updateAmount(row, amountText(row.existingValue))
+    for (const row of rows.value) updateAmount(row, balanceText(row, row.existingValue))
   }
   void loadMonthData()
 }, { immediate: true })
@@ -206,7 +204,7 @@ function copyForward(): void {
   saveSummary.value = null
   for (const row of reusableRows.value) {
     row.inputValue = row.prevValue
-    row.inputText = amountText(row.prevValue)
+    row.inputText = balanceText(row, row.prevValue)
     row.rowError = null
   }
 }
@@ -302,7 +300,7 @@ async function saveAll(): Promise<void> {
       const row = rows.value.find(r => r.assetId === item.asset_id)
       if (row && !failedIds.has(item.asset_id)) {
         row.existingValue = item.value
-        row.inputText = amountText(item.value)
+        row.inputText = balanceText(row, item.value)
       }
     }
     notifyDataPointsChanged()
@@ -325,7 +323,7 @@ async function saveAll(): Promise<void> {
     <EntryBook
       v-model:search="search" v-model:person="filterPersonId" v-model:category="filterCategoryId"
       v-model:kind="filterType" v-model:missing="filterMissingOnly" v-model:asset="assetFilter"
-      :people="persons" :categories="categories" :asset-name="selectedAsset" :history-months="historyMonths" :rows="filteredRows"
+      :people="persons" :categories="categories" :asset-name="selectedAsset" :rows="filteredRows"
       :month="selectedMonth" :planned="isPlannedMonth" :error="error || saveError" :summary="saveSummary" :net-worth="netWorth"
       :filtered="hasFilters" :has-big-change="hasBigChange" :copy-count="reusableRows.length" :changes="itemsToSaveCount"
       :busy="loading || initLoading || rowsMonth !== selectedMonth" :saving="saving" :failed="!!error"

@@ -16,7 +16,7 @@ function stateOf(month: string) {
   if (!props.data) return { state: '', label: name }
   const left = props.data.unbalanced_months.find(row => row.month === month)?.left_cents ?? 0
   if (left) return { state: left > 0 ? 'rest' : 'over', label: tr(left > 0 ? 'amountLeftIn' : 'amountTooMuchIn', { month: name, amount: budgetMoney(Math.abs(left)) }) }
-  return props.data.filled_months.includes(month) ? { state: 'filled', label: tr('zeroLeftIn', { month: name }) } : { state: 'empty', label: tr('nameIsEmpty', { month: name }) }
+  return props.data.filled_months.includes(month) ? { state: 'filled', label: tr('zeroLeftIn', { month: name }) } : { state: 'empty', label: tr('monthNoPlan', { month: name }) }
 }
 const months = computed(() => Array.from({ length: 7 }, (_, index) => {
   const value = shiftMonth(props.month, index - 3)

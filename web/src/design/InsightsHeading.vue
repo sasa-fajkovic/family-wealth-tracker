@@ -3,7 +3,7 @@ import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
 import { useMonthLink } from './month'
 import { computed } from 'vue'
-import { ArrowUpRight, Plus } from '@lucide/vue'
+import { ArrowRight, Plus } from '@lucide/vue'
 import SectionTabs from '../components/ui/SectionTabs.vue'
 
 const props = defineProps<{ view: 'wealth' | 'income' | 'projections' }>()
@@ -21,7 +21,7 @@ const page = computed(() => description[props.view])
     <h1 class="wt-page-title">{{ $t(view === 'income' ? 'budget' : 'wealth') }}</h1>
     <SectionTabs />
     <ActionLink class="wt-link-button wt-link-button-secondary" :to="monthLink(page.link)">
-      <Plus v-if="view === 'income'" /><ArrowUpRight v-else />{{ page.action }}
+      <Plus v-if="view === 'income'" />{{ page.action }}<ArrowRight v-if="view !== 'income'" aria-hidden="true" />
     </ActionLink>
   </header>
 </template>

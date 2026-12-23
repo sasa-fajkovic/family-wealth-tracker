@@ -37,7 +37,7 @@ const destinations = computed(() => present([
     id: 'wealth-' + row.asset_id, label: row.name, value: row.amount_cents, color: row.color, target: 'wealth' as const,
   })),
   { id: 'moved-out', label: tr('movedOut'), value: props.data.totals.moved_out_cents, color: 'var(--chart-gold)' },
-  { id: 'left', label: tr('leftToAllocate'), value: left.value, color: 'var(--chart-rest)' },
+  { id: 'left', label: tr('incomeLeft'), value: left.value, color: 'var(--chart-rest)' },
 ]))
 </script>
 

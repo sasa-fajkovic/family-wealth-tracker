@@ -17,6 +17,7 @@ const menu = (name: string, action: string) => inTurn(button('More options for '
 const pages: Record<string, View> = {
   home: ['/'],
   plan: ['/budget'],
+  'plan-open': ['/budget', click('.cost-tools > button')],
   'plan-empty': ['/budget?month=2024-03'],
   'plan-ahead': ['/budget?month=2024-04'],
   'plan-income-only': ['/budget?month=2023-07'],
@@ -29,8 +30,12 @@ const pages: Record<string, View> = {
   wealth: ['/analytics'],
   balances: ['/monthly-update'],
   history: ['/data-points'],
+  'history-month': ['/data-points', inTurn(click('[data-month="2023-12"] .month-line'), click('[data-month="2023-12"] summary'))],
+  ...Object.fromEntries(['aster-holdings', 'briar-studio', 'briar-loan', 'lantern'].map((item): [string, View] => ['item-' + item, ['/data-points?asset=' + item]])),
   projections: ['/projections'],
+  'projections-open': ['/projections', click('.fc-assumptions summary, .change-group > summary')],
   'asset-mix': ['/projections?view=mix'],
+  'asset-mix-open': ['/projections?view=mix', click('.fc-tile > summary')],
   'what-if': ['/projections?view=planning'],
   ...Object.fromEntries(['assets', 'debts', 'income', 'categories', 'people', 'account'].map((view): [string, View] => ['household-' + view, ['/admin?view=' + view]])),
 }
@@ -51,12 +56,14 @@ const dialogs: Record<string, View> = {
   'quick-add': ['/', button('Quick add')],
   'choose-month': ['/budget', click('.months [aria-haspopup]')],
   asset: ['/admin?view=assets&add=1'],
+  'edit-asset': ['/data-points?asset=aster-holdings', button('Edit')],
+  'edit-debt': ['/data-points?asset=briar-loan', button('Edit')],
+  'edit-balance': ['/data-points?asset=aster-holdings', click('[data-month="2024-01"] .month-line')],
   category: ['/admin?view=categories&add=1'],
   person: ['/admin?view=people&add=1'],
 }
 
 const withRepeats: Record<string, View> = {
-  'plan-later': ['/budget', click('.later-list summary')],
   'pockets-bills': ['/pockets', click('[data-pocket=bills] .pocket-open')],
 }
 
@@ -76,7 +83,7 @@ async function fillBill(page: Page) {
   await page.keyboard.press('Tab')
 }
 
-const { plan, calendar, 'calendar-expected': expected } = pages
+const { plan, 'plan-open': planOpen, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections } = pages
 
 async function settleCharts(page: Page) {
   const { width, height } = page.viewportSize()!
@@ -117,7 +124,7 @@ shoot(withRepeats, { fullPage: true, needsRepeats: true })
 shoot(dialogs)
 shoot({ ...repeating, 'add-bill': ['/budget?add=cost', fillBill] }, { needsRepeats: true })
 for (const language of ['de', 'hr']) {
-  shoot({ plan, calendar, 'calendar-expected': expected }, { fullPage: true, language })
+  shoot({ plan, 'plan-open': planOpen, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections }, { fullPage: true, language })
   shoot({ 'edit-cost': dialogs['edit-cost'] }, { language })
   shoot(repeating, { language, needsRepeats: true })
 }

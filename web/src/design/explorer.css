@@ -21,6 +21,7 @@ button:focus-visible, .explorer-item:focus-visible { outline: 2px solid var(--wt
 .explorer-list button:hover > svg, .explorer-item:hover svg, .explorer-item:hover strong { color: var(--wt-accent); }
 .explorer-caption, .explorer-item span, .explorer-total { min-width: 0; overflow-wrap: anywhere; }
 strong, b { font-weight: 600; }
+b small { display: inline; font-weight: 400; letter-spacing: 0; }
 .balance-bar, .balance-bar i { display: block; height: .33rem; border-radius: 2rem; }
 .balance-bar { margin-top: .55rem; background: var(--wt-surface-border); overflow: hidden; }
 .balance-bar i { background: var(--tint); }

@@ -1,6 +1,6 @@
 import { language, locale } from '../i18n.ts'
 import { formatMonth } from './format.ts'
-import { eurFmt } from './formatters.ts'
+import { euroFormat } from './formatters.ts'
 
 export function amountInput(cents: number) {
   const magnitude = BigInt(Math.abs(cents))
@@ -11,7 +11,7 @@ export function budgetMoney(cents: number) {
   const magnitude = BigInt(Math.abs(cents))
   const euros = magnitude / 100n
   const whole = cents < 0 ? (euros === 0n ? -0 : -euros) : euros
-  return eurFmt.formatToParts(whole).map(part =>
+  return euroFormat.formatToParts(whole).map(part =>
     part.type === 'fraction' ? String(magnitude % 100n).padStart(2, '0') : part.type === 'minusSign' ? '−' : part.value,
   ).join('')
 }

@@ -8,7 +8,7 @@ import { formatDay } from '../../utils/format'
 
 const props = defineProps<{ line: PlanLine; expanded: boolean }>()
 defineEmits<{ edit: [opener: HTMLElement] }>()
-const kinds = { income: tr('income'), cost: tr('cost'), pocket: tr('pocket'), wealth: tr('investOrPayOff') }
+const kinds = { income: tr('income'), cost: tr('cost'), pocket: tr('pocket'), wealth: tr('investingAndLoans') }
 const amount = computed(() => budgetMoney(props.line.cents))
 </script>
 

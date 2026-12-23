@@ -155,7 +155,8 @@
       "category_id": "debt",
       "projected_yearly_growth": null,
       "created_at": "2023-06-01T12:00:00Z",
-      "property_id": "briar-studio"
+      "property_id": "briar-studio",
+      "expected_end": "2027-11"
     },
     {
       "id": "clover-cash",
@@ -1368,7 +1369,8 @@
             "amount_cents": 8400,
             "icon": "tools",
             "day": 5,
-            "property_id": "briar-studio"
+            "property_id": "briar-studio",
+            "note": "New filters for the workshop"
           },
           {
             "id": "groceries",

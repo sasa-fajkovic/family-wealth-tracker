@@ -138,7 +138,7 @@ test('projection breakdown includes starting and projected values and follows ca
   const today = new Date()
   await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`, value: 1000 } })
   await page.goto('/projections')
-  const row = page.locator('.fc-year-row').filter({ hasText: category.name })
+  const row = page.locator('.change-group').filter({ hasText: category.name })
   await expect(row).toContainText(/1\.000,00.*→.*1\.050,00/)
   await page.getByRole('button', { name: 'All categories' }).click()
   const toggle = page.getByRole('button', { name: category.name, exact: true })

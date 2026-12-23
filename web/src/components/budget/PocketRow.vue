@@ -10,15 +10,16 @@ import { tr } from '../../i18n'
 import type { BudgetMonth, PocketHistory, PocketRow } from '../../types/budget'
 import { budgetMoney, monthName, signedMoney } from '../../utils/budget'
 import { pocketWarning } from '../../utils/budgetAmounts'
-import { endLabel } from '../../utils/budgetMoves'
+import { endLabel, lineForm } from '../../utils/budgetMoves'
 import { formatDate, formatShortMonth } from '../../utils/format'
 import { everyText } from '../../utils/repeats'
 
 const props = defineProps<{ row: PocketRow; data: BudgetMonth; color: string }>()
+const emit = defineEmits<{ loaded: [] }>()
+const open = defineModel<boolean>('open', { default: false })
 const shortHistory = 12
 const { show } = useActionDialog()
 const id = useId()
-const open = ref(false)
 const all = ref(false)
 const lines = ref<PocketHistory['lines']>()
 const history = computed(() => lines.value?.filter(line => line.month <= props.data.month))
@@ -39,12 +40,16 @@ const actions = [{ label: tr('editPocket'), icon: 'pencil', run: (opener: HTMLEl
 function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: string }, opener: EventTarget | null) {
   show({ kind: 'budget', month: props.data.month, ...request }, opener as HTMLElement)
 }
-function describe({ source, from, to, delta_cents, note }: PocketHistory['lines'][number]) {
+type HistoryLine = PocketHistory['lines'][number]
+function openLine(line: HistoryLine, event: Event) {
+  openForm({ ...lineForm(line), month: line.month }, (event.currentTarget as HTMLElement).querySelector('button'))
+}
+function describe({ source, from, to, delta_cents }: HistoryLine) {
   if (source === 'plan') return to.kind === 'cost' ? endLabel(to) : tr('setAsideInPlan')
   const place = delta_cents > 0 ? from : to
   const name = endLabel(place)
   const outside = place.kind === 'spent' || place.kind === 'existing'
-  return [outside ? name : tr(delta_cents > 0 ? 'fromPlace' : 'toPlace', { name }), note].filter(Boolean).join(' · ')
+  return outside ? name : tr(delta_cents > 0 ? 'fromPlace' : 'toPlace', { name })
 }
 async function load() {
   error.value = ''
@@ -54,7 +59,7 @@ async function load() {
     error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')
   }
 }
-watch([open, budgetVersion], ([opened]) => { if (opened) void load() })
+watch([open, budgetVersion], ([opened]) => { if (opened) void load().then(() => emit('loaded')) }, { immediate: true })
 </script>
 
 <template>
@@ -92,11 +97,11 @@ watch([open, budgetVersion], ([opened]) => { if (opened) void load() })
       <table v-else>
         <thead><tr><th>{{ $t('date') }}</th><th>{{ $t('whatHappened') }}</th><th>{{ $t('change') }}</th><th>{{ $t('balance') }}</th></tr></thead>
         <tbody>
-          <tr v-for="line in visible" :key="line.id">
+          <tr v-for="line in visible" :key="line.id" @click="openLine(line, $event)">
             <td>{{ line.date ? formatDate(line.date) : formatShortMonth(line.month) }}</td>
             <td>
-              <button v-if="line.source === 'move'" type="button" :title="$t('editMove')" @click="openForm({ form: 'move', id: line.id, month: line.month }, $event.currentTarget)">{{ describe(line) }}</button>
-              <template v-else>{{ describe(line) }}</template>
+              <button type="button" aria-haspopup="dialog">{{ describe(line) }}</button>
+              <small v-if="line.note" class="note-text">{{ line.note }}</small>
             </td>
             <td>{{ signedMoney(line.delta_cents) }}</td>
             <td :data-label="$t('balance')" :class="{ short: line.balance_cents < 0 }">{{ budgetMoney(line.balance_cents) }}</td>
@@ -141,15 +146,19 @@ watch([open, budgetVersion], ([opened]) => { if (opened) void load() })
 .pocket-bills button:enabled::after { content: ''; position: absolute; inset: 0; }
 .pocket-bills button:enabled:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .2em; }
 .pocket-bills p b { color: var(--wt-text); }
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table { width: calc(100% + 1rem); margin-inline: -.5rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { padding: .35rem 0; color: var(--wt-text-muted); font-size: .77rem; font-weight: 570; text-align: left; }
 td { padding: .42rem 0; border-top: 1px solid var(--wt-surface-border); vertical-align: top; }
 :is(th,td):nth-child(n+2) { padding-left: 1rem; }
+:is(th,td):first-child { padding-left: .5rem; }
+:is(th,td):last-child { padding-right: .5rem; }
 :is(th,td):nth-child(n+3) { text-align: right; white-space: nowrap; }
 td:first-child { color: var(--wt-text-muted); white-space: nowrap; }
 td:last-child { font-weight: 620; }
-td button { text-align: left; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--wt-field-border); text-underline-offset: .2em; }
-td button:hover { color: var(--wt-accent); text-decoration-color: currentColor; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--wt-surface); }
+td button { display: block; border-radius: .3rem; text-align: left; overflow-wrap: anywhere; }
+td small { display: block; color: var(--wt-text-muted); font-size: .8rem; line-height: 1.4; }
 .show-all { margin-top: .5rem; }
 @media (max-width: 767px) {
   .pocket-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .1rem .6rem; padding-block: .6rem; }
@@ -161,7 +170,7 @@ td button:hover { color: var(--wt-accent); text-decoration-color: currentColor; 
   .pocket-row > :deep(.line-menu) { justify-self: end; margin-right: -.6rem; }
   .pocket-history { padding: .2rem .8rem .5rem; font-size: .84rem; }
   thead { display: none; }
-  tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .05rem .8rem; padding-block: .5rem; }
+  tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .05rem .8rem; padding: .5rem; }
   tr + tr { border-top: 1px solid var(--wt-surface-border); }
   tbody td:nth-child(n) { padding: 0; border: 0; }
   td:nth-child(1), td:nth-child(4) { grid-row: 2; color: var(--wt-text-muted); font-size: .78rem; font-weight: 450; }

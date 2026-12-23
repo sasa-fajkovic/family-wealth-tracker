@@ -85,9 +85,11 @@ export interface ProjectionBlock {
   series: ProjectionSeries[]
   totals: number[]
   available: boolean[]
+  asset_series: { asset_id: string; category_id: string; values: (number | null)[] }[]
   asset_metadata: {
     asset_id: string
     category_id: string
+    annual_growth: number
     closed_at: string | null
     effective_include_in_current_wealth: boolean
     effective_include_in_projections: boolean
@@ -102,6 +104,6 @@ export interface ProjectionsResponse {
 
 export interface ProjectionComparison extends ProjectionsResponse {
   categories: Category[]
-  assets: Pick<Asset, 'id' | 'name' | 'category_id' | 'closed_at' | 'projected_yearly_growth' | 'include_in_current_wealth' | 'include_in_projections'>[]
+  assets: Pick<Asset, 'id' | 'name' | 'category_id' | 'closed_at' | 'projected_yearly_growth' | 'expected_end' | 'include_in_current_wealth' | 'include_in_projections'>[]
   alternatives: Record<Exclude<ProjectionScenario, 'base'>, ProjectionBlock | { error: string }>
 }
