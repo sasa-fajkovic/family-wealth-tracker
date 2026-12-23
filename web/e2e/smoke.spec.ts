@@ -147,7 +147,7 @@ test.describe('Admin page', () => {
     await expect(page.getByRole('button', { name: 'Add debt' }).first()).toBeVisible()
   })
 
-  test('validates liability data points and renders negative values', async ({ page, request }) => {
+  test('validates liability data points and shows the amount owed', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Debt Person') })
     const category = await createJson(request, '/api/v1/categories', {
       name: uniqueName('Debt Category'),
@@ -178,7 +178,8 @@ test.describe('Admin page', () => {
     await page.getByRole('combobox', { name: 'Filter by person' }).click()
     await page.getByRole('option', { name: person.name, exact: true }).click()
     await expect(rowContaining(page, asset.name)).toBeVisible()
-    await expect(rowContaining(page, '-1.000,00')).toBeVisible()
+    await expect(rowContaining(page, asset.name)).toContainText('1.000,00 €')
+    await expect(page.getByRole('main')).not.toContainText('−1.000,00')
   })
 })
 
@@ -1027,10 +1028,10 @@ test('income average includes recorded zero and negative months and excludes pla
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await expect(page.getByText('2 of 12 months recorded')).toBeVisible()
   const avg = page.getByText('Monthly average').locator('..')
-  await expect(avg).toContainText('-50,00')
+  await expect(avg).toContainText('−50,00')
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toBeVisible()
   await page.getByRole('button', { name: 'Show planned', exact: true }).click()
-  await expect(avg).toContainText('-50,00')
+  await expect(avg).toContainText('−50,00')
   await expect(page.getByText('2 of 12 months recorded')).toBeVisible()
   await page.getByRole('button', { name: startsWith(source.name), pressed: true }).click()
   await expect(page.getByText('No sources selected')).toBeVisible()

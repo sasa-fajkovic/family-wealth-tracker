@@ -12,7 +12,7 @@ import AmountDialog from './AmountDialog.vue'
 import Figures, { type Figure } from './Figures.vue'
 import HistoryChart from './HistoryChart.vue'
 import MonthList from './MonthList.vue'
-import { changeSince, wealthHistory, type HistoryItem, type ItemLine } from './history'
+import { sinceFigure, wealthHistory, type HistoryItem, type ItemLine } from './history'
 
 const props = defineProps<{ items: HistoryItem[]; points: DataPoint[]; people: Pick<Person, 'id' | 'name'>[]; categories: Category[] }>()
 const open = defineModel<Set<string>>('open', { required: true })
@@ -30,7 +30,7 @@ const category = filter('category')
 const shown = computed(() => props.items.filter(({ asset }) =>
   (person.value === all || asset.person_id === person.value) && (category.value === all || asset.category_id === category.value)))
 const chosen = computed(() => props.categories.find(type => type.id === category.value))
-const title = computed(() => chosen.value?.name ?? tr(history.value?.outside ? 'amountLabel' : 'netWorthLabel'))
+const title = computed(() => chosen.value?.name ?? tr(history.value?.debt ? 'amountOwed' : history.value?.outside ? 'amountLabel' : 'netWorthLabel'))
 const history = computed(() => wealthHistory(shown.value, props.points))
 const options = <T extends { id: string; name: string }>(label: string, list: T[]) => [{ id: all, name: label }, ...list]
 const itemOptions = computed(() => shown.value.map(item => ({ id: item.id, name: item.name })).sort((a, b) => a.name.localeCompare(b.name)))
@@ -47,9 +47,8 @@ const chart = computed(() => {
 const figures = computed((): Figure[] => {
   if (!chart.value) return []
   const { months, values, now } = chart.value
-  const { change, value, extra } = changeSince(values[0], values[now])
   const list: Figure[] = [{ label: title.value + ' · ' + formatMonth(currentMonth(), 'short'), value: formatEur(values[now]) }]
-  if (now) list.push({ label: tr('since') + ' ' + formatMonth(months[0], 'short'), value, extra, tone: change > 0 ? 'up' : change < 0 ? 'down' : undefined })
+  if (now) list.push(sinceFigure(history.value!.debt, months[0], values[0], values[now]))
   return list
 })
 const list = ref<InstanceType<typeof MonthList>>()
@@ -74,9 +73,9 @@ const entry = ref<{ line: ItemLine; month: string }>()
     <section v-if="chart" class="wt-card total-card">
       <Figures :items="figures" />
       <p v-if="history.outside" class="outside-note"><span class="chip">{{ $t('notInNetWorth') }}</span></p>
-      <HistoryChart :label="title" v-bind="chart" clickable @open="list?.reveal($event)" />
+      <HistoryChart :label="title" v-bind="chart" :zero="history.debt" clickable @open="list?.reveal($event)" />
     </section>
-    <MonthList ref="list" v-model:open="open" :rows="history.rows" @edit="(line, month) => entry = { line, month }" />
+    <MonthList ref="list" v-model:open="open" :rows="history.rows" :debt="history.debt" @edit="(line, month) => entry = { line, month }" />
   </template>
   <AmountDialog v-if="entry" :item="entry.line.item" :month="entry.month" :debt="entry.line.item.debt" :value="entry.line.amount" :entry="entry.line.entry?.id" @close="entry = undefined" />
 </template>
@@ -93,5 +92,6 @@ const entry = ref<{ line: ItemLine; month: string }>()
 @media (max-width: 640px) {
   .history-filters-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; border: 0; background: none; }
   .history-filters-bar > :last-child { grid-column: 1/-1; }
+  .history-filters-bar :deep(.p-select-label) { gap: .3rem; padding-inline: .55rem 0; }
 }
 </style>

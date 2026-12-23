@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
 import { computed, ref, watch } from 'vue'
-import { ChevronRight, History, UserRound } from '@lucide/vue'
+import { ArrowRight, ChevronRight, UserRound } from '@lucide/vue'
 import { Line } from './charts'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { useTheme } from '../composables/useTheme'
@@ -125,10 +125,10 @@ const options = computed((): ChartOptions<'line'> => {
           <span class="text-right">
             <b><small v-if="!selected.debt && item.category_type === 'liability'">{{ $t('owed') }}</small> {{ eurFmt.format(item.category_type === 'liability' ? owed(item.value) : item.value) }}</b>
             <small v-if="previous" :class="{gain: item.comparable && item.monthly_delta_abs > 0, loss: item.comparable && item.monthly_delta_abs < 0}">
-              {{ item.comparable ? formatSignedEur(item.monthly_delta_abs) : $t('noComparison') }}
+              {{ item.comparable ? formatSignedEur(item.category_type === 'liability' ? -item.monthly_delta_abs : item.monthly_delta_abs) : $t('noComparison') }}
             </small>
           </span>
-          <History aria-hidden="true" />
+          <ArrowRight aria-hidden="true" />
         </RouterLink>
       </div>
       <p v-else class="explorer-empty">{{ $t(({ all: 'noBalancesInPeriod', asset: 'noAssetsInPeriod', liability: 'noDebtsInPeriod' })[scope]) }}</p>

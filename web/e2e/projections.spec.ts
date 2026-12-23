@@ -46,7 +46,7 @@ test('a debt with an expected end falls to zero and stays there', async ({ page,
   await page.goto('/projections')
   const loans = change(page, 'Garden loans')
   await expect(loans.locator('summary')).toContainText('1.200,00 € → 0,00 €')
-  await expect(loans.locator('summary')).toContainText('+1.200,00 €')
+  await expect(loans.locator('summary')).toContainText('−1.200,00 €')
   await loans.locator('summary').click()
   const item = loans.getByRole('link', { name: /Garden house loan/ })
   await expect(item).toContainText(`1.200,00 € → 0,00 € · until ${short(12)}`)

@@ -71,7 +71,8 @@ h2 { margin-bottom: .3rem; }
 .total + h2 { margin-top: 1.4rem; }
 .line { display: flex; justify-content: space-between; gap: .75rem; align-items: center; padding: .5rem 0; font-size: .92rem; color: var(--wt-text); }
 .line > span { min-width: 0; overflow-wrap: anywhere; }
-a.line:hover > span { color: var(--wt-accent); text-decoration: underline; }
+a.line > span { color: var(--wt-accent); }
+a.line:hover > span { text-decoration: underline; }
 b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 small { display: block; font-size: .78rem; color: var(--wt-text-muted); }
 .total { border-top: 1px solid var(--wt-surface-border); font-weight: 600; }

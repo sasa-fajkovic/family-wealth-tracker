@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { byYear, changeSince, historyItems, incomeRows, lastYear, wealthHistory } from '../src/design/history/history.ts'
+import { byYear, historyItems, incomeRows, lastYear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
 
 const categories = [
   { id: 'cash', name: 'Cash', type: 'asset' },
@@ -45,7 +45,8 @@ test('a debt shows the amount owed on its line and lowers the total', () => {
   const history = wealthHistory([account, loan], points, { today: '2026-02' })
   assert.deepEqual(history.amounts, [400, 550])
   assert.deepEqual(history.rows[1].changed.map(line => [line.amount, line.change, line.gain]), [[450, -150, 150]])
-  const own = wealthHistory([loan], points, { debt: true, today: '2026-02' })
+  const own = wealthHistory([loan], points, { today: '2026-02' })
+  assert.deepEqual([history.debt, own.debt], [false, true])
   assert.deepEqual(own.rows.map(row => [row.amount, row.change]), [[600, null], [450, -150]])
 })
 
@@ -95,10 +96,12 @@ test('an income source lists what came in and its last twelve months', () => {
   assert.deepEqual(lastYear(rows.slice(2), '2026-03'), { start: '2026-02', total: 1300.5, average: 650.25 })
 })
 
-test('a change has a percentage only when it started above zero', () => {
-  assert.deepEqual(changeSince(200, 250).extra.replace(/\s/g, ' '), '+25 %')
-  assert.deepEqual(changeSince(200, 100).extra.replace(/\s/g, ' '), '−50 %')
-  assert.equal(changeSince(-200, 100).extra, undefined)
-  assert.equal(changeSince(200, 200).change, 0)
-  assert.equal(changeSince(200, 200).extra, undefined)
+test('a change since a month has a percentage above zero, and a debt that falls is paid off', () => {
+  const figure = (debt, first, now) => Object.values(sinceFigure(debt, '2026-01', first, now)).map(text => text?.replace(/\s/g, ' '))
+  assert.deepEqual(figure(false, 200, 250), ['Since Jan 2026', '+50,00 €', '+25 %', 'up'])
+  assert.deepEqual(figure(false, 200, 100), ['Since Jan 2026', '−100,00 €', '−50 %', 'down'])
+  assert.deepEqual(figure(false, -200, 100), ['Since Jan 2026', '+300,00 €', '', 'up'])
+  assert.deepEqual(figure(true, 200, 100), ['Paid off since Jan 2026', '100,00 €', '50 %', 'up'])
+  assert.deepEqual(figure(true, 200, 250), ['Since Jan 2026', '+50,00 €', '+25 %', 'down'])
+  assert.deepEqual(figure(true, 200, 200), ['Since Jan 2026', '0,00 €', '', undefined])
 })

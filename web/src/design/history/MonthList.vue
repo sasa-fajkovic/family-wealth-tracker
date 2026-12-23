@@ -76,7 +76,7 @@ defineExpose({ reveal })
           <component :is="control(row).is" v-bind="control(row).props" class="month-line">
             <ChevronRight v-if="!single" aria-hidden="true" />
             <span class="name">{{ monthLabel(+row.month.slice(5), 'long') }} <small :class="{ 'sr-only': group.year }">{{ row.month.slice(0, 4) }}</small></span>
-            <span class="track" :class="[tone(row.change), { whole: income, still: !size(row) }]" aria-hidden="true"><i v-if="size(row)" :style="{ width: Math.min(1, size(row) / largest) * (income ? 100 : 50) + '%' }"></i></span>
+            <span class="track" :class="[tone(row.change), { whole: income, still: !size(row) }]" aria-hidden="true"><i v-if="size(row)" :class="{ cut: size(row) > largest }" :style="{ width: Math.min(1, size(row) / largest) * (income ? 100 : 50) + '%' }"></i></span>
             <span v-if="!income" class="change" :class="tone(row.change)">{{ row.change ? formatSignedEur(row.change) : '' }}</span>
             <strong>{{ formatEur(row.amount) }}</strong>
           </component>
@@ -121,6 +121,8 @@ strong { font-weight: 600; text-align: right; }
 .track::before { content: ''; position: absolute; left: 50%; top: -.2rem; bottom: -.2rem; width: 1px; background: var(--wt-field-border); }
 .track i { position: absolute; left: 50%; height: 100%; min-width: 3px; border-radius: 0 1rem 1rem 0; background: currentColor; }
 .track.down i { left: auto; right: 50%; border-radius: 1rem 0 0 1rem; }
+.track .cut { mask: linear-gradient(90deg, #000 60%, #0000); }
+.track.down .cut { mask: linear-gradient(270deg, #000 60%, #0000); }
 .track.whole::before { left: 0; }
 .track.whole i { left: 0; background: var(--chart-main); }
 .still { visibility: hidden; }

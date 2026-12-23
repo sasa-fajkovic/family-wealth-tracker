@@ -1,8 +1,10 @@
+import { tr } from '../../i18n.ts'
 import type { Asset, Category, DataPoint, Person } from '../../types'
 import { currentMonth, monthIndex, shiftMonth } from '../../utils/budget.ts'
 import { owed } from '../../utils/debts.ts'
-import { formatEur, formatSignedEur } from '../../utils/format.ts'
+import { formatEur, formatMonth, formatSignedEur } from '../../utils/format.ts'
 import { pctFmt } from '../../utils/formatters.ts'
+import type { Figure } from './Figures.vue'
 
 export interface HistoryItem {
   id: string
@@ -41,6 +43,7 @@ export interface History {
   amounts: number[]
   first: number
   now: number
+  debt: boolean
   outside: boolean
   rows: MonthRow[]
 }
@@ -78,13 +81,14 @@ export function entriesByItem(points: DataPoint[]) {
   return items
 }
 
-export function wealthHistory(items: HistoryItem[], points: DataPoint[], { debt = false, today = currentMonth() } = {}): History | undefined {
+export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today = currentMonth() } = {}): History | undefined {
   const entries = entriesByItem(points)
   const shown = items.filter(item => entries.has(item.id))
   const recorded = shown.flatMap(item => [...entries.get(item.id)!.keys()]).sort()
   if (!recorded.length) return
   const months = monthsBetween(recorded[0], [today, ...recorded].sort().pop()!)
 
+  const debt = shown.every(item => item.debt)
   const outside = !shown.some(item => item.counted)
   const totals = months.map(() => 0)
   const lines = months.map((): ItemLine[] => [])
@@ -126,7 +130,7 @@ export function wealthHistory(items: HistoryItem[], points: DataPoint[], { debt 
       unchanged: lines[i].filter(line => !moved(line)).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
     }]
   })
-  return { months, amounts, rows, first, outside, now: months.indexOf(today) }
+  return { months, amounts, rows, first, debt, outside, now: months.indexOf(today) }
 }
 
 export function incomeRows(points: DataPoint[], id: string): MonthRow[] {
@@ -159,11 +163,14 @@ export function lastYear(rows: MonthRow[], end: string) {
   return { start, total: total / 100, average: Math.round(total / (monthIndex(end) - monthIndex(start) + 1)) / 100 }
 }
 
-export function changeSince(first: number, now: number) {
+export function sinceFigure(debt: boolean, month: string, first: number, now: number): Figure {
   const change = (cents(now) - cents(first)) / 100
+  const paid = debt && change < 0
+  const share = change && first > 0 ? pctFmt.format(Math.abs(change) / first) : ''
   return {
-    change,
-    value: change ? formatSignedEur(change) : formatEur(0),
-    extra: change && first > 0 ? (change > 0 ? '+' : '−') + pctFmt.format(Math.abs(change) / first) : undefined,
+    label: tr(paid ? 'paidOffSince' : 'since') + ' ' + formatMonth(month, 'short'),
+    value: paid ? formatEur(-change) : change ? formatSignedEur(change) : formatEur(0),
+    extra: share && !paid ? (change > 0 ? '+' : '−') + share : share,
+    tone: !change ? undefined : (change > 0) === !debt ? 'up' : 'down',
   }
 }

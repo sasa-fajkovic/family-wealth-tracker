@@ -15,7 +15,7 @@ interface Change {
 const props = defineProps<{ groups: (Change & { color: string; items: (Change & { note?: string })[] })[] }>()
 const largest = computed(() => Math.max(.01, ...props.groups.map(row => Math.abs(row.delta ?? 0))))
 const tone = (delta: number | null) => delta && delta > 0 ? 'gain' : delta && delta < 0 ? 'loss' : 'same'
-const change = (delta: number | null) => delta ? formatSignedEur(delta) : formatEur(delta)
+const change = ({ delta, debt }: Change) => delta ? formatSignedEur(debt ? -delta : delta) : formatEur(delta)
 const steps = ({ before = null, after = null, debt }: Change) => [before, after].map(value => formatEur(debt ? owed(value) : value)).join(' → ')
 </script>
 
@@ -26,14 +26,14 @@ const steps = ({ before = null, after = null, debt }: Change) => [before, after]
       <span class="track" aria-hidden="true">
         <i v-if="group.delta" :style="{width: Math.abs(group.delta) * 50 / largest + '%'}" />
       </span>
-      <strong>{{ change(group.delta) }}</strong>
+      <strong>{{ change(group) }}</strong>
     </summary>
     <RouterLink v-for="item of group.items" :key="item.id" class="item" :to="{path:'/data-points', query:{asset:item.id}}">
       <span>
         <b>{{ item.label }}</b>
         <small>{{ steps(item) }}<template v-if="item.note"> · {{ item.note }}</template></small>
       </span>
-      <strong :class="tone(item.delta)">{{ change(item.delta) }}</strong>
+      <strong :class="tone(item.delta)">{{ change(item) }}</strong>
     </RouterLink>
   </details>
 </template>

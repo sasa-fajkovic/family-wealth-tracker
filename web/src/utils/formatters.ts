@@ -2,7 +2,8 @@
 import { language, locale } from '../i18n.ts'
 
 const moneyLocale = language === 'en' ? 'de-DE' : locale
-export const eurFmt = new Intl.NumberFormat(moneyLocale, { style: 'currency', currency: 'EUR' })
+export const euroFormat = new Intl.NumberFormat(moneyLocale, { style: 'currency', currency: 'EUR' })
+export const eurFmt = { format: (value: number) => euroFormat.format(value).replace('-', '−') }
 export const pctFmt = new Intl.NumberFormat(moneyLocale, { style: 'percent', maximumFractionDigits: 1 })
 
 export const rateFmt = new Intl.NumberFormat(moneyLocale, { style: 'percent', maximumFractionDigits: 2 })

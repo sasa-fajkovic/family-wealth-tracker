@@ -19,7 +19,7 @@ import Figures, { type Figure } from './Figures.vue'
 import HistoryChart from './HistoryChart.vue'
 import MonthList from './MonthList.vue'
 import PropertyMoney from './PropertyMoney.vue'
-import { changeSince, incomeRows, lastYear, monthsBetween, wealthHistory, type HistoryItem, type ItemLine } from './history'
+import { incomeRows, lastYear, monthsBetween, sinceFigure, wealthHistory, type HistoryItem, type ItemLine } from './history'
 
 const props = defineProps<{ item: HistoryItem; points: DataPoint[] }>()
 const { categories, items } = inject(inventoryKey)!
@@ -37,7 +37,7 @@ const back = computed(() => income.value
 const status = computed(() => asset.value.archived ? tr('archived')
   : asset.value.closed_at ? tr(active.value ? 'closesAfter' : 'closed') + ' ' + formatMonth(asset.value.closed_at, 'short') : '')
 
-const history = computed(() => wealthHistory([props.item], props.points, { debt: props.item.debt }))
+const history = computed(() => wealthHistory([props.item], props.points))
 const rows = computed(() => income.value ? incomeRows(props.points, props.item.id) : history.value?.rows ?? [])
 const entries = computed(() => rows.value.filter(row => !row.changed[0]?.ended))
 const recorded = computed(() => entries.value.filter(row => row.month <= today))
@@ -66,17 +66,8 @@ const figures = computed((): Figure[] => {
     ]
   }
   const [first] = recorded.value
-  const { change, value, extra } = changeSince(first.amount, row.amount)
-  const paid = props.item.debt && change < 0
   const list: Figure[] = [{ label: tr(props.item.debt ? 'amountOwed' : 'amountLabel') + ' · ' + month, value: formatEur(row.amount) }]
-  if (first !== row) {
-    list.push({
-      label: tr(paid ? 'paidOffSince' : 'since') + ' ' + formatMonth(first.month, 'short'),
-      value: paid ? formatEur(-change) : value,
-      extra: paid ? extra?.slice(1) : extra,
-      tone: !change ? undefined : (change > 0) === !props.item.debt ? 'up' : 'down',
-    })
-  }
+  if (first !== row) list.push(sinceFigure(props.item.debt, first.month, first.amount, row.amount))
   if (end.value) list.push({ label: tr('expectedEnd'), value: formatMonth(end.value) })
   return list
 })

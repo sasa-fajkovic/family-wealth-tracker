@@ -117,7 +117,7 @@ test('filters follow the person and category, and a click on the chart opens tha
   await page.goto('/data-points')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), 'Sam')
   await expect(page).toHaveURL('/data-points?person=' + sam)
-  await expect(figures(page)).toHaveText([/^Net worth .*-199,50/, /−600,00/])
+  await expect(figures(page)).toHaveText([/^Net worth .*−199,50/, /−600,00/])
   await expect(page.getByRole('main')).not.toContainText('Aster Holdings')
   const chart = page.getByLabel('Net worth', { exact: true })
   const box = (await chart.boundingBox())!
@@ -136,6 +136,10 @@ test('filters follow the person and category, and a click on the chart opens tha
   await expect(page).toHaveURL('/data-points?category=' + pension)
   await expect(figures(page)).toHaveText([/^Pension .*5\.100,00/, /\+100,00.*\+2/])
   await expect(page.getByText('Not counted in net worth')).toBeVisible()
+  await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Loans')
+  await expect(figures(page)).toHaveText([/^Loans .*600,00/, /^Paid off since .*300,00/])
+  expect((await chartSeries(page, 'Loans'))!.series[0].data).toEqual([900, 900, 600, 600])
+  await expect(line(page, -1)).toHaveText(/−300,00\s€\s*600,00\s€$/)
 })
 
 test('the page of an asset shows its whole history, its notes and saves an edit in place', async ({ page, request }) => {

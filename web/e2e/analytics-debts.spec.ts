@@ -52,9 +52,9 @@ test('debts show what is still owed, and a paid off loan leaves no gap before th
   await expect(explorer.getByRole('button', { name: /^Private loans/ })).toContainText('owed 800,00 €')
   await expect(explorer.locator('.explorer-total')).toContainText('owed 800,00 €')
   expect(await recent('Private loans balance history')).toEqual(owed)
-  await expect(explorer.getByRole('link', { name: /Garden house loan/ })).toContainText('800,00 €+100,00 €')
+  await expect(explorer.getByRole('link', { name: /Garden house loan/ })).toContainText('800,00 €−100,00 €')
   await explorer.getByRole('button', { name: 'People' }).click()
-  await expect(explorer.locator('.explorer-total')).toContainText('-700,00 €')
+  await expect(explorer.locator('.explorer-total')).toContainText('−700,00 €')
   await expect(explorer.getByRole('link', { name: /Garden house loan/ })).toContainText('owed 800,00 €')
   await explorer.getByRole('button', { name: 'Items' }).click()
   await expect(explorer.getByRole('button', { name: /Boat loan/ })).toHaveCount(0)
@@ -62,7 +62,7 @@ test('debts show what is still owed, and a paid off loan leaves no gap before th
   await page.getByRole('button', { name: '6M', exact: true }).click()
   await page.getByRole('button', { name: /^Explain since/ }).click()
   await page.getByRole('group', { name: 'Changes by category' }).locator('summary').filter({ hasText: 'Private loans' }).click()
-  await expect(page.getByRole('link', { name: /Garden house loan/ }).first()).toHaveText('Garden house loan— → 800,00 € · New in this period−800,00 €')
+  await expect(page.getByRole('link', { name: /Garden house loan/ }).first()).toHaveText('Garden house loan— → 800,00 € · New in this period+800,00 €')
 })
 
 test('a loan paid off in the period falls to zero in what changed', async ({ page, request }) => {
@@ -81,6 +81,6 @@ test('a loan paid off in the period falls to zero in what changed', async ({ pag
   await page.getByRole('button', { name: /^Explain since/ }).click()
   const changes = page.getByRole('region', { name: 'What changed' })
   await changes.locator('summary').filter({ hasText: 'Private loans' }).click()
-  await expect(changes.getByRole('link')).toHaveText(`Boat loan600,00 € → 0,00 € · Closed ${formatMonth(month(-3), 'short')}+600,00 €`)
+  await expect(changes.getByRole('link')).toHaveText(`Boat loan600,00 € → 0,00 € · Closed ${formatMonth(month(-3), 'short')}−600,00 €`)
   await expect(changes.getByText(/only at one of the two dates/)).toHaveCount(0)
 })
