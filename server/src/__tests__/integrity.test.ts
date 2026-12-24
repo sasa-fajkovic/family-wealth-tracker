@@ -98,6 +98,18 @@ test('a new record is logged and refused under the id that is saved', async () =
   assert.deepEqual(await again.json(), { error: "Category with id 'expense-stock' already exists" })
 })
 
+test('deleting an item with a linked debt is refused with the message the web app translates', async () => {
+  const db = seed()
+  db.assets[1].property_id = 'account'
+  await reset(db, [])
+  const before = await bytes()
+  const response = await app.request('/api/v1/assets/account', { method: 'DELETE' })
+  assert.equal(response.status, 400)
+  const { error } = await response.json() as { error: string }
+  assert.equal(error, 'Invalid state: property_id: Only an asset can have linked debts, income and costs. Remove its links before deleting or changing it.')
+  assert.deepEqual(await bytes(), before)
+})
+
 test('duplicate batch keys fail without writing any state', async () => {
   const before = await bytes()
   const item = { asset_id: 'account', year_month: '2024-02', value: 5 }

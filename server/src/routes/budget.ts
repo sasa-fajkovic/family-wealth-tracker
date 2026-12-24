@@ -11,9 +11,7 @@ import { budgetState } from '../calc/budgetState.js'
 import { pocketBalances } from '../calc/pockets.js'
 import { centsSchema, dateSchema, daySchema, emptyBudget, keptInSchema, movementInput } from '../models/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema } from '../models/fields.js'
-import { ValidationError } from '../models/validation.js'
 import { mutateDb, mutateDbAndDataPoints, readDbAndDataPoints } from '../storage/index.js'
-import { validationException } from '../util/validationException.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
@@ -61,12 +59,8 @@ function checkRevision(expected: string | undefined, { db, points }: Household) 
 }
 
 async function saveMonth(month: string, change: (household: Household) => Household, audit: Audit) {
-  let result!: Household
-  await mutateDbAndDataPoints((db, points) => result = change({ db, points }), audit).catch(error => {
-    if (error instanceof ValidationError) throw validationException(error, 'Invalid state')
-    throw error
-  })
-  return budgetMonth(readBudget(result.db, result.points), month)
+  const { db, points } = await mutateDbAndDataPoints((db, points) => change({ db, points }), audit)
+  return budgetMonth(readBudget(db, points), month)
 }
 
 router.get('/', async c => {

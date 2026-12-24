@@ -4,8 +4,6 @@ import { Hono } from 'hono'
 import { withBudget } from '../calc/budgetEdit.js'
 import { withRecordedDays } from '../calc/budgetState.js'
 import { withoutLostRent } from '../models/planning.js'
-import { ValidationError } from '../models/validation.js'
-import { validationException } from '../util/validationException.js'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -199,10 +197,7 @@ router.delete('/:id', async (c) => {
     const next = { ...db, assets: db.assets.filter(a => a.id !== id), ...(budget && { budget: withRecordedDays(budget, left) }) }
     const repeats = budget?.repeats && { ...budget.repeats, income: budget.repeats.income.filter(repeat => repeat.asset_id !== id) }
     return { db: withoutLostRent(repeats ? withBudget(next, () => ({ repeats })) : next), points: left }
-  }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) }).catch(error => {
-    if (error instanceof ValidationError) throw validationException(error, 'Cannot delete this item')
-    throw error
-  })
+  }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) })
   return c.json({ success: true })
 })
 

@@ -132,13 +132,15 @@ export async function readDbAndDataPoints(): Promise<{ db: Database; dataPoints:
   })
 }
 
+type Audit = { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) }
+
 // Apply a pure mutation to the YAML config under the mutex.
 // fn receives the current Database, returns the updated Database.
 // writeFileAtomic writes to a temp file then renames atomically (POSIX rename(2)) — STOR-03.
 // runExclusive serialises all concurrent callers so reads never race with writes — STOR-02.
 export async function mutateDb(
   fn: (db: Database, points: readonly DataPoint[]) => Database | undefined,
-  audit?: { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) },
+  audit?: Audit,
 ): Promise<void> {
   await dbMutex.runExclusive(async () => {
     await recoverPendingTransaction()
@@ -169,7 +171,7 @@ export async function saveDataPoints(db: Database, points: DataPoint[], previous
 // Apply a pure mutation to the CSV data points under the mutex.
 export async function mutateDataPoints(
   fn: (points: DataPoint[], db: Database) => DataPoint[],
-  audit?: { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) },
+  audit?: Audit,
 ): Promise<void> {
   await dbMutex.runExclusive(async () => {
     await recoverPendingTransaction()
@@ -187,20 +189,23 @@ export async function mutateDataPoints(
 // Required for operations that change both files (e.g. asset cascade delete).
 export async function mutateDbAndDataPoints(
   fn: (db: Database, points: DataPoint[]) => { db: Database; points: DataPoint[] },
-  audit?: { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) },
+  audit?: Audit,
   beforeWrite?: (db: Database, points: DataPoint[]) => Promise<void>,
-): Promise<void> {
-  await dbMutex.runExclusive(async () => {
+): Promise<{ db: Database; points: DataPoint[] }> {
+  return dbMutex.runExclusive(async () => {
     await recoverPendingTransaction()
     const db = await _readYaml()
     const points = await _readCsv()
     const result = fn(db, points)
-    validateDatabase(result.db)
-    validatePoints(result.points, result.db, true)
+    try {
+      validateDatabase(result.db)
+      validatePoints(result.points, result.db, true)
+    } catch (error) { throw validationException(error, 'Invalid state') }
     if (beforeWrite) await beforeWrite(db, points)
     if (result.points === points) await _writeYaml(result.db)
     else await _writePair(result.db, result.points)
     if (audit) await auditLog(audit.action, typeof audit.meta === 'function' ? audit.meta() : audit.meta)
+    return result
   })
 }
 
