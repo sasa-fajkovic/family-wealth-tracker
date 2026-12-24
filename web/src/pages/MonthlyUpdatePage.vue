@@ -8,7 +8,7 @@ import {
 } from '../api/client'
 import type { BatchUpsertResult } from '../api/client'
 import type { BalanceMonth } from '../types/index'
-import { currentMonth, isMonth } from '../utils/budget'
+import { currentMonth, isSupportedMonth } from '../utils/budget'
 import { useDataRefresh } from '../composables/useDataRefresh'
 import { useUnsavedChoice } from '../composables/useUnsavedChoice'
 import PageShell from '../components/ui/PageShell.vue'
@@ -22,7 +22,7 @@ import EntryBook from '../design/EntryBook.vue'
 const route = useRoute()
 const router = useRouter()
 const initialMonth = readQueryString('month')
-const selectedMonth = ref(initialMonth && isValidYearMonth(initialMonth) ? initialMonth : householdMonth(undefined))
+const selectedMonth = ref(isSupportedMonth(initialMonth) ? initialMonth : householdMonth(undefined))
 const categories = ref<BalanceMonth['categories']>([])
 const persons = ref<BalanceMonth['persons']>([])
 const rows = ref<MonthlyRow[]>([])
@@ -46,9 +46,6 @@ const saveSummary = ref<SaveSummary | null>(null)
 const netWorth = ref<NetWorth | null>(null)
 watch(saveSummary, () => { netWorth.value = null }, { flush: 'sync' })
 const { referenceDataVersion, dataPointsVersion, notifyDataPointsChanged } = useDataRefresh()
-function isValidYearMonth(value: string): boolean {
-  return isMonth(value) && value >= '1900-01' && value <= '2100-12'
-}
 
 function readQueryString(key: string): string | null {
   const raw = route.query[key]
@@ -96,11 +93,11 @@ async function requestMonth(month: string) {
 onBeforeRouteLeave(async () => allowLeave())
 onBeforeRouteUpdate(to => {
   const month = householdMonth(to.query.month)
-  if (isValidYearMonth(month) && month !== selectedMonth.value) return allowLeave()
+  if (isSupportedMonth(month) && month !== selectedMonth.value) return allowLeave()
 })
 watch(() => route.query, (next, prev) => {
   const month = householdMonth(next.month)
-  if (isValidYearMonth(month)) selectedMonth.value = month
+  if (isSupportedMonth(month)) selectedMonth.value = month
   if (next.asset !== prev.asset || next.person !== prev.person || next.type !== prev.type || next.category !== prev.category || next.missing !== prev.missing) {
     clearFilters()
     if (queryApplied) applyQuery()

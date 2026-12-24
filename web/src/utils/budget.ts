@@ -27,6 +27,13 @@ export function isMonth(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
 }
 
+export const minMonth = '1900-01'
+export const maxMonth = '2100-12'
+
+export function isSupportedMonth(value: unknown): value is string {
+  return isMonth(value) && value >= minMonth && value <= maxMonth
+}
+
 export function monthIndex(month: string) {
   const [year, part] = month.split('-').map(Number)
   return year * 12 + part - 1

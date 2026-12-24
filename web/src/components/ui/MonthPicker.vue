@@ -2,13 +2,11 @@
 import { tr } from '../../i18n'
 import { computed, nextTick, ref, watch } from 'vue'
 import Popover from 'primevue/popover'
-import { currentMonth, isMonth, shiftMonth } from '../../utils/budget'
+import { currentMonth, isSupportedMonth, maxMonth, minMonth, shiftMonth } from '../../utils/budget'
 import { formatMonth, monthLabel } from '../../utils/format'
 
-const props = withDefaults(defineProps<{ month: string; label?: string; min?: string; max?: string; unselected?: boolean }>(), {
+const props = withDefaults(defineProps<{ month: string; label?: string; unselected?: boolean }>(), {
   label: tr('month'),
-  min: '1900-01',
-  max: '2100-12',
 })
 const emit = defineEmits<{ select: [month: string] }>()
 
@@ -21,14 +19,13 @@ watch(() => props.month, value => { year.value = Number(value.slice(0, 4)) })
 const today = computed(() => currentMonth())
 const previous = computed(() => shiftMonth(props.month, -1))
 const next = computed(() => shiftMonth(props.month, 1))
-const inRange = (value: string) => isMonth(value) && value >= props.min && value <= props.max
 const months = computed(() => Array.from({ length: 12 }, (_, index) => {
   const value = `${String(year.value).padStart(4, '0')}-${String(index + 1).padStart(2, '0')}`
   return { value, short: monthLabel(index + 1), long: formatMonth(value) }
 }))
 
 function select(value: string) {
-  if (!inRange(value) || (!props.unselected && value === props.month)) return
+  if (!isSupportedMonth(value) || (!props.unselected && value === props.month)) return
   emit('select', value)
 }
 
@@ -53,10 +50,10 @@ function choose(value: string) {
 
 <template>
   <div class="wt-month-picker">
-    <button v-if="!$slots.trigger" type="button" class="wt-period-current" :disabled="month === today || !inRange(today)" @click="select(today)">{{ $t('thisMonth') }}</button>
+    <button v-if="!$slots.trigger" type="button" class="wt-period-current" :disabled="month === today || !isSupportedMonth(today)" @click="select(today)">{{ $t('thisMonth') }}</button>
     <slot v-if="$slots.trigger" name="trigger" :open="open" :toggle="toggle" />
     <div v-else class="wt-period-group">
-      <button type="button" class="wt-period-arrow" :aria-label="$t('previousMonth')" :disabled="!inRange(previous)" @click="select(previous)">
+      <button type="button" class="wt-period-arrow" :aria-label="$t('previousMonth')" :disabled="!isSupportedMonth(previous)" @click="select(previous)">
         <i class="pi pi-chevron-left" aria-hidden="true" />
       </button>
       <button type="button" class="wt-month-trigger" data-month-trigger :aria-label="`${label}: ${formatMonth(month)}`"
@@ -65,25 +62,25 @@ function choose(value: string) {
         <span class="wt-month-short" hidden>{{ formatMonth(month, 'short') }}</span>
         <i class="pi pi-chevron-down" aria-hidden="true" />
       </button>
-      <button type="button" class="wt-period-arrow" :aria-label="$t('nextMonth')" :disabled="!inRange(next)" @click="select(next)">
+      <button type="button" class="wt-period-arrow" :aria-label="$t('nextMonth')" :disabled="!isSupportedMonth(next)" @click="select(next)">
         <i class="pi pi-chevron-right" aria-hidden="true" />
       </button>
     </div>
     <Popover ref="popover" @show="shown" @hide="open = false">
       <div ref="panel" class="wt-month-panel" role="dialog" :aria-label="tr('choosePeriodLabel', { label: label.toLowerCase() })">
         <div class="wt-month-panel-year">
-          <button type="button" class="wt-period-arrow" :aria-label="$t('previousYear')" :disabled="year <= Number(min.slice(0, 4))" @click="year--">
+          <button type="button" class="wt-period-arrow" :aria-label="$t('previousYear')" :disabled="year <= Number(minMonth.slice(0, 4))" @click="year--">
             <i class="pi pi-chevron-left" aria-hidden="true" />
           </button>
           <strong aria-live="polite">{{ year }}</strong>
-          <button type="button" class="wt-period-arrow" :aria-label="$t('nextYear')" :disabled="year >= Number(max.slice(0, 4))" @click="year++">
+          <button type="button" class="wt-period-arrow" :aria-label="$t('nextYear')" :disabled="year >= Number(maxMonth.slice(0, 4))" @click="year++">
             <i class="pi pi-chevron-right" aria-hidden="true" />
           </button>
         </div>
         <div class="wt-month-panel-grid">
           <button v-for="item in months" :key="item.value" type="button" :aria-label="item.long"
             :aria-current="!unselected && item.value === month ? 'true' : undefined" :class="{ 'is-today': item.value === today }"
-            :disabled="!inRange(item.value)" @click="choose(item.value)">
+            :disabled="!isSupportedMonth(item.value)" @click="choose(item.value)">
             {{ item.short }}
           </button>
         </div>
