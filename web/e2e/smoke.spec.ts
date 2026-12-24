@@ -668,6 +668,7 @@ test.describe('App files', () => {
     expect(file.headers()['content-encoding']).toBe('gzip')
     expect(file.headers()['cache-control']).toContain('immutable')
     const missing = await request.get('/assets/missing.js')
+    expect(missing.status()).toBe(404)
     expect(missing.headers()['cache-control']).toBe('no-cache')
   })
 })
@@ -996,4 +997,12 @@ test('mobile bottom navigation remains usable in both themes', async ({ page }) 
   await expect(page).toHaveURL(/\/analytics\?month=\d{4}-\d{2}/)
   await expect(nav.getByRole('link', { name: 'Wealth', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('link', { name: 'Home', exact: true })).not.toHaveAttribute('aria-current', 'page')
+})
+
+test('unknown API addresses answer 404 as JSON', async ({ request }) => {
+  for (const method of ['get', 'post'] as const) {
+    const response = await request[method]('/api/v1/summry')
+    expect(response.status()).toBe(404)
+    expect(await response.json()).toEqual({ error: 'Not found' })
+  }
 })

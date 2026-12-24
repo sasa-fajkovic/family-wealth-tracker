@@ -32,14 +32,16 @@ app.get('/api/v1/health', (c) => c.json({ status: 'ok' }))
 app.route('/', authRoutes)
 app.route('/', api)
 app.route('/', mcpRoutes())
+app.all('/api/*', c => c.json({ error: 'Not found' }, 404))
 
 // STEP 3: Static file serving — after API routes, before SPA catch-all
-// serveStatic calls next() when file not found — falls through to SPA catch-all naturally
+// serveStatic calls next() when file not found — falls through to SPA catch-all, except under /assets
 // Import is @hono/node-server/serve-static (NOT hono/middleware — that is edge-runtime only)
 app.use('/assets/*', serveStatic({
   root: WEB_DIST,
   onFound: (_path, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable'),
 }))
+app.all('/assets/*', c => c.text('404 Not Found', 404, { 'Cache-Control': 'no-cache' }))
 const alwaysCheck = (c: Context) => c.header('Cache-Control', 'no-cache')
 app.use('*', serveStatic({ root: WEB_DIST, onFound: (path, c) => { if (path.endsWith('.html')) alwaysCheck(c) } }))
 
