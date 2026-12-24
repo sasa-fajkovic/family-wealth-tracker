@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ChartData, ChartOptions, TooltipItem } from 'chart.js'
-import { Line } from '../charts'
 import { areaPaint, trendStyle } from '../plot'
 import { useTheme } from '../../composables/useTheme'
+import { lazyPart } from '../../router'
 import { buildTooltipDefaults, getChartTokens } from '../../theme/tokens'
 import { monthTicks, monthTooltipTitle } from '../../utils/chartAxes'
 import { eurFmt, moneyTick } from '../../utils/formatters'
 import { plannedSegment } from '../../utils/plannedChart'
 
+const Line = lazyPart(() => import('../charts').then(({ Line }) => ({ default: Line })))
 const props = defineProps<{ label: string; months: string[]; values: (number | null)[]; now: number; color?: string; join?: boolean; zero?: boolean; clickable?: boolean }>()
 const emit = defineEmits<{ open: [month: string] }>()
 const { theme } = useTheme()

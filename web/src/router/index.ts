@@ -1,4 +1,4 @@
-import { shallowRef } from 'vue'
+import { defineAsyncComponent, shallowRef, type Component } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { rememberMonth } from '../design/month'
 import { pageTitle } from './sections'
@@ -27,7 +27,7 @@ const preloadErrors = new WeakSet<Error>()
 window.addEventListener('vite:preloadError', event => preloadErrors.add(event.payload))
 export const failedPage = shallowRef<string>()
 
-export async function recoverLoad(error: Error, href: string) {
+async function recoverLoad(error: Error, href: string) {
   if (!preloadErrors.has(error)) {
     console.error(error)
     return
@@ -42,6 +42,19 @@ export async function recoverLoad(error: Error, href: string) {
   }
 }
 router.onError((error, to) => recoverLoad(error, router.resolve(to).href))
+
+export function lazyPart<T extends Component>(load: () => Promise<{ default: T }>, failed?: () => void) {
+  return defineAsyncComponent(async () => {
+    failedPage.value = undefined
+    try {
+      return (await load()).default
+    } catch (error) {
+      failed?.()
+      void recoverLoad(error as Error, router.currentRoute.value.fullPath)
+      throw error
+    }
+  })
+}
 
 router.afterEach((to, _from, failure) => {
   if (failure) return

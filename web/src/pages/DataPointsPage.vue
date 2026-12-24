@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
-import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -8,6 +8,7 @@ import Skeleton from 'primevue/skeleton'
 import { getDataPoints } from '../api/client'
 import PageShell from '../components/ui/PageShell.vue'
 import { useDataRefresh } from '../composables/useDataRefresh'
+import ItemPage from '../design/history/ItemPage.vue'
 import { historyItems } from '../design/history/history'
 import { provideInventory } from '../design/inventory'
 import History from '../design/wealth/History.vue'
@@ -16,7 +17,6 @@ import '../design/wealth/wealth.css'
 import type { DataPoint } from '../types'
 import { currentMonth } from '../utils/budget'
 
-const ItemPage = defineAsyncComponent(() => import('../design/history/ItemPage.vue'))
 const route = useRoute()
 const inventory = provideInventory(ref(currentMonth()))
 const { dataPointsVersion } = useDataRefresh()

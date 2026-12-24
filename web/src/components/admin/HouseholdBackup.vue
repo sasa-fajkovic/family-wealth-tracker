@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
-import { defineAsyncComponent, ref } from 'vue'
+import { ref } from 'vue'
 import { Archive, CalendarDays, ChartNoAxesCombined, ChevronRight, Download, FileSpreadsheet, FileText, Users } from '@lucide/vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { ApiError, downloadHousehold } from '../../api/client'
+import { lazyPart } from '../../router'
 
-const RestoreHousehold = defineAsyncComponent(() => import('./RestoreHousehold.vue'))
+const RestoreHousehold = lazyPart(() => import('./RestoreHousehold.vue'), () => { selected.value = undefined })
 const emit = defineEmits<{ legacy: [], imported: [] }>()
 const saving = ref(false)
 const error = ref('')

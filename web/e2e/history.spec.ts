@@ -128,6 +128,22 @@ test('a month opens to its changes first, and a click on an amount edits or dele
   await expect(page).toHaveURL('/data-points?asset=' + plan)
 })
 
+test('an item opens with its amounts when the chart cannot be loaded', async ({ page, request }) => {
+  const person = await create(request, 'persons', { name: 'Alex' })
+  const group = await create(request, 'categories', { name: 'Cash', type: 'asset', color: '#11845b', projected_yearly_growth: 0 })
+  const account = await create(request, 'assets', { name: 'Harbour account', category_id: group.id, person_id: person.id, projected_yearly_growth: null })
+  await create(request, 'data-points', { asset_id: account.id, year_month: monthFromNow(0), value: 500 })
+  await page.route('**/assets/charts-*.js', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
+  await page.goto('/data-points?asset=' + account.id)
+  await expect(page.getByRole('heading', { name: 'Harbour account', level: 1 })).toBeVisible()
+  await expect(line(page, 0)).toContainText('500,00 €')
+  const retry = page.getByRole('link', { name: 'Reload and try again' })
+  await expect(retry).toHaveAttribute('href', '/data-points?asset=' + account.id)
+  await page.unrouteAll()
+  await retry.click()
+  await expect(page.getByRole('img', { name: 'Recorded balances for Harbour account' })).toBeVisible()
+})
+
 test('deleting an imported entry leaves the one with a similar id alone', async ({ page, request }) => {
   const person = await create(request, 'persons', { name: 'Alex' })
   const group = await create(request, 'categories', { name: 'Cash', type: 'asset', color: '#11845b', projected_yearly_growth: 0 })
