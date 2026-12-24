@@ -78,6 +78,14 @@ async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: b
   return { ok: res.ok, status: res.status, data }
 }
 
+async function deleteLinked(path: string, expectedCount: number, extra: Record<string, string>): Promise<boolean> {
+  const params = new URLSearchParams({ expected_count: String(expectedCount), ...extra })
+  const res = await apiFetchRaw<{ needs_reassign?: boolean; needs_confirm?: boolean }>(`${path}?${params}`, { method: 'DELETE' })
+  if (res.ok) return true
+  if (res.status === 409 && (res.data.needs_reassign || res.data.needs_confirm)) return false
+  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
+}
+
 // ── Categories ─────────────────────────────────────────────────────────────────
 
 export function createCategory(data: CreateCategoryPayload): Promise<Category> {
@@ -88,19 +96,8 @@ export function updateCategory(id: string, data: UpdateCategoryPayload): Promise
   return apiFetch(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
-export type DeleteCategoryResult =
-  | { ok: true }
-  | { ok: false; needs_reassign: true; assets: Asset[] }
-
-export async function deleteCategory(id: string, expectedCount: number, reassignTo?: string): Promise<DeleteCategoryResult> {
-  const params = new URLSearchParams({ expected_count: String(expectedCount) })
-  if (reassignTo) params.set('reassign_to', reassignTo)
-  const res = await apiFetchRaw<{ needs_reassign?: boolean; assets?: Asset[] }>(`/categories/${id}?${params}`, { method: 'DELETE' })
-  if (res.ok) return { ok: true }
-  if (res.status === 409 && res.data.needs_reassign) {
-    return { ok: false, needs_reassign: true, assets: res.data.assets ?? [] }
-  }
-  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
+export function deleteCategory(id: string, expectedCount: number, reassignTo?: string): Promise<boolean> {
+  return deleteLinked(`/categories/${id}`, expectedCount, reassignTo ? { reassign_to: reassignTo } : {})
 }
 
 // ── Assets ─────────────────────────────────────────────────────────────────────
@@ -117,19 +114,8 @@ export function setIncomeArchived(id: string, archived: boolean): Promise<Asset>
   return apiFetch(`/assets/${id}`, { method: 'PATCH', body: JSON.stringify({ archived }) })
 }
 
-export type DeleteAssetResult =
-  | { ok: true }
-  | { ok: false; needs_confirm: true; data_point_count: number }
-
-export async function deleteAsset(id: string, expectedCount: number): Promise<DeleteAssetResult> {
-  const params = new URLSearchParams({ expected_count: String(expectedCount) })
-  if (expectedCount > 0) params.set('force', 'true')
-  const res = await apiFetchRaw<{ needs_confirm?: boolean; data_point_count?: number }>(`/assets/${id}?${params}`, { method: 'DELETE' })
-  if (res.ok) return { ok: true }
-  if (res.status === 409 && res.data.needs_confirm) {
-    return { ok: false, needs_confirm: true, data_point_count: res.data.data_point_count ?? 0 }
-  }
-  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
+export function deleteAsset(id: string, expectedCount: number): Promise<boolean> {
+  return deleteLinked(`/assets/${id}`, expectedCount, expectedCount > 0 ? { force: 'true' } : {})
 }
 
 // ── Data Points ────────────────────────────────────────────────────────────────
@@ -212,19 +198,8 @@ export function updatePerson(id: string, data: UpdatePersonPayload): Promise<Per
   return apiFetch(`/persons/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
-export type DeletePersonResult =
-  | { ok: true }
-  | { ok: false; needs_reassign: true; assets: Asset[] }
-
-export async function deletePerson(id: string, expectedCount: number, reassignTo?: string): Promise<DeletePersonResult> {
-  const params = new URLSearchParams({ expected_count: String(expectedCount) })
-  if (reassignTo) params.set('reassign_to', reassignTo)
-  const res = await apiFetchRaw<{ needs_reassign?: boolean; assets?: Asset[] }>(`/persons/${id}?${params}`, { method: 'DELETE' })
-  if (res.ok) return { ok: true }
-  if (res.status === 409 && res.data.needs_reassign) {
-    return { ok: false, needs_reassign: true, assets: res.data.assets ?? [] }
-  }
-  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
+export function deletePerson(id: string, expectedCount: number, reassignTo?: string): Promise<boolean> {
+  return deleteLinked(`/persons/${id}`, expectedCount, reassignTo ? { reassign_to: reassignTo } : {})
 }
 
 // ── Import ─────────────────────────────────────────────────────────────────────

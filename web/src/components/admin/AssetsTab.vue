@@ -83,8 +83,7 @@ async function handleDeleteClick(row: Asset) {
       message: total ? tr('deleteWithHistory', { noun, history }) : tr('deleteReferenceMessage', { noun, move: '' }),
       action: tr('deletePermanently'),
     })) return
-    const result = await deleteAsset(row.id, total)
-    if (!result.ok) {
+    if (!await deleteAsset(row.id, total)) {
       deleteError.value = tr('theRecordedEntriesChangedReview')
       inventory.refresh()
       return

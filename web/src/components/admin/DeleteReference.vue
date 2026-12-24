@@ -69,8 +69,8 @@ async function remove() {
   saving.value = true
   error.value = ''
   try {
-    const result = kind ? await deleteCategory(id, count, to?.id) : await deletePerson(id, count, to?.id)
-    if (!result.ok) {
+    const deleted = kind ? await deleteCategory(id, count, to?.id) : await deletePerson(id, count, to?.id)
+    if (!deleted) {
       error.value = tr('theLinkedItemsChangedReviewThemAgain')
       inventory.refresh()
       void loadBudget()
