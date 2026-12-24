@@ -55,18 +55,18 @@ function show(next: BudgetMonth) {
 }
 
 export function openBudgetMonth(month: string) {
-  return inBudgetQueue(async () => show(await getBudgetMonth(month)))
+  return inBudgetQueue(async () => show(await getBudgetMonth(month).load()))
 }
 
 export function changeBudgetMonth(month: string, change: (revision: string) => Promise<BudgetMonth>) {
   return inBudgetQueue(async () => {
-    const { revision } = loaded.value?.month === month ? loaded.value : await getBudgetMonth(month)
+    const { revision } = loaded.value?.month === month ? loaded.value : await getBudgetMonth(month).load()
     const next = await change(revision).catch((cause: unknown) => {
       if (cause instanceof ApiError && cause.status === 409) return undefined
       throw cause
     })
     if (next) return show(next)
-    show(await getBudgetMonth(month))
+    show(await getBudgetMonth(month).load())
     throw new Error(tr('budgetChangedElsewhere'))
   })
 }
@@ -89,10 +89,11 @@ export function useMonthPlan(month: Readonly<Ref<string>>) {
     let current = true
     invalidate(() => { current = false })
     try {
-      const result = await getBudgetMonth(requested)
-      if (!current) return
-      plan.value = result
-      error.value = ''
+      await getBudgetMonth(requested).show(result => {
+        if (!current) return
+        plan.value = result
+        error.value = ''
+      })
     } catch (cause) {
       if (!current) return
       plan.value = undefined
@@ -114,10 +115,12 @@ export function useBudgetMonth() {
     const load = new AbortController()
     invalidate(() => load.abort())
     error.value = ''
+    const answer = getBudgetMonth(requested)
+    if (loaded.value?.month !== requested && answer.known) loaded.value = answer.known
     try {
       await inBudgetQueue(async () => {
         if (load.signal.aborted) return
-        const result = await getBudgetMonth(requested, load.signal)
+        const result = await answer.load(load.signal)
         if (!load.signal.aborted) loaded.value = result
       })
     } catch (cause) {

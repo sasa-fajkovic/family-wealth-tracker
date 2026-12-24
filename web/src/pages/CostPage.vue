@@ -18,7 +18,7 @@ import { costRows, costTrace, lastYear, rowNear, type MonthRow } from '../design
 import { provideInventory } from '../composables/useInventory'
 import { chosenMonth } from '../composables/chosenMonth'
 import { tr } from '../i18n'
-import type { CostRow } from '../types/budget'
+import type { BudgetMonth, BudgetState, CostRow } from '../types/budget'
 import { currentMonth, dayLabel } from '../utils/budget'
 import { lineKey } from '../utils/budgetAmounts'
 import { formatEur, formatMonth, formatMonthRange } from '../utils/format'
@@ -35,18 +35,28 @@ const cost = shallowRef<{ rows: MonthRow[]; shown?: MonthRow; line?: CostRow; ne
 const error = ref('')
 const retry = ref(0)
 
+const same = (row: { id: string }) => row.id === id
+function planOf({ budget }: BudgetState) {
+  const shown = rowNear(costRows(budget.months, id), month.value)
+  return shown && getBudgetMonth(shown.month)
+}
+function present({ budget: { months, repeats } }: BudgetState, plan?: BudgetMonth) {
+  const rows = costRows(months, id)
+  const shown = rowNear(rows, month.value)
+  const repeat = repeats?.costs.find(same)
+  cost.value = { rows, shown, line: plan?.costs.find(same), next: shown && repeat && nextDue(repeat, shown.month) }
+}
 watch([budgetVersion, retry], async (_, __, invalidate) => {
   let current = true
   invalidate(() => { current = false })
+  const { known, load } = getBudgetState()
+  const knownPlan = known && planOf(known)?.known
+  if (knownPlan) present(known, knownPlan)
   try {
-    const { months, repeats } = (await getBudgetState()).budget
-    const rows = costRows(months, id)
-    const shown = rowNear(rows, month.value)
-    const plan = shown && await getBudgetMonth(shown.month)
+    const state = await load()
+    const plan = await planOf(state)?.load()
     if (!current) return
-    const same = (row: { id: string }) => row.id === id
-    const repeat = repeats?.costs.find(same)
-    cost.value = { rows, shown, line: plan?.costs.find(same), next: shown && repeat && nextDue(repeat, shown.month) }
+    present(state, plan)
     error.value = ''
   } catch (cause) {
     if (current) error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')

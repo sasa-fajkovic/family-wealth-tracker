@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { tr, translateApiError } from '../i18n.ts'
 import type { ApiKeyGroup, ApiKeySummary } from '../../../contracts/account'
 import type { ImportSummary, OrphanReport, RestorePreview, RestoreResult } from '../../../contracts/backup'
@@ -46,14 +47,24 @@ function redirectToLogin(method = 'GET'): Promise<never> {
   return new Promise<never>(() => {})
 }
 
-async function send(url: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(url, init).catch(cause => {
-    throw cause instanceof TypeError ? new ApiError(0, tr('noConnection')) : cause
-  })
-  return res.status === 401 ? redirectToLogin(init?.method) : res
+interface ApiRequest extends RequestInit {
+  changesNothing?: boolean
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+async function send(url: string, { changesNothing, ...init }: ApiRequest = {}): Promise<Response> {
+  const writing = !!init.method && !changesNothing
+  if (writing) forgetAnswers()
+  try {
+    const res = await fetch(url, init)
+    return res.status === 401 ? redirectToLogin(init.method) : res
+  } catch (cause) {
+    throw cause instanceof TypeError ? new ApiError(0, tr('noConnection')) : cause
+  } finally {
+    if (writing) forgetAnswers()
+  }
+}
+
+async function request(path: string, init?: ApiRequest): Promise<Response> {
   const res = await send(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
@@ -62,6 +73,11 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     const body = await res.json().catch(() => ({ error: res.statusText }))
     throw new ApiError(res.status, body.error ?? res.statusText)
   }
+  return res
+}
+
+export async function apiFetch<T>(path: string, init?: ApiRequest): Promise<T> {
+  const res = await request(path, init)
   // 204 No Content (DELETE responses) — skip json parsing
   if (res.status === 204 || res.headers.get('content-length') === '0') {
     return undefined as T
@@ -77,6 +93,45 @@ async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: b
   })
   const data = await res.json().catch(() => ({} as T))
   return { ok: res.ok, status: res.status, statusText: res.statusText, data }
+}
+
+// ── Remembered answers ─────────────────────────────────────────────────────────
+
+export interface Answer<T> {
+  readonly known: T | undefined
+  load: (signal?: AbortSignal) => Promise<T>
+  show: (use: (data: T) => void) => Promise<void>
+}
+
+const answers = new Map<string, { text: string; data: unknown }>()
+export const writes = ref(0)
+
+function forgetAnswers() {
+  answers.clear()
+  writes.value++
+}
+
+function answerTo<T>(path: string): Answer<T> {
+  const answer: Answer<T> = {
+    get known() { return answers.get(path)?.data as T | undefined },
+    async load(signal) {
+      const begun = writes.value
+      const text = await (await request(path, { signal })).text()
+      if (begun !== writes.value) return answer.load(signal)
+      const last = answers.get(path)
+      if (last?.text === text) return last.data as T
+      const data = JSON.parse(text) as T
+      answers.set(path, { text, data })
+      return data
+    },
+    async show(use) {
+      const { known } = answer
+      if (known !== undefined) use(known)
+      const fresh = await answer.load()
+      if (fresh !== known) use(fresh)
+    },
+  }
+  return answer
 }
 
 function fileUpload(file: File): RequestInit {
@@ -127,8 +182,8 @@ export function deleteAsset(id: string, expectedCount: number): Promise<boolean>
 
 // ── Data Points ────────────────────────────────────────────────────────────────
 
-export function getDataPoints(): Promise<DataPoint[]> {
-  return apiFetch('/data-points')
+export function getDataPoints(): Answer<DataPoint[]> {
+  return answerTo('/data-points')
 }
 
 export async function countDataPoints(assetId: string): Promise<number> {
@@ -136,12 +191,12 @@ export async function countDataPoints(assetId: string): Promise<number> {
   return (await apiFetch<{ total: number }>(`/data-points?${params}`)).total
 }
 
-export function getHouseholdMonth(month: string): Promise<HouseholdMonth> {
-  return apiFetch(`/data-points/months/${encodeURIComponent(month)}?include=household`)
+export function getHouseholdMonth(month: string): Answer<HouseholdMonth> {
+  return answerTo(`/data-points/months/${encodeURIComponent(month)}?include=household`)
 }
 
-export function getBalanceMonth(month: string): Promise<BalanceMonth> {
-  return apiFetch(`/data-points/months/${encodeURIComponent(month)}`)
+export function getBalanceMonth(month: string): Answer<BalanceMonth> {
+  return answerTo(`/data-points/months/${encodeURIComponent(month)}`)
 }
 
 // ── Batch upsert ───────────────────────────────────────────────────────────────
@@ -172,19 +227,19 @@ export function deleteDataPoint(id: string): Promise<void> {
 
 // ── Summary ────────────────────────────────────────────────────────────────────
 
-export function getSummary({ range, person, tracking, planned, asOf }: SummaryOptions): Promise<SummaryResponse> {
+export function getSummary({ range, person, tracking, planned, asOf }: SummaryOptions): Answer<SummaryResponse> {
   const params = new URLSearchParams({ range })
   if (person) params.set('person', person)
   if (tracking) params.set('tracking', 'true')
   if (planned) params.set('planned', 'true')
   if (asOf) params.set('as_of', asOf)
-  return apiFetch(`/summary?${params.toString()}`)
+  return answerTo(`/summary?${params.toString()}`)
 }
 
 // ── Projections ────────────────────────────────────────────────────────────────
 
-export function getProjectionComparison(years: number): Promise<ProjectionComparison> {
-  return apiFetch(`/projections?years=${years}&scenario=all`)
+export function getProjectionComparison(years: number): Answer<ProjectionComparison> {
+  return answerTo(`/projections?years=${years}&scenario=all`)
 }
 
 // ── Persons ─────────────────────────────────────────────────────────────────
@@ -193,8 +248,8 @@ export function getPerson(id: string): Promise<Person> {
   return apiFetch('/persons/' + encodeURIComponent(id))
 }
 
-export function getPersons(): Promise<Person[]> {
-  return apiFetch('/persons')
+export function getPersons(): Answer<Person[]> {
+  return answerTo('/persons')
 }
 
 export function createPerson(data: CreatePersonPayload): Promise<Person> {
@@ -216,7 +271,7 @@ export type ImportConflict = OrphanReport & { ok: false }
 export type ImportTarget = 'database' | 'datapoints'
 
 export function previewHousehold(file: File): Promise<RestorePreview> {
-  return apiFetch('/import/household?preview=true', { method: 'POST', body: file })
+  return apiFetch('/import/household?preview=true', { method: 'POST', body: file, changesNothing: true })
 }
 
 export function restoreHousehold(file: File, revision: string): Promise<RestoreResult> {
@@ -245,7 +300,7 @@ export interface ImportPreview {
   needs_force: boolean
 }
 export function previewImport(target: ImportTarget, file: File): Promise<ImportPreview> {
-  return apiFetch(`/import/${target}?preview=true`, fileUpload(file))
+  return apiFetch(`/import/${target}?preview=true`, { ...fileUpload(file), changesNothing: true })
 }
 
 export async function importFile(target: ImportTarget, file: File, force = false): Promise<ImportSummary | ImportConflict> {
@@ -258,16 +313,16 @@ export async function importFile(target: ImportTarget, file: File, force = false
 
 const budgetPath = (month: string) => `/budget/months/${encodeURIComponent(month)}`
 
-export function getBudgetState(): Promise<BudgetState> {
-  return apiFetch('/budget')
+export function getBudgetState(): Answer<BudgetState> {
+  return answerTo('/budget')
 }
 
-export function getBudgetMonth(month: string, signal?: AbortSignal): Promise<BudgetMonth> {
-  return apiFetch(budgetPath(month), { signal })
+export function getBudgetMonth(month: string): Answer<BudgetMonth> {
+  return answerTo(budgetPath(month))
 }
 
-export function getBudgetOverview(month: string): Promise<BudgetOverview> {
-  return apiFetch(`/budget/overview?month=${encodeURIComponent(month)}`)
+export function getBudgetOverview(month: string): Answer<BudgetOverview> {
+  return answerTo(`/budget/overview?month=${encodeURIComponent(month)}`)
 }
 
 export function editBudgetMonth(month: string, edit: MonthEdit): Promise<BudgetMonth> {
@@ -290,8 +345,8 @@ export function deleteMovement(id: string): Promise<void> {
   return apiFetch('/budget/movements/' + id, { method: 'DELETE' })
 }
 
-export function getPockets(): Promise<Pocket[]> {
-  return apiFetch('/budget/pockets')
+export function getPockets(): Answer<Pocket[]> {
+  return answerTo('/budget/pockets')
 }
 
 export function createPocket(pocket: PocketInput): Promise<Pocket> {
@@ -312,16 +367,16 @@ export function getPocketHistory(id: string): Promise<PocketHistory> {
 
 export type ApiKeyRequest = { scope: 'read' | 'write' } | { groups: ApiKeyGroup[] }
 
-export function getAccount(): Promise<{ username: string }> {
-  return apiFetch('/account')
+export function getAccount(): Answer<{ username: string }> {
+  return answerTo('/account')
 }
 
 export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   return apiFetch('/account/password', { method: 'PUT', body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) })
 }
 
-export function getApiKeys(): Promise<ApiKeySummary[]> {
-  return apiFetch('/account/api-keys')
+export function getApiKeys(): Answer<ApiKeySummary[]> {
+  return answerTo('/account/api-keys')
 }
 
 export function createApiKey(name: string, access: ApiKeyRequest): Promise<{ key: string; api_key: ApiKeySummary }> {

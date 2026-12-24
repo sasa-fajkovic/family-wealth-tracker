@@ -7,10 +7,18 @@ import { useDataRefresh } from './useDataRefresh'
 import { useSharedFilters } from './useSharedFilters'
 import { useShowPlanned } from './useShowPlanned'
 
-export function useInsights(view: 'wealth' | 'income') {
-  const { range, person } = useSharedFilters()
+type View = 'wealth' | 'income'
+const { range, person } = useSharedFilters()
+const { showPlanned } = useShowPlanned()
+
+export function getInsights(view: View) {
+  return getSummary({
+    range: view === 'wealth' ? 'max' : range.value, person: person.value ?? undefined, tracking: view === 'income', planned: showPlanned.value,
+  })
+}
+
+export function useInsights(view: View) {
   const period = computed(() => view === 'wealth' ? 'max' : range.value)
-  const { showPlanned } = useShowPlanned()
   const { referenceDataVersion, dataPointsVersion } = useDataRefresh()
   const people = shallowRef<Person[]>([])
   const peopleError = ref<string | null>(null)
@@ -27,11 +35,12 @@ export function useInsights(view: 'wealth' | 'income') {
     const id = ++peopleRequest
     peopleLoading.value = true
     try {
-      const list = await getPersons()
-      if (id !== peopleRequest) return
-      people.value = list
-      peopleError.value = null
-      if (person.value && !list.some(p => p.id === person.value)) person.value = null
+      await getPersons().show(list => {
+        if (id !== peopleRequest) return
+        people.value = list
+        peopleError.value = null
+        if (person.value && !list.some(p => p.id === person.value)) person.value = null
+      })
     } catch (err) {
       if (id === peopleRequest) peopleError.value = err instanceof ApiError ? err.message : tr('couldNotLoadPeople')
     } finally {
@@ -44,10 +53,12 @@ export function useInsights(view: 'wealth' | 'income') {
     const owner = person.value
     loading.value = true
     try {
-      const summary = await getSummary({ range: period.value, person: owner ?? undefined, tracking: view === 'income', planned: showPlanned.value })
-      if (id !== summaryRequest) return
-      snapshot.value = { owner, summary }
-      error.value = null
+      await getInsights(view).show(summary => {
+        if (id !== summaryRequest) return
+        snapshot.value = { owner, summary }
+        error.value = null
+        loading.value = false
+      })
     } catch (err) {
       if (id !== summaryRequest) return
       snapshot.value = null

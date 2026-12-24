@@ -2,7 +2,6 @@ import {
   CategoryScale, Chart, DomPlatform, Filler, LinearScale, LineController, LineElement, PointElement, Tooltip, type CartesianScaleOptions,
 } from 'chart.js'
 import { plannedMarkerPlugin } from '../utils/plannedChart'
-import { drawCharts } from './drawCharts'
 
 export { Line } from 'vue-chartjs'
 
@@ -20,7 +19,6 @@ Chart.defaults.font.size = 12
 Chart.defaults.scale.grid.drawTicks = false
 Chart.defaults.scale.ticks.padding = 8
 if (Chart.defaults.animation) Chart.defaults.animation.duration = 0
-Chart.register(drawCharts)
 Chart.defaults.plugins.tooltip.usePointStyle = true
 Chart.defaults.plugins.tooltip.titleMarginBottom = 8
 Chart.defaults.plugins.tooltip.bodySpacing = 6

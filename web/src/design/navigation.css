@@ -105,7 +105,7 @@ html[data-design] .house-action-grid button:focus-visible { outline-offset: -2px
 }
 html[data-swipe]::view-transition { pointer-events: none; }
 html[data-swipe]::view-transition-image-pair(root) { isolation: auto; }
-html[data-swipe]::view-transition-old(root), html[data-swipe]::view-transition-new(root) { animation: page-leaves .28s cubic-bezier(.2,.8,.3,1) both; mix-blend-mode: normal; }
+html[data-swipe]::view-transition-old(root), html[data-swipe]::view-transition-new(root) { animation: page-leaves .2s cubic-bezier(.2,.8,.3,1) both; mix-blend-mode: normal; }
 html[data-swipe]::view-transition-new(root) { animation-name: page-arrives; }
 @keyframes page-leaves { to { translate: calc(var(--swipe) * -1); } }
 @keyframes page-arrives { from { translate: var(--swipe); } }

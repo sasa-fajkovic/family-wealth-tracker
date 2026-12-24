@@ -109,7 +109,7 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
         </div>
         <div v-else class="money-summary">
           <p class="money-share"><strong :class="{ warning: left < 0 }">{{ allocationLabel(available, available - left) }}</strong> {{ plan && available <= 0 ? $t('noIncome') : $t('allocatedLabel') }}</p>
-          <div :key="month" class="money-bar" :class="{ picked: slices.some(slice => slice.value && slice.id === active) }" aria-hidden="true" @pointerleave="point($event)">
+          <div class="money-bar" :class="{ picked: slices.some(slice => slice.value && slice.id === active) }" aria-hidden="true" @pointerleave="point($event)">
             <template v-for="slice in slices" :key="slice.id">
               <i v-if="slice.value" :class="{ active: active === slice.id }" :style="{ flexGrow: slice.value, background: slice.color }" @pointerenter="point($event, slice.id)" @click="follow(slice.id)" />
             </template>

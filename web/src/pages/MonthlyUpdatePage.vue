@@ -115,22 +115,26 @@ let monthLoadSeq = 0
 async function loadMonthData(): Promise<void> {
   const loadSeq = ++monthLoadSeq
   const month = selectedMonth.value
+  const obsolete = () => loadSeq !== monthLoadSeq || month !== selectedMonth.value || (rowsMonth.value === month && dirty.value)
   loading.value = true
   error.value = null
   try {
-    const snapshot = await getBalanceMonth(month)
-    if (loadSeq !== monthLoadSeq || month !== selectedMonth.value || (rowsMonth.value === month && dirty.value)) return
-    if (snapshot.month !== month) throw new ApiError(409, tr('monthChangedWhileLoadingTryAgain'))
-    rows.value = monthlyRows(snapshot)
-    categories.value = snapshot.categories
-    persons.value = snapshot.persons
-    rowsMonth.value = month
-    if (!queryApplied) {
-      queryApplied = true
-      applyQuery()
-    }
+    await getBalanceMonth(month).show(snapshot => {
+      if (obsolete()) return
+      if (snapshot.month !== month) throw new ApiError(409, tr('monthChangedWhileLoadingTryAgain'))
+      rows.value = monthlyRows(snapshot)
+      categories.value = snapshot.categories
+      persons.value = snapshot.persons
+      rowsMonth.value = month
+      initLoading.value = false
+      loading.value = false
+      if (!queryApplied) {
+        queryApplied = true
+        applyQuery()
+      }
+    })
   } catch (e) {
-    if (loadSeq !== monthLoadSeq || month !== selectedMonth.value) return
+    if (obsolete()) return
     error.value = e instanceof ApiError ? e.message : tr('unexpectedErrorLoadingMonthData')
   } finally {
     if (loadSeq === monthLoadSeq) {
@@ -210,7 +214,7 @@ function updateAmount(row: MonthlyRow, text: string) {
 async function showNetWorth(month: string) {
   const saved = saveSummary.value
   try {
-    const summary = await getSummary({ range: '6m', asOf: month })
+    const summary = await getSummary({ range: '6m', asOf: month }).load()
     if (saved !== saveSummary.value) return
     netWorth.value = {
       total: summary.current_total,

@@ -101,9 +101,13 @@ async function load() {
   loading.value = true
   loadError.value = null
   try {
-    const [account, list] = await Promise.all([getAccount(), getApiKeys()])
-    username.value = account.username
-    keys.value = list
+    await Promise.all([
+      getAccount().show(account => { username.value = account.username }),
+      getApiKeys().show(list => {
+        keys.value = list
+        loading.value = false
+      }),
+    ])
   } catch (error) {
     loadError.value = message(error)
   } finally {

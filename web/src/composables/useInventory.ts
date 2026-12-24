@@ -19,10 +19,12 @@ export function provideInventory(month: Readonly<Ref<string>>) {
     onCleanup(() => { stale = true })
     reading.value = true
     try {
-      const result = await getHouseholdMonth(key)
-      if (stale) return
-      snapshot.value = result
-      error.value = ''
+      await getHouseholdMonth(key).show(result => {
+        if (stale) return
+        snapshot.value = result
+        error.value = ''
+        reading.value = false
+      })
     } catch (e) {
       if (!stale) error.value = e instanceof ApiError ? e.message : tr('couldNotLoadHouseholdData')
     } finally {

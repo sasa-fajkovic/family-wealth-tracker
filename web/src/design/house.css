@@ -35,21 +35,11 @@ html[data-design] .wt-section-tabs [aria-current=page] { background: var(--wt-se
   html[data-design] .wt-section-tabs { width: 100%; }
   html[data-design] .wt-section-tabs a { flex: 1 0 auto; justify-content: center; min-height: 2.55rem; padding-inline: .45rem; font-size: .82rem; }
 }
-@keyframes trace-series {
-  from { clip-path: inset(-8% 104% -8% -4%); }
-  to { clip-path: inset(-8% -4% -8% -4%); }
-}
-@keyframes draw-meter {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
 @keyframes dialog-appear {
   from { opacity: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .p-dialog { animation: dialog-appear .15s ease-out; }
-  .house-trace { animation: trace-series .85s cubic-bezier(.28,.14,.22,1); }
-  .home-meter > i, .money-bar { transform-origin: left; animation: draw-meter .73s cubic-bezier(.28,.14,.22,1); }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-design] *,html[data-design] *::before,html[data-design] *::after { transition: none !important; animation: none !important; }

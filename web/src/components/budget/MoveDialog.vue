@@ -33,7 +33,7 @@ watch(() => date.value.slice(0, 7), async (period, _, invalidate) => {
   let current = true
   invalidate(() => { current = false })
   if (!isMonth(period)) return
-  const next = period === month ? props.data : await getBudgetMonth(period).catch(() => props.data)
+  const next = period === month ? props.data : await getBudgetMonth(period).load().catch(() => props.data)
   if (current) shown.value = next
 })
 
