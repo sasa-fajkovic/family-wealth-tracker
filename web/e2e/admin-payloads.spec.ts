@@ -1,3 +1,4 @@
+import { quickAdd } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 
@@ -22,7 +23,7 @@ test('admin creates and edits people, categories and assets without server-owned
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText(`UI Category ${suffix}`)).toBeVisible()
   await page.getByRole('link', { name: 'Assets' }).click()
-  await page.locator('.house-title').getByRole('button', { name: 'Add asset' }).click()
+  await quickAdd(page, 'Asset')
   await page.getByRole('dialog').getByRole('textbox').first().fill(`UI Asset ${suffix}`)
   await choose(page.getByRole('combobox', { name: 'Category', exact: true }), 'UI Category ' + suffix)
   await choose(page.getByRole('combobox', { name: 'Person', exact: true }), 'UI Person ' + suffix)

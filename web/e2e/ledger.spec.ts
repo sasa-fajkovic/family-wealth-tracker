@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { addMove, addPocket, editMonth, getMonth, openPlan, willowHousehold, willowMonth } from './budget-household'
+import { addMove, addPocket, editMonth, getMonth, openPlan, quickAdd, willowHousehold, willowMonth } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 
@@ -257,7 +257,7 @@ test('money moves to investing and loans without naming an item', async ({ page,
   const { holidays } = await household(request)
   const before = (await getMonth(request, '2031-01')).totals
   await page.goto('/ledger?month=2031-01')
-  await page.getByRole('button', { name: 'Add a move' }).click()
+  await quickAdd(page, 'Move money')
   const form = dialog(page, 'Move money')
   await field(form, 'From').click()
   await expect(page.getByRole('option')).toHaveText(['Income left · 400,00 €', 'Holidays · 600,00 €', 'Money you already had'])
@@ -314,7 +314,7 @@ test('an earlier move to one investment keeps it, and only its own form offers i
   await page.keyboard.press('Escape')
   await edit.getByRole('button', { name: 'Cancel' }).click()
 
-  await page.getByRole('button', { name: 'Add a move' }).click()
+  await quickAdd(page, 'Move money')
   await field(dialog(page, 'Move money'), 'To').click()
   await expect(page.getByRole('option', { name: 'Investing & loans', exact: true })).toBeVisible()
   await expect(page.getByRole('option', { name: 'Index fund' })).toHaveCount(0)

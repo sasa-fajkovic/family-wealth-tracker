@@ -77,7 +77,7 @@ watch(() => props.points, () => { focus.value = undefined })
 .trend-plot { position: relative; height: var(--plot-h, 15rem); color: var(--wt-text-muted); }
 svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 i { position: absolute; pointer-events: none; }
-.trend-point { width: .95rem; height: .95rem; background: var(--wt-action); border: 3px solid var(--wt-bg); border-radius: 50%; translate: -50% -50%; }
+.trend-point { width: .95rem; height: .95rem; background: var(--chart-main); border: 3px solid var(--wt-bg); border-radius: 50%; translate: -50% -50%; }
 .trend-alone { width: .5rem; height: .5rem; background: var(--chart-main); border-radius: 50%; translate: -50% -50%; }
 .trend-guide { bottom: 0; border-left: 1.5px dashed var(--wt-text-muted); translate: -50%; opacity: .7; }
 .trend-tick, .trend-label, .trend-hover { position: absolute; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }

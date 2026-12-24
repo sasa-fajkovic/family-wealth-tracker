@@ -236,7 +236,7 @@ provide('choicesLocked', computed(() => busy.value))
   .scenario-header { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; margin-bottom: .8rem; }
   .scenario-header > div:first-child { grid-column: 1/-1; }
   .scenario-header > div:first-child p { display: none; }
-  .assumptions-toggle { display: flex; min-height: 2.75rem; gap: .55rem; align-items: center; padding: .65rem .85rem; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); color: var(--wt-action); border-radius: .75rem; font-size: .9rem; font-weight: 600; }
+  .assumptions-toggle { display: flex; min-height: 2.75rem; gap: .55rem; align-items: center; padding: .65rem .85rem; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); color: var(--wt-accent); border-radius: .75rem; font-size: .9rem; font-weight: 600; }
   .assumptions-toggle svg:last-child { margin-left: auto; }
   .assumptions-toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
 }

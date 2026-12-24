@@ -124,7 +124,7 @@ watch(() => [props.months, props.values], () => { focus.value = undefined })
 .wide-tick { translate: 0 -50%; }
 .wide-now { top: 0; padding-inline: .5rem; font-weight: 600; }
 .wide-now.before { translate: -100%; }
-.wide-point { width: .95rem; height: .95rem; background: var(--wt-action); border: 3px solid var(--wt-bg); border-radius: 50%; translate: -50% -50%; }
+.wide-point { width: .95rem; height: .95rem; background: var(--chart-main); border: 3px solid var(--wt-bg); border-radius: 50%; translate: -50% -50%; }
 .wide-alone { width: .5rem; height: .5rem; background: var(--chart-main); border-radius: 50%; translate: -50% -50%; }
 .wide-guide { bottom: 0; border-left: 1.5px dashed var(--wt-text-muted); translate: -50%; opacity: .7; }
 .wide-hover { z-index: 1; padding: .5rem .75rem; color: var(--wt-bg); background: var(--wt-text); border-radius: var(--wt-radius); translate: var(--shift) calc(-100% - .9rem); }
@@ -138,7 +138,7 @@ watch(() => [props.months, props.values], () => { focus.value = undefined })
 .picks > button { top: 0; display: grid; place-items: center; width: var(--room); height: 2.75rem; }
 .picks b { padding: .3rem .6rem; border-radius: .6rem; font-weight: 600; }
 .picks button:hover b { color: var(--wt-accent); background: color-mix(in srgb, var(--wt-accent) 12%, transparent); }
-.picks button[aria-pressed=true] b { background: var(--wt-action); color: var(--wt-on-action); }
+.picks button[aria-pressed=true] b { background: var(--wt-surface); color: var(--wt-text); font-weight: 680; }
 @media (max-width: 640px) {
   .wide-chart { font-size: .7rem; }
   .wide-plot { height: 14rem; }

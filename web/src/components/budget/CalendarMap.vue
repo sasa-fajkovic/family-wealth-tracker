@@ -63,6 +63,5 @@ function select(key: string) {
 .agenda-links { display: flex; justify-content: space-between; gap: .25rem; border-top: 1px solid var(--wt-surface-border); padding-top: .4rem; margin-top: .35rem; }
 .agenda-links button { display: inline-flex; gap: .4rem; align-items: center; padding-inline: .65rem; font-size: .8rem; font-weight: 600; min-height: 2.4rem; border-radius: .6rem; }
 .calendar-map button:hover { color: var(--wt-accent); background: var(--wt-selected); }
-.calendar-map button[aria-pressed=true] { color: var(--wt-on-action); background: var(--wt-action); }
-.map-day[aria-pressed=true] .date-dots i { outline: 1px solid var(--wt-on-action); }
+.calendar-map button[aria-pressed=true] { color: var(--wt-accent); background: var(--wt-selected); }
 </style>

@@ -74,14 +74,15 @@ test('History shows the same net worth as the Overview for every month, planned 
   expect(await read()).toEqual(months.slice(0, -2).map(said))
 })
 
-test('a month opens to its changes first, and a click on an amount edits or deletes the entry', async ({ page, request }) => {
+test('a month opens to all its items, changes first, and a click on an amount edits or deletes the entry', async ({ page, request }) => {
   const { holdings, plan } = await ledger(request)
   await page.goto('/data-points')
   await expect(line(page, 0)).toHaveAttribute('aria-expanded', 'false')
   await line(page, 0).click()
-  await expect(items(page, 0).filter({ visible: true })).toHaveText([/Aster Holdings.*Investments · Alex.*\+300,00.*1\.800,00/, /Company plan.*not counted.*\+100,00.*5\.100,00/])
-  await month(page, 0).getByText('2 unchanged').click()
-  await expect(items(page, 0).filter({ visible: true }).filter({ hasText: 'Violin loan' })).toContainText('Carried from ' + short(-1))
+  await expect(items(page, 0).filter({ visible: true })).toHaveText([
+    /Aster Holdings.*Investments · Alex.*\+300,00.*1\.800,00/, /Company plan.*not counted.*\+100,00.*5\.100,00/, /Violin loan/, /Harbour account/,
+  ])
+  await expect(items(page, 0).filter({ hasText: 'Violin loan' })).toContainText('Carried from ' + short(-1))
   await pickYear(page, -1)
   await line(page, -1).press('Enter')
   await expect(items(page, -1).first()).toHaveText(/Violin loan.*−300,00.*600,00/)

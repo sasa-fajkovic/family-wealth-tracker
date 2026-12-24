@@ -1,7 +1,6 @@
 {
   "1RecordedEntry": "1 recorded entry",
   "aCategoryWithId": "A category with id '",
-  "addAMove": "Add a move",
   "addByMonth": "Add {amount} by {month}",
   "addCost": "Add cost",
   "addCostOn": "Add cost on {day}",
@@ -1030,7 +1029,6 @@
   "expectedEndOptional": "Expected end (optional)",
   "start": "Start",
   "owedAtStart": "Owed at the start",
-  "unchangedCount": "{count} unchanged",
   "notCounted": "not counted",
   "notInNetWorth": "Not counted in net worth",
   "valueAndLoans": "Value and loans",

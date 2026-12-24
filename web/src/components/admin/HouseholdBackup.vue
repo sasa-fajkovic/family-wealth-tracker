@@ -55,7 +55,7 @@ function chooseFile() {
       <span><ChartNoAxesCombined />{{ $t('balances') }}</span>
     </div>
     <div class="actions">
-      <Button :label="$t('downloadBackup')" icon="pi pi-download" :loading="saving" @click="download" />
+      <Button :label="$t('downloadBackup')" icon="pi pi-download" outlined severity="secondary" :loading="saving" @click="download" />
       <Button :label="$t('restore')" icon="pi pi-upload" outlined severity="secondary" @click="input?.click()" />
       <input ref="input" type="file" accept=".json,application/json" hidden :aria-label="$t('chooseHouseholdBackup')" @change="chooseFile">
     </div>

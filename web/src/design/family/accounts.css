@@ -11,7 +11,7 @@ html[data-family] .entry-book .wt-link-button { font-size: .88rem; padding: .5re
   min-height: 2.45rem;
 }
 .balance-kinds button:hover { color: var(--wt-accent); background: var(--wt-selected); }
-.balance-kinds button[aria-pressed=true] { color: var(--wt-on-action); background: var(--wt-action); }
+.balance-kinds button[aria-pressed=true] { color: var(--wt-accent); background: var(--wt-selected); font-weight: 650; }
 html[data-family] .entry-progress > div { max-width: 32rem; margin-right: auto; }
 html[data-family] .entry-progress { padding-block: .65rem; }
 .balance-group {

@@ -1,7 +1,6 @@
 {
   "1RecordedEntry": "1 Eintrag",
   "aCategoryWithId": "Kategorie mit ID „",
-  "addAMove": "Umbuchung hinzufügen",
   "addByMonth": "Bis {month} {amount} hinzufügen",
   "addCost": "Kosten hinzufügen",
   "addCostOn": "Kosten am {day} hinzufügen",
@@ -1030,7 +1029,6 @@
   "expectedEndOptional": "Erwartetes Ende (optional)",
   "start": "Beginn",
   "owedAtStart": "Schuld am Anfang",
-  "unchangedCount": "{count} unverändert",
   "notCounted": "zählt nicht mit",
   "notInNetWorth": "Zählt nicht zum Nettovermögen",
   "valueAndLoans": "Wert und Kredite",

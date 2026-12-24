@@ -18,7 +18,7 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
 .member-list { display: flex; gap: .4rem; flex-wrap: wrap; align-content: flex-start; }
 .member-list span { color: var(--wt-control-text); padding: .37rem .58rem; font-size: .79rem; font-weight: 500; overflow-wrap: anywhere; }
 .member-card footer { margin-top: auto; justify-content: space-between; border-top: 1px solid var(--wt-surface-border); padding-top: .9rem; }
-.member-card footer a { display: flex; gap: .35rem; align-items: center; font-size: .85rem; color: var(--wt-accent); font-weight: 600; }
+.member-card footer a { display: flex; gap: .35rem; align-items: center; font-size: .85rem; color: var(--wt-text); font-weight: 600; }
 .member-card footer a:hover { text-decoration: underline; }
 [data-design=willow] .member-card { border: 1px solid color-mix(in srgb,var(--tint) 18%,var(--wt-surface)); }
 [data-design=willow] .member-list span { background: var(--wt-surface); border-radius: 2rem; }
@@ -103,7 +103,7 @@ html[data-family=willow] .house-categories header > div { min-width: 0; overflow
   [data-family] .house-manage { display: flex; gap: 0; margin-inline: -.35rem; padding: 0; border: 0; background: none; }
   [data-family] .house-manage a, [data-family] .house-manage a.chosen { flex: 1 1 auto; flex-direction: column; gap: .3rem; padding: 0; background: none; font-size: .69rem; line-height: 1rem; }
   html[data-design] .house-manage svg { width: 2.875rem; height: 2.875rem; padding: .8rem; border-radius: 50%; background: var(--wt-surface); box-shadow: 0 3px 12px #1c1a1412; }
-  [data-family] .house-manage a.chosen { color: var(--wt-action); font-weight: 680; }
+  [data-family] .house-manage a.chosen { font-weight: 680; }
   .house-manage a.chosen svg { background: var(--wt-selected); }
   .house-manage b { display: none; }
 }

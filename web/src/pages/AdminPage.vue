@@ -36,9 +36,9 @@ const counts = computed(() => {
 const tab = ref<{ openCreate: () => void }>()
 
 const areas = computed(() => [
-  { view: 'assets', title: tr('assets'), label: tr('createAsset'), icon: Landmark, count: counts.value.asset, help: tr('accountsInvestmentsAndPropertyYouOwn') },
-  { view: 'debts', title: tr('debts'), label: tr('createDebt'), icon: CreditCard, count: counts.value.liability, help: tr('loansMortgagesAndCreditCardsYouRePaying') },
-  { view: 'income', title: tr('income'), label: tr('addIncomeSource'), icon: Banknote, count: counts.value['cash-inflow'], help: tr('incomeSourcesHelp') },
+  { view: 'assets', title: tr('assets'), label: '', icon: Landmark, count: counts.value.asset, help: tr('accountsInvestmentsAndPropertyYouOwn') },
+  { view: 'debts', title: tr('debts'), label: '', icon: CreditCard, count: counts.value.liability, help: tr('loansMortgagesAndCreditCardsYouRePaying') },
+  { view: 'income', title: tr('income'), label: '', icon: Banknote, count: counts.value['cash-inflow'], help: tr('incomeSourcesHelp') },
   { view: 'categories', title: tr('categories'), label: tr('addCategoryLabel'), icon: Tags, count: counts.value.category, help: tr('groupItemsByTypeTrySalaryUnderIncome') },
   { view: 'people', title: tr('people'), label: tr('addPerson'), icon: Users, count: counts.value.person, help: tr('seeWhoOwnsEachItemAndUpdateTheir') },
   { view: 'account', title: tr('settings'), label: '', icon: Settings2, count: null, help: tr('appearanceBackupsAndAccountAccess') },
@@ -46,7 +46,6 @@ const areas = computed(() => [
 const area = computed(() => areas.value.find(item => item.view === String(route.query.view)) ?? areas.value[0])
 const view = computed(() => area.value.view)
 const chosen = computed(() => areas.value.find(item => item.view === aimed.value?.query.view)?.view ?? view.value)
-const createButtonLabel = computed(() => area.value.label)
 
 async function openCreateDialog() {
   await nextTick()
@@ -80,7 +79,7 @@ function onImported() {
         <h1 class="wt-page-title">{{ area.title }}</h1>
         <p>{{ area.help }}</p>
       </div>
-      <Button v-if="area.count !== null" :label="createButtonLabel" icon="pi pi-plus" @click="openCreateDialog" />
+      <Button v-if="area.label" :label="area.label" icon="pi pi-plus" severity="secondary" outlined @click="openCreateDialog" />
     </header>
     <nav class="house-manage" :aria-label="$t('householdManagement')">
       <PageLink v-for="item in areas" :key="item.title" :to="{path:'/admin', query:{ view:item.view }}" :current="view === item.view" :chosen="chosen === item.view">

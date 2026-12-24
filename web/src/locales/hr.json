@@ -1,7 +1,6 @@
 {
   "1RecordedEntry": "1 zapis",
   "aCategoryWithId": "Kategorija s oznakom „",
-  "addAMove": "Dodaj premještanje",
   "addByMonth": "Dodaj {amount} do mjeseca {month}",
   "addCost": "Dodaj trošak",
   "addCostOn": "Dodaj trošak za {day}",
@@ -1030,7 +1029,6 @@
   "expectedEndOptional": "Očekivani kraj (neobavezno)",
   "start": "Početak",
   "owedAtStart": "Dug na početku",
-  "unchangedCount": "{count} bez promjene",
   "notCounted": "ne ubraja se",
   "notInNetWorth": "Ne ubraja se u neto imovinu",
   "valueAndLoans": "Vrijednost i krediti",

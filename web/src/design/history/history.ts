@@ -31,8 +31,7 @@ export interface MonthRow {
   month: string
   amount: number
   change: number | null
-  changed: ItemLine[]
-  unchanged: ItemLine[]
+  lines: ItemLine[]
 }
 export interface YearGroup {
   year: string
@@ -123,13 +122,12 @@ export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today
   const amounts = totals.map(total => (debt ? Math.abs(total) : total) / 100)
   const rows = months.flatMap((month, i): MonthRow[] => {
     if (!lines[i].some(line => line.entry || line.gain)) return []
-    const moved = (line: ItemLine) => line.started || !!line.gain
+    const moved = (line: ItemLine) => Number(line.started || !!line.gain)
     return [{
       month,
       amount: amounts[i],
       change: i > first ? (cents(amounts[i]) - cents(amounts[i - 1])) / 100 : null,
-      changed: lines[i].filter(moved).sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain)),
-      unchanged: lines[i].filter(line => !moved(line)).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)),
+      lines: lines[i].sort((a, b) => moved(b) - moved(a) || Math.abs(b.gain) - Math.abs(a.gain) || Math.abs(b.amount) - Math.abs(a.amount)),
     }]
   })
   return { months, amounts, rows, first, debt, outside, now: months.indexOf(today) }
@@ -138,13 +136,13 @@ export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today
 export function incomeRows(points: DataPoint[], id: string): MonthRow[] {
   return [...entriesByItem(points).get(id)?.values() ?? []]
     .sort((a, b) => a.year_month.localeCompare(b.year_month))
-    .map(point => ({ month: point.year_month, amount: point.value, change: null, changed: [], unchanged: [] }))
+    .map(point => ({ month: point.year_month, amount: point.value, change: null, lines: [] }))
 }
 
 export function costRows(months: Budget['months'], id: string): MonthRow[] {
   return Object.keys(months).sort().flatMap(month => months[month].costs
     .filter(cost => cost.id === id)
-    .map(cost => ({ month, amount: cost.amount_cents / 100, change: null, changed: [], unchanged: [] })))
+    .map(cost => ({ month, amount: cost.amount_cents / 100, change: null, lines: [] })))
 }
 
 export function rowNear(rows: MonthRow[], month: string): MonthRow | undefined {

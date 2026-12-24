@@ -45,7 +45,7 @@ function choose(event: Event) {
 <template>
   <section v-if="expected" class="wt-card copy-note">
     <p>{{ data.copy_from && data.copy_from < data.month ? $t('monthNotFilled', { month: monthName(data.month), from: monthName(data.copy_from) }) : $t('monthNotFilledRepeats', { month: monthName(data.month) }) }}</p>
-    <Button v-if="data.copy_from" :loading="copying" @click="copy(data.copy_from)">
+    <Button v-if="data.copy_from" severity="secondary" outlined :loading="copying" @click="copy(data.copy_from)">
       <Copy aria-hidden="true" />{{ $t('copyMonth', { month: monthName(data.copy_from) }) }}
     </Button>
     <p v-if="error" role="alert">{{ error }}</p>
