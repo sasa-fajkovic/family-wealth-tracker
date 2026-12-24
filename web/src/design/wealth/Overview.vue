@@ -19,7 +19,7 @@ import WealthPage from './WealthPage.vue'
 import WideChart from './WideChart.vue'
 
 const monthLink = useMonthLink()
-const { person, people, peopleError, peopleLoading, loadPeople, timeline: summary, loading, error, reload } = useInsights('wealth')
+const { person, people, peopleError, peopleLoading, loadPeople, summary, loading, error, reload } = useInsights('wealth')
 const { span, months } = useRange()
 
 const shown = computed(() => {

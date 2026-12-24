@@ -20,7 +20,7 @@ import { formatMonth } from '../utils/format'
 
 const {
   person, people, peopleError, peopleLoading, loadPeople, showPlanned,
-  timeline: data, loading, error, reload,
+  summary: data, loading, error, reload,
 } = useInsights('income')
 const { personColors } = useTheme()
 const excludedGroups = ref<Set<string>>(new Set())

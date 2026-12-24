@@ -17,7 +17,7 @@ export function useInsights(view: 'wealth' | 'income') {
   const peopleLoading = ref(false)
   const snapshot = shallowRef<{ owner: string | null; summary: SummaryResponse } | null>(null)
   const current = computed(() => snapshot.value?.owner === person.value ? snapshot.value : null)
-  const timeline = computed(() => current.value?.summary ?? null)
+  const summary = computed(() => current.value?.summary ?? null)
   const loading = ref(true)
   const error = ref<string | null>(null)
   let peopleRequest = 0
@@ -66,6 +66,6 @@ export function useInsights(view: 'wealth' | 'income') {
 
   return {
     person, people, peopleError, peopleLoading, loadPeople, showPlanned,
-    timeline, loading, error, reload,
+    summary, loading, error, reload,
   }
 }
