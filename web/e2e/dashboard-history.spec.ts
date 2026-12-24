@@ -1,7 +1,8 @@
 import type { APIRequestContext } from '@playwright/test'
 import { choose } from './choose'
-import { chartValue } from './drawn-charts'
+import { formatEur, formatMonth } from '../src/utils/format'
 import { expect, test } from './household-fixture'
+import { wideValues } from './wide-chart'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -16,7 +17,7 @@ function month(offset: number) {
 }
 
 for (const kind of ['closed debt', 'recorded zero'] as const) {
-  test(`analytics trend cards retain ${kind} history independently of the current value`, async ({ page, request }) => {
+  test(`the Overview keeps ${kind} history independently of the current value`, async ({ page, request }) => {
     const suffix = `${kind} ${Date.now()}`
     const person = await create(request, 'persons', { name: `Trend history ${suffix}` })
     const category = await create(request, 'categories', {
@@ -41,13 +42,8 @@ for (const kind of ['closed debt', 'recorded zero'] as const) {
     await page.goto('/analytics')
     await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
     await page.getByRole('button', { name: '1Y', exact: true }).click()
-    const card = page.getByTestId('trend-debts')
-    await expect(card.locator('canvas')).toBeVisible()
-    await expect(card.getByText('No data yet', { exact: true })).toHaveCount(0)
-    await expect(card.locator('p.tabular-nums')).toHaveText('0,00 €')
-    await expect.poll(() => chartValue(page, 'Debts chart', month(-2))).toBe(500)
-    const emptyCard = page.getByTestId('trend-assets')
-    await expect(emptyCard.getByText('No data yet', { exact: true })).toBeVisible()
-    await expect(emptyCard.locator('canvas')).toHaveCount(0)
+    await expect(page.locator('.wealth-head')).toContainText('+500 € since ' + formatMonth(month(-2)))
+    await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
+    expect(await wideValues(page)).toEqual([-500, 0, 0].map((amount, i) => `${formatMonth(month(i - 2))} ${formatEur(amount)}`))
   })
 }

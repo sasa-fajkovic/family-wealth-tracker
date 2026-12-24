@@ -18,8 +18,8 @@ test('translations preserve the English keys and placeholders', () => {
 })
 
 test('Croatian uses singular, few and other forms for counts', () => {
-  const values = [0, 1, 2, 5, 12, 21, 24].map(count => i18n.global.t('itemsCount', { count }, { locale: 'hr', plural: count }))
-  expect(values).toEqual(['0 stavki', '1 stavka', '2 stavke', '5 stavki', '12 stavki', '21 stavka', '24 stavke'])
+  const values = [0, 1, 2, 5, 12, 21, 24].map(count => i18n.global.t('keysCount', { count }, { locale: 'hr', plural: count }))
+  expect(values).toEqual(['0 ključeva', '1 ključ', '2 ključa', '5 ključeva', '12 ključeva', '21 ključ', '24 ključa'])
 })
 
 test.describe('interface language', () => {
@@ -46,8 +46,8 @@ test.describe('interface language', () => {
       await page.goto('/calendar?month=2026-12')
       await expect(page.getByRole('link', { name: messages.calendar, exact: true }).first()).toBeVisible()
       await page.goto('/analytics?month=2026-12')
-      await expect(page.locator('.insight-heading h1')).toHaveText(messages.wealth)
-      await expect(page.locator('.insight-heading [aria-current="page"]')).toHaveText(messages.overview)
+      await expect(page.locator('.wealth-title h1')).toHaveText(messages.wealth)
+      await expect(page.locator('.wt-section-tabs [aria-current="page"]')).toHaveText(messages.overview)
     }
     expect(errors).toEqual([])
   })

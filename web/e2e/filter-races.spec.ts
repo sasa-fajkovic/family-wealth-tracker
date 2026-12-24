@@ -1,6 +1,8 @@
 import { choose } from './choose'
 import { chartSeries } from './drawn-charts'
+import { monthFromNow } from './budget-household'
 import { expect, test } from './household-fixture'
+import { wideValues } from './wide-chart'
 
 test('home ignores an older summary returned after changing month twice', async ({ page }) => {
   let release = () => {}
@@ -28,41 +30,70 @@ test('home ignores an older summary returned after changing month twice', async 
   await expect(page.locator('.worth-change')).toContainText('January 2024')
 })
 
-for (const path of ['/analytics', '/income']) {
-  test(`latest range response wins on ${path}`, async ({ page, request }) => {
-    const type = path === '/income' ? 'cash-inflow' : 'asset'
-      const person = await (await request.post('/api/v1/persons', { data: { name: `Race person ${Date.now()}` } })).json()
-      const category = await (await request.post('/api/v1/categories', { data: { name: `Race category ${Date.now()}`, type, projected_yearly_growth: 0, color: '#14b8a6' } })).json()
-    const asset = await (await request.post('/api/v1/assets', { data: { name: `Race asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
-    const today = new Date()
-    const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
-    await expect(await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: month, value: 100 } })).toBeOK()
-    await page.goto(path)
-    const chart = path === '/analytics' ? 'Net worth trend chart' : 'Line chart of income by month'
-    await expect(page.getByRole('img', { name: chart })).toBeVisible()
-    let release: (() => void) | undefined
-    const gate = new Promise<void>(resolve => { release = resolve })
-    let seen: (() => void) | undefined
-    const started = new Promise<void>(resolve => { seen = resolve })
-    await page.route('**/api/v1/summary?*', async route => {
-      const range = new URL(route.request().url()).searchParams.get('range')
-      const response = await route.fetch()
-      const json = await response.json()
-      if (range === '2y') { seen?.(); await gate }
-      await route.fulfill({ response, json })
-    })
-    await page.getByRole('button', { name: '2Y', exact: true }).click()
-    await started
-    const latest = page.waitForResponse(response => response.url().includes('/summary?range=6m'))
-    await page.getByRole('button', { name: '6M', exact: true }).click()
-    await latest
-    const earlier = page.waitForResponse(response => response.url().includes('/summary?range=2y'))
-    release?.()
-    await earlier
-    await page.waitForLoadState('networkidle')
-    await expect.poll(async () => (await chartSeries(page, chart))?.months.length).toBe(6)
+test('latest range response wins on Income', async ({ page, request }) => {
+  const person = await (await request.post('/api/v1/persons', { data: { name: `Race person ${Date.now()}` } })).json()
+  const category = await (await request.post('/api/v1/categories', { data: { name: `Race category ${Date.now()}`, type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' } })).json()
+  const asset = await (await request.post('/api/v1/assets', { data: { name: `Race asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
+  const today = new Date()
+  const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
+  await expect(await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: month, value: 100 } })).toBeOK()
+  await page.goto('/income')
+  const chart = 'Line chart of income by month'
+  await expect(page.getByRole('img', { name: chart })).toBeVisible()
+  let release: (() => void) | undefined
+  const gate = new Promise<void>(resolve => { release = resolve })
+  let seen: (() => void) | undefined
+  const started = new Promise<void>(resolve => { seen = resolve })
+  await page.route('**/api/v1/summary?*', async route => {
+    const range = new URL(route.request().url()).searchParams.get('range')
+    const response = await route.fetch()
+    const json = await response.json()
+    if (range === '2y') { seen?.(); await gate }
+    await route.fulfill({ response, json })
   })
-}
+  await page.getByRole('button', { name: '2Y', exact: true }).click()
+  await started
+  const latest = page.waitForResponse(response => response.url().includes('/summary?range=6m'))
+  await page.getByRole('button', { name: '6M', exact: true }).click()
+  await latest
+  const earlier = page.waitForResponse(response => response.url().includes('/summary?range=2y'))
+  release?.()
+  await earlier
+  await page.waitForLoadState('networkidle')
+  await expect.poll(async () => (await chartSeries(page, chart))?.months.length).toBe(6)
+})
+
+test('latest person wins on the Overview, whose filters stay in place meanwhile', async ({ page, request }) => {
+  const category = await (await request.post('/api/v1/categories', { data: { name: 'Savings', type: 'asset', projected_yearly_growth: 0, color: '#14b8a6' } })).json()
+  const people: string[] = []
+  for (const [name, value] of [['Alex', 100], ['Sam', 250]] as const) {
+    const person = await (await request.post('/api/v1/persons', { data: { name } })).json()
+    const asset = await (await request.post('/api/v1/assets', { data: { name: name + ' savings', person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
+    await expect(await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: monthFromNow(0), value } })).toBeOK()
+    people.push(person.id)
+  }
+  const amount = page.locator('.wealth-amount')
+  await page.goto('/analytics')
+  await expect(amount).toHaveText('350,00 €')
+  let release: (() => void) | undefined
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route(url => url.searchParams.get('person') === people[0], async route => {
+    const response = await route.fetch()
+    await gate
+    await route.fulfill({ response })
+  })
+  const filter = page.getByRole('combobox', { name: 'Filter by person' })
+  await choose(filter, 'Alex')
+  await expect(amount).toHaveText('—')
+  await expect(filter).toBeFocused()
+  await choose(filter, 'Sam')
+  await expect(amount).toHaveText('250,00 €')
+  const earlier = page.waitForResponse(response => response.url().includes('person=' + people[0]))
+  release?.()
+  await earlier
+  await page.waitForLoadState('networkidle')
+  await expect(amount).toHaveText('250,00 €')
+})
 
 test('latest projection response wins after rapid horizon changes', async ({ page }) => {
   let release: (() => void) | undefined
@@ -131,41 +162,20 @@ for (const firstClick of ['after the page loads', 'while the page is still loadi
   })
 }
 
-test('projection breakdown includes starting and projected values and follows category visibility', async ({ page, request }) => {
-  const person = await (await request.post('/api/v1/persons', { data: { name: `Projection table person ${Date.now()}` } })).json()
-  const category = await (await request.post('/api/v1/categories', { data: { name: `Projection table category ${Date.now()}`, type: 'asset', projected_yearly_growth: 0.05, color: '#6366f1' } })).json()
-  const asset = await (await request.post('/api/v1/assets', { data: { name: `Projection table asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
-  const today = new Date()
-  await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`, value: 1000 } })
-  await page.goto('/projections')
-  const row = page.locator('.change-group').filter({ hasText: category.name })
-  await expect(row).toContainText(/1\.000,00.*→.*1\.050,00/)
-  await page.getByRole('button', { name: 'All categories' }).click()
-  const toggle = page.getByRole('button', { name: category.name, exact: true })
-  await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await expect(row).toHaveCount(0)
-  await toggle.click()
-  await expect(row).toBeVisible()
-})
-
 test('missing months and explicitly observed zero remain distinct in chart data', async ({ page, request }) => {
   const person = await (await request.post('/api/v1/persons', { data: { name: `Zero person ${Date.now()}` } })).json()
   const category = await (await request.post('/api/v1/categories', { data: { name: `Zero category ${Date.now()}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' } })).json()
   const asset = await (await request.post('/api/v1/assets', { data: { name: `Zero asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
-  await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: '2026-03', value: 0 } })
+  await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: monthFromNow(-4), value: 0 } })
   await page.route('**/api/v1/summary?*', async route => {
     const response = await route.fetch()
     const json = await response.json()
     for (const series of json.asset_series) {
-      series.observation_status = json.months.map((_: string, i: number) => i === 0 ? 'missing' : 'observed')
+      series.observation_status = json.months.map((_: string, i: number) => i === 2 ? 'missing' : 'observed')
     }
-    json.totals[0] = 0
-    json.totals[1] = 0
     await route.fulfill({ response, json })
   })
   await page.goto('/analytics')
-  const chart = 'Net worth trend chart'
-  await expect(page.getByRole('img', { name: chart })).toBeVisible()
-  expect((await chartSeries(page, chart))?.series[0].data.slice(0, 2)).toEqual([null, 0])
+  await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
+  expect((await wideValues(page)).map(text => text.replace(/^\w+ \d{4} /, '').replace(/\s/g, ' '))).toEqual(['0,00 €', '0,00 €', 'No data', '0,00 €', '0,00 €'])
 })

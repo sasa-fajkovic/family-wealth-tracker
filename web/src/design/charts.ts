@@ -3,7 +3,6 @@ import {
 } from 'chart.js'
 import { plannedMarkerPlugin } from '../utils/plannedChart'
 import { drawCharts } from './drawCharts'
-import { horizonPlugin } from './plot'
 
 export { Line } from 'vue-chartjs'
 
@@ -31,7 +30,7 @@ Chart.defaults.elements.point.hoverRadius = 5
 Chart.defaults.scale.grid.drawTicks = false
 Chart.defaults.scale.ticks.padding = 8
 if (Chart.defaults.animation) Chart.defaults.animation.duration = 0
-Chart.register(drawCharts, horizonPlugin)
+Chart.register(drawCharts)
 Chart.defaults.plugins.tooltip.usePointStyle = true
 Chart.defaults.plugins.tooltip.titleMarginBottom = 8
 Chart.defaults.plugins.tooltip.bodySpacing = 6

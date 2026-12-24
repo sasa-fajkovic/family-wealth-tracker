@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { filtered, firstMonth, forecastTimeline, itemsAt, lineOf, recordedTimeline, rowsAt, sinceMonth } from '../src/design/wealth/timeline.ts'
+import { firstMonth, forecastTimeline, lineOf, recordedTimeline, rowsAt } from '../src/design/wealth/timeline.ts'
 import { monthLabels, wideChart, yearLabels, yearSpans } from '../src/design/wealth/wide.ts'
 
 const months = ['2029-11', '2029-12', '2030-01']
@@ -21,7 +21,7 @@ const summary = {
 test('the recorded line adds assets, takes away debts and leaves income out', () => {
   const timeline = recordedTimeline(summary)
   assert.equal(timeline.today, 2)
-  assert.deepEqual(lineOf(timeline), { debt: false, joined: true, values: [100, 700, 950] })
+  assert.deepEqual(lineOf(timeline), { joined: true, values: [100, 700, 950] })
   assert.deepEqual(rowsAt(timeline, 2, 1).map(({ id, value, change, debt }) => ({ id, value, change, debt })), [
     { id: 'funds', value: 900, change: 100, debt: false },
     { id: 'cash', value: 250, change: 50, debt: false },
@@ -31,19 +31,17 @@ test('the recorded line adds assets, takes away debts and leaves income out', ()
   assert.equal(rowsAt(timeline, 2, 0)[0].change, 900)
 })
 
-test('one person or one category narrows the same line, and debts alone read as owed', () => {
-  const timeline = recordedTimeline(summary)
-  assert.deepEqual(lineOf(filtered(timeline, { person: 'alex' })).values, [100, 200, 250])
-  const loans = lineOf(filtered(timeline, { category: 'loans' }))
-  assert.deepEqual([loans.debt, loans.values], [true, [null, 300, 200]])
+test('debts alone pull the line below zero and start with their first balance', () => {
+  const loans = lineOf(recordedTimeline({ ...summary, asset_series: summary.asset_series.slice(2, 3) }))
+  assert.deepEqual(loans.values, [null, -300, -200])
   assert.equal(firstMonth(loans.values), 1)
-  assert.deepEqual(itemsAt(filtered(timeline, { person: 'sam' }).holdings, 1).map(({ id }) => id), ['fund', 'van-loan'])
 })
 
-test('a later start keeps the months of every series together', () => {
-  const later = sinceMonth(summary, 1)
-  assert.deepEqual([later.months, later.totals, later.asset_series[1].values], [['2029-12', '2030-01'], [700, 950], [800, 900]])
-  assert.deepEqual(later.asset_series[0].observation_months, ['2029-12', '2030-01'])
+test('a month without balances stays a gap and a closed debt counts as nothing owed until the next one starts', () => {
+  const loan = (id, values, more) => series(id, 'sam', 'loans', values, { category_type: 'liability', ...more })
+  const line = asset_series => lineOf(recordedTimeline({ ...summary, asset_series })).values
+  assert.deepEqual(line([series('jar', 'alex', 'cash', [null, 0, 100])]), [null, 0, 100])
+  assert.deepEqual(line([loan('old', [0, 0, 0], { closed_at: '2029-11', observation_status: ['actual', 'missing', 'missing'] }), loan('new', [null, null, -90])]), [0, 0, -90])
 })
 
 test('the forecast continues the recorded line for every item', () => {
@@ -61,8 +59,20 @@ test('the forecast continues the recorded line for every item', () => {
   assert.deepEqual(timeline.holdings.map(({ id }) => id), ['jar', 'fund', 'van-loan'])
   assert.deepEqual(lineOf(timeline).values, [100, 700, 950, 1070, 1190])
   assert.equal(lineOf(timeline).joined, false)
-  assert.equal(lineOf(filtered(timeline, { person: 'sam' })).joined, true)
-  assert.deepEqual(rowsAt(timeline, 4, timeline.today).find(({ id }) => id === 'loans').change, -200)
+  assert.equal(lineOf({ ...timeline, holdings: timeline.holdings.slice(1) }).joined, true)
+  const rows = rowsAt(timeline, 4, timeline.today)
+  assert.equal(rows.find(({ id }) => id === 'loans').change, -200)
+  assert.deepEqual(rows.map(({ note }) => note.replaceAll('\u00a0', ' ')), ['5 % per year', '5 % per year', '5 % per year'])
+})
+
+test('a category names its rate only when all its items share it, and what is closed today has no row', () => {
+  const holding = (id, category, note, values, more) => ({ id, name: id, category, group: category, color: '#11845b', debt: false, joined: true, note, values, ...more })
+  const rows = rowsAt({ months, today: 0, holdings: [
+    holding('small', 'funds', '2 % per year', [100, 100, 100]), holding('large', 'funds', '7 % per year', [200, 210, 220]),
+    holding('jar', 'cash', '0 % per year', [50, 50, 50]), holding('old', 'loans', undefined, [0, null, null], { debt: true }),
+  ] }, 2, 0)
+  assert.deepEqual(rows.map(({ id, note }) => [id, note]), [['funds', undefined], ['cash', '0 % per year']])
+  assert.deepEqual(rows[0].items.map(({ id, note }) => [id, note]), [['large', '7 % per year'], ['small', '2 % per year']])
 })
 
 const long = Array.from({ length: 48 }, (_, i) => `${2027 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`)

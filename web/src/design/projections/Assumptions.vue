@@ -15,7 +15,6 @@ const props = defineProps<{
   data: ProjectionsResponse
   categories: Category[]
   assets: ProjectionComparison['assets']
-  hidden: Set<string>
   multiplier: number
 }>()
 const rows = computed(() => {
@@ -50,7 +49,7 @@ const rows = computed(() => {
     <p>{{ $t('budgetAllocationsDonTAutomaticallyIncreaseBalancesUse') }} <RouterLink class="fc-link" :to="monthLink({ path: '/projections', query: { view: 'planning' } })">{{ $t('whatIf') }}</RouterLink> {{ $t('toTryChangingIncomeSpendingOrInvestments') }}</p>
     <details v-for="category in rows" :key="category.id">
       <summary><ChevronRight /><i class="fc-dot" :style="{ background: category.color }" />{{ category.name }}
-        <small>{{ hidden.has(category.id) ? $t('hidden') : rateFmt.format(category.projected_yearly_growth * multiplier) + ' ' + $t('perYear') }}</small>
+        <small>{{ rateFmt.format(category.projected_yearly_growth * multiplier) }} {{ $t('perYear') }}</small>
       </summary>
       <div v-for="row in category.assets" :key="row.id" class="fc-assumption">
         <strong>{{ row.name }}</strong>
@@ -63,7 +62,7 @@ const rows = computed(() => {
 </template>
 
 <style scoped>
-.fc-assumptions { margin-top: var(--panel-gap); font-size: .85rem; }
+.fc-assumptions { font-size: .85rem; }
 .fc-assumptions p { color: var(--wt-text-muted); margin: .65rem 0 .9rem; }
 .fc-assumptions summary { list-style: none; display: flex; gap: .55rem; align-items: center; cursor: pointer; font-weight: 600; }
 .fc-assumptions summary::-webkit-details-marker { display: none; }

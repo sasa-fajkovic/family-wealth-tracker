@@ -39,7 +39,7 @@ test('setup failures persist through chart reloads and recover independently', a
       await expect(page.getByTestId('home-net-worth')).toHaveText('—')
     }
     if (['/income', '/analytics'].includes(path)) {
-      await page.getByRole('button', { name: '6M', exact: true }).click()
+      await page.getByRole('button', { name: '1Y', exact: true }).click()
       await expect(page.getByText(error, { exact: false })).toBeVisible()
     }
     unblock()
@@ -50,11 +50,8 @@ test('setup failures persist through chart reloads and recover independently', a
       await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
       await expect(page.getByRole('combobox', { name: 'Filter by person' })).toContainText(person.name)
     } else {
-      await page.getByRole('combobox', { name: 'Filter by item' }).click()
-      await page.getByRole('option', { name: asset.name, exact: true }).click()
-      const item = page.locator('main').filter({ has: page.getByRole('heading', { name: asset.name }) })
-      await expect(item).toContainText(category.name)
-      await expect(item).toContainText(person.name)
+      await choose(page.getByRole('combobox', { name: 'Filter by category' }), category.name)
+      await expect(page.locator('.wealth-head')).toContainText('55,00 €')
     }
     await page.unrouteAll({ behavior: 'wait' })
   }

@@ -15,12 +15,6 @@ export function formatShare(ratio: number) {
   return ratio > 0 && ratio < .0005 ? '<' + pctFmt.format(.001) : pctFmt.format(ratio)
 }
 
-const shortAmount = new Intl.NumberFormat(locale, { notation: 'compact', maximumSignificantDigits: 3 })
-
-export function formatCompactEur(value: number | null) {
-  return value === null ? '—' : shortAmount.format(value).replace('K', 'k') + ' €'
-}
-
 const axisFormats = new Map<number, Intl.NumberFormat>()
 
 export function formatAxisValue(value: number, step: number) {

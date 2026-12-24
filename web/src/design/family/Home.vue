@@ -13,7 +13,6 @@ import { allocationLabel } from '../flow'
 import { partLabels, planParts } from '../plan'
 import { pocketColors } from '../planColors'
 import PlanIcon from '../PlanIcon.vue'
-import Ring from '../Ring.vue'
 import Trend from '../Trend.vue'
 import Season from './Season.vue'
 import EnvelopeList from './EnvelopeList.vue'
@@ -33,16 +32,14 @@ const rows = computed(() => [
   ...moved.value ? [{ id: 'moved' as const, label: tr(moved.value > 0 ? 'movedIn' : 'movedOut'), cents: moved.value, to: target('/ledger', { show: 'moves' }) }] : [],
   { id: 'left' as const, label: tr(left.value < 0 ? 'morePlannedThanIncome' : 'incomeLeft'), cents: left.value, to: target('/budget') },
 ])
-const slices = computed(() => rows.value.flatMap(({ id, label, cents }) =>
-  id === 'income' ? [] : [{ id, label, value: id === 'moved' ? -cents : cents, color: tones[id] }]))
+const slices = computed(() => rows.value.flatMap(({ id, cents }) => {
+  const value = id === 'moved' ? -cents : cents
+  return id === 'income' || value < 0 ? [] : [{ id, value, color: tones[id], share: allocationLabel(available.value, value) }]
+}))
+const share = (id: string) => slices.value.find(slice => slice.id === id)?.share
 const invested = computed(() => plan.value?.wealth.filter(row => row.amount_cents) ?? [])
 const active = ref<string>()
-const share = computed(() => {
-  const row = rows.value.find(({ id }) => id === active.value)
-  if (!row || available.value <= 0 || (row.id === 'left' && row.cents < 0)) return
-  return { label: row.label, amount: allocationLabel(available.value, Math.abs(row.cents)) }
-})
-function point(event: PointerEvent, id: string) {
+function point(event: PointerEvent, id?: string) {
   if (event.pointerType !== 'touch') active.value = id
 }
 function focus(event: FocusEvent, id: string) {
@@ -111,16 +108,19 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
           </div>
         </div>
         <div v-else class="money-summary">
-          <Ring :key="month" :slices="slices" :width="13" interactive :active="active" @preview="active = $event" @select="follow">
-            <strong :class="{ warning: left < 0 && !share }">{{ share?.amount ?? allocationLabel(available, available - left) }}</strong>
-            <span>{{ share?.label ?? (plan && available <= 0 ? $t('noIncome') : $t('allocatedLabel')) }}</span>
-          </Ring>
+          <p class="money-share"><strong :class="{ warning: left < 0 }">{{ allocationLabel(available, available - left) }}</strong> {{ plan && available <= 0 ? $t('noIncome') : $t('allocatedLabel') }}</p>
+          <div :key="month" class="money-bar" :class="{ picked: slices.some(slice => slice.value && slice.id === active) }" aria-hidden="true" @pointerleave="point($event)">
+            <template v-for="slice in slices" :key="slice.id">
+              <i v-if="slice.value" :class="{ active: active === slice.id }" :style="{ flexGrow: slice.value, background: slice.color }" @pointerenter="point($event, slice.id)" @click="follow(slice.id)" />
+            </template>
+          </div>
           <div class="money-lines">
             <div v-for="row in rows" :key="row.id" @pointerenter="point($event, row.id)" @pointerleave="active = undefined"
               @focusin="focus($event, row.id)" @focusout="active = undefined" @keydown.esc="active = undefined">
               <RouterLink :to="row.to" :class="{ 'money-left': row.id === 'left', warning: row.id === 'left' && left < 0, active: active === row.id }"
                 :aria-describedby="row.id === 'wealth' && invested.length ? 'invested-lines' : undefined">
                 <span><ArrowLeftRight v-if="row.id === 'moved'" class="plan-icon" aria-hidden="true" /><PlanIcon v-else :part="row.id" />{{ row.label }}</span>
+                <small>{{ available > 0 ? share(row.id) : '' }}</small>
                 <b>{{ !totals ? '—' : row.id === 'moved' ? signedMoney(row.cents) : budgetMoney(row.cents) }}</b>
               </RouterLink>
               <div v-if="row.id === 'wealth' && invested.length" v-show="active === 'wealth'" id="invested-lines" role="tooltip" class="invested-lines">

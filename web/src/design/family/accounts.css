@@ -131,10 +131,10 @@ html[data-family=willow] .balance-group .entry-cell input.wt-field { font-size: 
   html[data-family] .balance-group .entry-item { gap: .55rem; }
   html[data-family] .balance-group .entry-item .house-glyph { width: 2.35rem; height: 2.35rem; }
 }
-html[data-family] .history-title .wt-section-tabs { margin: 0; }
+html[data-family] .wealth-title .wt-section-tabs { margin: 0; }
 @media (max-width: 959px) {
-  :is(.entry-book .house-title, .history-title) .wt-page-title { flex-basis: 100%; }
+  :is(.entry-book .house-title, .wealth-title) .wt-page-title { flex-basis: 100%; }
 }
 @media (max-width: 375px) {
-  :is(.entry-book .house-title, .history-title) .wt-page-title { padding-block: .375rem; }
+  :is(.entry-book .house-title, .wealth-title) .wt-page-title { padding-block: .375rem; }
 }

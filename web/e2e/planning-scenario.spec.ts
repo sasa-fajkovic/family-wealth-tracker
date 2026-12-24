@@ -1,29 +1,6 @@
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 
-test('hover preserves the selected projection view in both themes', async ({ page }) => {
-  await page.goto('/projections')
-  const selected = page.getByRole('link', { name: 'By year', exact: true })
-  const other = page.getByRole('link', { name: 'Asset mix', exact: true })
-  const content = selected
-  const colors = async () => {
-    await expect.poll(() => content.evaluate(el => el.getAnimations().length)).toBe(0)
-    return content.evaluate(el => {
-      const style = getComputedStyle(el)
-      return [style.color, style.backgroundColor, style.borderBottomColor]
-    })
-  }
-  await expect(selected).toHaveAttribute('aria-current', 'page')
-  for (const theme of ['light', 'dark']) {
-    const toggle = page.getByRole('button', { name: `Switch to ${theme} mode` })
-    if (await toggle.isVisible()) await toggle.click()
-    await other.hover()
-    const resting = await colors()
-    await selected.hover()
-    expect.soft(await colors()).toEqual(resting)
-  }
-})
-
 test('scenario preview and save remain separate from recorded wealth at phone and desktop sizes', async ({ page, request }) => {
   const opening = await (await request.get('/api/v1/projection-plan')).json()
   const summary = await (await request.get('/api/v1/summary')).json()

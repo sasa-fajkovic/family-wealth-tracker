@@ -3,6 +3,7 @@ import type { APIRequestContext } from '@playwright/test'
 import { monthFromNow, willowHousehold } from './budget-household'
 import { formatMonth } from '../src/utils/format'
 import { expect, test } from './household-fixture'
+import { wideValues } from './wide-chart'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -130,19 +131,12 @@ test('category defaults and asset overrides control current wealth and planned p
   await expect(row(none.name)).toContainText('No starting balance')
   await expect(row(actualOnly.name)).toContainText('Today · 100,00')
   await expect(row(actualOnly.name)).toContainText('Forecast · Excluded')
-  await page.getByRole('button', { name: 'All categories', exact: true }).click()
-  const includes = page.getByRole('region', { name: 'Included categories' })
-  for (const button of await includes.locator('button[aria-pressed]').all()) {
-    if ((await button.innerText()).trim() !== categoryName) await button.click()
-  }
-  const measure = await includes.locator('button[aria-pressed]').count() === 1 ? 'Net worth' : 'Selected balances'
-  const chart = page.getByRole('slider', { name: measure + ' by month' })
-  await chart.press('Home')
-  for (const offset of [1, 2]) {
-    await expect(chart).toHaveAttribute('aria-valuetext', formatMonth(month(offset)) + ', ' + measure + ' —')
-    await chart.press('ArrowRight')
-  }
-  await expect(chart).toHaveAttribute('aria-valuetext', /700,00/)
+  await page.getByRole('group', { name: 'Pick a year' }).getByRole('button').last().click()
+  await page.locator('.own-row').filter({ hasText: categoryName }).click()
+  await expect(page.locator('.own-item')).toHaveText([new RegExp('^' + plannedName)])
+  const values = (await wideValues(page)).map(text => text.replace(/\s/g, ' '))
+  const today = values.indexOf(`${formatMonth(month(0))} 100,00 €`)
+  expect(values.slice(today + 1, today + 4)).toEqual([1, 2].map(offset => formatMonth(month(offset)) + ' No data').concat(formatMonth(month(3)) + ' 700 €'))
 
   await page.goto('/admin')
   await page.getByRole('link', { name: /^Categories \d+/ }).click()
@@ -161,21 +155,18 @@ test('category defaults and asset overrides control current wealth and planned p
 })
 
 
-test('unavailable projection milestones are not shown as zero', async ({ page, request }) => {
+test('an unavailable forecast is not shown as zero', async ({ page, request }) => {
   const { fund } = await willowHousehold(request)
   await create(request, 'data-points', { asset_id: fund, year_month: monthFromNow(0), value: 1000 })
   await page.route('**/api/v1/projections?*', async route => {
     const response = await route.fetch()
     const json = await response.json()
-    json.projection.available = json.projection.months.map(() => false)
-    for (const series of json.projection.series) series.available = json.projection.months.map(() => false)
+    for (const row of json.projection.asset_series) row.values = json.projection.months.map(() => null)
     await route.fulfill({ response, json })
   })
   await page.goto('/projections')
-  await expect(page.getByText(/No future values for this selection/)).toBeVisible()
-  const milestones = page.getByRole('group', { name: 'Select a projected year' })
-  await expect(milestones.locator('strong').first()).toHaveText('—')
-  await expect(milestones.locator('strong').filter({ hasText: '0 €' })).toHaveCount(0)
+  await expect(page.locator('.wealth-amount')).toHaveText('—')
+  await expect(page.locator('.own-row')).toHaveCount(0)
   await page.unrouteAll({ behavior: 'wait' })
 })
 
