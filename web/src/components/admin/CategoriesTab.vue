@@ -69,9 +69,9 @@ async function handleSave(payload: CreateCategoryPayload | UpdateCategoryPayload
   saveError.value = null
   try {
     if (modal.value?.mode === 'create') {
-      await createCategory(payload as CreateCategoryPayload)
+      await createCategory(payload)
     } else if (modal.value?.mode === 'edit') {
-      await updateCategory((modal.value as { mode: 'edit'; item: Category }).item.id, payload as UpdateCategoryPayload)
+      await updateCategory((modal.value as { mode: 'edit'; item: Category }).item.id, payload)
     }
     modal.value = null
     notifyReferenceDataChanged()

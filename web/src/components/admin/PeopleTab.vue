@@ -50,9 +50,9 @@ async function handleSave(payload: CreatePersonPayload | UpdatePersonPayload) {
   saveError.value = null
   try {
     if (modal.value?.mode === 'create') {
-      await createPerson(payload as CreatePersonPayload)
+      await createPerson(payload)
     } else if (modal.value?.mode === 'edit') {
-      await updatePerson((modal.value as { mode: 'edit'; item: Person }).item.id, payload as UpdatePersonPayload)
+      await updatePerson((modal.value as { mode: 'edit'; item: Person }).item.id, payload)
     }
     modal.value = null
     notifyReferenceDataChanged()

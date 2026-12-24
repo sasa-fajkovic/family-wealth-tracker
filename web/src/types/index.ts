@@ -1,64 +1,16 @@
-import type { IconId } from '../../../contracts/household'
+import type { Asset, Category, Person } from '../../../contracts/household'
 export type { IconId, Category, Person, Asset, DataPoint, BalanceMonth, HouseholdMonth } from '../../../contracts/household'
 
 // ── API Request Payloads ───────────────────────────────────────────────────────
 // Used by the API client create/update functions.
 
-export interface CreateCategoryPayload {
-  icon?: IconId | null
-  include_in_current_wealth?: boolean
-  include_in_projections?: boolean
-  name: string
-  projected_yearly_growth: number
-  color: string
-  type: 'asset' | 'cash-inflow' | 'liability' | 'expense'
-}
+export type CreateCategoryPayload = Omit<Category, 'id' | 'item_role'>
+export type UpdateCategoryPayload = CreateCategoryPayload
 
-export interface UpdateCategoryPayload {
-  icon?: IconId | null
-  include_in_current_wealth?: boolean
-  include_in_projections?: boolean
-  name: string
-  projected_yearly_growth: number
-  color: string
-  type: 'asset' | 'cash-inflow' | 'liability' | 'expense'
-}
+export type UpdateAssetPayload = Omit<Asset, 'id' | 'created_at' | 'show_from' | 'show_until'> & { show_from?: string | null; show_until?: string | null }
+export type CreateAssetPayload = Omit<UpdateAssetPayload, 'archived' | 'closed_at'>
 
-export interface CreateAssetPayload {
-  property_id?: string | null
-  icon?: IconId | null
-  icon_color?: string | null
-  include_in_current_wealth?: boolean | null
-  include_in_projections?: boolean | null
-  name: string
-  category_id: string
-  projected_yearly_growth: number | null
-  notes?: string
-  person_id: string
-  expected_end?: string | null
-  show_from?: string | null   // YYYY-MM or null/undefined to clear
-  show_until?: string | null
-}
-
-export interface UpdateAssetPayload {
-  property_id?: string | null
-  archived?: boolean
-  icon?: IconId | null
-  icon_color?: string | null
-  closed_at?: string | null
-  expected_end?: string | null
-  include_in_current_wealth?: boolean | null
-  include_in_projections?: boolean | null
-  name: string
-  category_id: string
-  projected_yearly_growth: number | null
-  notes?: string
-  person_id: string
-  show_from?: string | null
-  show_until?: string | null
-}
-
-export type CreatePersonPayload = Omit<import('../../../contracts/household').Person, 'id'>
+export type CreatePersonPayload = Omit<Person, 'id'>
 export type UpdatePersonPayload = CreatePersonPayload
 
 export type * from '../../../contracts/insights'
