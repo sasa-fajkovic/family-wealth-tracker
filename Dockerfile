@@ -1,5 +1,5 @@
 # ── Stage 1: build web ───────────────────────────────────────────────────────
-FROM node:26-alpine AS web
+FROM --platform=$BUILDPLATFORM node:26-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --prefer-offline
@@ -9,7 +9,7 @@ COPY contracts/ /contracts/
 RUN npm run build
 
 # ── Stage 2: build server ────────────────────────────────────────────────────
-FROM node:26-alpine AS server-build
+FROM --platform=$BUILDPLATFORM node:26-alpine AS server-build
 WORKDIR /server
 COPY server/package.json server/package-lock.json ./
 RUN npm ci --prefer-offline
@@ -27,7 +27,7 @@ RUN apk add --no-cache su-exec
 
 # Production server deps only
 COPY server/package.json server/package-lock.json ./
-RUN npm ci --omit=dev --prefer-offline
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev
 
 # Compiled server JS
 COPY --from=server-build /server/dist ./dist
@@ -43,7 +43,7 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh /usr/local/bin/wealthtrack-set-
 # Persistent data lives in /data — mount as a Docker volume.
 # Pre-create with the non-root `node` user owning it so writes succeed
 # when no host volume is mounted (e.g. local `docker run` without -v).
-RUN mkdir -p /data && chown -R node:node /data /app
+RUN mkdir -p /data && chown node:node /data
 
 # Persistent data lives in /data — mount as a Docker volume
 ENV DATA_FILE=/data/database.yaml
