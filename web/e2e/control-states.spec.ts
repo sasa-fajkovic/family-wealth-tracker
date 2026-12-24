@@ -1,6 +1,6 @@
 import { expect, test } from './household-fixture'
 
-test('dropdowns and range buttons keep flat hover and selection states in both themes', async ({ page, request }, info) => {
+test('dropdowns and range buttons keep flat hover and selection states in both themes', async ({ page, request }) => {
   await expect(await request.post('/api/v1/categories', { data: { name: 'Sample cost', type: 'expense', color: '#35736C', projected_yearly_growth: 0 } })).toBeOK()
   await page.goto('/admin?view=categories')
   for (const width of [1280, 390]) {
@@ -21,7 +21,6 @@ test('dropdowns and range buttons keep flat hover and selection states in both t
     await expect(income).not.toHaveCSS('background-color', selected)
     await expect(assets).toHaveCSS('background-color', selected)
     await page.mouse.move(1, 1)
-    await page.getByRole('listbox').screenshot({ path: info.outputPath('options-' + width + '.png') })
     await category.press('Home')
     await category.press('ArrowDown')
     await category.press('ArrowDown')
@@ -52,6 +51,5 @@ test('dropdowns and range buttons keep flat hover and selection states in both t
     const pill = range.locator('.p-togglebutton-content')
     await expect(pill).toHaveCSS('border-width', '0px')
     await expect(pill).toHaveCSS('background-color', selected)
-    await page.getByRole('group', { name: 'Chart time range' }).screenshot({ path: info.outputPath('buttons-' + width + '.png') })
   }
 })
