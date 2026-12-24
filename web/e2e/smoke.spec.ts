@@ -497,7 +497,7 @@ test.describe('Income page', () => {
       projected_yearly_growth: null,
       person_id: person.id,
     })
-    await createJson(request, '/api/v1/data-points', { asset_id: source.id, year_month: '2026-03', value: 5000 })
+    await createJson(request, '/api/v1/data-points', { asset_id: source.id, year_month: monthFromNow(0), value: 5000 })
 
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
@@ -522,7 +522,7 @@ test.describe('Income page', () => {
     })
     await createJson(request, '/api/v1/data-points', {
       asset_id: asset.id,
-      year_month: '2026-03',
+      year_month: monthFromNow(0),
       value: 5000,
     })
 
@@ -553,8 +553,8 @@ test.describe('Income page', () => {
       projected_yearly_growth: null,
       person_id: personB.id,
     })
-    await createJson(request, '/api/v1/data-points', { asset_id: salaryA.id, year_month: '2026-03', value: 5200 })
-    await createJson(request, '/api/v1/data-points', { asset_id: salaryB.id, year_month: '2026-03', value: 4100 })
+    await createJson(request, '/api/v1/data-points', { asset_id: salaryA.id, year_month: monthFromNow(0), value: 5200 })
+    await createJson(request, '/api/v1/data-points', { asset_id: salaryB.id, year_month: monthFromNow(0), value: 4100 })
 
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
@@ -581,7 +581,7 @@ test.describe('Income page', () => {
       projected_yearly_growth: null,
       person_id: person.id,
     })
-    await createJson(request, '/api/v1/data-points', { asset_id: source.id, year_month: '2026-03', value: 5000 })
+    await createJson(request, '/api/v1/data-points', { asset_id: source.id, year_month: monthFromNow(0), value: 5000 })
 
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
@@ -605,23 +605,23 @@ test.describe('Analytics page', () => {
 
 test.describe('Home this-month cards', () => {
   test('shows budget totals with links to the current plan and calendar', async ({ page, request }) => {
-    await page.clock.setFixedTime(new Date('2027-01-15T12:00:00Z'))
+    await page.clock.setFixedTime(new Date('2031-01-15T12:00:00Z'))
     const { salary, housing } = await willowHousehold(request)
-    await editMonth(request, '2027-01', {
+    await editMonth(request, '2031-01', {
       income: [{ asset_id: salary, amount_cents: 150000 }],
       costs: [{ name: 'Rent', category_id: housing, amount_cents: 90000, day: 20 }, { name: 'Phone', category_id: housing, amount_cents: 1500, day: 2 }],
     })
     await page.goto('/')
     const panel = page.getByRole('heading', { name: 'Money in & out' }).locator('../..')
     for (const name of ['Income', 'Costs', 'Pockets', 'Investing & loans', 'Income left']) {
-      await expect(panel.getByRole('link').filter({ has: page.getByText(name, { exact: true }) })).toHaveAttribute('href', /^\/budget\?month=2027-01/)
+      await expect(panel.getByRole('link').filter({ has: page.getByText(name, { exact: true }) })).toHaveAttribute('href', /^\/budget\?month=2031-01/)
     }
     await expect(panel.getByRole('link', { name: 'Income 1.500,00 €' })).toBeVisible()
     const next = page.getByRole('heading', { name: 'Up next' }).locator('../..')
     await expect(next).toContainText('900,00')
     await expect(next.locator('.scheduled-rows a')).toContainText(['20 JanRent', '2 FebPhone', '20 FebRent'])
     await expect(next.locator('.scheduled-rows a')).toHaveCount(3)
-    await expect(page.getByRole('link', { name: 'Calendar', exact: true })).toHaveAttribute('href', '/calendar?month=2027-01')
+    await expect(page.getByRole('link', { name: 'Calendar', exact: true })).toHaveAttribute('href', '/calendar?month=2031-01')
   })
 
   test('a failed budget leaves wealth visible and can be retried', async ({ page, request }) => {
