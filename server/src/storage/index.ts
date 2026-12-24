@@ -65,6 +65,7 @@ async function _pruneSnapshots(dir: string, suffix: string): Promise<void> {
 // ── Private helpers (always called inside dbMutex.runExclusive) ────────────────
 
 let lastParsed: { raw: string; db: Database } | undefined
+let lastPoints: { raw: string; points: DataPoint[] } | undefined
 
 export function parseDatabase(raw: string): Database {
   if (lastParsed?.raw !== raw) lastParsed = { raw, db: parse(raw) }
@@ -100,7 +101,8 @@ async function _writeYaml(db: Database): Promise<void> {
 async function _readCsv(): Promise<DataPoint[]> {
   const raw = (await readOptional(CSV_PATH)) ?? ''
   try {
-    return decodeDataPoints(raw)
+    if (lastPoints?.raw !== raw) lastPoints = { raw, points: decodeDataPoints(raw) }
+    return lastPoints.points.map(point => ({ ...point }))
   } catch (err) {
     throw new Error(`Failed to parse data points at ${CSV_PATH}: ${(err as Error).message}`, { cause: err })
   }
