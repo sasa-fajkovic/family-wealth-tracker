@@ -14,7 +14,9 @@ import PeopleTab from '../components/admin/PeopleTab.vue'
 import HouseholdPreferences from '../design/HouseholdPreferences.vue'
 import AccountTab from '../components/admin/AccountTab.vue'
 import ImportDialog from '../components/admin/ImportDialog.vue'
+import PageLink from '../components/ui/PageLink.vue'
 import PageShell from '../components/ui/PageShell.vue'
+import { aimed } from '../router/pages'
 import { useDataRefresh } from '../composables/useDataRefresh'
 
 const { notifyReferenceDataChanged, notifyDataPointsChanged } = useDataRefresh()
@@ -43,6 +45,7 @@ const areas = computed(() => [
 ])
 const area = computed(() => areas.value.find(item => item.view === String(route.query.view)) ?? areas.value[0])
 const view = computed(() => area.value.view)
+const chosen = computed(() => areas.value.find(item => item.view === aimed.value?.query.view)?.view ?? view.value)
 const createButtonLabel = computed(() => area.value.label)
 
 async function openCreateDialog() {
@@ -80,12 +83,10 @@ function onImported() {
       <Button v-if="area.count !== null" :label="createButtonLabel" icon="pi pi-plus" @click="openCreateDialog" />
     </header>
     <nav class="house-manage" :aria-label="$t('householdManagement')">
-      <RouterLink v-for="item in areas" :key="item.title" :to="{path:'/admin', query:{ view:item.view }}" custom v-slot="{href,navigate}">
-        <a :href="href" :aria-current="view === item.view ? 'page' : undefined" @click="navigate">
-          <component :is="item.icon" aria-hidden="true" />
-          <span>{{ item.title }}</span><b v-if="item.count !== null">{{ item.count }}</b>
-        </a>
-      </RouterLink>
+      <PageLink v-for="item in areas" :key="item.title" :to="{path:'/admin', query:{ view:item.view }}" :current="view === item.view" :chosen="chosen === item.view">
+        <component :is="item.icon" aria-hidden="true" />
+        <span>{{ item.title }}</span><b v-if="item.count !== null">{{ item.count }}</b>
+      </PageLink>
     </nav>
     <HouseholdPreferences v-if="view === 'account'">
       <HouseholdBackup @legacy="importSingleFile" @imported="onImported" />

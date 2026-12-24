@@ -9,7 +9,7 @@ html[data-family] .house-glyph { border-radius: 50%; }
   html[data-family] .house-shell .house-nav { gap: clamp(.55rem, 1.2vw, 1rem); }
   html[data-family] .house-shell .house-nav nav a { min-height: 2.2rem; font-size: .855rem; font-weight: 570; }
   html[data-family=willow] .house-nav nav { padding: .23rem; background: var(--wt-surface); border: 1px solid var(--wt-surface-border); border-radius: 3rem; }
-  html[data-family=willow] .house-nav nav a[aria-current] { color: var(--wt-on-action); background: var(--wt-action); }
+  html[data-family=willow] .house-nav nav a.chosen { color: var(--wt-on-action); background: var(--wt-action); }
 }
 @media (min-width: 950px) and (max-width: 1070px) {
   html[data-family] .house-nav nav a svg { display: none; }

@@ -8,7 +8,9 @@ import {
   Moon, PiggyBank, Plus, ReceiptText, Sun, Users, Wallet,
 } from '@lucide/vue'
 import { useTheme } from '../composables/useTheme'
+import { aimed } from '../router/pages'
 import { sectionOf } from '../router/sections'
+import PageLink from '../components/ui/PageLink.vue'
 import { usePlanningMonth } from '../composables/useBudgetMonth'
 import Mark from './Mark.vue'
 import { useActionDialog } from '../composables/useActionDialog'
@@ -24,6 +26,7 @@ const night = computed(() => theme.value === 'dark')
 const themeLabel = computed(() => night.value ? tr('switchToLightMode') : tr('switchToDarkMode'))
 const dialog = ref(false)
 const section = computed(() => sectionOf(route.path))
+const chosen = computed(() => aimed.value ? sectionOf(aimed.value.path) : section.value)
 const { month } = usePlanningMonth()
 const primary = [
   { path: '/', label: tr('home'), icon: House },
@@ -70,11 +73,9 @@ onUnmounted(() => window.removeEventListener('keydown', command))
       <Plus /><span>{{ $t('add') }}</span>
     </button>
     <nav :aria-label="$t('primary')">
-      <RouterLink v-for="link in primary" :key="link.path" :to="destination(link.path)" custom v-slot="{ href, navigate }">
-        <a :href="href" :aria-current="section?.path === link.path ? 'page' : undefined" @click="navigate">
-          <component :is="link.icon" aria-hidden="true" /><span>{{ link.label }}</span>
-        </a>
-      </RouterLink>
+      <PageLink v-for="link in primary" :key="link.path" :to="destination(link.path)" :current="section?.path === link.path" :chosen="chosen?.path === link.path">
+        <component :is="link.icon" aria-hidden="true" /><span>{{ link.label }}</span>
+      </PageLink>
     </nav>
     <div class="house-nav-tools">
       <button :title="themeLabel" :aria-label="themeLabel" @click="toggle"><Sun v-if="night" /><Moon v-else /></button>
@@ -82,11 +83,9 @@ onUnmounted(() => window.removeEventListener('keydown', command))
     </div>
   </header>
   <nav class="house-dock" :aria-label="$t('primary')">
-    <RouterLink v-for="link in primary" :key="link.path" :to="destination(link.path)" custom v-slot="{ href, navigate }">
-      <a :href="href" :aria-current="section?.path === link.path ? 'page' : undefined" @click="navigate">
-        <component :is="link.icon" aria-hidden="true" />{{ link.label }}
-      </a>
-    </RouterLink>
+    <PageLink v-for="link in primary" :key="link.path" :to="destination(link.path)" :current="section?.path === link.path" :chosen="chosen?.path === link.path">
+      <component :is="link.icon" aria-hidden="true" />{{ link.label }}
+    </PageLink>
   </nav>
 
   <Dialog v-model:visible="dialog" :draggable="false" :header="$t('quickAdd')" :dismissable-mask="true" modal class="house-chooser">

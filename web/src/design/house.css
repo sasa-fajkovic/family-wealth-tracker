@@ -29,7 +29,7 @@ html[data-design] :is(.p-inputtext,.p-select,.p-textarea, .wt-field) { border-ra
 html[data-design] .wt-section-tabs { font-variant-numeric: normal; width: fit-content; max-width: 100%; padding: 3px; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); border-radius: calc(var(--wt-radius) + 3px); gap: .1rem; }
 html[data-design] .wt-section-tabs a { border: 0; border-radius: var(--wt-radius); padding: .45rem .95rem; min-height: 2.15rem; color: var(--wt-text-muted); font-size: .84rem; font-weight: 600; }
 html[data-design] .wt-section-tabs a:hover { color: var(--wt-text); background: var(--wt-hover); }
-html[data-design] .wt-section-tabs [aria-current=page] { background: var(--wt-selected); color: var(--wt-accent); }
+html[data-design] .wt-section-tabs .chosen { background: var(--wt-selected); color: var(--wt-accent); }
 @media (max-width: 767px) {
   html[data-design] .wt-page-title { line-height: 3rem; }
   html[data-design] .wt-section-tabs { width: 100%; }
