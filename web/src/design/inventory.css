@@ -3,37 +3,29 @@
 .house-search { display: flex; align-items: center; padding: 0 .85rem; gap: .6rem; flex: 1 1 13rem; min-width: 0; border: 1px solid var(--wt-field-border); border-radius: var(--wt-radius); background: var(--wt-surface); color: var(--wt-text-muted); }
 .house-search input { background: transparent; font: inherit; color: var(--wt-text); min-width: 0; width: 100%; height: 2.45rem; outline: none; border: none; font-size: .88rem; }
 .house-search:focus-within { outline: 2px solid var(--wt-accent); outline-offset: 1px; }
-.inventory-list { border-radius: var(--card-radius); border: 1px solid var(--wt-surface-border); background-color: var(--wt-surface); box-shadow: var(--shadow); }
-.inventory-item { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,.7fr) minmax(0,.9fr) minmax(5.5rem,.6fr) minmax(8rem,.8fr) 7rem; gap: .95rem; padding: .67rem 1.15rem; align-items: center; }
-.inventory-item { color: var(--wt-control-text); font-size: .865rem; border-top: 1px solid var(--wt-surface-border); overflow-wrap: anywhere; }
-.inventory-item:hover { background-color: var(--wt-hover); }
-.inventory-item:last-child { border-radius: 0 0 var(--card-radius) var(--card-radius); }
+.inventory-list { border-radius: var(--card-radius); }
+.inventory-item { display: grid; align-items: center; }
+.inventory-item { color: var(--wt-control-text); font-size: .865rem; overflow-wrap: anywhere; }
 .inventory-name, .inventory-group { display: flex; gap: .67rem; text-align: left; align-items: center; }
 .inventory-name > span:not(.house-glyph) { min-width: 0; }
-.inventory-group i { width: .56rem; height: .56rem; border-radius: .2rem; flex: none; }
-.inventory-name b { font-size: .94rem; font-weight: 650; color: var(--wt-text); }
+.inventory-group i { width: .56rem; height: .56rem; flex: none; }
+.inventory-name b { font-weight: 650; color: var(--wt-text); }
 .inventory-name:hover b { color: var(--wt-accent); text-decoration: underline; }
 .inventory-item small { display: block; font-size: .75rem; font-weight: 500; color: var(--wt-text-muted); }
 .inventory-name small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.inventory-value { text-align: right; justify-self: end; padding-right: .55rem; }
 a.inventory-value { padding: .36rem .55rem; color: var(--wt-accent); border-radius: var(--wt-radius); font-variant-numeric: tabular-nums; }
-.inventory-value b { display: inline-flex; gap: .2rem; font-weight: 650; font-size: .95rem; }
+.inventory-value b { display: inline-flex; gap: .2rem; }
 a.inventory-value:hover { background: var(--wt-selected); }
 .inventory-chart { color: var(--wt-text-muted); }
-.house-spark { width: 100%; max-width: 7rem; height: auto; color: var(--chart-main); }
-.inventory-actions { display: flex; align-items: center; justify-self: end; gap: .2rem; }
-.inventory-actions > * { width: 2.18rem; height: 2.2rem; display: grid; place-items: center; border-radius: var(--wt-radius); color: var(--wt-text-muted); }
+.house-spark { width: 100%; height: auto; }
+.inventory-actions { display: flex; align-items: center; gap: .2rem; }
+.inventory-actions > * { display: grid; place-items: center; border-radius: var(--wt-radius); color: var(--wt-text-muted); }
 .inventory-actions > :hover { color: var(--wt-accent); background: var(--wt-selected); }
 .inventory-income .inventory-actions .inventory-archive { display: flex; align-items: center; justify-content: center; gap: .33rem; }
-.inventory-archive span { display: none; }
 .inventory-income div.inventory-value { padding: .36rem .55rem; font-variant-numeric: tabular-nums; }
 [data-design=willow] .inventory-actions .inventory-archive { width: auto; padding: 0 .35rem; font-size: .84rem; white-space: nowrap; }
 [data-design=willow] .inventory-archive span { display: inline; }
 [data-design=willow] .inventory-income .inventory-actions { flex-wrap: wrap; gap: 0; }
-@media (min-width: 781px) {
-  .inventory-income .inventory-item { padding-right: .55rem; }
-  .inventory-income .inventory-actions > * { width: 1.75rem; }
-}
 .inventory-actions .remove:hover { color: var(--wt-danger); background: var(--wt-danger-bg); }
 .inventory-empty { display: grid; gap: 1rem; text-align: center; justify-items: center; padding: 3rem 1rem; }
 .amount-popup { display: grid; gap: .62rem; }
@@ -67,33 +59,22 @@ html[data-design] .inline-new svg { height: .9rem; width: .9rem; }
 .inline-name { display: flex; min-width: 0; align-items: center; gap: .55rem; }
 .inline-name input { min-width: 0; width: 100%; }
 .inline-create { margin: .55rem 0 .8rem; grid-template-columns: minmax(0,1fr) auto auto; }
-[data-design=willow] .inventory-list { background: none; border: none; box-shadow: none; display: grid; gap: var(--panel-gap); grid-template-columns: repeat(auto-fill,minmax(min(100%,21rem),1fr)); }
-[data-design=willow] .inventory-item { padding: var(--panel-pad); border: 1px solid var(--wt-surface-border); border-radius: var(--card-radius); background: var(--wt-surface); box-shadow: var(--shadow); gap: .7rem; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "name name" "cat owner" "value chart" "actions actions"; }
+[data-design=willow] .inventory-list { background: none; border: none; box-shadow: none; display: grid; gap: var(--panel-gap); }
+[data-design=willow] .inventory-item { border: 1px solid var(--wt-surface-border); border-radius: var(--card-radius); box-shadow: var(--shadow); }
 [data-design=willow] .inventory-name { grid-area: name; }
 [data-design=willow] .inventory-name b { font-family: var(--type); font-size: 1.13rem; letter-spacing: -.025em; }
 [data-design=willow] .inventory-group { grid-area: cat; }
-[data-design=willow] .inventory-owner { grid-area: owner; max-width: 10rem; justify-self: end; }
-[data-design=willow] .inventory-chart { grid-area: chart; max-width: 6rem; justify-self: end; }
+[data-design=willow] .inventory-owner { grid-area: owner; justify-self: end; }
+[data-design=willow] .inventory-chart { grid-area: chart; justify-self: end; }
 [data-design=willow] .inventory-value { grid-area: value; justify-self: start; text-align: left; margin-left: -.55rem; }
-[data-design=willow] .inventory-value b { font-family: var(--type); font-weight: var(--display-weight); font-size: 1.4rem; letter-spacing: -.035em; }
+[data-design=willow] .inventory-value b { letter-spacing: -.035em; }
 [data-design=willow] .inventory-actions { grid-area: actions; border-top: 1px solid var(--wt-surface-border); padding-top: .5rem; justify-self: stretch; justify-content: end; margin-bottom: -.5rem; }
 [data-design=willow] .inventory-actions .edit { display: flex; gap: .35rem; width: auto; margin-right: auto; padding: 0 .45rem; font-size: .84rem; white-space: nowrap; }
-@media (max-width: 1150px) {
-  .inventory-item { grid-template-columns: minmax(0,1.3fr) minmax(0,.6fr) minmax(0,.85fr) minmax(7.5rem,.8fr) 7rem; gap: .55rem; }
-  .inventory-chart { display: none; }
-}
 @media (max-width: 780px) {
   .house-tools { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
   .house-tools .p-select { min-width: 0; max-width: 100%; }
   .house-search input { font-size: 1rem; }
-  .inventory-item { grid-template-areas: "name name" "owner cat" "value actions"; grid-template-columns: minmax(0,1fr) auto; padding: .85rem; }
-  .inventory-name { grid-area: name; }
-  .inventory-owner { grid-area: owner; }
-  .inventory-group { grid-area: cat; justify-self: end; max-width: 9rem; }
-  .inventory-value { grid-area: value; justify-self: start; text-align: left; margin-left: -.55rem; }
-  .inventory-actions { grid-area: actions; }
-  [data-design=willow] .inventory-chart { display: block; }
-  [data-design=willow] .inventory-group { justify-self: start; }
+  .inventory-group { max-width: 9rem; }
 }
 @media (max-width: 480px) {
   .counts-row { grid-template-columns: repeat(3,auto); justify-content: start; }
@@ -119,8 +100,6 @@ html[data-design] .inline-new svg { height: .9rem; width: .9rem; }
   grid-template-areas: "name name" "cat owner" "value chart" "actions actions";
 }
 [data-design=willow] .inventory-item:hover { border-color: color-mix(in srgb,var(--tint) 58%,var(--wt-surface)); }
-[data-design=willow] .inventory-item .house-spark { color: var(--tint); max-width: 7.7rem; }
-[data-design=willow].p-dark .inventory-item .house-spark { color: color-mix(in srgb,var(--tint) 72%,white); }
 [data-design=willow] .inventory-item .inventory-chart { display: block; width: 100%; max-width: 7.7rem; }
 [data-design=willow] .inventory-group { font-size: .79rem; font-weight: 600; gap: .38rem; justify-self: start; padding: .3rem .6rem; border-radius: .6rem; background: color-mix(in srgb,var(--tint) 10%,var(--wt-surface)); color: var(--wt-text); }
 [data-design=willow] .inventory-group i { border-radius: 50%; }
@@ -130,7 +109,7 @@ html[data-design] .inline-new svg { height: .9rem; width: .9rem; }
 [data-design=willow] a.inventory-value:hover b { color: var(--wt-accent); }
 [data-design=willow] .inventory-actions .edit { margin-left: -.45rem; }
 [data-design=willow] .inventory-actions .remove { margin-right: -.7rem; }
-.inventory-heading { display: flex; align-items: center; gap: .6rem; font: var(--display-weight) 1.18rem/1.3 var(--type); letter-spacing: -.025em; margin: 1.3rem 0 .85rem; }
+.inventory-heading { display: flex; align-items: center; gap: .6rem; font: var(--display-weight) 1.18rem/1.3 var(--type); margin: 1.3rem 0 .85rem; }
 .inventory-heading span { font: 650 .77rem/1.45 var(--type); letter-spacing: normal; border-radius: 1rem; padding: .25rem .6rem; background: var(--wt-hover); color: var(--wt-accent); }
 .inventory-heading.is-closed { padding-top: 1.45rem; margin-top: 1.55rem; border-top: 1px solid var(--wt-surface-border); color: var(--wt-text-muted); }
 [data-design=willow] .inventory-item.is-closed { background: color-mix(in srgb, var(--wt-text-muted) 13%, var(--wt-surface)); border: 1px dashed var(--wt-field-border); box-shadow: none; }
