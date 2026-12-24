@@ -4,14 +4,11 @@ import { ref, computed } from 'vue'
 import type { Person, CreatePersonPayload, UpdatePersonPayload } from '../../types/index'
 import { getPerson } from '../../api/client'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
+import { toSlug } from '../../../../server/src/shared/slug'
 import { Trash2 } from '@lucide/vue'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Button from 'primevue/button'
-
-function toSlug(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
-}
 
 const props = defineProps<{
   mode: 'create' | 'edit'
@@ -108,7 +105,7 @@ function handleSubmit() {
         readonly
         class="wt-field w-full cursor-not-allowed"
       />
-      <p v-if="slugConflict" class="text-xs text-red-600 mt-1">{{ $t('aPersonWithId') }}{{ slugPreview }}{{ $t('alreadyExists') }}</p>
+      <p v-if="slugConflict" role="alert" class="text-xs text-red-600 mt-1">{{ $t('aPersonWithId') }}{{ slugPreview }}{{ $t('alreadyExists') }}</p>
     </div>
     <section v-if="!loading && !loadFailed" class="grid gap-3 mb-3">
       <h3 class="text-sm font-semibold">{{ $t('accountDetailsOptional') }}</h3>
@@ -129,8 +126,8 @@ function handleSubmit() {
       </fieldset>
       <Button outlined severity="secondary" :label="$t('addAccount')" v-if="accounts.length < 50" @click="accounts.push({ kind: 'iban', number: '' })" />
     </section>
-    <p v-if="validationError" class="text-xs text-red-600 mt-2">{{ validationError }}</p>
-    <p v-if="saveError" class="text-xs text-red-600 mt-2">{{ saveError }}</p>
+    <p v-if="validationError" role="alert" class="text-xs text-red-600 mt-2">{{ validationError }}</p>
+    <p v-if="saveError" role="alert" class="text-xs text-red-600 mt-2">{{ saveError }}</p>
     <template #footer>
       <div class="flex flex-wrap justify-end gap-2">
         <Button :label="$t('cancel')" severity="secondary" outlined @click="onCancel" type="button" />

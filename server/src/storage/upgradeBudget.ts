@@ -8,7 +8,7 @@ import { adjacentMonth, monthRange } from '../calc/utils.js'
 import { daysInMonth } from '../models/budget.js'
 import { displayName, iconSchema, idSchema, monthSchema } from '../models/fields.js'
 import { databaseSchema, ValidationError } from '../models/validation.js'
-import { toSlug } from '../util/slug.js'
+import { toSlug } from '../shared/slug.js'
 
 const MAX_MONTHS = 600
 const MAX_AHEAD = 120
@@ -190,7 +190,7 @@ function incomeSources(db: LegacyDatabase, budget: LegacyBudget, first: string) 
     if (same.length !== 1) {
       const section = budget.category_icons.find(row => row.section === 'income' && row.name.toLowerCase() === category.toLowerCase())
       const item: Asset = {
-        id: uniqueId(toSlug(name).replace(/^-+/, '') || 'income', new Set(db.assets.map(asset => asset.id))), name,
+        id: uniqueId(toSlug(name) || 'income', new Set(db.assets.map(asset => asset.id))), name,
         category_id: findOrAddCategory(db.categories, 'cash-inflow', category, section?.icon).id, person_id: (person ?? db.persons[0]).id,
         ...(icon && { icon }), projected_yearly_growth: null, created_at: first + '-01T00:00:00.000Z',
       }

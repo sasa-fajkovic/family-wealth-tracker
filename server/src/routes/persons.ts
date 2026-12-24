@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Person } from '../models/index.js'
 import { accountsSchema, displayName } from '../models/validation.js'
-import { toSlug } from '../util/slug.js'
+import { toSlug } from '../shared/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()

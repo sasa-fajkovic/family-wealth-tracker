@@ -4,6 +4,7 @@ import { ref, computed, watch } from 'vue'
 import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import { categoryOptions } from './householdCategories'
 import { palette } from '../../utils/palette'
+import { toSlug } from '../../../../server/src/shared/slug'
 import IconField from '../ui/IconField.vue'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
@@ -11,10 +12,6 @@ import InputNumber from 'primevue/inputnumber'
 import ColorPicker from 'primevue/colorpicker'
 import Button from 'primevue/button'
 import ToggleSwitch from 'primevue/toggleswitch'
-
-function toSlug(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
-}
 
 const props = defineProps<{
   mode: 'create' | 'edit'

@@ -6,7 +6,7 @@ import type { Asset, Database, DataPoint } from '../models/index.js'
 import { emptyBudget, type Budget, type Pocket } from '../models/budget.js'
 import { acceptsMonthlyEntry } from '../shared/household.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
-import { toSlug } from '../util/slug.js'
+import { toSlug } from '../shared/slug.js'
 import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { filledMonths, plannedMonths } from './budgetState.js'
 import { findOrAddCategory, uniqueId } from './categories.js'
@@ -56,7 +56,7 @@ function checkOpen(asset: Asset, month: string) {
 }
 
 export function newPocket(pockets: Pocket[], fields: Omit<Pocket, 'id'>): Pocket {
-  return { id: uniqueId(toSlug(fields.name).replace(/^-+/, '') || 'pocket', new Set(pockets.map(p => p.id))), ...fields }
+  return { id: uniqueId(toSlug(fields.name) || 'pocket', new Set(pockets.map(p => p.id))), ...fields }
 }
 
 function findOrAddPocket(pockets: Pocket[], id?: string, name?: string) {

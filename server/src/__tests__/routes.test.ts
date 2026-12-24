@@ -158,6 +158,19 @@ describe('GET /api/v1/persons', () => {
   })
 })
 
+describe('POST /api/v1/persons', () => {
+  test('derives a plain id from accented and emoji names', async () => {
+    for (const [name, id] of [['Ana', 'ana'], ['Žana', 'zana'], ['Đuro', 'duro'], ['Straße', 'strasse'], ['🏠 House', 'house']]) {
+      const res = await json('/api/v1/persons', 'POST', { name })
+      assert.equal(res.status, 201, name)
+      assert.deepEqual(await res.json(), { id, name })
+    }
+    for (const id of ['ana', 'zana', 'duro', 'strasse', 'house']) {
+      assert.equal((await app.request(`/api/v1/persons/${id}`, { method: 'DELETE' })).status, 200)
+    }
+  })
+})
+
 describe('PUT /api/v1/persons/:id', () => {
   test('returns 404 for unknown person', async () => {
     const res = await json('/api/v1/persons/ghost', 'PUT', { name: 'Ghost' })

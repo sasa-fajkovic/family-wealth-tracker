@@ -12,7 +12,7 @@ import { z } from 'zod'
 import { readDb, mutateDb, mutateDbAndDataPoints } from '../storage/index.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 import { colorSchema, iconSchema, idSchema } from '../models/fields.js'
-import { toSlug } from '../util/slug.js'
+import { toSlug } from '../shared/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
