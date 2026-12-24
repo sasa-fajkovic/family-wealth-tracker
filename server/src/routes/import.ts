@@ -203,6 +203,14 @@ router.post('/database', uploadLimit(MAX_YAML_BYTES), async (c) => {
 
 // ── Datapoints (CSV) import ──────────────────────────────────────────────────
 
+function readablePoints(text: string): DataPoint[] {
+  try {
+    return decodeDataPoints(text)
+  } catch {
+    return []
+  }
+}
+
 router.post('/datapoints', uploadLimit(MAX_CSV_BYTES), async (c) => {
   const force = c.req.query('force') === 'true'
   const preview = c.req.query('preview') === 'true'
@@ -227,14 +235,14 @@ router.post('/datapoints', uploadLimit(MAX_CSV_BYTES), async (c) => {
     } catch (error) {
       throw validationException(error, 'Invalid CSV')
     }
-    const currentPoints = decodeDataPoints((await readOptional(CSV_PATH)) ?? '')
+    const live = (await readOptional(CSV_PATH)) ?? ''
     const unknownIds = findOrphanedDataPoints(currentDb, parsed)
     const duplicates = duplicateKeys(parsed)
     const conflicts = duplicates.length ? [{ kind: 'duplicate_asset_month', ids: duplicates }] : []
     const orphans = unknownIds.length ? [{ kind: 'asset_id', ids: unknownIds }] : []
     if (preview) {
       return c.json({ preview: true, counts: { data_points: parsed.length },
-        changes: { data_points: replacementCounts(currentPoints, parsed) }, conflicts, orphans, needs_force: unknownIds.length > 0 })
+        changes: { data_points: replacementCounts(decodeDataPoints(live), parsed) }, conflicts, orphans, needs_force: unknownIds.length > 0 })
     }
     if (duplicates.length) throw new HTTPException(400, { message: 'Duplicate asset/month keys in CSV; repair explicitly before importing' })
     if (unknownIds.length > 0 && !force) {
@@ -248,7 +256,7 @@ router.post('/datapoints', uploadLimit(MAX_CSV_BYTES), async (c) => {
 
     const backup = await backUp(CSV_PATH)
 
-    await saveDataPoints(currentDb, parsed, currentPoints)
+    await saveDataPoints(currentDb, parsed, readablePoints(live))
 
     const summary: ImportSummary = { ok: true, ...backup, counts: { data_points: parsed.length } }
     await auditLog('datapoints.import', {

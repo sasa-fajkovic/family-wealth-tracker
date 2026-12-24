@@ -307,6 +307,12 @@ test('startup rejects malformed YAML/CSV without replacing existing bytes', asyn
   assert.deepEqual(await bytes(), before)
 })
 
+test('a balances file can replace a damaged one', async () => {
+  await writeFile(csvPath, 'id,asset_id,year_month,value,notes,created_at,updated_at\ninvalid,row\n')
+  assert.equal((await app.request('/api/v1/import/datapoints', { method: 'POST', body: encodeDataPoints([point()]) })).status, 200)
+  assert.deepEqual(decodeDataPoints(await readFile(csvPath, 'utf8')), [point()])
+})
+
 test('startup explains how to fix files it may not read', async t => {
   t.mock.method(process, 'exit', () => { throw new Error('exit') })
   const log = t.mock.method(console, 'error', () => {})
