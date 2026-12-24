@@ -309,7 +309,10 @@ test('startup rejects malformed YAML/CSV without replacing existing bytes', asyn
 
 test('a balances file can replace a damaged one', async () => {
   await writeFile(csvPath, 'id,asset_id,year_month,value,notes,created_at,updated_at\ninvalid,row\n')
-  assert.equal((await app.request('/api/v1/import/datapoints', { method: 'POST', body: encodeDataPoints([point()]) })).status, 200)
+  const send = (query = '') => app.request('/api/v1/import/datapoints' + query, { method: 'POST', body: encodeDataPoints([point()]) })
+  const { changes } = await (await send('?preview=true')).json() as { changes: unknown }
+  assert.deepEqual(changes, { data_points: { added: 1, replaced: 0, removed: 0 } })
+  assert.equal((await send()).status, 200)
   assert.deepEqual(decodeDataPoints(await readFile(csvPath, 'utf8')), [point()])
 })
 
