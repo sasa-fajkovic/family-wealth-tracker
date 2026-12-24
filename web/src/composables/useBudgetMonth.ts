@@ -5,7 +5,7 @@ import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import type { LineKey } from '../utils/budgetAmounts'
 import { isMonth } from '../utils/budget'
-import { chosenMonth } from '../design/month'
+import { chosenMonth } from './chosenMonth'
 import { useDataRefresh } from './useDataRefresh'
 
 export const budgetVersion = ref(0)

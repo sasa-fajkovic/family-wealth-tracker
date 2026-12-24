@@ -1,9 +1,9 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import { getProjectionComparison } from '../../api/client'
-import { useDataRefresh } from '../../composables/useDataRefresh'
-import { tr } from '../../i18n'
-import type { ProjectionComparison, ProjectionScenario } from '../../types'
-import { scenarios } from './model'
+import { getProjectionComparison } from '../api/client'
+import { useDataRefresh } from './useDataRefresh'
+import { tr } from '../i18n'
+import type { ProjectionComparison, ProjectionScenario } from '../types'
+import { scenarios } from '../design/projections/model'
 
 export function useForecasts() {
   const { referenceDataVersion, dataPointsVersion } = useDataRefresh()

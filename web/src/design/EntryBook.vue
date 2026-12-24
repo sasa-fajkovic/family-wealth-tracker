@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
-import { useMonthLink } from './month'
+import { useMonthLink } from '../composables/chosenMonth'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Check, CheckCheck, Copy, History, Plus, Undo2, X } from '@lucide/vue'
 import Button from 'primevue/button'

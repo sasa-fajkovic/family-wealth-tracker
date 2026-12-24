@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ActionLink from '../components/ui/ActionLink.vue'
-import { useMonthLink } from './month'
+import { useMonthLink } from '../composables/chosenMonth'
 import { Plus } from '@lucide/vue'
 import SectionTabs from '../components/ui/SectionTabs.vue'
 

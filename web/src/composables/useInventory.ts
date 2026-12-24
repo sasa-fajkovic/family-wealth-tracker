@@ -1,8 +1,8 @@
 import { tr, translateApiError } from '../i18n'
-import { budgetVersion } from '../composables/useBudgetMonth'
+import { budgetVersion } from './useBudgetMonth'
 import { computed, provide, shallowRef, ref, watch, type InjectionKey, type Ref } from 'vue'
 import { ApiError, batchUpsertDataPoints, getHouseholdMonth } from '../api/client'
-import { useDataRefresh } from '../composables/useDataRefresh'
+import { useDataRefresh } from './useDataRefresh'
 import type { HouseholdMonth } from '../types'
 
 export const inventoryKey: InjectionKey<ReturnType<typeof provideInventory>> = Symbol('inventory')

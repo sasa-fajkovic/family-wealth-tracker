@@ -5,7 +5,7 @@ import AssetModal from './AssetModal.vue'
 import { ApiError, updateAsset } from '../../api/client'
 import { refreshBudget } from '../../composables/useBudgetMonth'
 import { useDataRefresh } from '../../composables/useDataRefresh'
-import { inventoryKey } from '../../design/inventory'
+import { inventoryKey } from '../../composables/useInventory'
 import { owed } from '../../utils/debts'
 import type { Asset, CreateAssetPayload, UpdateAssetPayload } from '../../types'
 

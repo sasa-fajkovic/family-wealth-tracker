@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { tr, translateApiError } from '../i18n'
-import { chosenMonth } from '../design/month'
+import { chosenMonth } from '../composables/chosenMonth'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {

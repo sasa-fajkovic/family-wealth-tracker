@@ -1,6 +1,6 @@
 import { inject, nextTick, provide, shallowRef, watch, type InjectionKey } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { chosenMonth } from '../design/month'
+import { chosenMonth } from './chosenMonth'
 import type { Category } from '../types'
 import { currentMonth } from '../utils/budget'
 import { focusMonth } from '../utils/budgetInput'

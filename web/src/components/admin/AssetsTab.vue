@@ -2,7 +2,7 @@
 import { tr } from '../../i18n'
 import { ref, computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
-import { inventoryKey } from '../../design/inventory'
+import { inventoryKey } from '../../composables/useInventory'
 import Inventory from '../../design/Inventory.vue'
 import { setIncomeArchived, countDataPoints, deleteAsset, ApiError } from '../../api/client'
 import type { Asset } from '../../types/index'

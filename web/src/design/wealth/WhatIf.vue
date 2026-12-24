@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { onBeforeRouteUpdate } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
 import PlanningScenario from '../../components/planning/PlanningScenario.vue'
-import { useMonthLink } from '../month'
+import { useMonthLink } from '../../composables/chosenMonth'
 import '../projections/forecast.css'
 import WealthPage from './WealthPage.vue'
 

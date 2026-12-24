@@ -12,7 +12,7 @@ import { sectionOf } from '../router/sections'
 import { usePlanningMonth } from '../composables/useBudgetMonth'
 import Mark from './Mark.vue'
 import { useActionDialog } from '../composables/useActionDialog'
-import { useMonthLink } from './month'
+import { useMonthLink } from '../composables/chosenMonth'
 import { usePageSwipe } from './pageSwipe'
 
 const { open } = useActionDialog()

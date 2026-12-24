@@ -7,7 +7,7 @@ import type { Asset } from '../../types'
 import { budgetMoney, signedMoney } from '../../utils/budget'
 import { formatMonth } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
-import { inventoryKey } from '../inventory'
+import { inventoryKey } from '../../composables/useInventory'
 
 const props = defineProps<{ asset: Asset }>()
 const { items, categories, month, balances, propertyExpenses } = inject(inventoryKey)!

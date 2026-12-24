@@ -7,7 +7,7 @@ import { rateFmt } from '../../utils/formatters'
 import { owed } from '../../utils/debts'
 import { formatEur, formatMonth } from '../../utils/format'
 import { isActiveInMonth } from '../../utils/household'
-import { useMonthLink } from '../month'
+import { useMonthLink } from '../../composables/chosenMonth'
 
 const monthLink = useMonthLink()
 

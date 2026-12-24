@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
-import { chosenMonth, useMonthLink } from '../design/month'
+import { chosenMonth, useMonthLink } from '../composables/chosenMonth'
 import InsightsHeading from '../design/InsightsHeading.vue'
 import { ref, computed, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
