@@ -630,6 +630,26 @@ assets:
     assert.ok(body.orphans[0].ids.includes('vanguard-vti'))
   })
 
+  test('accepts a file of exactly the size limit and stops reading a larger upload', async () => {
+    const limit = 5 * 1024 * 1024
+    const path = '/api/v1/import/database?preview=true'
+    const raw = (body: string | ReadableStream) => app.fetch(new Request(`http://test${path}`, { method: 'POST', body, duplex: 'half' }))
+    const file = 'categories: []\nassets: []\npersons: []\n#'.padEnd(limit, 'x')
+    assert.equal((await raw(file)).status, 200)
+    assert.equal((await postMultipart(path, 'db.yaml', file, 'text/yaml')).status, 200)
+    let sent = 0
+    const large = new ReadableStream({ pull(controller) {
+      if (sent > 4 * limit) return controller.close()
+      sent += limit
+      controller.enqueue(new Uint8Array(limit))
+    } })
+    for (const response of [await raw(file + 'x'), await postMultipart(path, 'db.yaml', file + 'x', 'text/yaml'), await raw(large)]) {
+      assert.equal(response.status, 413)
+      assert.deepEqual(await response.json(), { error: `File exceeds ${limit} bytes` })
+    }
+    assert.ok(sent < 4 * limit)
+  })
+
   test('rejects CSV with malformed header', async () => {
     const res = await postMultipart('/api/v1/import/datapoints', 'dp.csv', 'foo,bar\n1,2\n', 'text/csv')
     assert.equal(res.status, 400)

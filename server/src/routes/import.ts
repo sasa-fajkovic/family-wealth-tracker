@@ -20,6 +20,7 @@ import { validateRentSource } from '../models/planning.js'
 import { validationException } from '../util/validationException.js'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import { readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
@@ -52,27 +53,31 @@ interface OrphanReport {
   orphans: { kind: string; ids: string[] }[]
 }
 
+function tooLarge(maxBytes: number): never {
+  throw new HTTPException(413, { message: `File exceeds ${maxBytes} bytes` })
+}
+
+const uploadLimit = (maxBytes: number) => bodyLimit({ maxSize: maxBytes + 64 * 1024, onError: () => tooLarge(maxBytes) })
+
 async function readUpload(c: Context, maxBytes: number): Promise<{ buf: Buffer; filename: string | null }> {
   // Hono's parseBody handles multipart automatically; for raw body we use req.arrayBuffer.
   const ct = c.req.header('content-type') ?? ''
+  let filename: string | null = null
+  let data: ArrayBuffer
   if (ct.includes('multipart/form-data')) {
     const body = await c.req.parseBody()
     const file = body['file']
     if (!(file instanceof File)) {
       throw new HTTPException(400, { message: 'Missing "file" field in multipart body' })
     }
-    if (file.size > maxBytes) {
-      throw new HTTPException(413, { message: `File exceeds ${maxBytes} bytes` })
-    }
-    const buf = Buffer.from(await file.arrayBuffer())
-    return { buf, filename: file.name || null }
+    filename = file.name || null
+    data = await file.arrayBuffer()
+  } else {
+    // Fallback: raw body upload
+    data = await c.req.arrayBuffer()
   }
-  // Fallback: raw body upload
-  const ab = await c.req.arrayBuffer()
-  if (ab.byteLength > maxBytes) {
-    throw new HTTPException(413, { message: `File exceeds ${maxBytes} bytes` })
-  }
-  return { buf: Buffer.from(ab), filename: null }
+  if (data.byteLength > maxBytes) tooLarge(maxBytes)
+  return { buf: Buffer.from(data), filename }
 }
 
 function checkExtension(filename: string | null, allowed: string[]): void {
@@ -89,6 +94,16 @@ async function readOriginal(targetPath: string): Promise<Buffer> {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return Buffer.alloc(0)
     throw err
+  }
+}
+
+async function backUp(targetPath: string) {
+  const original = await readOriginal(targetPath)
+  const backup = original.length > 0 ? await writeBackupAndVerify(targetPath, original) : null
+  return {
+    backup: backup ? basename(backup.path) : '(no prior file — no backup taken)',
+    bytes: original.length,
+    hash: backup ? backup.hash : '',
   }
 }
 
@@ -134,16 +149,16 @@ function databaseCollections(db: Database) {
   }
 }
 
-function findOrphanedDataPoints(newDb: Database, currentPoints: DataPoint[]): string[] {
-  const newAssetIds = new Set(newDb.assets.map(a => a.id))
+function findOrphanedDataPoints(db: Database, points: DataPoint[]): string[] {
+  const assetIds = new Set(db.assets.map(a => a.id))
   const orphans = new Set<string>()
-  for (const dp of currentPoints) {
-    if (!newAssetIds.has(dp.asset_id)) orphans.add(dp.asset_id)
+  for (const dp of points) {
+    if (!assetIds.has(dp.asset_id)) orphans.add(dp.asset_id)
   }
   return [...orphans].sort()
 }
 
-router.post('/database', async (c) => {
+router.post('/database', uploadLimit(MAX_YAML_BYTES), async (c) => {
   const force = c.req.query('force') === 'true'
   const preview = c.req.query('preview') === 'true'
   const { buf, filename } = await readUpload(c, MAX_YAML_BYTES)
@@ -182,19 +197,12 @@ router.post('/database', async (c) => {
     }
 
     // Snapshot current live file, write+verify backup, then atomically replace.
-    const original = await readOriginal(DB_PATH)
-    const backup = original.length > 0 ? await writeBackupAndVerify(DB_PATH, original) : null
+    const backup = await backUp(DB_PATH)
 
     // Re-stringify through `yaml` so we always write canonical formatting (instead of the raw upload bytes).
     await writeFileAtomic(DB_PATH, canonical)
 
-    const summary: ImportSummary = {
-      ok: true,
-      backup: backup ? basename(backup.path) : '(no prior file — no backup taken)',
-      bytes: original.length,
-      hash: backup ? backup.hash : '',
-      counts,
-    }
+    const summary: ImportSummary = { ok: true, ...backup, counts }
     await auditLog('database.import', {
       backup: summary.backup,
       original_bytes: summary.bytes,
@@ -208,7 +216,7 @@ router.post('/database', async (c) => {
 
 // ── Datapoints (CSV) import ──────────────────────────────────────────────────
 
-router.post('/datapoints', async (c) => {
+router.post('/datapoints', uploadLimit(MAX_CSV_BYTES), async (c) => {
   const force = c.req.query('force') === 'true'
   const preview = c.req.query('preview') === 'true'
   const { buf, filename } = await readUpload(c, MAX_CSV_BYTES)
@@ -232,47 +240,36 @@ router.post('/datapoints', async (c) => {
     } catch (error) {
       throw validationException(error, 'Invalid CSV')
     }
-    const liveAssetIds = new Set(currentDb.assets.map(a => a.id))
-    const unknownIds = new Set<string>()
-    for (const dp of parsed) {
-      if (!liveAssetIds.has(dp.asset_id)) unknownIds.add(dp.asset_id)
-    }
+    const currentPoints = decodeDataPoints((await readOptional(CSV_PATH)) ?? '')
+    const unknownIds = findOrphanedDataPoints(currentDb, parsed)
     const duplicates = duplicateKeys(parsed)
     const conflicts = duplicates.length ? [{ kind: 'duplicate_asset_month', ids: duplicates }] : []
-    const orphans = unknownIds.size ? [{ kind: 'asset_id', ids: [...unknownIds].sort() }] : []
+    const orphans = unknownIds.length ? [{ kind: 'asset_id', ids: unknownIds }] : []
     if (preview) {
-      const current = decodeDataPoints((await readOriginal(CSV_PATH)).toString('utf8'))
       return c.json({ preview: true, counts: { data_points: parsed.length },
-        changes: { data_points: replacementCounts(current, parsed) }, conflicts, orphans, needs_force: unknownIds.size > 0 })
+        changes: { data_points: replacementCounts(currentPoints, parsed) }, conflicts, orphans, needs_force: unknownIds.length > 0 })
     }
     if (duplicates.length) throw new HTTPException(400, { message: 'Duplicate asset/month keys in CSV; repair explicitly before importing' })
-    if (unknownIds.size > 0 && !force) {
+    if (unknownIds.length > 0 && !force) {
       const report: OrphanReport = {
         needs_force: true,
-        message: `CSV references ${unknownIds.size} asset_id(s) not present in the current database.yaml. Either import a matching database.yaml first, or pass ?force=true.`,
-        orphans: [{ kind: 'asset_id', ids: [...unknownIds].sort() }],
+        message: `CSV references ${unknownIds.length} asset_id(s) not present in the current database.yaml. Either import a matching database.yaml first, or pass ?force=true.`,
+        orphans,
       }
       return c.json(report, 409)
     }
 
-    const original = await readOriginal(CSV_PATH)
-    const backup = original.length > 0 ? await writeBackupAndVerify(CSV_PATH, original) : null
+    const backup = await backUp(CSV_PATH)
 
-    await saveDataPoints(currentDb, parsed, decodeDataPoints(original.toString('utf8')))
+    await saveDataPoints(currentDb, parsed, currentPoints)
 
-    const summary: ImportSummary = {
-      ok: true,
-      backup: backup ? basename(backup.path) : '(no prior file — no backup taken)',
-      bytes: original.length,
-      hash: backup ? backup.hash : '',
-      counts: { data_points: parsed.length },
-    }
+    const summary: ImportSummary = { ok: true, ...backup, counts: { data_points: parsed.length } }
     await auditLog('datapoints.import', {
       backup: summary.backup,
       original_bytes: summary.bytes,
       data_points: parsed.length,
       forced: force,
-      unknown_asset_count: unknownIds.size,
+      unknown_asset_count: unknownIds.length,
     })
     return c.json(summary)
   })
