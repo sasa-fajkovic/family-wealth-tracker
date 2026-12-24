@@ -3,7 +3,6 @@ import { loadRouteLocation, useRouter, type RouteLocationRaw } from 'vue-router'
 
 type Step = 1 | -1
 interface Drag {
-  id: number
   overChart: boolean
   began: number
   x: number
@@ -58,29 +57,28 @@ export function usePageSwipe(neighbor: (step: Step) => RouteLocationRaw | undefi
     if (!drag?.page && !slide) delete root.dataset.swipe
   }
 
-  function start(event: PointerEvent) {
-    if (!event.isPrimary) return cancel()
-    const { clientX: x, clientY: y, timeStamp: time } = event
-    const target = event.target as Element
-    if (event.pointerType !== 'touch' || !phone.matches || zoomed() || turn || x < BROWSER_EDGE || x > innerWidth - BROWSER_EDGE
-      || !target.closest('main, .house-dock') || target.matches(':is(input, textarea):focus') || scrollsSideways(target)) return
-    drag = { id: event.pointerId, overChart: !!target.closest('[role=slider], [type=range]'), began: time, x, y, time, speed: 0, distance: 0 }
+  function start({ touches, target, timeStamp: time }: TouchEvent) {
+    cancel()
+    const { clientX: x, clientY: y } = touches[0]
+    if (touches.length > 1 || !phone.matches || zoomed() || turn || x < BROWSER_EDGE || x > innerWidth - BROWSER_EDGE) return
+    if (!(target instanceof Element) || !target.closest('main, .house-dock') || target.matches(':is(input, textarea):focus') || scrollsSideways(target)) return
+    drag = { overChart: !!target.closest('[role=slider], [type=range]'), began: time, x, y, time, speed: 0, distance: 0 }
   }
 
-  function move(event: PointerEvent) {
-    if (event.pointerId !== drag?.id) return
-    if (!drag.page) return begin(drag, event)
-    const elapsed = Math.max(1, event.timeStamp - drag.time)
-    const distance = event.clientX - drag.x
+  function move({ touches: [touch], timeStamp }: TouchEvent) {
+    if (!drag) return
+    if (!drag.page) return begin(drag, touch, timeStamp)
+    const elapsed = Math.max(1, timeStamp - drag.time)
+    const distance = touch.clientX - drag.x
     drag.speed = (distance - drag.distance) / elapsed * .6 + drag.speed * .4
-    drag.time = event.timeStamp
+    drag.time = timeStamp
     drag.distance = distance
     drag.page.style.translate = `${offsetOf(drag)}px`
   }
 
-  function begin(first: Drag, event: PointerEvent) {
-    const across = event.clientX - first.x
-    const along = Math.abs(event.clientY - first.y)
+  function begin(first: Drag, touch: Touch, time: number) {
+    const across = touch.clientX - first.x
+    const along = Math.abs(touch.clientY - first.y)
     if (Math.max(Math.abs(across), along) < FIRST_MOVE) return
     const page = document.querySelector('main')
     if (!page || Math.abs(across) < along * 1.2) {
@@ -92,8 +90,8 @@ export function usePageSwipe(neighbor: (step: Step) => RouteLocationRaw | undefi
     settling?.cancel()
     root.dataset.swipe = ''
     first.page = page
-    first.x = event.clientX
-    first.time = event.timeStamp
+    first.x = touch.clientX
+    first.time = time
   }
 
   function offsetOf({ overChart, distance }: Drag) {
@@ -101,8 +99,8 @@ export function usePageSwipe(neighbor: (step: Step) => RouteLocationRaw | undefi
     return neighbor(stepOf(distance)) ? distance : distance / 4
   }
 
-  function end(event: PointerEvent) {
-    if (event.pointerId !== drag?.id) return
+  function end(event: TouchEvent) {
+    if (!drag) return
     const to = turnsPage(drag, event.timeStamp) && neighbor(stepOf(drag.distance))
     if (!to || !drag.page) return cancel()
     void go(to, drag.page, stepOf(drag.distance), offsetOf(drag))
@@ -150,9 +148,9 @@ export function usePageSwipe(neighbor: (step: Step) => RouteLocationRaw | undefi
   })
 
   const markZoom = () => root.toggleAttribute('data-zoomed', zoomed())
-  const listeners = { pointerdown: start, pointermove: move, pointerup: end, pointercancel: cancel }
+  const listeners = { touchstart: start, touchmove: move, touchend: end, touchcancel: cancel }
   onMounted(() => {
-    for (const [name, listener] of Object.entries(listeners)) window.addEventListener(name, listener as EventListener)
+    for (const [name, listener] of Object.entries(listeners)) window.addEventListener(name, listener as EventListener, { passive: true })
     visualViewport?.addEventListener('resize', markZoom)
   })
   onUnmounted(() => {
