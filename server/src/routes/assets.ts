@@ -68,7 +68,7 @@ router.get('/', async (c) => {
 router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const asset = newAsset(c.req.valid('json'))
   await mutateDb(db => addAsset(db, asset),
-    { action: 'asset.create', meta: { id: asset.id, name: asset.name, category_id: asset.category_id } })
+    { action: 'asset.create', meta: () => ({ id: asset.id, name: asset.name, category_id: asset.category_id }) })
   return c.json(asset, 201)
 })
 

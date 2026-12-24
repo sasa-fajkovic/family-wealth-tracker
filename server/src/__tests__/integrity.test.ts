@@ -86,6 +86,18 @@ test('point PUT preserves omitted notes and rejects destination collisions', asy
   assert.deepEqual(await bytes(), before)
 })
 
+test('a new record is logged and refused under the id that is saved', async () => {
+  const account = await json('assets', { name: 'Account', category_id: 'stock', person_id: 'bob', projected_yearly_growth: null })
+  const cost = { name: 'Stock', type: 'expense', projected_yearly_growth: 0, color: '#123456' }
+  const category = await json('categories', cost)
+  const ids = [account, category].map(async response => (await response.json() as { id: string }).id)
+  const log = await readFile(join(root, 'logs', `${month}.log`), 'utf8')
+  assert.deepEqual(log.trim().split('\n').map(line => (JSON.parse(line) as { id: string }).id), await Promise.all(ids))
+  const again = await json('categories', cost)
+  assert.equal(again.status, 409)
+  assert.deepEqual(await again.json(), { error: "Category with id 'expense-stock' already exists" })
+})
+
 test('duplicate batch keys fail without writing any state', async () => {
   const before = await bytes()
   const item = { asset_id: 'account', year_month: '2024-02', value: 5 }
