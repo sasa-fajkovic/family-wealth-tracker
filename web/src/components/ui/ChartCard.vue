@@ -1,16 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Chart as ChartJS } from 'chart.js'
 import { resizeChart } from '../../utils/resizeChart'
 
-const props = defineProps<{
-  title?: string
-  subtitle?: string
-  /** Tailwind classes applied to the body wrapper (where the chart slot lives). */
-  bodyClass?: string
-  /** Disable the click-to-expand behaviour (e.g. for non-chart cards). */
-  disableExpand?: boolean
-}>()
+defineProps<{ title: string }>()
 
 const expanded = ref(false)
 const container = ref<HTMLElement | null>(null)
@@ -57,7 +50,6 @@ const bodyWrapperClass = computed(() => {
 })
 
 function open() {
-  if (props.disableExpand) return
   expanded.value = true
 }
 function close() {
@@ -68,7 +60,7 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') close()
 }
 
-watch(expanded, async (v) => {
+watch(expanded, (v) => {
   if (v) {
     document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', onKey)
@@ -76,9 +68,6 @@ watch(expanded, async (v) => {
     document.body.style.overflow = ''
     window.removeEventListener('keydown', onKey)
   }
-  await nextTick()
-  // Tell Chart.js (responsive: true) to recompute size after layout change.
-  window.dispatchEvent(new Event('resize'))
 })
 
 onBeforeUnmount(() => {
@@ -93,24 +82,12 @@ onBeforeUnmount(() => {
   <div ref="container" class="wt-chart-card" :class="containerClass">
     <div class="wt-chart-heading">
       <div class="wt-chart-caption">
-        <component
-          :is="props.disableExpand ? 'div' : 'button'"
-          v-if="title || subtitle || $slots.title"
-          :type="props.disableExpand ? undefined : 'button'"
-          :class="[
-            'min-w-0 text-left w-full bg-transparent border-0 p-0 m-0',
-            !props.disableExpand && 'wt-chart-title group cursor-pointer rounded',
-          ]"
-          @click="open"
-        >
-          <slot name="title">
-            <div class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-zinc-100">
-              <span class="wt-chart-name">{{ title }}</span>
-              <i v-if="!props.disableExpand" aria-hidden="true" class="pi pi-window-maximize text-xs text-[color:var(--wt-accent)] invisible group-hover:visible group-focus-visible:visible" />
-            </div>
-            <div v-if="subtitle" class="text-xs text-gray-500 dark:text-zinc-400 break-words">{{ subtitle }}</div>
-          </slot>
-        </component>
+        <button type="button" class="min-w-0 text-left w-full bg-transparent border-0 p-0 m-0 wt-chart-title group cursor-pointer rounded" @click="open">
+          <div class="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-zinc-100">
+            <span class="wt-chart-name">{{ title }}</span>
+            <i aria-hidden="true" class="pi pi-window-maximize text-xs text-[color:var(--wt-accent)] invisible group-hover:visible group-focus-visible:visible" />
+          </div>
+        </button>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <slot name="actions" />
@@ -126,7 +103,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div :class="[bodyWrapperClass, props.bodyClass]">
+    <div :class="bodyWrapperClass">
       <slot />
     </div>
   </div>

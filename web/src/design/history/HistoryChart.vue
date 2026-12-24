@@ -10,8 +10,7 @@ import { eurFmt, moneyTick } from '../../utils/formatters'
 import { plannedSegment } from '../../utils/plannedChart'
 
 const Line = lazyPart(() => import('../charts').then(({ Line }) => ({ default: Line })))
-const props = defineProps<{ label: string; months: string[]; values: (number | null)[]; now: number; color?: string; join?: boolean; zero?: boolean; clickable?: boolean }>()
-const emit = defineEmits<{ open: [month: string] }>()
+const props = defineProps<{ label: string; months: string[]; values: (number | null)[]; now: number; color?: string; join?: boolean; zero?: boolean }>()
 const { theme } = useTheme()
 const dark = computed(() => theme.value === 'dark')
 
@@ -42,9 +41,6 @@ const options = computed((): ChartOptions<'line'> => {
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
-    onClick: (_event, hits) => {
-      if (hits.length) emit('open', props.months[hits[0].index])
-    },
     plugins: {
       tooltip: {
         ...buildTooltipDefaults(tokens),
@@ -73,14 +69,13 @@ const options = computed((): ChartOptions<'line'> => {
 </script>
 
 <template>
-  <div class="wt-chart-plot history-plot" :class="{ clickable }">
+  <div class="wt-chart-plot history-plot">
     <Line :aria-label="label" :data="data" :options="options" />
   </div>
 </template>
 
 <style scoped>
 .history-plot { height: clamp(12rem, 29vh, 19rem); }
-.clickable :deep(canvas) { cursor: pointer; }
 @media (max-width: 640px) {
   .history-plot { height: 13rem; }
 }
