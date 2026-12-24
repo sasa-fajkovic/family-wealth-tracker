@@ -31,7 +31,7 @@ test('unclear amounts are refused instead of guessed', () => {
   }
 })
 
-test('while typing, an empty field counts as zero and an unfinished one keeps the last total', () => {
+test('while typing, an empty or unfinished amount keeps the last total', () => {
   assert.equal(typedCents(''), undefined)
   assert.equal(typedCents('12,5'), 1250)
   assert.equal(typedCents('12,5x'), undefined)
