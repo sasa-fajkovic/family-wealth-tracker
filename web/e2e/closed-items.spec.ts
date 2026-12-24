@@ -180,9 +180,6 @@ test('closed and archived cards chart the months they were recorded in', async (
   const period = (name: string) => card(name).locator('.trace-period')
 
   await page.goto('/admin?view=income')
-  const closed = page.getByRole('region', { name: 'Closed income sources' })
-  await expect(closed.locator('.inventory-head')).toContainText('Recorded period')
-  await expect(page.getByRole('region', { name: 'Active income sources' }).locator('.inventory-head')).toContainText('Recorded period')
   await expect(period(bakery)).toHaveText('Oct 2014 – Dec 2015')
   const trace = page.getByRole('slider', { name: `Recorded balances for ${bakery}` })
   await expect(trace).toHaveAttribute('max', '14')
@@ -205,7 +202,6 @@ test('closed and archived cards chart the months they were recorded in', async (
   await expect(period(current)).toHaveText(formatMonth(month(0), 'short'))
 
   await page.goto('/admin?view=debts')
-  await expect(page.getByRole('region', { name: 'Closed debts' }).locator('.inventory-head')).toContainText('Recorded period')
   await expect(period(loan)).toHaveText('Jan 2016 – Apr 2016')
   await page.goto('/admin?view=assets')
   await expect(period(deposit)).toHaveText('Feb 2017 – Feb 2018')

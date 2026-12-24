@@ -4,8 +4,7 @@
 .house-search input { background: transparent; font: inherit; color: var(--wt-text); min-width: 0; width: 100%; height: 2.45rem; outline: none; border: none; font-size: .88rem; }
 .house-search:focus-within { outline: 2px solid var(--wt-accent); outline-offset: 1px; }
 .inventory-list { border-radius: var(--card-radius); border: 1px solid var(--wt-surface-border); background-color: var(--wt-surface); box-shadow: var(--shadow); }
-.inventory-head, .inventory-item { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,.7fr) minmax(0,.9fr) minmax(5.5rem,.6fr) minmax(8rem,.8fr) 7rem; gap: .95rem; padding: .67rem 1.15rem; align-items: center; }
-.inventory-head { padding-block: .9rem; color: var(--wt-text-muted); font-weight: 600; font-size: .78rem; }
+.inventory-item { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,.7fr) minmax(0,.9fr) minmax(5.5rem,.6fr) minmax(8rem,.8fr) 7rem; gap: .95rem; padding: .67rem 1.15rem; align-items: center; }
 .inventory-item { color: var(--wt-control-text); font-size: .865rem; border-top: 1px solid var(--wt-surface-border); overflow-wrap: anywhere; }
 .inventory-item:hover { background-color: var(--wt-hover); }
 .inventory-item:last-child { border-radius: 0 0 var(--card-radius) var(--card-radius); }
@@ -32,7 +31,7 @@ a.inventory-value:hover { background: var(--wt-selected); }
 [data-design=willow] .inventory-archive span { display: inline; }
 [data-design=willow] .inventory-income .inventory-actions { flex-wrap: wrap; gap: 0; }
 @media (min-width: 781px) {
-  .inventory-income :is(.inventory-head,.inventory-item) { padding-right: .55rem; }
+  .inventory-income .inventory-item { padding-right: .55rem; }
   .inventory-income .inventory-actions > * { width: 1.75rem; }
 }
 .inventory-actions .remove:hover { color: var(--wt-danger); background: var(--wt-danger-bg); }
@@ -69,7 +68,6 @@ html[data-design] .inline-new svg { height: .9rem; width: .9rem; }
 .inline-name input { min-width: 0; width: 100%; }
 .inline-create { margin: .55rem 0 .8rem; grid-template-columns: minmax(0,1fr) auto auto; }
 [data-design=willow] .inventory-list { background: none; border: none; box-shadow: none; display: grid; gap: var(--panel-gap); grid-template-columns: repeat(auto-fill,minmax(min(100%,21rem),1fr)); }
-[data-design=willow] .inventory-head { display: none; }
 [data-design=willow] .inventory-item { padding: var(--panel-pad); border: 1px solid var(--wt-surface-border); border-radius: var(--card-radius); background: var(--wt-surface); box-shadow: var(--shadow); gap: .7rem; grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "name name" "cat owner" "value chart" "actions actions"; }
 [data-design=willow] .inventory-name { grid-area: name; }
 [data-design=willow] .inventory-name b { font-family: var(--type); font-size: 1.13rem; letter-spacing: -.025em; }
@@ -81,14 +79,13 @@ html[data-design] .inline-new svg { height: .9rem; width: .9rem; }
 [data-design=willow] .inventory-actions { grid-area: actions; border-top: 1px solid var(--wt-surface-border); padding-top: .5rem; justify-self: stretch; justify-content: end; margin-bottom: -.5rem; }
 [data-design=willow] .inventory-actions .edit { display: flex; gap: .35rem; width: auto; margin-right: auto; padding: 0 .45rem; font-size: .84rem; white-space: nowrap; }
 @media (max-width: 1150px) {
-  .inventory-item, .inventory-head { grid-template-columns: minmax(0,1.3fr) minmax(0,.6fr) minmax(0,.85fr) minmax(7.5rem,.8fr) 7rem; gap: .55rem; }
+  .inventory-item { grid-template-columns: minmax(0,1.3fr) minmax(0,.6fr) minmax(0,.85fr) minmax(7.5rem,.8fr) 7rem; gap: .55rem; }
   .inventory-chart { display: none; }
 }
 @media (max-width: 780px) {
   .house-tools { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
   .house-tools .p-select { min-width: 0; max-width: 100%; }
   .house-search input { font-size: 1rem; }
-  .inventory-list .inventory-head { display: none; }
   .inventory-item { grid-template-areas: "name name" "owner cat" "value actions"; grid-template-columns: minmax(0,1fr) auto; padding: .85rem; }
   .inventory-name { grid-area: name; }
   .inventory-owner { grid-area: owner; }
