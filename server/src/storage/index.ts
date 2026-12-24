@@ -66,7 +66,7 @@ async function _pruneSnapshots(dir: string, suffix: string): Promise<void> {
 
 let lastParsed: { raw: string; db: Database } | undefined
 
-function parseDatabase(raw: string): Database {
+export function parseDatabase(raw: string): Database {
   if (lastParsed?.raw !== raw) lastParsed = { raw, db: parse(raw) }
   return structuredClone(lastParsed.db)
 }

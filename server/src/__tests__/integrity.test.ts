@@ -1,6 +1,6 @@
 import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stringify, parse } from 'yaml'
@@ -305,6 +305,17 @@ test('startup rejects malformed YAML/CSV without replacing existing bytes', asyn
   const before = await bytes()
   await assert.rejects(bootstrapDatabase)
   assert.deepEqual(await bytes(), before)
+})
+
+test('startup explains how to fix files it may not read', async t => {
+  t.mock.method(process, 'exit', () => { throw new Error('exit') })
+  const log = t.mock.method(console, 'error', () => {})
+  for (const path of [root, yamlPath]) {
+    await chmod(path, 0)
+    try { await assert.rejects(bootstrapDatabase, /^Error: exit$/) } finally { await chmod(path, 0o700) }
+    assert.match(String(log.mock.calls.at(-1)?.arguments[0]), /chown -R 1000:1000/)
+  }
+  assert.equal(log.mock.callCount(), 2)
 })
 
 test('startup compatibility reports duplicates and orphans without rewriting data', async () => {
