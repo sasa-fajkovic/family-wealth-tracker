@@ -32,7 +32,7 @@ const rows = computed(() => {
       return {
         ...a, forecast,
         growth: a.expected_end && a.expected_end > projection.asOf ? tr('until', { month: formatMonth(a.expected_end, 'short') })
-          : rateFmt.format((a.projected_yearly_growth ?? c.projected_yearly_growth) * props.multiplier) + ' ' + tr(a.projected_yearly_growth === null ? 'inheritedRate' : 'customRate'),
+          : rateFmt.format(meta.annual_growth) + ' ' + tr(a.projected_yearly_growth === null ? 'inheritedRate' : 'customRate'),
         current: !now ? tr('excluded') : !row || row.observation_status === 'missing' ? tr('noEntry') : formatEur(c.type === 'liability' ? owed(row.value) : row.value),
       }
     })

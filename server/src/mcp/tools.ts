@@ -12,6 +12,7 @@ import { changeSchema, type Source } from '../models/review.js'
 import { monthCopy, monthEdit, pocketInput, pocketPatch } from '../routes/budget.js'
 import { summarize } from '../routes/summary.js'
 import { isActiveInMonth } from '../shared/household.js'
+import { scenarioRates } from '../shared/scenarios.js'
 import { readDb, readDbAndDataPoints } from '../storage/index.js'
 import { ApiCallError, callApi, query } from './call.js'
 import { balanceChecklist, describeCategory, listAssets, listBalances } from './data.js'
@@ -315,7 +316,7 @@ function registerReadTools(tool: Tool, has: Has) {
 
   tool('get_projection', {
     title: 'Net worth projection',
-    description: 'Compound-growth projection of net worth from the latest balances, using planned future balances where recorded; a debt with an expected end falls in a straight line to zero in that month. Scenarios scale every growth rate: conservative 0.5x, base 1x, aggressive 1.5x. baseline is this month\'s net worth with each balance carried forward from its last recorded month. A null value means no forecast is available for that month.',
+    description: `Compound-growth projection of net worth from the latest balances, using planned future balances where recorded; a debt with an expected end falls in a straight line to zero in that month. Scenarios scale every growth rate: conservative ${scenarioRates.conservative}x, base ${scenarioRates.base}x, aggressive ${scenarioRates.aggressive}x. baseline is this month's net worth with each balance carried forward from its last recorded month. A null value means no forecast is available for that month.`,
     inputSchema: z.object({
       years: z.int().min(1).max(30).default(10),
       scenario: z.enum(['conservative', 'base', 'aggressive']).default('base'),

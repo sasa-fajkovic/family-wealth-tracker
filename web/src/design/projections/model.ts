@@ -1,14 +1,12 @@
+import { scenarioRates } from '../../../../server/src/shared/scenarios.ts'
 import { locale, tr } from '../../i18n.ts'
 import type { ProjectionComparison } from '../../types'
 import { formatMonth } from '../../utils/format.ts'
 import { rateFmt } from '../../utils/formatters.ts'
 
 const factor = new Intl.NumberFormat(locale)
-export const scenarios = ([
-  { id: 'conservative', multiplier: 0.5 },
-  { id: 'base', multiplier: 1 },
-  { id: 'aggressive', multiplier: 1.5 },
-] as const).map(scenario => ({ ...scenario, name: tr('timesRates', { factor: factor.format(scenario.multiplier) }) }))
+export const scenarios = (['conservative', 'base', 'aggressive'] as const).map(id => (
+  { id, multiplier: scenarioRates[id], name: tr('timesRates', { factor: factor.format(scenarioRates[id]) }) }))
 export type Amount = number | null
 
 export function total(values: Amount[]): Amount {

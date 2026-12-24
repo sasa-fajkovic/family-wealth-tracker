@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { readDbAndDataPoints } from '../storage/index.js'
 import { ObservationIndex } from '../calc/observations.js'
 import { buildProjection } from '../calc/projections.js'
+import { scenarioRates } from '../shared/scenarios.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 import { summarize } from './summary.js'
 
@@ -24,7 +25,7 @@ const querySchema = z.object({
 router.get('/', zValidator('query', querySchema, hook), async (c) => {
   const { years, scenario } = c.req.valid('query')
   // PROJ-SC: scenario → rate multiplier. base preserves existing behaviour exactly.
-  const rateMultiplier = scenario === 'conservative' ? 0.5 : scenario === 'aggressive' ? 1.5 : 1.0
+  const rateMultiplier = scenarioRates[scenario === 'all' ? 'base' : scenario]
   const { db, dataPoints } = await readDbAndDataPoints()
 
   // Exclude cash-inflow-only categories from projections (same as net-worth chart)
@@ -60,7 +61,7 @@ router.get('/', zValidator('query', querySchema, hook), async (c) => {
     }))
     return c.json({
       historical, projection, categories: wealthCategories, assets,
-      alternatives: { conservative: alternative(0.5), aggressive: alternative(1.5) },
+      alternatives: { conservative: alternative(scenarioRates.conservative), aggressive: alternative(scenarioRates.aggressive) },
     } satisfies ProjectionComparison)
   }
   return c.json({ historical, projection })
