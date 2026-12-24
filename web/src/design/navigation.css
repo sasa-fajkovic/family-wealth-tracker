@@ -30,7 +30,7 @@
 .house-nav nav a[aria-current] { background: var(--wt-selected); color: var(--wt-accent); font-weight: 650; }
 .house-nav-tools { display: flex; align-items: center; justify-content: center; gap: .2rem; order: 4; }
 .house-nav-tools button { width: 2.55rem; }
-.house-nav-tools .house-menu-toggle, .house-dock { display: none; }
+.house-dock { display: none; }
 .house-add { order: 3; min-height: 2.5rem; gap: .35rem; padding: 0 1.02rem; color: var(--wt-on-action); background: var(--wt-action); font-weight: 650; flex-shrink: 0; }
 .house-add:enabled:hover { background: var(--wt-action-hover); }
 html[data-design] .house-add svg { stroke-width: 2.2; }
@@ -48,10 +48,9 @@ html[data-design] .house-add svg { stroke-width: 2.2; }
   .house-nav { gap: .34rem; }
   .house-nav .house-brand { font-size: 1.46rem; margin-right: auto; gap: .25rem; }
   .house-brand .house-mark { width: 1.84rem; height: 1.84rem; }
-  .house-nav nav, .house-nav-tools form { display: none; }
+  .house-nav nav { display: none; }
   .house-nav-tools { gap: 0; }
   .house-nav-tools button, .house-add { min-height: 2.7rem; }
-  .house-nav-tools .house-menu-toggle { display: flex; }
   .house-dock {
     display: grid;
     position: fixed;

@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import Dialog from 'primevue/dialog'
 import {
   ArrowLeftRight, Banknote, CalendarDays, ChartNoAxesCombined, CreditCard, House, Landmark, LogOut,
-  Menu, Moon, PiggyBank, Plus, ReceiptText, Sun, Users, Wallet,
+  Moon, PiggyBank, Plus, ReceiptText, Sun, Users, Wallet,
 } from '@lucide/vue'
 import { useTheme } from '../composables/useTheme'
 import { sectionOf } from '../router/sections'
@@ -22,7 +22,7 @@ const router = useRouter()
 const { theme, toggle } = useTheme()
 const night = computed(() => theme.value === 'dark')
 const themeLabel = computed(() => night.value ? tr('switchToLightMode') : tr('switchToDarkMode'))
-const dialog = ref<'new' | 'menu'>()
+const dialog = ref(false)
 const section = computed(() => sectionOf(route.path))
 const { month } = usePlanningMonth()
 const primary = [
@@ -48,7 +48,7 @@ const tasks = computed(() => [
   { label: tr('incomeSourceLabel'), detail: tr('salaryRentOrSupport'), icon: Wallet, path: '/admin?view=income&add=1' },
 ])
 function go(path: string) {
-  dialog.value = undefined
+  dialog.value = false
   const to = destination(path)
   if (!open(to, quickAdd.value)) void router.push(to)
 }
@@ -56,9 +56,9 @@ function command(event: KeyboardEvent) {
   if ((!event.metaKey && !event.ctrlKey) || event.key.toLowerCase() !== 'k') return
   if (document.querySelector('[aria-modal="true"]') && !dialog.value) return
   event.preventDefault()
-  dialog.value = dialog.value === 'new' ? undefined : 'new'
+  dialog.value = !dialog.value
 }
-watch(() => route.fullPath, () => { dialog.value = undefined })
+watch(() => route.fullPath, () => { dialog.value = false })
 onMounted(() => window.addEventListener('keydown', command))
 onUnmounted(() => window.removeEventListener('keydown', command))
 </script>
@@ -66,7 +66,7 @@ onUnmounted(() => window.removeEventListener('keydown', command))
 <template>
   <header class="house-nav">
     <RouterLink class="house-brand" :to="destination('/')" :aria-label="$t('wealthtrackHome')"><Mark /><span>{{ $t('wealthtrack') }}</span></RouterLink>
-    <button ref="quickAdd" class="house-add" :aria-label="$t('quickAdd')" :title="$t('quickAddKOrCtrlK')" @click="dialog = 'new'">
+    <button ref="quickAdd" class="house-add" :aria-label="$t('quickAdd')" :title="$t('quickAddKOrCtrlK')" @click="dialog = true">
       <Plus /><span>{{ $t('add') }}</span>
     </button>
     <nav :aria-label="$t('primary')">
@@ -79,7 +79,6 @@ onUnmounted(() => window.removeEventListener('keydown', command))
     <div class="house-nav-tools">
       <button :title="themeLabel" :aria-label="themeLabel" @click="toggle"><Sun v-if="night" /><Moon v-else /></button>
       <form method="post" action="/logout"><button type="submit" :title="$t('signOut')" :aria-label="$t('signOut')"><LogOut /></button></form>
-      <button class="house-menu-toggle" :aria-label="$t('allPages')" @click="dialog = 'menu'"><Menu /></button>
     </div>
   </header>
   <nav class="house-dock" :aria-label="$t('primary')">
@@ -90,17 +89,12 @@ onUnmounted(() => window.removeEventListener('keydown', command))
     </RouterLink>
   </nav>
 
-  <Dialog :visible="!!dialog" :draggable="false" :header="dialog === 'new' ? $t('quickAdd') : $t('allPages')"
-    :dismissable-mask="true" modal class="house-chooser" @update:visible="!$event && (dialog = undefined)">
-    <div v-if="dialog === 'new'" class="house-action-grid">
+  <Dialog v-model:visible="dialog" :draggable="false" :header="$t('quickAdd')" :dismissable-mask="true" modal class="house-chooser">
+    <div class="house-action-grid">
       <button v-for="(task, index) in tasks" :key="task.path" :autofocus="index === 0" :aria-label="task.label"
         :aria-describedby="'quick-detail-' + index" @click="go(task.path)">
         <component :is="task.icon" aria-hidden="true" /><span>{{ task.label }}<small :id="'quick-detail-' + index">{{ task.detail }}</small></span>
       </button>
-    </div>
-    <div v-else class="house-action-grid">
-      <button v-for="link of primary" :key="link.path" @click="go(link.path)"><component :is="link.icon" aria-hidden="true" />{{ link.label }}</button>
-      <form method="post" action="/logout"><button type="submit"><LogOut />{{ $t('signOut') }}</button></form>
     </div>
   </Dialog>
 </template>

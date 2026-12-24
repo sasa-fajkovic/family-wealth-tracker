@@ -15,7 +15,5 @@ html[data-family] .house-glyph { border-radius: 50%; }
   html[data-family] .house-nav nav a svg { display: none; }
 }
 @media (max-width: 949px) {
-  html[data-family] .house-nav-tools form { display: flex; }
-  html[data-family] .house-nav-tools .house-menu-toggle { display: none; }
   html[data-family] .house-nav :is(.house-add,.house-nav-tools button) { min-height: 2.65rem; }
 }
