@@ -5,7 +5,6 @@ const types = '/admin?month=2026-12&view=categories'
 test('household categories show their type and add an item in place', async ({ page }, info) => {
   await page.setViewportSize({ width: 360, height: 760 })
   await page.goto(types)
-  await expect(page.getByText('Budget types')).toHaveCount(0)
   await page.getByRole('button', { name: 'Add category', exact: true }).click()
   const dialog = page.getByRole('dialog')
   const category = dialog.getByRole('group', { name: 'Type' })

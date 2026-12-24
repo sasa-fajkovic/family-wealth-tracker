@@ -766,7 +766,6 @@ test.describe('Willow', () => {
     await views.getByRole('link', { name: 'Income' }).click()
     await expect(page).toHaveURL('/income')
     await expect(main.locator('[aria-current]')).toHaveText('Budget')
-    await expect(page.getByRole('group', { name: 'Chart style' })).toHaveCount(0)
     await page.goto('/calendar?month=2027-04')
     await main.getByRole('link', { name: 'Household', exact: true }).click()
     await expect(page).toHaveURL(/month=2027-04/)

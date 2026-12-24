@@ -31,23 +31,6 @@ test('home links to missing entries for the current month', async ({ page, reque
   await expect(page.getByRole('textbox', { name: saved.name + ' amount', exact: true })).toHaveCount(0)
 })
 
-test('projection rate sensitivity labels explain assumptions and retain API scenarios', async ({ page }) => {
-  const comparison = page.waitForResponse(result => result.url().includes('/projections?') && result.url().includes('scenario=all'))
-  await page.goto('/projections')
-  const data = await (await comparison).json()
-  await page.getByText('How this works', { exact: true }).click()
-  await expect(page.getByText(/Budget allocations don’t automatically increase balances/)).toBeVisible()
-  await expect(page.getByText(/Annual growth rates compound monthly/)).toBeVisible()
-  for (const [label, scenario] of [['0.5×', 'conservative'], ['1×', 'base'], ['1.5×', 'aggressive']] as const) {
-    const rate = page.getByRole('group', { name: 'Growth rates' }).getByRole('button', { name: label, exact: true })
-    await rate.click()
-    await expect(rate).toHaveAttribute('aria-pressed', 'true')
-    const result = scenario === 'base' ? data.projection : data.alternatives[scenario]
-    expect(result.months).toEqual(data.projection.months)
-    expect(result.series).toBeDefined()
-  }
-})
-
 test('tablet navigation and page layouts fit in both themes', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
   for (const path of ['/', '/budget', '/pockets', '/ledger', '/calendar', '/income', '/analytics', '/projections', '/monthly-update', '/data-points', '/admin']) {

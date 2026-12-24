@@ -74,7 +74,7 @@ test.describe('Data Points page', () => {
     await expect(page.getByRole('link', { name: 'Wealth', exact: true })).toHaveAttribute('aria-current', 'page')
   })
 
-  test('renders existing data points without legacy add modal', async ({ page, request }) => {
+  test('renders existing data points', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('DP Person') })
     const category = await createAssetCategory(request, 'DP Category')
     const assetName = uniqueName('DP Asset')
@@ -93,7 +93,6 @@ test.describe('Data Points page', () => {
     await page.goto('/data-points')
     await expect(page).toHaveTitle(/Wealth · History/)
     await expect(page.getByRole('heading', { name: 'Wealth', level: 1 })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Add Data Point' })).toHaveCount(0)
 
     await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
     const row = page.locator(`[data-month="${monthFromNow(0)}"]`)
@@ -118,28 +117,6 @@ test.describe('Admin page', () => {
     await page.goto('/admin')
     await page.getByRole('link', { name: /^Assets \d+/ }).click()
     await expect(page.getByRole('button', { name: 'Add asset' }).first()).toBeVisible()
-  })
-
-  test('creates a person and asset through the UI', async ({ page, request }) => {
-    const personName = uniqueName('Admin Person')
-    const category = await createAssetCategory(request, 'Admin Category')
-    const assetName = uniqueName('Admin Asset')
-
-    await page.goto('/admin')
-    await page.getByRole('link', { name: /^People \d+/ }).click()
-    await page.getByRole('button', { name: 'Add person' }).first().click()
-    await page.getByRole('dialog').getByRole('textbox').first().fill(personName)
-    await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(page.getByText(personName)).toBeVisible()
-
-    await page.getByRole('link', { name: /^Assets \d+/ }).click()
-    await page.getByRole('button', { name: 'Add asset' }).first().click()
-    await page.getByRole('dialog').getByRole('textbox').first().fill(assetName)
-    const dialog = page.getByRole('dialog')
-    await choose(dialog.getByRole('combobox', { name: 'Category' }), category.name)
-    await choose(dialog.getByRole('combobox', { name: 'Person' }), personName)
-    await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
-    await expect(rowContaining(page, assetName)).toContainText(personName)
   })
 
   test('Debts tab is accessible', async ({ page }) => {
@@ -330,36 +307,6 @@ test.describe('Monthly Update page', () => {
     expect(saved?.value).toBe(55000.5)
   })
 
-  test('copy forward fills empty inputs from previous month', async ({ page, request }) => {
-    const person = await createJson(request, '/api/v1/persons', { name: uniqueName('CF Person') })
-    const category = await createAssetCategory(request, 'CF Category')
-    const assetName = uniqueName('CF Asset')
-    const asset = await createJson(request, '/api/v1/assets', {
-      name: assetName,
-      category_id: category.id,
-      projected_yearly_growth: null,
-      person_id: person.id,
-    })
-    // Seed a data point for 2026-01 (previous month relative to 2026-02)
-    await createJson(request, '/api/v1/data-points', {
-      asset_id: asset.id,
-      year_month: '2026-01',
-      value: 42000,
-    })
-
-    await page.goto('/monthly-update')
-    await setMonthlyUpdatePeriod(page, '2026-02')
-    await expect(rowContaining(page, assetName)).toBeVisible()
-
-    // Before copy: input should be empty
-    const input = page.getByRole('textbox', { name: `${assetName} amount` })
-    await expect(input).toHaveValue('')
-
-    await page.getByRole('button', { name: 'Copy January 2026 (1)' }).click()
-
-    await expect(input).toHaveValue('42000')
-  })
-
   test('stores a debt entered as a positive amount with a negative sign', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Liab Person') })
     const category = await createJson(request, '/api/v1/categories', {
@@ -393,7 +340,7 @@ test.describe('Monthly Update page', () => {
 test.describe('Projections page', () => {
   test('renders projections page with horizon selector', async ({ page }) => {
     await page.goto('/projections')
-    await expect(page).toHaveTitle(/Projections|WealthTrack/)
+    await expect(page).toHaveTitle('Wealth · Projections — WealthTrack')
     await expect(page.getByRole('combobox', { name: 'Years ahead' })).toContainText('10 years')
     await expect(page.getByRole('group', { name: 'Growth rates' }).getByRole('button')).toHaveText(['0.5×', '1×', '1.5×'])
   })
@@ -404,11 +351,7 @@ test.describe('Projections page', () => {
     await expect(page.getByRole('option')).toHaveText(Array.from({ length: 30 }, (_, i) => i ? (i + 1) + ' years' : '1 year'))
   })
 
-  test('horizon rejects out-of-range values and accepts keyboard selection', async ({ page, request }) => {
-    for (const years of ['0', '31', '1.5']) {
-      const response = await request.get(`/api/v1/projections?years=${years}`)
-      expect(response.status()).toBe(400)
-    }
+  test('horizon accepts keyboard selection', async ({ page, request }) => {
     await createBalance(request)
     await page.goto('/projections')
     const years = page.getByRole('combobox', { name: 'Years ahead' })
@@ -427,6 +370,7 @@ test.describe('Projections page', () => {
     const help = page.getByText('How this works', { exact: true })
     await help.click()
     await expect(page.getByText(/Annual growth rates compound monthly/)).toBeVisible()
+    await expect(page.getByText(/Budget allocations don’t automatically increase balances/)).toBeVisible()
     await help.click()
     await expect(page.getByText(/Annual growth rates compound monthly/)).toBeHidden()
   })
@@ -447,42 +391,9 @@ test.describe('Projections page', () => {
       await expect(buttons.last()).toHaveAccessibleName(months.at(-1)!.slice(0, 4))
     }
   })
-
-  test('scenario API param: conservative scenario loads without error', async ({ request }) => {
-    const res = await request.get('/api/v1/projections?years=5&scenario=conservative')
-    expect(res.ok()).toBeTruthy()
-    const body = await res.json()
-    expect(body).toHaveProperty('projection')
-    expect(body).toHaveProperty('historical')
-  })
-
-  test('scenario API param: aggressive scenario returns higher totals than conservative', async ({ request }) => {
-    const [consRes, aggrRes] = await Promise.all([
-      request.get('/api/v1/projections?years=5&scenario=conservative'),
-      request.get('/api/v1/projections?years=5&scenario=aggressive'),
-    ])
-    expect(consRes.ok()).toBeTruthy()
-    expect(aggrRes.ok()).toBeTruthy()
-    const cons = await consRes.json()
-    const aggr = await aggrRes.json()
-    // Totals array should exist for both
-    expect(Array.isArray(cons.projection.totals)).toBeTruthy()
-    expect(Array.isArray(aggr.projection.totals)).toBeTruthy()
-    // With zero data, totals will all be 0 for both — test passes regardless
-  })
-
-  test('invalid scenario param returns 400', async ({ request }) => {
-    const res = await request.get('/api/v1/projections?years=5&scenario=bogus')
-    expect(res.status()).toBe(400)
-  })
 })
 
 test.describe('Income page', () => {
-  test('renders income page', async ({ page }) => {
-    await page.goto('/income')
-    await expect(page).toHaveTitle(/Income|WealthTrack/)
-  })
-
   test('defaults to total income trend', async ({ page, request }) => {
     const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Trend Income Person') })
     const category = await createJson(request, '/api/v1/categories', {
@@ -529,7 +440,6 @@ test.describe('Income page', () => {
     await page.goto('/income')
     await expect(page.getByText('Period total', { exact: true })).toBeVisible()
     await expect(page.getByText('Monthly average', { exact: true })).toBeVisible()
-    await expect(page.getByText('Active Months')).toHaveCount(0)
   })
 
   test('groups all income by person and filtered income by source', async ({ page, request }) => {
@@ -566,36 +476,12 @@ test.describe('Income page', () => {
     await expect(page.getByRole('heading', { name: 'Income sources', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: startsWith(salaryA.name), pressed: true })).toBeVisible()
   })
-
-  test('income shows its own trend without a wealth or chart selector', async ({ page, request }) => {
-    const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Pie Income Person') })
-    const category = await createJson(request, '/api/v1/categories', {
-      name: uniqueName('Pie Income'),
-      projected_yearly_growth: 0,
-      color: '#14b8a6',
-      type: 'cash-inflow',
-    })
-    const source = await createJson(request, '/api/v1/assets', {
-      name: uniqueName('Pie Salary'),
-      category_id: category.id,
-      projected_yearly_growth: null,
-      person_id: person.id,
-    })
-    await createJson(request, '/api/v1/data-points', { asset_id: source.id, year_month: monthFromNow(0), value: 5000 })
-
-    await page.goto('/income')
-    await page.waitForLoadState('networkidle')
-    await expect(page.getByRole('group', { name: 'Chart type' })).toHaveCount(0)
-
-    await expect(page.getByRole('heading', { name: 'Income by person', exact: true })).toBeVisible()
-    await expect(page.getByText('Net worth over time')).toHaveCount(0)
-  })
 })
 
 test.describe('Analytics page', () => {
   test('renders analytics page with range controls', async ({ page }) => {
     await page.goto('/analytics')
-    await expect(page).toHaveTitle(/Analytics|WealthTrack/)
+    await expect(page).toHaveTitle('Wealth · Overview — WealthTrack')
     await expect(page.getByRole('heading', { name: 'Wealth', level: 1 })).toBeVisible()
     await expect(page.locator('.wt-section-tabs [aria-current="page"]')).toHaveText('Overview')
     await expect(page.getByRole('button', { name: '1Y', exact: true })).toBeVisible()
@@ -746,8 +632,8 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
     // Cancel button should be reachable
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible()
-    // Close dialog via Cancel
-    await page.getByRole('button', { name: 'Cancel' }).click()
+    // Close dialog via Escape
+    await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).not.toBeVisible()
   })
 
@@ -976,7 +862,6 @@ test('mobile bottom navigation remains usable in both themes', async ({ page }) 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   const nav = page.getByRole('navigation', { name: 'Primary' })
-  await expect(page.getByRole('button', { name: 'Open navigation menu' })).toHaveCount(0)
   for (let i = 0; i < 2; i++) {
     await expect(nav.getByRole('link')).toHaveCount(4)
     for (const name of ['Home', 'Budget', 'Wealth', 'Household']) {

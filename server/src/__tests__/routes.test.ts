@@ -563,8 +563,10 @@ describe('GET /api/v1/projections', () => {
   })
 
   test('rejects out-of-range years', async () => {
-    const res = await get('/api/v1/projections?years=999')
-    assert.equal(res.status, 400)
+    for (const years of ['0', '31', '1.5', '999']) {
+      const res = await get('/api/v1/projections?years=' + years)
+      assert.equal(res.status, 400, years)
+    }
   })
 
   test('rejects unknown scenario', async () => {

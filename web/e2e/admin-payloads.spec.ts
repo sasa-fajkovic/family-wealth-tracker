@@ -28,7 +28,7 @@ test('admin creates and edits people, categories and assets without server-owned
   await choose(page.getByRole('combobox', { name: 'Person', exact: true }), 'UI Person ' + suffix)
   await page.getByLabel('Notes (optional)').fill('A note to clear')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText(`UI Asset ${suffix}`)).toBeVisible()
+  await expect(page.getByRole('article').filter({ hasText: `UI Asset ${suffix}` })).toContainText(`UI Person ${suffix}`)
   for (const kind of ['Person', 'Category', 'Asset']) {
     await page.getByRole('link', { name: kind === 'Person' ? 'People' : `${kind === 'Category' ? 'Categories' : 'Assets'}` }).click()
     await page.getByRole('button', { name: `Edit ${kind.toLowerCase()} UI ${kind} ${suffix}` }).click()

@@ -101,6 +101,7 @@ test('each rate choice changes the forecast and the rates in the explanation', a
   await expect(rates.getByRole('button', { name: '1×', exact: true })).toHaveAttribute('aria-pressed', 'true')
   for (const [name, rate, text] of [['0.5×', .035, '3,5'], ['1.5×', .105, '10,5'], ['1×', .07, '7']] as const) {
     await rates.getByRole('button', { name, exact: true }).click()
+    await expect(rates.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
     const value = Math.round(5000 + 1000 * (1 + rate) ** (monthsToDecember(1) / 12))
     await expect(page.locator('.wealth-amount')).toHaveText(value.toLocaleString('de-DE') + ' €')
     await expect(group(page, 'Stocks').locator('summary')).toContainText(new RegExp(`· ${text}\\s% per year`))

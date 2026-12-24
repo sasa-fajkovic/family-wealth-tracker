@@ -19,6 +19,7 @@ test('copy takes only last month, Tab goes to the next amount and saving shows t
   const loan = page.getByRole('textbox', { name: 'Car loan amount' })
   const older = page.locator('.entry-previous .older')
   await expect(older).toHaveText('Jan 2026')
+  await expect(fund).toHaveValue('')
   await page.getByRole('button', { name: 'Copy February 2026 (1)' }).click()
   await expect(fund).toHaveValue('1200')
   await expect(loan).toHaveValue('')
