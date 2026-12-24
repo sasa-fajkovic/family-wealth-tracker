@@ -5,8 +5,7 @@ import { ChevronRight } from '@lucide/vue'
 import type { Category, ProjectionComparison, ProjectionsResponse } from '../../types'
 import { rateFmt } from '../../utils/formatters'
 import { owed } from '../../utils/debts'
-import { formatMonth } from '../../utils/format'
-import { amount } from './model'
+import { formatEur, formatMonth } from '../../utils/format'
 import { useMonthLink } from '../month'
 
 const monthLink = useMonthLink()
@@ -33,7 +32,7 @@ const rows = computed(() => {
         ...a, forecast,
         growth: a.expected_end && a.expected_end > projection.asOf ? tr('until', { month: formatMonth(a.expected_end, 'short') })
           : rateFmt.format((a.projected_yearly_growth ?? c.projected_yearly_growth) * props.multiplier) + ' ' + tr(a.projected_yearly_growth === null ? 'inheritedRate' : 'customRate'),
-        current: !now ? tr('excluded') : !row || row.observation_status === 'missing' ? tr('noEntry') : amount(c.type === 'liability' ? owed(row.value) : row.value),
+        current: !now ? tr('excluded') : !row || row.observation_status === 'missing' ? tr('noEntry') : formatEur(c.type === 'liability' ? owed(row.value) : row.value),
       }
     })
     return { ...c, assets }

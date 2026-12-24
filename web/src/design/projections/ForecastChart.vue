@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
-import { formatMonth } from '../../utils/format'
+import { formatEur, formatMonth } from '../../utils/format'
 import { formatAxisValue } from '../../utils/formatters'
-import { amount } from './model'
 
 const props = defineProps<{
   months: string[]
@@ -46,7 +45,7 @@ const chart = computed(() => props.lines.map((line, i) => {
   return { color: line.color, gradient: id + '-' + i, path, fill: path + ' V' + height + ' H' + x(0) + 'Z' }
 }))
 const index = computed(() => focus.value ?? props.highlight)
-const description = computed(() => [formatMonth(props.months[index.value]), ...props.lines.map(s => s.name + ' ' + amount(s.values[index.value]))].join(', '))
+const description = computed(() => [formatMonth(props.months[index.value]), ...props.lines.map(s => s.name + ' ' + formatEur(s.values[index.value]))].join(', '))
 const active = computed(() => focus.value !== undefined)
 function hover(event: PointerEvent) {
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
@@ -87,7 +86,7 @@ watch(() => props.months, () => { focus.value = undefined })
       </span>
       <div v-if="active" class="fc-tooltip" :style="{ left: ratio(index), transform: 'translateX(-' + ratio(index) + ')' }">
         <strong>{{ formatMonth(months[index]) }}</strong>
-        <span v-for="line in lines" :key="line.name"><i :style="{ background: line.color }" />{{ line.name }} <b>{{ amount(line.values[index]) }}</b></span>
+        <span v-for="line in lines" :key="line.name"><i :style="{ background: line.color }" />{{ line.name }} <b>{{ formatEur(line.values[index]) }}</b></span>
       </div>
     </div>
   </div>

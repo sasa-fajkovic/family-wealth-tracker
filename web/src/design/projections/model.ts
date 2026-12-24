@@ -1,6 +1,6 @@
 import { locale, tr } from '../../i18n.ts'
 import type { ProjectionComparison } from '../../types'
-import { formatEur as amount, formatMonth } from '../../utils/format.ts'
+import { formatMonth } from '../../utils/format.ts'
 import { rateFmt } from '../../utils/formatters.ts'
 
 const factor = new Intl.NumberFormat(locale)
@@ -18,8 +18,6 @@ export function total(values: Amount[]): Amount {
 export function difference(end: Amount, start: Amount): Amount {
   return end === null || start === null ? null : Math.round((end - start) * 100) / 100 || 0
 }
-
-export { amount }
 
 export function growthNote({ expected_end }: Pick<ProjectionComparison['assets'][number], 'expected_end'>, rate: number, asOf: string) {
   return expected_end && expected_end > asOf ? tr('until', { month: formatMonth(expected_end, 'short') }) : rateFmt.format(rate) + ' ' + tr('perYear')
