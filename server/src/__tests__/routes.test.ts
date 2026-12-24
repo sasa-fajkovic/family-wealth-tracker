@@ -63,40 +63,7 @@ await writeFile(
 )
 
 // Now import the modules under test. Dynamic imports keep env-var ordering correct.
-const { Hono } = await import('hono')
-const { HTTPException } = await import('hono/http-exception')
-const categoriesRouter = (await import('../routes/categories.js')).default
-const assetsRouter = (await import('../routes/assets.js')).default
-const personsRouter = (await import('../routes/persons.js')).default
-const dataPointsRouter = (await import('../routes/dataPoints.js')).default
-const summaryRouter = (await import('../routes/summary.js')).default
-const projectionsRouter = (await import('../routes/projections.js')).default
-const importRouter = (await import('../routes/import.js')).default
-const householdBackup = (await import('../routes/householdBackup.js')).default
-
-function buildApp() {
-  const app = new Hono()
-  app.onError((err, c) => {
-  if (err instanceof RangeError) return c.json({ error: err.message }, 400)
-    if (err instanceof HTTPException) {
-      if (err.res) return err.getResponse()
-      return c.json({ error: err.message }, err.status)
-    }
-    console.error(err)
-    return c.json({ error: 'Internal server error' }, 500)
-  })
-  app.route('/api/v1/categories', categoriesRouter)
-  app.route('/api/v1/assets', assetsRouter)
-  app.route('/api/v1/persons', personsRouter)
-  app.route('/api/v1/data-points', dataPointsRouter)
-  app.route('/api/v1/summary', summaryRouter)
-  app.route('/api/v1/projections', projectionsRouter)
-  app.route('/api/v1/import', importRouter)
-  app.route('/api/v1', householdBackup)
-  return app
-}
-
-const app = buildApp()
+const { api: app } = await import('../api.js')
 
 const get = (path: string) => app.fetch(new Request(`http://test${path}`))
 const json = (path: string, method: string, body: unknown) =>

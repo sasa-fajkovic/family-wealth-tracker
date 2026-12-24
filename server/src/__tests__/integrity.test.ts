@@ -13,21 +13,10 @@ const csvPath = join(root, 'datapoints.csv')
 process.env.DATA_FILE = yamlPath
 process.env.DATA_POINTS_FILE = csvPath
 process.env.LOGS_DIR = join(root, 'logs')
-const { Hono } = await import('hono')
-const { HTTPException } = await import('hono/http-exception')
 const { encodeDataPoints, decodeDataPoints } = await import('../storage/csv.js')
 const { readDbAndDataPoints } = await import('../storage/index.js')
 const { bootstrapDatabase } = await import('../bootstrap.js')
-const app = new Hono()
-app.onError((error, c) => {
-  if (error instanceof RangeError) return c.json({ error: error.message }, 400)
-  if (error instanceof HTTPException) return error.res ? error.getResponse() : c.json({ error: error.message }, error.status)
-  return c.json({ error: error.message }, 500)
-})
-for (const route of ['assets', 'categories', 'persons', 'summary', 'projections', 'import']) {
-  app.route(`/api/v1/${route}`, (await import(`../routes/${route}.js`)).default)
-}
-app.route('/api/v1/data-points', (await import('../routes/dataPoints.js')).default)
+const { api: app } = await import('../api.js')
 const stamp = '2024-01-01T00:00:00Z'
 const current = new Date()
 const month = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}`

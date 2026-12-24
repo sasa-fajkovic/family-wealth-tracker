@@ -4,7 +4,6 @@ import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Hono } from 'hono'
-import { HTTPException } from 'hono/http-exception'
 import { stringify, parse } from 'yaml'
 import type { Planning } from '../models/planning.js'
 import { defaultPlanning } from '../models/planning.js'
@@ -15,8 +14,9 @@ const csv = join(root, 'datapoints.csv')
 process.env.DATA_FILE = yaml
 process.env.DATA_POINTS_FILE = csv
 process.env.LOGS_DIR = join(root, 'logs')
+const { handleError } = await import('../api.js')
 const app = new Hono()
-app.onError((e, c) => e instanceof HTTPException ? e.getResponse() : c.json({ error: e.message }, e instanceof RangeError ? 400 : 500))
+app.onError(handleError)
 app.route('/plan', (await import('../routes/planning.js')).default)
 app.route('/projections', (await import('../routes/projections.js')).default)
 app.route('/summary', (await import('../routes/summary.js')).default)

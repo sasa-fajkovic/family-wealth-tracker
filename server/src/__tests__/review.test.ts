@@ -4,7 +4,6 @@ import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promise
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Hono } from 'hono'
-import { HTTPException } from 'hono/http-exception'
 import { parse, stringify } from 'yaml'
 import type { Budget } from '../models/budget.js'
 import type { Apply, Change, Decision, Ledger, Upload } from '../models/review.js'
@@ -17,8 +16,9 @@ const csv = join(root, 'datapoints.csv')
 process.env.DATA_FILE = yaml
 process.env.DATA_POINTS_FILE = csv
 process.env.LOGS_DIR = join(root, 'logs')
+const { handleError } = await import('../api.js')
 const app = new Hono()
-app.onError((err, c) => err instanceof HTTPException ? err.getResponse() : c.json({ error: err.message }, err instanceof RangeError ? 400 : 500))
+app.onError(handleError)
 app.route('/r', (await import('../routes/review.js')).default)
 app.route('/b', (await import('../routes/budget.js')).default)
 app.route('/import', (await import('../routes/import.js')).default)
