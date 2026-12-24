@@ -2,7 +2,7 @@ import type { Simulation, Owner, ScenarioEventKind } from '../../../contracts/pl
 import type { Database, DataPoint } from '../models/index.js'
 import type { Planning } from '../models/planning.js'
 import { readBudget, type BudgetData } from './budgetData.js'
-import { payments } from './ledger.js'
+import { confirmedPayments } from './ledger.js'
 import { resolveInclusion } from './inclusion.js'
 import { ObservationIndex } from './observations.js'
 import { isActiveInMonth } from './closure.js'
@@ -21,7 +21,7 @@ function balances() {
     property_cents: 0, deposit_cents: 0, loan_cents: 0 }
 }
 
-function expectedRows(data: BudgetData, month: string) {
+function plannedFlows(data: BudgetData, month: string) {
   const { entries: { costs, wealth }, income } = plannedMonth(data, month)
   const name = (id: string) => data.items.get(id)!.asset.name
   const debts = wealth.filter(line => data.items.get(line.asset_id)!.category.type === 'liability')
@@ -78,7 +78,7 @@ export function simulate(db: Database, points: readonly DataPoint[], p: Planning
     }
   }
   const opening = snapshot()
-  const settled = new Set(db.review ? payments(db.review).filter(a => a.occurrence_id && a.date.slice(0, 7) <= asOf).map(a => a.occurrence_id) : [])
+  const settled = new Set(db.review ? confirmedPayments(db.review).filter(a => a.occurrence_id && a.date.slice(0, 7) <= asOf).map(a => a.occurrence_id) : [])
   const owners = new Map(p.budget_owners.map(s => [s.source, s.owner_id]))
   const excluded = new Set(p.excluded_budget_sources)
   const property = p.property
@@ -141,7 +141,7 @@ export function simulate(db: Database, points: readonly DataPoint[], p: Planning
         event('Expected rent', property.owner_id, property.monthly_rent_cents, 'scenarioExpectedRent')
       }
     }
-    if (p.include_budget || property.rent_asset_id) for (const row of expectedRows(data, month)) {
+    if (p.include_budget || property.rent_asset_id) for (const row of plannedFlows(data, month)) {
       if (settled.has(row.key + ':' + month)) continue
       const linked = property.rent_asset_id !== null && row.key === 'income:' + property.rent_asset_id
       if (linked ? !property.enabled || !property.rent_month || month < property.rent_month : !p.include_budget || excluded.has(row.key)) continue
