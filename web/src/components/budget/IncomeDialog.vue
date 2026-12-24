@@ -78,9 +78,10 @@ async function categoryId() {
 }
 
 async function createSource() {
+  person.value ||= (await createPerson({ name: tr('household') })).id
   const item = await createAsset({
     name: name.value.trim(), category_id: await categoryId(), projected_yearly_growth: null,
-    person_id: person.value || (await createPerson({ name: tr('household') })).id,
+    person_id: person.value,
   })
   created.value = item.id
   notifyReferenceDataChanged()

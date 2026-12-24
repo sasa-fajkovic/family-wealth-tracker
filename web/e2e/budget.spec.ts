@@ -759,6 +759,19 @@ test('an income source with the name New can be planned', async ({ page, request
   expect((await getMonth(request, '2031-01')).income).toMatchObject([{ asset_id: 'new', amount_cents: 7500 }])
 })
 
+test('the first income source can be saved again after it was refused', async ({ page, request }) => {
+  await page.route('**/api/v1/assets', route => route.fulfill({ status: 503, json: { error: 'Not saved' } }), { times: 1 })
+  await page.goto('/budget?month=2031-01&add=income')
+  const form = dialog(page, 'Add income')
+  await form.getByLabel('Name', { exact: true }).fill('Lantern Works')
+  await form.getByLabel('Category', { exact: true }).fill('Wages')
+  await form.getByLabel('Amount (€)', { exact: true }).fill('75')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(form.getByRole('alert')).toHaveText('Not saved')
+  await save(form)
+  expect((await getMonth(request, '2031-01')).income).toMatchObject([{ asset_id: 'lantern-works', amount_cents: 7500 }])
+})
+
 test('investments and debt payments are planned without changing recorded balances', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   await editMonth(request, '2031-01', { income: [{ asset_id: ids.salary, amount_cents: 100000 }], costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 1000 }] })
