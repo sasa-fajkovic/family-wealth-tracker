@@ -59,7 +59,7 @@ test('latest range response wins on Income', async ({ page, request }) => {
   release?.()
   await earlier
   await page.waitForLoadState('networkidle')
-  await expect.poll(async () => (await chartSeries(page, chart))?.months.length).toBe(6)
+  await expect.poll(async () => (await chartSeries(page, chart)).months.length).toBe(6)
 })
 
 test('latest person wins on the Overview, whose filters stay in place meanwhile', async ({ page, request }) => {

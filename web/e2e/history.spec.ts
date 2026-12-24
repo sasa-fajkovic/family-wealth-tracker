@@ -200,7 +200,7 @@ test('the page of an asset shows its whole history, its notes and saves an edit 
   await expect(page).toHaveURL('/data-points?asset=' + holdings)
   await expect(page.getByRole('main')).toContainText('Investments · Alex')
   await expect(figures(page)).toHaveText([/^Amount · .*1\.800,00/, /^Since .*\+800,00.*\+80/])
-  const chart = (await chartSeries(page, 'Recorded balances for Aster Holdings'))!
+  const chart = await chartSeries(page, 'Recorded balances for Aster Holdings')
   expect([chart.months[0], chart.months[chart.months.length - 1]]).toEqual([monthFromNow(-14), monthFromNow(0)])
   await expect(page.locator('.notes .note-text')).toHaveText('Bought with the first bonus.\nKeep for ten years.', { useInnerText: true })
   await expect(line(page, 0)).toContainText('+300,00')
@@ -294,7 +294,7 @@ test('a debt keeps its start and expected end from the form to its card and page
 
   await page.getByRole('link', { name: 'Violin loan', exact: true }).click()
   await expect(figures(page)).toHaveText([/^Amount owed · .*600,00/, /^Paid off since .*300,00.*33,3/, new RegExp('^Expected end ?' + formatMonth(monthFromNow(3)))])
-  const chart = (await chartSeries(page, 'Recorded balances for Violin loan'))!
+  const chart = await chartSeries(page, 'Recorded balances for Violin loan')
   expect(chart.months).toEqual([-3, -2, -1, 0, 1, 2, 3].map(monthFromNow))
   expect(chart.series[0].data).toEqual([900, null, null, 600, 400, 200, 0])
   await expect(line(page, 0)).toContainText('−300,00')
@@ -307,7 +307,7 @@ test('closed, uncounted and income items have a page that says so', async ({ pag
   await page.goto('/data-points?asset=' + scooter)
   await expect(main).toContainText('Closed ' + short(-5))
   await expect(figures(page)).toHaveText([/^Amount · .*0,00/, /^Since .*−300,00.*−100/])
-  const chart = (await chartSeries(page, 'Recorded balances for Old scooter'))!
+  const chart = await chartSeries(page, 'Recorded balances for Old scooter')
   expect(chart.months[chart.months.length - 1]).toBe(monthFromNow(-5))
   await expect(page.locator('[data-month]')).toHaveCount(3)
   await page.getByRole('button', { name: 'Add value' }).click()
