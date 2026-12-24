@@ -1,6 +1,6 @@
 import { digest } from '../util/digest.js'
 import { parseCsvRows } from '../storage/csv.js'
-import { date } from '../models/review.js'
+import { dateSchema } from '../models/budget.js'
 import type { Source, Upload } from '../models/review.js'
 
 const headers = {
@@ -45,7 +45,7 @@ export function parseStatement(input: Upload) {
     const rawAmount = n26 ? f['Amount (EUR)'] : f.amount
     const amount = money(rawAmount)
     const currency = n26 ? 'EUR' : f.currency
-    const validDate = date.safeParse(rawDate).success
+    const validDate = dateSchema.safeParse(rawDate).success
     const counterparty = n26 ? f['Partner Name'] : f.counterparty_name
     const reference = n26 ? f['Payment Reference'] : f.payment_reference
     const type = n26 ? f.Type : f.type
@@ -54,8 +54,8 @@ export function parseStatement(input: Upload) {
     const issues = []
     if (fields.length !== header.length) issues.push('Unexpected number of columns')
     if (!validDate) issues.push('Invalid booking date')
-    if (n26 && f['Value Date'] && !date.safeParse(f['Value Date']).success) issues.push('Invalid value date')
-    if (!n26 && (!/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?Z$/.test(f.datetime) || !date.safeParse(f.datetime.slice(0, 10)).success)) issues.push('Invalid UTC datetime')
+    if (n26 && f['Value Date'] && !dateSchema.safeParse(f['Value Date']).success) issues.push('Invalid value date')
+    if (!n26 && (!/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?Z$/.test(f.datetime) || !dateSchema.safeParse(f.datetime.slice(0, 10)).success)) issues.push('Invalid UTC datetime')
     if (!n26 && !transaction_id) issues.push('Missing transaction id')
     if (amount === null) issues.push('Invalid cent amount')
     if (currency !== 'EUR') issues.push('Unsupported currency: ' + (currency || 'missing'))
@@ -69,7 +69,7 @@ export function parseStatement(input: Upload) {
     const source: Source = {
       id: digest([identity, ordinal]), identity, payload_hash, ordinal, provider, account_id, owner_id, transaction_id,
       date: validDate ? rawDate : null, amount_cents: currency === 'EUR' ? amount : null, currency, amount_text: rawAmount, account_name: (n26 ? f['Account Name'] : f.account_type), label, type, reference, counterparty,
-      booked_at: n26 ? null : f.datetime || null, value_date: n26 && date.safeParse(f['Value Date']).success ? f['Value Date'] : null,
+      booked_at: n26 ? null : f.datetime || null, value_date: n26 && dateSchema.safeParse(f['Value Date']).success ? f['Value Date'] : null,
       issue: issues.join('. ') || null, activity: activity(provider, type, f.category ?? '', f.asset_class ?? '', f.symbol ?? ''),
       decision: { kind: 'unreviewed' }, matches: [],
     }
