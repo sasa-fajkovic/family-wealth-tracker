@@ -198,7 +198,7 @@ test('a stale revision is refused, also when only income changed', async () => {
   assert.equal((await edited('2024-01', { revision, costs: [{ id: 'rent', amount_cents: 1 }] })).costs[0].amount_cents, 1)
   await refused(patch('2024-01', { revision, costs: [{ id: 'rent', amount_cents: 2 }] }), 409, /Budget changed/)
   const current = await month('2024-01')
-  await ok(send('PUT', '/data-points/studio-2024-01', { year_month: '2024-01', value: 1200 }))
+  await ok(send('PATCH', '/data-points/studio-2024-01', { year_month: '2024-01', value: 1200 }))
   for (const pending of [patch('2024-01', { revision: current.revision, costs: [] }), copy('2024-02', '2024-01', current.revision), send('POST', '/budget/months/2024-01/clear', { revision: current.revision })]) {
     await refused(pending, 409, /Budget changed/)
   }
@@ -291,7 +291,7 @@ test('moves are added, replaced and deleted', async () => {
   assert.deepEqual(invested.to, { kind: 'wealth' })
   const march = await month('2024-03')
   assert.deepEqual([march.totals.spent_cents, march.pockets[0].balance_cents, march.ledger[0].to, march.ledger[0].note], [0, 4960, { kind: 'wealth' }, 'Shares'])
-  await ok(send('DELETE', '/budget/movements/' + move.id))
+  assert.equal((await send('DELETE', '/budget/movements/' + move.id)).status, 204)
   assert.equal((await state()).budget.movements.length, 1)
   await refused(send('DELETE', '/budget/movements/' + move.id), 404, /Move not found/)
   await refused(send('PUT', '/budget/movements/' + move.id, { ...replaced, id: undefined }), 404, /Move not found/)
@@ -330,7 +330,7 @@ test('pockets have unique names, optional starting money and guarded endings', a
   assert.deepEqual((await ok<PocketHistory>(get('/budget/pockets/holiday/history'))).lines.map(line => [line.date, line.delta_cents, line.balance_cents]), [['2024-02-01', -900, 0], ['2024-01-05', 900, 900]])
   assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/holiday', { archived: false }))).archived, undefined)
 
-  await ok(send('DELETE', '/budget/pockets/car'))
+  assert.equal((await send('DELETE', '/budget/pockets/car')).status, 204)
   assert.deepEqual((await state()).budget.months, {})
   for (const [method, path] of [['DELETE', ''], ['PATCH', ''], ['GET', '/history']]) {
     await refused(send(method, '/budget/pockets/car' + path, method === 'PATCH' ? {} : undefined), 404, /Pocket not found/)
@@ -342,10 +342,10 @@ test('items used in the budget cannot be deleted, income sources take their days
   await ok(addMove({ date: '2024-02-01', from: { kind: 'wealth', id: 'fund' }, to: { kind: 'available' }, amount_cents: 5 }), 201)
   for (const id of ['loan', 'fund']) await refused(send('DELETE', `/assets/${id}?force=true`), 409, /This item is used in your budget\. Close it instead of deleting it\./)
   assert.equal((await send('DELETE', '/assets/lantern')).status, 409)
-  await ok(send('DELETE', '/assets/lantern?force=true&expected_count=1'))
+  assert.equal((await send('DELETE', '/assets/lantern?force=true&expected_count=1')).status, 204)
   assert.deepEqual((await state()).budget.months['2024-01'], { costs: [], pockets: [], wealth: [{ asset_id: 'loan', amount_cents: 0 }] })
   await edited('2024-01', { wealth: [{ asset_id: 'loan', amount_cents: null }] })
-  await ok(send('DELETE', '/assets/loan?force=true'))
+  assert.equal((await send('DELETE', '/assets/loan?force=true')).status, 204)
   assert.deepEqual((await readPoints()).map(p => p.asset_id).sort(), ['fund', 'shop', 'studio'])
   await edited('2024-06', { income: [{ asset_id: 'studio', amount_cents: 5 }] })
   await refused(send('PATCH', '/assets/studio', { closed_at: '2024-05' }), 400, /amount in 2024-06/)
@@ -363,11 +363,11 @@ test('replacing or renaming a cost category follows every month and move', async
   await refused(send('DELETE', '/categories/food?reassign_to=funds'), 400, /Invalid reassign_to/)
   await refused(send('PATCH', '/categories/food', { type: 'asset' }), 400, /Move the items out/)
   assert.deepEqual(await files(), before)
-  await ok(send('DELETE', '/categories/food?reassign_to=home&expected_count=2'))
+  assert.equal((await send('DELETE', '/categories/food?reassign_to=home&expected_count=2')).status, 204)
   const { budget } = await state()
   assert.deepEqual(Object.values(budget.months).map(entries => entries.costs.map(line => line.category_id)), [['home', 'home'], ['home', 'home']])
   assert.deepEqual(budget.movements[0].to, { kind: 'spent', category_id: 'home' })
-  await ok(send('DELETE', '/categories/homes?reassign_to=funds&expected_count=1'))
+  assert.equal((await send('DELETE', '/categories/homes?reassign_to=funds&expected_count=1')).status, 204)
 })
 
 test('the overview shows the month, the property only its own costs', async () => {
@@ -383,7 +383,7 @@ test('the overview shows the month, the property only its own costs', async () =
 test('planned income in later months never moves the wealth views', async () => {
   const wealth = [point('fund', NOW, 9000), point('loan', NOW, -5000), point('lantern', NOW, 3000)]
   await reset(willow, wealth)
-  const paths = ['/summary?range=1y', '/summary?range=max', '/summary?range=ytd&person=alex', '/summary?range=max&planned=true', '/projections', '/data-points/months/' + NOW, `/data-points/months/${NOW}?include=household`]
+  const paths = ['/summary?range=1y', '/summary?range=max', '/summary?range=ytd&person_id=alex', '/summary?range=max&planned=true', '/projections', '/data-points/months/' + NOW, `/data-points/months/${NOW}?include=household`]
   const read = async () => Promise.all(paths.map(async path => {
     const res = await get(path)
     return [path, res.status, await res.text()]
@@ -519,11 +519,11 @@ test('a payment day and a note follow their income amount and income alone does 
   const recorded = await edited('2028-05', { income })
   assert.deepEqual([recorded.filled, recorded.income[0].day], [false, 25])
   const added = (await readPoints()).find(p => p.year_month === '2028-05')!
-  await ok(send('PUT', '/data-points/' + added.id, { year_month: '2028-06', value: 1000 }))
+  await ok(send('PATCH', '/data-points/' + added.id, { year_month: '2028-06', value: 1000 }))
   assert.deepEqual((await month('2028-05')).income, [])
   const moved = await month('2028-06')
   assert.deepEqual([moved.filled_months, moved.income.map(row => [row.amount_cents, row.day, row.note])], [[], [[100000, 25, 'With bonus']]])
-  await ok(send('DELETE', '/data-points/' + added.id))
+  assert.equal((await send('DELETE', '/data-points/' + added.id)).status, 204)
   const left = await month('2028-07')
   assert.deepEqual([left.filled_months, left.copy_from], [[], undefined])
   assert.deepEqual((await state()).budget.months, {})
@@ -555,7 +555,7 @@ test('an income source used as rent leaves the scenario when it is deleted or be
   const linked = { ...willow, planning: { ...plan, property: { ...plan.property, rent_asset_id: 'studio', monthly_rent_cents: 65000 } } }
   for (const [method, path, body] of [['DELETE', '/assets/studio?force=true', undefined], ['PATCH', '/assets/studio', { category_id: 'funds' }]] as const) {
     await reset(linked, method === 'DELETE' ? points : points.filter(p => p.asset_id !== 'studio'))
-    await ok(send(method, path, body))
+    assert.ok((await send(method, path, body)).ok)
     const { planning } = parse((await files())[0]) as Database
     assert.deepEqual([planning?.property.rent_asset_id, planning?.property.monthly_rent_cents], [null, 65000])
     const backup = await ok<object>(get('/export/household'))
@@ -585,7 +585,7 @@ test('only a debt can have an expected end', async () => {
   await ok(send('PATCH', '/assets/loan', { expected_end: '2031-05' }))
   assert.equal((await loan()).expected_end, '2031-05')
   const body = { name: 'Home Loan', category_id: 'loans', person_id: 'sam', projected_yearly_growth: null }
-  assert.equal((await ok<Asset>(send('PUT', '/assets/loan', body))).expected_end, '2031-05')
+  assert.equal((await ok<Asset>(send('PATCH', '/assets/loan', body))).expected_end, '2031-05')
   for (const id of ['fund', 'lantern']) await refused(send('PATCH', '/assets/' + id, { expected_end: '2031-05' }), 400, /Only a debt/)
   await refused(send('POST', '/assets', { ...body, name: 'Car', category_id: 'funds', expected_end: '2031-05' }), 400, /Only a debt/)
   await refused(send('PATCH', '/assets/loan', { category_id: 'funds' }), 400, /Only a debt/)
@@ -608,6 +608,6 @@ test('an asset or debt with later budget amounts cannot be closed', async () => 
   await refused(send('PATCH', '/assets/fund', { closed_at: '2024-02' }), 400, /budget amount in 2024-04\. Remove its amounts after 2024-02/)
   await refused(send('PATCH', '/assets/loan', { closed_at: '2024-02' }), 400, /budget amount in 2024-03/)
   await edited('2024-04', { wealth: [{ asset_id: 'fund', amount_cents: 0 }] })
-  await ok(send('DELETE', '/budget/movements/' + move.id))
+  assert.equal((await send('DELETE', '/budget/movements/' + move.id)).status, 204)
   for (const id of ['fund', 'loan']) await ok(send('PATCH', '/assets/' + id, { closed_at: '2024-02' }))
 })

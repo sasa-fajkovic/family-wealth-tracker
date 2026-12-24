@@ -9,9 +9,10 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb, mutateDbAndDataPoints } from '../storage/index.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
-import { colorSchema, iconSchema, idSchema } from '../models/fields.js'
+import { colorSchema, flagSchema, iconSchema, idSchema } from '../models/fields.js'
 import { toSlug } from '../shared/slug.js'
-import { zodErrorHook as hook } from '../util/zodHook.js'
+import { created } from '../util/responses.js'
+import { invalidField, invalidRequest, noQuery, zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 
@@ -53,13 +54,18 @@ const windowError = { message: 'show_from must be on or before show_until', path
 
 const createSchema = baseSchema.refine(windowRefinement, windowError)
 
-// id optional only to detect change attempts in PUT
-const updateSchema = baseSchema.extend({ id: z.string().optional() }).refine(windowRefinement, windowError)
+const patchSchema = baseSchema.partial().extend({ notes: z.string().nullable().optional() })
+const deleteQuery = z.object({ force: flagSchema, expected_count: z.string().optional() }).strict()
 
 // ASSET-01: GET all assets
-router.get('/', async (c) => {
+router.get('/', noQuery, async (c) => {
   const db = await readDb()
   return c.json(db.assets)
+})
+
+router.get('/:id', noQuery, async c => {
+  const db = await readDb()
+  return c.json(db.assets[assetIndex(db, c.req.param('id'))])
 })
 
 // ASSET-02: POST — validate category_id exists, generate slug id, set created_at
@@ -67,35 +73,34 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const asset = newAsset(c.req.valid('json'))
   await mutateDb(db => addAsset(db, asset),
     { action: 'asset.create', meta: () => ({ id: asset.id, name: asset.name, category_id: asset.category_id }) })
-  return c.json(asset, 201)
+  return created(c, asset.id, asset)
 })
 
 function newAsset(body: z.infer<typeof createSchema>): Asset {
   return { include_in_current_wealth: null, include_in_projections: null, id: toSlug(body.name), ...normalizeWindow(body), created_at: new Date().toISOString() }
 }
 
+function checkReferences(db: Database, { category_id, person_id }: Pick<Asset, 'category_id' | 'person_id'>) {
+  if (!db.categories.some(cat => cat.id === category_id)) throw invalidField('category_id', 'Category not found')
+  if (!db.persons.some(p => p.id === person_id)) throw invalidField('person_id', 'Person not found')
+}
+
 function addAsset(db: Database, asset: Asset): Database {
-  if (!db.categories.some(cat => cat.id === asset.category_id)) throw new HTTPException(404, { message: 'Category not found' })
+  checkReferences(db, asset)
   if (db.assets.some(a => a.category_id === asset.category_id && a.person_id === asset.person_id && toSlug(a.name) === asset.id)) {
     throw new HTTPException(409, { message: 'This person already has an item with that name and category.' })
   }
   if (db.assets.some(a => a.id === asset.id)) asset.id = asset.id + '-' + randomUUID()
-  if (!db.persons.some(p => p.id === asset.person_id)) throw new HTTPException(404, { message: 'Person not found' })
   return { ...db, assets: [...db.assets, asset] }
 }
 
-type AssetUpdate = z.infer<typeof updateSchema>
-
-function replaceAsset(db: Database, idx: number, body: AssetUpdate): Asset {
-  // Destructure _id out so updateData never re-applies id (noUnusedLocals: _ prefix is exempt)
-  const { id: _id, ...rest } = body
-  const updateData = normalizeWindow(rest)
+function replaceAsset(db: Database, idx: number, body: z.infer<typeof createSchema>): Asset {
+  checkReferences(db, body)
+  const updateData = normalizeWindow(body)
   // Spread existing first (preserves created_at), then drop window fields if cleared, then apply update
   const merged: Asset = { ...db.assets[idx], ...updateData, id: db.assets[idx].id }
   if (!updateData.show_from) delete (merged as { show_from?: string }).show_from
   if (!updateData.show_until) delete (merged as { show_until?: string }).show_until
-  if (!db.categories.some(cat => cat.id === body.category_id)) throw new HTTPException(404, { message: 'Category not found' })
-  if (!db.persons.some(p => p.id === body.person_id)) throw new HTTPException(404, { message: 'Person not found' })
   return merged
 }
 
@@ -133,29 +138,6 @@ function withAsset(db: Database, idx: number, asset: Asset, points: readonly Dat
   return withoutLostRent({ ...db, assets })
 }
 
-// ASSET-03: PUT — full update; reject id changes; preserve created_at
-router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
-  const paramId = c.req.param('id')
-  const body = c.req.valid('json')
-
-  if (body.id !== undefined && body.id !== paramId) {
-    throw new HTTPException(400, { message: 'id cannot be changed' })
-  }
-
-  let updated!: Asset
-  await mutateDb(
-    (db, points) => {
-      const idx = assetIndex(db, paramId)
-      updated = replaceAsset(db, idx, body)
-      return withAsset(db, idx, updated, points)
-    },
-    { action: 'asset.update', meta: () => ({ id: paramId, name: updated.name, category_id: updated.category_id }) },
-  )
-  return c.json(updated)
-})
-
-const patchSchema = baseSchema.partial().extend({ notes: z.string().nullable().optional() }).strict()
-
 router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
   const paramId = c.req.param('id')
   const patch = c.req.valid('json')
@@ -164,8 +146,8 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
     (db, points) => {
       const idx = assetIndex(db, paramId)
       const current = Object.fromEntries(Object.keys(baseSchema.shape).map(key => [key, db.assets[idx][key as keyof Asset]]))
-      const body = updateSchema.safeParse({ ...current, ...patch, notes: patch.notes === null ? undefined : patch.notes ?? current.notes })
-      if (!body.success) throw new HTTPException(400, { message: body.error.issues[0]?.message ?? 'Invalid request' })
+      const body = createSchema.safeParse({ ...current, ...patch, notes: patch.notes === null ? undefined : patch.notes ?? current.notes })
+      if (!body.success) throw invalidRequest(body.error)
       updated = replaceAsset(db, idx, body.data)
       if (patch.notes === null) delete updated.notes
       return withAsset(db, idx, updated, points)
@@ -178,10 +160,9 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
 // ASSET-04: DELETE /assets/:id?force=true
 // With force=true, deletes the asset AND all its data points.
 // Without force, returns 409 with the data point count so the frontend can confirm.
-router.delete('/:id', async (c) => {
+router.delete('/:id', zValidator('query', deleteQuery, hook), async (c) => {
   const id = c.req.param('id')
-  const force = c.req.query('force') === 'true'
-  const expected = c.req.query('expected_count')
+  const { force, expected_count: expected } = c.req.valid('query')
   let removed = 0
   await mutateDbAndDataPoints((db, points) => {
     if (!db.assets.some(a => a.id === id)) throw new HTTPException(404, { message: 'Asset not found' })
@@ -193,12 +174,12 @@ router.delete('/:id', async (c) => {
     const left = points.filter(dp => dp.asset_id !== id)
     removed = points.length - left.length
     const used = removed > 0 || (expected === undefined && repeatsIncome(db, id))
-    if ((used && !force) || (expected !== undefined && String(removed) !== expected)) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed }, 409) })
+    if ((used && !force) || (expected !== undefined && String(removed) !== expected)) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed, error: 'This item has recorded or repeating amounts. Delete them with it with force=true.' }, 409) })
     const next = { ...db, assets: db.assets.filter(a => a.id !== id), ...(budget && { budget: withRecordedDays(budget, left) }) }
     const repeats = budget?.repeats && { ...budget.repeats, income: budget.repeats.income.filter(repeat => repeat.asset_id !== id) }
     return { db: withoutLostRent(repeats ? withBudget(next, () => ({ repeats })) : next), points: left }
   }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) })
-  return c.json({ success: true })
+  return c.body(null, 204)
 })
 
 export default router

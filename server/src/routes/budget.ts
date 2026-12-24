@@ -12,7 +12,8 @@ import { pocketBalances } from '../calc/pockets.js'
 import { centsSchema, dateSchema, daySchema, emptyBudget, keptInSchema, movementInput } from '../models/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
 import { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints } from '../storage/index.js'
-import { zodErrorHook as hook } from '../util/zodHook.js'
+import { created } from '../util/responses.js'
+import { noQuery, zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 const monthParam = zValidator('param', z.object({ month: monthSchema }), hook)
@@ -62,17 +63,17 @@ async function saveMonth(month: string, change: (household: Household) => Househ
   return budgetMonth(readBudget(db, points), month)
 }
 
-router.get('/', async c => {
+router.get('/', noQuery, async c => {
   const { db, dataPoints } = await readDbAndDataPoints()
   return c.json(budgetState(db, dataPoints))
 })
 
-router.get('/overview', zValidator('query', z.object({ month: monthSchema }), hook), async c => {
+router.get('/overview', zValidator('query', z.object({ month: monthSchema }).strict(), hook), async c => {
   const { db, dataPoints } = await readDbAndDataPoints()
   return c.json(budgetOverview(readBudget(db, dataPoints), c.req.valid('query').month))
 })
 
-router.get('/months/:month', monthParam, async c => {
+router.get('/months/:month', monthParam, noQuery, async c => {
   const { db, dataPoints } = await readDbAndDataPoints()
   return c.json(budgetMonth(readBudget(db, dataPoints), c.req.valid('param').month))
 })
@@ -117,7 +118,16 @@ async function saveMove(move: Movement, existing: boolean) {
 
 const moveBody = zValidator('json', movementInput, hook)
 
-router.post('/movements', moveBody, async c => c.json(await saveMove({ id: randomUUID(), ...c.req.valid('json') }, false), 201))
+router.post('/movements', moveBody, async c => {
+  const move = await saveMove({ id: randomUUID(), ...c.req.valid('json') }, false)
+  return created(c, move.id, move)
+})
+
+router.get('/movements/:id', idParam, noQuery, async c => {
+  const move = (await readDb()).budget?.movements.find(m => m.id === c.req.valid('param').id)
+  if (!move) throw new HTTPException(404, { message: 'Move not found' })
+  return c.json(move)
+})
 
 router.put('/movements/:id', idParam, moveBody, async c =>
   c.json(await saveMove({ id: c.req.valid('param').id, ...c.req.valid('json') }, true)))
@@ -128,7 +138,7 @@ router.delete('/movements/:id', idParam, async c => {
     if (!movements.some(m => m.id === id)) throw new HTTPException(404, { message: 'Move not found' })
     return { movements: movements.filter(m => m.id !== id) }
   }), { action: 'budget.move.delete', meta: { id } })
-  return c.json({ success: true })
+  return c.body(null, 204)
 })
 
 function checkName(pockets: Pocket[], { id, name }: Pocket) {
@@ -143,7 +153,9 @@ function pocketOf(pockets: Pocket[], id: string) {
   return pocket
 }
 
-router.get('/pockets', async c => c.json((await readDb()).budget?.pockets ?? []))
+router.get('/pockets', noQuery, async c => c.json((await readDb()).budget?.pockets ?? []))
+
+router.get('/pockets/:id', idParam, noQuery, async c => c.json(pocketOf((await readDb()).budget?.pockets ?? [], c.req.valid('param').id)))
 
 router.post('/pockets', zValidator('json', pocketInput, hook), async c => {
   const { starting, ...fields } = c.req.valid('json')
@@ -155,7 +167,7 @@ router.post('/pockets', zValidator('json', pocketInput, hook), async c => {
       ? [{ id: randomUUID(), date: starting.date, from: { kind: 'existing' }, to: { kind: 'pocket', id: pocket.id }, amount_cents: starting.amount_cents, note: '' }] : []
     return { pockets: [...pockets, pocket], movements: [...movements, ...saved] }
   }), { action: 'budget.pocket.create', meta: { name: fields.name } })
-  return c.json(pocket, 201)
+  return created(c, pocket.id, pocket)
 })
 
 router.patch('/pockets/:id', idParam, zValidator('json', pocketPatch, hook), async c => {
@@ -195,10 +207,10 @@ router.delete('/pockets/:id', idParam, async c => {
         [month, { ...entries, pockets: entries.pockets.filter(line => line.pocket_id !== id) }])),
     }
   }), { action: 'budget.pocket.delete', meta: { id } })
-  return c.json({ success: true })
+  return c.body(null, 204)
 })
 
-router.get('/pockets/:id/history', idParam, async c => {
+router.get('/pockets/:id/history', idParam, noQuery, async c => {
   const { db, dataPoints } = await readDbAndDataPoints()
   const history = pocketHistory(readBudget(db, dataPoints), c.req.valid('param').id)
   if (!history) throw new HTTPException(404, { message: 'Pocket not found' })

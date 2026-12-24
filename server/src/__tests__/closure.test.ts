@@ -59,7 +59,7 @@ function body(id = 'account', changes: Record<string, unknown> = {}) {
   const record = seed().assets.find(asset => asset.id === id)!
   return { name: record.name, category_id: record.category_id, person_id: record.person_id, projected_yearly_growth: null, ...changes }
 }
-const close = (id = 'account', closed_at: string | null = month(-1)) => json(`assets/${id}`, body(id, { closed_at }), 'PUT')
+const close = (id = 'account', closed_at: string | null = month(-1)) => json(`assets/${id}`, body(id, { closed_at }), 'PATCH')
 async function bytes() { return [await readFile(yamlPath, 'utf8'), await readFile(csvPath, 'utf8')] }
 async function get<T>(path: string): Promise<T> {
   const response = await app.request(`/api/v1/${path}`)
@@ -107,7 +107,7 @@ test('closing rejects existing later nonzero observations, including future plan
 for (const invalid of ['', '2024-00', '2024-13', '2024-1', false]) {
   test(`closed_at rejects invalid ${JSON.stringify(invalid)} instead of coercing it`, async () => {
     const before = await bytes()
-    assert.equal((await json('assets/account', body('account', { closed_at: invalid }), 'PUT')).status, 400)
+    assert.equal((await json('assets/account', body('account', { closed_at: invalid }), 'PATCH')).status, 400)
     assert.deepEqual(await bytes(), before)
   })
 }
@@ -122,12 +122,12 @@ test('closed zero cannot be deleted, moved, or made nonzero until the item is re
   assert.equal((await close()).status, 200)
   const before = await bytes()
   assert.equal((await app.request('/api/v1/data-points/account-close', { method: 'DELETE' })).status, 400)
-  assert.equal((await json('data-points/account-close', { year_month: month(-2), value: 0 }, 'PUT')).status, 409)
-  assert.equal((await json('data-points/account-close', { year_month: month(-3), value: 0 }, 'PUT')).status, 400)
-  assert.equal((await json('data-points/account-close', { year_month: month(-1), value: 5 }, 'PUT')).status, 400)
+  assert.equal((await json('data-points/account-close', { year_month: month(-2), value: 0 }, 'PATCH')).status, 409)
+  assert.equal((await json('data-points/account-close', { year_month: month(-3), value: 0 }, 'PATCH')).status, 400)
+  assert.equal((await json('data-points/account-close', { year_month: month(-1), value: 5 }, 'PATCH')).status, 400)
   assert.deepEqual(await bytes(), before)
   assert.equal((await close('account', null)).status, 200)
-  assert.equal((await app.request('/api/v1/data-points/account-close', { method: 'DELETE' })).status, 200)
+  assert.equal((await app.request('/api/v1/data-points/account-close', { method: 'DELETE' })).status, 204)
 })
 
 test('later nonzero POST and batch changes reject atomically while explicit later zero remains accessible in history', async () => {
@@ -146,9 +146,9 @@ test('later nonzero POST and batch changes reject atomically while explicit late
   assert.equal(result.monthly_coverage.total, 1)
 })
 
-test('old PUT payloads preserve closure, and reopening clears only the date', async () => {
+test('updates without a closing month preserve closure, and reopening clears only the date', async () => {
   assert.equal((await close()).status, 200)
-  assert.equal((await json('assets/account', body(), 'PUT')).status, 200)
+  assert.equal((await json('assets/account', body(), 'PATCH')).status, 200)
   assert.equal((await get<Asset[]>('assets')).find(asset => asset.id === 'account')!.closed_at, month(-1))
   assert.equal((await close('account', null)).status, 200)
   const stored = parse(await readFile(yamlPath, 'utf8')) as Database
@@ -204,7 +204,7 @@ test('past closure hides current rows and projection assumptions without erasing
 test('category changes and reassignment cannot turn closed nonzero income into an invalid stock closure', async () => {
   assert.equal((await close('salary')).status, 200)
   const before = await bytes()
-  assert.equal((await json('categories/income', { name: 'Income', type: 'asset', projected_yearly_growth: 0, color: '#123456' }, 'PUT')).status, 400)
+  assert.equal((await json('categories/income', { name: 'Income', type: 'asset', projected_yearly_growth: 0, color: '#123456' }, 'PATCH')).status, 400)
   assert.equal((await app.request('/api/v1/categories/income?reassign_to=stock', { method: 'DELETE' })).status, 400)
   assert.deepEqual(await bytes(), before)
 })
@@ -252,7 +252,7 @@ test('startup preserves legacy/open bytes and rejects invalid closed state witho
 
 test('closing and deleting its zero race safely under the mutation lock', async () => {
   const responses = await Promise.all([close(), app.request('/api/v1/data-points/account-close', { method: 'DELETE' })])
-  assert.deepEqual(responses.map(response => response.status).sort(), [200, 400])
+  assert.deepEqual(responses.map(response => response.status).sort(), [204, 400])
   const { db, dataPoints } = await readDbAndDataPoints()
   validatePoints(dataPoints, db)
 })

@@ -28,7 +28,7 @@ test('the Overview counts entered and carried balances, leaves income out, and H
     await page.setViewportSize({ width, height: 844 })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
-  const personal = (await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()).monthly_coverage
+  const personal = (await (await request.get(`/api/v1/summary?range=1y&person_id=${person.id}`)).json()).monthly_coverage
   expect(personal).toEqual({ observed: 2, carried: 1, missing: 0, total: 3 })
   const household = (await (await request.get('/api/v1/summary?range=1y')).json()).monthly_coverage
   await page.goto('/')

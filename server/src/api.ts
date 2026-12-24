@@ -1,5 +1,6 @@
-import { Hono, type ErrorHandler } from 'hono'
+import { Hono, type ErrorHandler, type Handler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import { pathPattern } from './auth/permissions.js'
 import categoriesRouter from './routes/categories.js'
 import planningRouter from './routes/planning.js'
 import reviewRouter from './routes/review.js'
@@ -23,8 +24,21 @@ export const handleError: ErrorHandler = (err, c) => {
   return c.json({ error: 'Internal server error' }, 500)
 }
 
+export function unknownRoute({ routes }: Hono): Handler {
+  const known = routes.filter(({ method }) => method !== 'ALL').map(({ method, path }) => ({ method, pattern: pathPattern(path) }))
+  return c => {
+    const methods = known.filter(({ pattern }) => pattern.test(c.req.path)).flatMap(({ method }) => method === 'GET' ? ['GET', 'HEAD'] : method)
+    if (!methods.length) return c.json({ error: 'Not found' }, 404)
+    return c.json({ error: 'Method not allowed' }, 405, { Allow: [...new Set(methods)].join(', ') })
+  }
+}
+
 export const api = new Hono()
 api.onError(handleError)
+api.use('/api/*', async (c, next) => {
+  await next()
+  c.header('Cache-Control', 'no-store')
+})
 api.route('/api/v1/projection-plan', planningRouter)
 api.route('/api/v1/review', reviewRouter)
 api.route('/api/v1/budget', budgetRouter)

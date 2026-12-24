@@ -77,12 +77,12 @@ test('batch preserves omitted notes, clears explicit empty notes, and audits fin
   assert.equal(points.find(p => p.id === 'p1')?.value, 0)
 })
 
-test('point PUT preserves omitted notes and rejects destination collisions', async () => {
+test('point PATCH preserves omitted notes and rejects destination collisions', async () => {
   await writeFile(csvPath, encodeDataPoints([point(), point('p2', 'account', '2024-02', 4)]))
-  assert.equal((await json('data-points/p1', { year_month: '2024-01', value: 5 }, 'PUT')).status, 200)
+  assert.equal((await json('data-points/p1', { year_month: '2024-01', value: 5 }, 'PATCH')).status, 200)
   assert.equal((await readDbAndDataPoints()).dataPoints[0].notes, 'keep this note')
   const before = await bytes()
-  assert.equal((await json('data-points/p1', { year_month: '2024-02', value: 5 }, 'PUT')).status, 409)
+  assert.equal((await json('data-points/p1', { year_month: '2024-02', value: 5 }, 'PATCH')).status, 409)
   assert.deepEqual(await bytes(), before)
 })
 
@@ -147,8 +147,8 @@ test('asset creation and category deletion cannot leave stale references', async
     json('assets', { name: 'Race', category_id: 'stock', person_id: 'alice', projected_yearly_growth: null }),
     app.request('/api/v1/categories/stock?reassign_to=savings', { method: 'DELETE' }),
   ])
-  assert.ok([201, 404].includes(results[0].status))
-  assert.equal(results[1].status, 200)
+  assert.ok([201, 400].includes(results[0].status))
+  assert.equal(results[1].status, 204)
   const { db } = await readDbAndDataPoints()
   assert.ok(db.assets.every(asset => db.categories.some(category => category.id === asset.category_id)))
 })
@@ -158,8 +158,8 @@ test('point creation and asset deletion cannot leave orphan points', async () =>
     json('data-points', { asset_id: 'account', year_month: '2024-02', value: 9 }),
     app.request('/api/v1/assets/account?force=true', { method: 'DELETE' }),
   ])
-  assert.ok([201, 404].includes(responses[0].status))
-  assert.equal(responses[1].status, 200)
+  assert.ok([201, 400].includes(responses[0].status))
+  assert.equal(responses[1].status, 204)
   const { db, dataPoints } = await readDbAndDataPoints()
   assert.ok(dataPoints.every(p => db.assets.some(asset => asset.id === p.asset_id)))
 })
@@ -174,16 +174,16 @@ for (const [route, id] of [['categories', 'stock'], ['persons', 'alice']] as con
 
 test('asset create and update validate both live references', async () => {
   const body = { name: 'Invalid', category_id: 'stock', person_id: 'absent', projected_yearly_growth: null }
-  assert.equal((await json('assets', body)).status, 404)
-  assert.equal((await json('assets/account', body, 'PUT')).status, 404)
-  assert.equal((await json('assets/account', { ...body, person_id: 'alice', category_id: 'absent' }, 'PUT')).status, 404)
+  assert.equal((await json('assets', body)).status, 400)
+  assert.equal((await json('assets/account', body, 'PATCH')).status, 400)
+  assert.equal((await json('assets/account', { ...body, person_id: 'alice', category_id: 'absent' }, 'PATCH')).status, 400)
 })
 
 for (const invalidMonth of ['2024-00', '2024-13', '2024-1', '2024-01-01']) {
   test(`rejects invalid month ${invalidMonth} across CRUD, batch and CSV`, async () => {
     const body = { asset_id: 'account', year_month: invalidMonth, value: 1 }
     assert.equal((await json('data-points', body)).status, 400)
-    assert.equal((await json('data-points/p1', body, 'PUT')).status, 400)
+    assert.equal((await json('data-points/p1', { year_month: invalidMonth }, 'PATCH')).status, 400)
     assert.equal((await json('data-points/batch', { items: [body] })).status, 400)
     assert.equal((await upload('datapoints', encodeDataPoints([point('invalid', 'account', invalidMonth)]))).status, 400)
   })
@@ -198,7 +198,7 @@ test('rejects below -100% rates and positive effective liability overrides', asy
 
 test('category type changes cannot turn existing positive balances into liabilities', async () => {
   const before = await bytes()
-  assert.equal((await json('categories/stock', { name: 'Stock', projected_yearly_growth: 0, color: '#123456', type: 'liability' }, 'PUT')).status, 400)
+  assert.equal((await json('categories/stock', { name: 'Stock', projected_yearly_growth: 0, color: '#123456', type: 'liability' }, 'PATCH')).status, 400)
   assert.deepEqual(await bytes(), before)
 })
 
@@ -273,7 +273,7 @@ test('monthly coverage counts visible assets and debts, never income, and all pe
   const result = await (await app.request('/api/v1/summary')).json() as { monthly_coverage: unknown; coverage: { total: number } }
   assert.deepEqual(result.monthly_coverage, { observed: 1, carried: 0, missing: 1, total: 2 })
   assert.equal(result.coverage.total, 4)
-  const filtered = await (await app.request('/api/v1/summary?person=alice')).json() as { monthly_coverage: unknown }
+  const filtered = await (await app.request('/api/v1/summary?person_id=alice')).json() as { monthly_coverage: unknown }
   assert.deepEqual(filtered.monthly_coverage, { observed: 1, carried: 0, missing: 0, total: 1 })
 })
 
@@ -393,8 +393,8 @@ test('simultaneous person deletion and asset creation preserve live person refer
     json('assets', { name: 'Race', category_id: 'stock', person_id: 'alice', projected_yearly_growth: null }),
     app.request('/api/v1/persons/alice?reassign_to=bob', { method: 'DELETE' }),
   ])
-  assert.ok([201, 404].includes(results[0].status))
-  assert.equal(results[1].status, 200)
+  assert.ok([201, 400].includes(results[0].status))
+  assert.equal(results[1].status, 204)
   const { db } = await readDbAndDataPoints()
   assert.ok(db.assets.every(asset => db.persons.some(person => person.id === asset.person_id)))
 })
@@ -490,7 +490,7 @@ test('10-year period starts at the first known filtered balance and planned time
     point('alice-plan', 'account', offsetMonth(1), 999),
     point('bob-start', 'loan', offsetMonth(-5), -40), point('bob-current', 'loan', month, -20),
   ])
-  const actual = await getSummary('/api/v1/summary?range=10y&person=alice')
+  const actual = await getSummary('/api/v1/summary?range=10y&person_id=alice')
   assert.equal(actual.period_start_month, baseline)
   assert.equal(actual.period_delta_available, true)
   assert.equal(actual.period_delta_pct_available, true)
@@ -498,13 +498,13 @@ test('10-year period starts at the first known filtered balance and planned time
   assert.equal(actual.period_delta_pct, 50)
   assert.equal(actual.totals[0], 0)
   assert.equal(actual.current_total, 150)
-  const planned = await getSummary('/api/v1/summary?range=10y&person=alice&planned=true')
+  const planned = await getSummary('/api/v1/summary?range=10y&person_id=alice&planned=true')
   assert.equal(planned.months.at(-1), offsetMonth(1))
   for (const key of ['current_month', 'current_total', 'period_start_month', 'period_delta_available', 'period_delta_pct_available', 'period_delta_abs', 'period_delta_pct'] as const) {
     assert.equal(planned[key], actual[key])
   }
   assert.deepEqual(planned.asset_breakdown, actual.asset_breakdown)
-  const otherPerson = await getSummary('/api/v1/summary?range=10y&person=bob')
+  const otherPerson = await getSummary('/api/v1/summary?range=10y&person_id=bob')
   assert.equal(otherPerson.period_start_month, offsetMonth(-5))
   assert.equal(otherPerson.period_delta_abs, 20)
   assert.equal(otherPerson.current_total, -20)
@@ -515,12 +515,12 @@ test('period availability distinguishes explicit zero from missing and future-on
     point('zero', 'account', offsetMonth(-2), 0), point('current', 'account', month, 100),
     point('future-only', 'loan', offsetMonth(1), -50),
   ])
-  const zero = await getSummary('/api/v1/summary?range=10y&person=alice')
+  const zero = await getSummary('/api/v1/summary?range=10y&person_id=alice')
   assert.equal(zero.period_start_month, offsetMonth(-2))
   assert.equal(zero.period_delta_available, true)
   assert.equal(zero.period_delta_abs, 100)
   assert.equal(zero.period_delta_pct_available, false)
-  const missing = await getSummary('/api/v1/summary?range=10y&person=bob&planned=true')
+  const missing = await getSummary('/api/v1/summary?range=10y&person_id=bob&planned=true')
   assert.equal(missing.period_start_month, null)
   assert.equal(missing.period_delta_available, false)
   assert.equal(missing.period_delta_pct_available, false)
@@ -530,7 +530,7 @@ test('period availability distinguishes explicit zero from missing and future-on
 
 test('a carried balance preceding the selected range uses the selected first month as baseline', async () => {
   await reset(seed(), [point('stale', 'account', offsetMonth(-10), 100)])
-  const summary = await getSummary('/api/v1/summary?range=6m&person=alice')
+  const summary = await getSummary('/api/v1/summary?range=6m&person_id=alice')
   assert.equal(summary.period_start_month, offsetMonth(-5))
   assert.equal(summary.period_delta_available, true)
   assert.equal(summary.period_delta_pct_available, true)

@@ -84,7 +84,7 @@ test('server messages and the key help follow the language', async ({ page, requ
   await monthly.addInitScript(() => localStorage.setItem('willow-language', 'de'))
   await monthly.goto('/monthly-update')
   await monthly.getByRole('textbox', { name: 'Harbour account' }).fill('900')
-  await expect(await request.put('/api/v1/assets/' + account.id, { data: {
+  await expect(await request.patch('/api/v1/assets/' + account.id, { data: {
     name: account.name, category_id: loan.category_id, person_id: alex.id, projected_yearly_growth: null } })).toBeOK()
   await page.getByRole('dialog').getByRole('button', { name: de.save, exact: true }).click()
   await expect(page.getByRole('dialog').getByRole('alert')).toHaveText(de.errorNegativeDebt)

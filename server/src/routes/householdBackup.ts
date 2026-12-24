@@ -2,14 +2,18 @@ import { basename, dirname, join } from 'node:path'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
+import { zValidator } from '@hono/zod-validator'
+import { z } from 'zod'
 import type { RestoreResult } from '../../../contracts/backup.js'
 import type { Database, DataPoint } from '../models/index.js'
+import { flagSchema } from '../models/fields.js'
 import { withoutLostRent } from '../models/planning.js'
 import { writeBackupAndVerify } from '../storage/backup.js'
 import { DB_PATH, mutateDbAndDataPoints, readDbAndDataPoints } from '../storage/index.js'
 import {
   MAX_HOUSEHOLD_BYTES, checkedHousehold, contents, householdFile, parseHouseholdFile, previewRestore, restoreRevision,
 } from '../storage/householdFile.js'
+import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 
@@ -23,7 +27,6 @@ async function currentHousehold() {
 router.get('/export/household', async c => {
   const now = new Date().toISOString()
   const file = householdFile(await currentHousehold(), now)
-  c.header('Cache-Control', 'private, no-store')
   c.header('Content-Type', 'application/json; charset=utf-8')
   c.header('Content-Disposition', `attachment; filename="household-${now.slice(0, 10)}.json"`)
   return c.body(file)
@@ -34,9 +37,8 @@ const uploadLimit = bodyLimit({
   onError: c => c.json({ error: 'Choose a backup smaller than 64 MiB.' }, 413),
 })
 
-router.post('/import/household', uploadLimit, async c => {
-  c.header('Cache-Control', 'private, no-store')
-  const preview = c.req.query('preview') === 'true'
+router.post('/import/household', uploadLimit, zValidator('query', z.object({ preview: flagSchema }).strict(), hook), async c => {
+  const { preview } = c.req.valid('query')
   const revision = c.req.header('If-Match')
   if (!preview && !revision) throw new HTTPException(428, { message: 'Preview the backup before restoring it.' })
   const raw = await c.req.text()

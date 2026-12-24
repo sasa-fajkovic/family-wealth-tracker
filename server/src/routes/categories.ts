@@ -9,7 +9,8 @@ import { readDb, mutateDb } from '../storage/index.js'
 import type { Category, Database } from '../models/index.js'
 import { categoryTypeSchema, colorSchema, iconSchema } from '../models/fields.js'
 import { toSlug } from '../shared/slug.js'
-import { zodErrorHook as hook } from '../util/zodHook.js'
+import { created } from '../util/responses.js'
+import { invalidField, invalidRequest, noQuery, zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 
@@ -29,15 +30,20 @@ const liabilityGrowthCheck = (d: { type: string; projected_yearly_growth: number
 const liabilityGrowthMsg = { message: 'Liability growth rate must be zero or negative', path: ['projected_yearly_growth'] }
 
 const createSchema = baseSchema.refine(liabilityGrowthCheck, liabilityGrowthMsg)
-// id is optional here only to detect change attempts in PUT — not required on create
-const updateSchema = baseSchema.extend({ id: z.string().optional() }).refine(liabilityGrowthCheck, liabilityGrowthMsg)
+const patchSchema = baseSchema.partial()
+const deleteQuery = z.object({ reassign_to: z.string().optional(), expected_count: z.string().optional() }).strict()
 
 // CAT-01: GET all categories. The bootstrap migration backfills `type` on
 // pre-v2 records, so by the time requests are served every category is
 // guaranteed to carry the discriminant.
-router.get('/', async (c) => {
+router.get('/', noQuery, async (c) => {
   const db = await readDb()
   return c.json(db.categories)
+})
+
+router.get('/:id', noQuery, async c => {
+  const db = await readDb()
+  return c.json(db.categories[categoryIndex(db, c.req.param('id'))])
 })
 
 // CAT-02: POST — validate, generate slug id, persist
@@ -58,7 +64,7 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
     },
     { action: 'category.create', meta: () => ({ id: category.id, name: category.name }) },
   )
-  return c.json(category, 201)
+  return created(c, category.id, category)
 })
 
 function categoryIndex(db: Database, id: string): number {
@@ -94,31 +100,6 @@ function withCategory(db: Database, idx: number, category: Category): Database {
   return { ...db, categories }
 }
 
-// CAT-03: PUT — full update; reject id change attempts
-router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
-  const paramId = c.req.param('id')
-  const body = c.req.valid('json')
-
-  if (body.id !== undefined && body.id !== paramId) {
-    throw new HTTPException(400, { message: 'id cannot be changed' })
-  }
-
-  let updated!: Category
-  await mutateDb(
-    (db) => {
-      const idx = categoryIndex(db, paramId)
-      // Destructure _id out so updateData never contains id (noUnusedLocals: _ prefix is exempt)
-      const { id: _id, ...updateData } = body
-      updated = { ...db.categories[idx], ...updateData, id: paramId }
-      return withCategory(db, idx, updated)
-    },
-    { action: 'category.update', meta: () => ({ id: paramId, name: updated.name }) },
-  )
-  return c.json(updated)
-})
-
-const patchSchema = baseSchema.partial().strict()
-
 router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
   const paramId = c.req.param('id')
   const patch = c.req.valid('json')
@@ -128,7 +109,7 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
       const idx = categoryIndex(db, paramId)
       const current = Object.fromEntries(Object.keys(baseSchema.shape).map(key => [key, db.categories[idx][key as keyof Category]]))
       const body = createSchema.safeParse({ ...current, ...patch })
-      if (!body.success) throw new HTTPException(400, { message: body.error.issues[0]?.message ?? 'Invalid request' })
+      if (!body.success) throw invalidRequest(body.error)
       updated = { ...db.categories[idx], ...body.data, id: paramId }
       return withCategory(db, idx, updated)
     },
@@ -139,24 +120,23 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
 
 // CAT-04: DELETE /categories/:id?reassign_to=<category_id>
 // Assets in this category are reassigned to reassign_to before the category is removed.
-router.delete('/:id', async (c) => {
+router.delete('/:id', zValidator('query', deleteQuery, hook), async (c) => {
   const id = c.req.param('id')
-  const reassignTo = c.req.query('reassign_to')
-  const expected = c.req.query('expected_count')
+  const { reassign_to: reassignTo, expected_count: expected } = c.req.valid('query')
   await mutateDb(db => {
     if (!db.categories.some(record => record.id === id)) throw new HTTPException(404, { message: 'Category not found' })
     const current = db.categories[categoryIndex(db, id)]
     const target = db.categories.find(c => c.id === reassignTo)
     const affected = [...db.assets.filter(a => a.category_id === id), ...budgetUses(db, id)]
-    if ((affected.length && !reassignTo) || (expected !== undefined && String(affected.length) !== expected)) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected }, 409) })
-    if (reassignTo && (reassignTo === id || target?.type !== current.type)) throw new HTTPException(400, { message: 'Invalid reassign_to category' })
+    if ((affected.length && !reassignTo) || (expected !== undefined && String(affected.length) !== expected)) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected, error: 'Move the linked items to another category with reassign_to.' }, 409) })
+    if (reassignTo && (reassignTo === id || target?.type !== current.type)) throw invalidField('reassign_to', 'Invalid reassign_to category')
     for (const line of [...costLines(db), ...(db.budget?.movements ?? []).map(({ to }) => to)]) {
       if ('category_id' in line && line.category_id === id) line.category_id = reassignTo
     }
     return { ...db, categories: db.categories.filter(record => record.id !== id),
       assets: db.assets.map(a => a.category_id === id ? { ...a, category_id: reassignTo! } : a) }
   }, { action: 'category.delete', meta: { id, reassigned_to: reassignTo ?? null } })
-  return c.json({ success: true })
+  return c.body(null, 204)
 })
 
 export default router

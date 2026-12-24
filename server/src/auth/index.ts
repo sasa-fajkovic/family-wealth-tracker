@@ -132,7 +132,7 @@ function isAccountPath(path: string): boolean {
   return path === ACCOUNT_API || path.startsWith(`${ACCOUNT_API}/`)
 }
 
-function mcpChallenge(c: Context, error: string, invalidToken: boolean): Response {
+function challenge(c: Context, error: string, invalidToken = false): Response {
   c.header('WWW-Authenticate', invalidToken ? 'Bearer realm="WealthTrack", error="invalid_token"' : 'Bearer realm="WealthTrack"')
   return c.json({ error }, 401)
 }
@@ -141,11 +141,11 @@ export const requireAccess: MiddlewareHandler = async (c, next) => {
   if (PUBLIC_PATHS.has(c.req.path) || isDiscoveryPath(c.req.path)) return next()
   const mcp = c.req.path === MCP_PATH
   const token = mcp || c.req.path.startsWith('/api/') ? bearerToken(c) : undefined
-  if (mcp && !token) return mcpChallenge(c, 'Send an API key as a Bearer token', token !== undefined)
+  if (mcp && !token) return challenge(c, 'Send an API key as a Bearer token', token !== undefined)
   if (token !== undefined) {
     const credentials = await loadCredentials()
     const apiKey = credentials && token ? findApiKey(credentials, token) : undefined
-    if (!apiKey) return mcp ? mcpChallenge(c, 'Invalid API key', true) : c.json({ error: 'Invalid API key' }, 401)
+    if (!apiKey) return challenge(c, 'Invalid API key', true)
     if (isAccountPath(c.req.path)) return c.json({ error: 'API keys cannot manage the account' }, 403)
     if (!mcp) {
       const lacking = missing(apiKey, requiredAccess(c.req.method, c.req.path, new URL(c.req.url).searchParams))
@@ -160,7 +160,7 @@ export const requireAccess: MiddlewareHandler = async (c, next) => {
     const url = new URL(c.req.url)
     return c.redirect(`/login?next=${encodeURIComponent(url.pathname + url.search)}`, 302)
   }
-  return c.json({ error: 'Authentication required' }, 401)
+  return challenge(c, 'Authentication required')
 }
 
 function noStore(c: Context): void {

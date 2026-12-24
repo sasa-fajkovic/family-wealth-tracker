@@ -133,11 +133,11 @@ describe('GET /api/v1/assets', () => {
 })
 
 describe('POST /api/v1/assets', () => {
-  test('returns 404 for unknown category_id', async () => {
+  test('returns 400 for unknown category_id', async () => {
     const res = await json('/api/v1/assets', 'POST', {
       name: 'Orphan', category_id: 'no-such-cat', person_id: 'alice', projected_yearly_growth: null,
     })
-    assert.equal(res.status, 404)
+    assert.equal(res.status, 400)
   })
 
   test('rejects empty name', async () => {
@@ -166,7 +166,7 @@ describe('POST /api/v1/persons', () => {
       assert.deepEqual(await res.json(), { id, name })
     }
     for (const id of ['ana', 'zana', 'duro', 'strasse', 'house']) {
-      assert.equal((await app.request(`/api/v1/persons/${id}`, { method: 'DELETE' })).status, 200)
+      assert.equal((await app.request(`/api/v1/persons/${id}`, { method: 'DELETE' })).status, 204)
     }
   })
 
@@ -181,14 +181,14 @@ describe('POST /api/v1/persons', () => {
   })
 })
 
-describe('PUT /api/v1/persons/:id', () => {
+describe('PATCH /api/v1/persons/:id', () => {
   test('returns 404 for unknown person', async () => {
-    const res = await json('/api/v1/persons/ghost', 'PUT', { name: 'Ghost' })
+    const res = await json('/api/v1/persons/ghost', 'PATCH', { name: 'Ghost' })
     assert.equal(res.status, 404)
   })
 
   test('rejects id change', async () => {
-    const res = await json('/api/v1/persons/alice', 'PUT', { id: 'changed', name: 'Alice' })
+    const res = await json('/api/v1/persons/alice', 'PATCH', { id: 'changed', name: 'Alice' })
     assert.equal(res.status, 400)
   })
 })
@@ -332,11 +332,11 @@ describe('GET /api/v1/data-points/months/:month', () => {
 })
 
 describe('POST /api/v1/data-points', () => {
-  test('returns 404 for unknown asset', async () => {
+  test('returns 400 for unknown asset', async () => {
     const res = await json('/api/v1/data-points', 'POST', {
       asset_id: 'no-asset', year_month: '2024-06', value: 100,
     })
-    assert.equal(res.status, 404)
+    assert.equal(res.status, 400)
   })
 
   test('rejects positive value on liability asset', async () => {
@@ -408,7 +408,7 @@ describe('GET /api/v1/summary', () => {
       assert.equal(past.months.at(-1), '2024-06')
       assert.equal(past.current_total, 1000)
     } finally {
-      assert.equal((await json(`/api/v1/data-points/${id}`, 'DELETE', {})).status, 200)
+      assert.equal((await json(`/api/v1/data-points/${id}`, 'DELETE', {})).status, 204)
     }
   })
 })
@@ -471,7 +471,7 @@ describe('household income sources', () => {
 
     assert.equal((await json(asset, 'PATCH', { icon: 'laptop' })).status, 200)
     assert.equal(await color(), '#F43F5E')
-    assert.equal((await json(asset, 'PUT', { ...source, name: 'Tinted job' })).status, 200)
+    assert.equal((await json(asset, 'PATCH', { ...source, name: 'Tinted job' })).status, 200)
     assert.equal(await color(), '#F43F5E')
     assert.equal((await json(asset, 'PATCH', { icon_color: 'red' })).status, 400)
 
@@ -486,9 +486,9 @@ describe('household income sources', () => {
     assert.equal(preview.changes.accounts.updated, 1)
     assert.equal((await upload('', { 'If-Match': `"${preview.revision}"` })).status, 200)
     assert.equal(await color(), '#F43F5E')
-    assert.equal((await json(asset, 'PUT', { ...source, name: 'Tinted job', icon_color: null })).status, 200)
+    assert.equal((await json(asset, 'PATCH', { ...source, name: 'Tinted job', icon_color: null })).status, 200)
     assert.equal(await color(), null)
-    for (const item of [id, plain.id]) assert.equal((await json(sources + '/' + item + '?force=true', 'DELETE', {})).status, 200)
+    for (const item of [id, plain.id]) assert.equal((await json(sources + '/' + item + '?force=true', 'DELETE', {})).status, 204)
   })
 
   test('the monthly balance update lists assets and debts, never income', async () => {
@@ -497,7 +497,7 @@ describe('household income sources', () => {
     assert.deepEqual(update.entries.map(item => item.asset_id), ['vanguard-vti', 'home-loan'])
     assert.deepEqual([...new Set(update.categories.map(item => item.type))], ['asset', 'liability'])
     assert.ok((await monthly()).entries.some(item => item.asset_id === id))
-    assert.equal((await json(sources + '/' + id, 'DELETE', {})).status, 200)
+    assert.equal((await json(sources + '/' + id, 'DELETE', {})).status, 204)
   })
 
   test('archive keeps earned income and history, blocks new entries and allows restoring and deleting the source', async () => {
@@ -524,8 +524,8 @@ describe('household income sources', () => {
     assert.equal(household.assets.find(item => item.id === id)?.archived, true)
     assert.equal(household.balances.find(item => item.asset_id === id)?.value, june.value)
     assert.equal((await json(points, 'POST', july)).status, 409)
-    assert.equal((await json(entry, 'PUT', july)).status, 409)
-    assert.equal((await json(entry, 'PUT', { ...june, value: 2800 })).status, 200)
+    assert.equal((await json(entry, 'PATCH', { year_month: july.year_month })).status, 409)
+    assert.equal((await json(entry, 'PATCH', { value: 2800 })).status, 200)
     const batch = await json(points + '/batch', 'POST', { items: [june, july] })
     const { created: added, updated, failed } = await batch.json() as Record<string, number>
     assert.deepEqual([added, updated, failed], [0, 1, 1])
@@ -537,8 +537,8 @@ describe('household income sources', () => {
     assert.equal((await json(asset, 'DELETE', {})).status, 409)
     const stale = await json(asset + '?force=true&expected_count=1', 'DELETE', {})
     assert.equal(stale.status, 409)
-    assert.deepEqual(await stale.json(), { needs_confirm: true, data_point_count: 2 })
-    assert.equal((await json(asset + '?force=true&expected_count=2', 'DELETE', {})).status, 200)
+    assert.deepEqual(await stale.json(), { needs_confirm: true, data_point_count: 2, error: 'This item has recorded or repeating amounts. Delete them with it with force=true.' })
+    assert.equal((await json(asset + '?force=true&expected_count=2', 'DELETE', {})).status, 204)
     assert.deepEqual(await (await get(points + '?asset_id=' + id)).json(), [])
     assert.ok(!(await monthly()).entries.some(item => item.asset_id === id))
     assert.equal((await earnings()).current_total, 0)

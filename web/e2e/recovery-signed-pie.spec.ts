@@ -76,7 +76,7 @@ test('monthly retry preserves deep link and unsaved changes', async ({ page, req
 test('projection assumptions retry and closing-month hint', async ({ page, request }) => {
   const { asset, category, person } = await fixture(request)
   await create(request, 'data-points/batch', { items: [{ asset_id: asset.id, year_month: monthFromNow(0), value: 0 }] })
-  expect((await request.put(`/api/v1/assets/${asset.id}`, { data: { name: asset.name, category_id: category.id, person_id: person.id, projected_yearly_growth: null, closed_at: monthFromNow(0) } })).ok()).toBeTruthy()
+  expect((await request.patch(`/api/v1/assets/${asset.id}`, { data: { name: asset.name, category_id: category.id, person_id: person.id, projected_yearly_growth: null, closed_at: monthFromNow(0) } })).ok()).toBeTruthy()
   const unblock = await block(page, 'projections?*', 500)
   await page.goto('/projections')
   await expect(page.getByRole('alert')).toBeVisible()

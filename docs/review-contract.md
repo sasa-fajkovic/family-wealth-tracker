@@ -10,7 +10,7 @@ All endpoints below are relative to `/api/v1/review`.
 | --- | --- |
 | `GET /` | `{revision,ledger}`, including manual payments, category totals, source bookings and applied imports |
 | `GET /months/YYYY-MM` | `{revision,month,occurrences,categories,actuals,sources,coverage,totals,unresolved_sources,unresolved_occurrences,unresolved_categories}` |
-| `POST /edit` | Send `{revision,change}`. Returns the updated revision and ledger. |
+| `PATCH /` | Send `{revision,change}`. Returns the updated revision and ledger. |
 | `POST /statements/preview` | Send the selected account and CSV. Returns editable proposals with a revision and file fingerprint. |
 | `POST /statements/apply` | Send the same account and CSV, plus the preview revision, fingerprint and per-row decisions. Returns the updated revision and ledger. |
 

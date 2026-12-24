@@ -6,7 +6,7 @@ test('admin creates and edits people, categories and assets without server-owned
   const captured: { method: string; path: string; body: Record<string, unknown> }[] = []
   await page.route(/\/api\/v1\/(persons|categories|assets)(\/[^?]+)?$/, async route => {
     const request = route.request()
-    if (request.method() === 'POST' || request.method() === 'PUT') captured.push({ method: request.method(), path: new URL(request.url()).pathname, body: request.postDataJSON() })
+    if (request.method() === 'POST' || request.method() === 'PATCH') captured.push({ method: request.method(), path: new URL(request.url()).pathname, body: request.postDataJSON() })
     await route.continue()
   })
   await page.goto('/admin')
@@ -42,7 +42,7 @@ test('admin creates and edits people, categories and assets without server-owned
     await expect(page.getByText(`UI ${kind} edited ${suffix}`)).toBeVisible()
   }
   expect(captured).toHaveLength(6)
-  expect(captured.find(operation => operation.method === 'PUT' && operation.path.includes('/assets/'))?.body.notes).toBe('')
+  expect(captured.find(operation => operation.method === 'PATCH' && operation.path.includes('/assets/'))?.body.notes).toBe('')
   for (const operation of captured) {
     expect(operation.body).not.toHaveProperty('id')
     expect(operation.body).not.toHaveProperty('created_at')

@@ -93,6 +93,26 @@ Sessions last 30 days. After five failed attempts, sign-in is locked for one min
 
 Change the password in **Household › Settings**. It needs the current password and signs out your other devices. If you forget it, run `wealthtrack-set-password` inside the container (`docker exec -it wealthtrack wealthtrack-set-password`). It sets a new username and password and signs out every session. API keys are kept in both cases.
 
+### REST API
+
+Everything the app shows and changes is under `/api/v1`, in JSON.
+
+| Method | Meaning | Answer |
+|---|---|---|
+| `GET` | Read a list or one record. Unknown query parameters are refused, and flags are `true` or `false`. | `200` |
+| `POST` | Add a record, or run an action such as `/copy`, `/batch` or `/preview` | `201` with a `Location` header for a new record, otherwise `200` |
+| `PATCH` | Change the given fields and leave the rest | `200` with the result |
+| `PUT` | Replace a whole record: a money move, the planning scenario or the password | `200` with the result, `204` for the password |
+| `DELETE` | Remove a record | `204` |
+
+Errors are `{ "error": … }` with a sentence for people.
+
+- `400`: the request is not valid. `issues` lists every wrong field. An unknown person, category or item named in the body belongs here too.
+- `404`: the address does not exist. `405`: it does, but not with this method; `Allow` lists the methods it knows.
+- `409`: the request does not fit the current data, such as a stale `revision` or a name that is taken.
+
+Answers are never cached.
+
 ### API keys
 
 Scripts and automations use API keys instead of the password. Create one per client in **Household › Settings**. The key is shown once; WealthTrack stores only its SHA-256 hash. Send it in the `Authorization` header:
@@ -110,10 +130,10 @@ Each key gets one of three kinds of access:
 | Group | REST routes | MCP tools |
 |---|---|---|
 | Read (every key) | `GET` and `HEAD` except the routes in the last row, `POST /api/v1/projection-plan/preview` | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources`, `get_planning_scenario`, `preview_planning_scenario` |
-| Balances | `POST /api/v1/data-points`, `POST /api/v1/data-points/batch`, `PUT` and `DELETE /api/v1/data-points/:id` | `record_balances`, `update_balance`, `delete_balance` |
-| Setup | `POST`, `PUT` and `DELETE` on `/api/v1/persons`; `POST`, `PUT`, `PATCH` and `DELETE` on `/api/v1/categories` and `/api/v1/assets`. Deleting an asset with `force`, which deletes its balances too, also needs Balances. | `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset` (with `delete_balances` only when the key also has Balances) |
+| Balances | `POST /api/v1/data-points`, `POST /api/v1/data-points/batch`, `PATCH` and `DELETE /api/v1/data-points/:id` | `record_balances`, `update_balance`, `delete_balance` |
+| Setup | `POST`, `PATCH` and `DELETE` on `/api/v1/persons`, `/api/v1/categories` and `/api/v1/assets`. Deleting an asset with `force`, which deletes its balances too, also needs Balances. | `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset` (with `delete_balances` only when the key also has Balances) |
 | Budget | `PATCH /api/v1/budget/months/:month`, `POST` on its `/copy` and `/clear`; `POST`, `PATCH` and `DELETE` on `/api/v1/budget/pockets`; `POST`, `PUT` and `DELETE` on `/api/v1/budget/movements`. Includes the income of the month. | `update_budget_month`, `copy_budget_month`, `clear_budget_month`, `save_pocket`, `delete_pocket`, `add_money_move`, `update_money_move`, `delete_money_move` |
-| Review | `POST /api/v1/review/edit`, `POST /api/v1/review/statements/preview`, `POST /api/v1/review/statements/apply` | `edit_review` |
+| Review | `PATCH /api/v1/review`, `POST /api/v1/review/statements/preview`, `POST /api/v1/review/statements/apply` | `edit_review` |
 | Planning | `PUT /api/v1/projection-plan` | `save_planning_scenario` |
 | Full access only | `GET /api/v1/persons/:id`, `GET /api/v1/export/database`, `GET /api/v1/export/household`, `POST /api/v1/import/database`, `POST /api/v1/import/datapoints`, `POST /api/v1/import/household` | None |
 

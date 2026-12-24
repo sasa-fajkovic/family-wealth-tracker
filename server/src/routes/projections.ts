@@ -20,7 +20,7 @@ const querySchema = z.object({
   years: z.coerce.number().int().min(1).max(30).default(10),
   // Scenario multipliers: conservative=0.5×, base=1.0× (default), aggressive=1.5×
   scenario: z.enum(['conservative', 'base', 'aggressive', 'all']).default('base'),
-})
+}).strict()
 
 router.get('/', zValidator('query', querySchema, hook), async (c) => {
   const { years, scenario } = c.req.valid('query')

@@ -100,7 +100,7 @@ test('category defaults and asset overrides control current wealth and planned p
     { asset_id: outside.id, year_month: monthFromNow(72), value: 400 },
     { asset_id: none.id, year_month: monthFromNow(0), value: 300 },
   ] })
-  const summary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
+  const summary = await (await request.get(`/api/v1/summary?range=1y&person_id=${person.id}`)).json()
   expect(summary.current_total).toBe(100)
   const result = await (await request.get('/api/v1/projections?years=5&scenario=base')).json()
   const series = result.projection.series.find((item: { category_id: string }) => item.category_id === category.id)
@@ -137,7 +137,7 @@ test('category defaults and asset overrides control current wealth and planned p
   await dialog.getByRole('switch', { name: 'Projections' }).click()
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
-  const changedSummary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
+  const changedSummary = await (await request.get(`/api/v1/summary?range=1y&person_id=${person.id}`)).json()
   expect(changedSummary.current_total).toBe(1599)
   const changedProjection = await (await request.get('/api/v1/projections?years=5&scenario=base')).json()
   const metadata = changedProjection.projection.asset_metadata.find((item: { asset_id: string }) => item.asset_id === planned.id)
