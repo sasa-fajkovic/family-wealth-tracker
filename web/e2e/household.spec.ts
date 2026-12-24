@@ -169,7 +169,7 @@ test.describe('Willow', () => {
     expect(points).toContainEqual(expect.objectContaining({ year_month: monthFromNow(0), value: -1300 }))
   })
 
-  test('Wealth uses the latest balance in every grouping and leaves income out', async ({ page, request }) => {
+  test('Wealth uses the latest balance and leaves income out', async ({ page, request }) => {
     const id = Date.now()
     const person = 'Sam ' + id
     const owner = await create(request, 'persons', { name: person })
@@ -193,29 +193,14 @@ test.describe('Willow', () => {
     await page.goto('/analytics')
     await page.getByRole('combobox', { name: 'Filter by person' }).click()
     await page.getByRole('option', { name: person, exact: true }).click()
-    await page.getByRole('button', { name: 'Explain monthly change' }).press('Enter')
-    const changes = page.getByRole('region', { name: 'What changed' })
-    const more = changes.getByRole('button', { name: /Show all/ })
-    if (await more.isVisible()) await more.click()
-    const reserve = changes.locator('details').filter({ hasText: examples[0].category })
-    await expect(reserve.locator('summary')).toContainText('+319,75')
-    await reserve.locator('summary').press('Enter')
-    await expect(reserve.getByRole('link')).toContainText(examples[0].item)
-    await expect(changes).not.toContainText(examples[1].item)
-    await page.getByRole('button', { name: 'Show net worth trend' }).click()
-    await expect(page.getByLabel('Net worth trend chart')).toBeVisible()
-    const panel = page.getByRole('region', { name: 'Explore balances' })
-    const button = (name: string) => panel.getByRole('button', { name, exact: true })
-    await expect(button('Income')).toHaveCount(0)
-    await button('Assets').click()
-    for (const [mode, label] of [['Categories', examples[0].category], ['Items', examples[0].item], ['People', person]]) {
-      await button(mode).click()
-      await panel.getByRole('button').filter({ hasText: label }).click()
-      await expect(panel.getByRole('heading', { name: label, exact: true })).toBeVisible()
-      await expect(panel.locator('.explorer-total b')).toContainText('420,25')
-      await expect(panel.getByRole('link').filter({ hasText: examples[0].item })).toContainText('420,25')
-      await expect(panel).not.toContainText(examples[1].item)
-    }
+    await expect(page.locator('.wealth-amount')).toHaveText('420,25 €')
+    const row = page.locator('.own-row')
+    await expect(row).toHaveText([new RegExp(examples[0].category + '.*\\+320\\s€420,25\\s€$')])
+    await row.click()
+    const latest = page.locator(`[data-month="${months[1]}"]`)
+    await latest.getByRole('button').click()
+    await expect(latest).toContainText(new RegExp(examples[0].item + '.*\\+319,75.*420,25'))
+    await expect(page.locator('main')).not.toContainText(examples[1].item)
   })
 
   test('household charts, people and missing balances show the current month', async ({ page, request }) => {
@@ -680,7 +665,7 @@ test.describe('Willow', () => {
     }
   })
 
-  test('Willow opens the selected month even when the click misses the trend line', async ({ page, request }) => {
+  test('a click beside the line opens the month on Income and only reads it on Wealth', async ({ page, request }) => {
     const summary = await request.get('/api/v1/summary?range=1y')
     expect(summary.ok()).toBe(true)
     const { months } = await summary.json() as { months: string[] }
@@ -693,8 +678,12 @@ test.describe('Willow', () => {
       await expect(chart).toBeVisible()
       const position = await chart.evaluate(el => ({ x: el.clientWidth * .57, y: el.clientHeight * .15 }))
       await chart.click({ position })
-      const target = path === '/analytics' ? '/monthly-update' : '/budget'
-      await expect(page).toHaveURL(url => url.pathname === target && url.searchParams.get('month') === months[Math.floor(months.length / 2)])
+      if (path === '/income') {
+        await expect(page).toHaveURL(url => url.pathname === '/budget' && url.searchParams.get('month') === months[Math.floor(months.length / 2)])
+      } else {
+        await expect(page.locator('.wide-hover')).toHaveText(/^\w+ \d{4}.*€$/)
+        await expect(page).toHaveURL(/\/analytics/)
+      }
     }
   })
 
@@ -702,8 +691,8 @@ test.describe('Willow', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     for (const path of ['/analytics', '/income']) {
       await page.goto(path)
-      const range = page.locator('.wt-range-select')
-      for (const name of ['6M', '2Y']) {
+      const range = page.getByRole('group', { name: 'Chart time range' })
+      for (const name of ['5Y', '1Y']) {
         const button = range.getByRole('button', { name, exact: true })
         await button.click()
         await expect(button).toHaveAttribute('aria-pressed', 'true')
@@ -727,7 +716,7 @@ test.describe('Willow', () => {
     const envelopes = (part: string) => page.locator('.envelopes.' + part)
     await expect(page.locator('.money-summary')).toContainText('87%')
     await expect(lines.getByRole('link')).toHaveText([
-      /Income\s*3.000,00/, /Costs\s*1.700,00/, /Pockets\s*400,00/, /Investing & loans\s*500,00/, /Income left\s*400,00/,
+      /Income\s*3.000,00/, /Costs\s*57%\s*1.700,00/, /Pockets\s*13%\s*400,00/, /Investing & loans\s*17%\s*500,00/, /Income left\s*13%\s*400,00/,
     ])
     await expect(envelopes('costs').locator('.envelope-rows a')).toHaveText([/Housing\s*1.100,00/, /Food\s*600,00/])
     await expect(envelopes('pockets').locator('.envelope-rows a')).toHaveText([/Holidays\s*400,00/])
@@ -772,50 +761,13 @@ test.describe('Willow', () => {
     await tabs.getByRole('link', { name: 'Projections' }).click()
     await expect(page).toHaveURL(/projections\?month=2027-04/)
     await page.goto('/projections?month=2027-04&view=goal')
-    const choices = page.getByRole('navigation', { name: 'Projection views' })
-    await expect(choices.getByRole('link')).toHaveText(['By year', 'Asset mix'])
-    await expect(choices.locator('[aria-current]')).toHaveText('By year')
-    await choices.getByRole('link', { name: 'Asset mix' }).click()
-    await expect(choices.locator('[aria-current]')).toHaveText('Asset mix')
-    await page.reload()
-    await expect(choices.locator('[aria-current]')).toHaveText('Asset mix')
+    await expect(page).toHaveTitle('Wealth · Projections — WealthTrack')
     await expect(main.locator('[aria-current]')).toHaveText('Wealth')
     await expect(main.getByRole('link', { name: 'Budget' })).toHaveAttribute('href', '/budget?month=2027-04')
     await tabs.getByRole('link', { name: 'History' }).click()
     await expect(page).toHaveURL(/data-points\?month=2027-04/)
     await page.reload()
     await expect(tabs.getByRole('link', { name: 'Update balances' })).toHaveAttribute('href', '/monthly-update?month=2027-04')
-  })
-
-  test('the two projection views share settings, respect the time window and leave balances alone', async ({ page, request }) => {
-    const id = Date.now()
-    const person = await create(request, 'persons', { name: 'Lou ' + id })
-    const group = await create(request, 'categories', {
-      name: 'Invested ' + id, type: 'asset', color: '#3475ed', projected_yearly_growth: 0.04,
-    })
-    const asset = await create(request, 'assets', {
-      name: 'Fund ' + id, category_id: group.id, person_id: person.id, projected_yearly_growth: null,
-    })
-    const summary = await request.get('/api/v1/summary?range=1y')
-    const month = (await summary.json()).months.slice(-1)[0]
-    await create(request, 'data-points/batch', { items: [{ asset_id: asset.id, year_month: month, value: 10200 }] })
-    const saved = await (await request.get('/api/v1/projections?years=1')).json()
-    await page.goto('/projections')
-    const nav = page.getByRole('navigation', { name: 'Projection views' })
-    const view = (name: string) => nav.getByRole('link', { name, exact: true })
-    await expect(page.getByRole('heading', { name: 'Year by year' })).toBeVisible()
-    await page.getByRole('combobox', { name: 'Years ahead' }).click()
-    await page.getByRole('option', { name: '1 year', exact: true }).click()
-    await expect(page.locator('.fc-years button')).toHaveCount(1)
-    await page.setViewportSize({ width: 320, height: 780 })
-    await view('Asset mix').click()
-    await expect(page.getByRole('heading', { name: group.name })).toBeVisible()
-    await page.getByRole('slider', { name: 'Asset mix month' }).press('Home')
-    await expect(page.locator('.fc-tile').filter({ hasText: group.name })).toContainText('10.200,00')
-    await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 320)
-    await view('By year').click()
-    await expect(page.locator('.fc-years button')).toHaveCount(1)
-    expect(await (await request.get('/api/v1/projections?years=1')).json()).toEqual(saved)
   })
 
   test('the top navigation becomes a bottom bar on phones and keeps the selected month', async ({ page }) => {

@@ -3,6 +3,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { chartValue, drawnCharts } from './drawn-charts'
 import { expect, test } from './household-fixture'
 import { formatMonth } from '../src/utils/format'
+import { wideValues } from './wide-chart'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -217,7 +218,7 @@ test('income grouping keeps missing values distinct when person and asset IDs co
   expect(await chartValue(page, income, month(-1))).toBe(10)
 })
 
-test('analytics distinguishes unrecorded assets from recorded zero debt', async ({ page, request }) => {
+test('the Overview starts with a recorded zero debt and leaves unrecorded assets out', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Trend zero ${suffix}` })
   const wealth = await create(request, 'categories', { name: `Trend empty wealth ${suffix}`, type: 'asset', projected_yearly_growth: 0, color: '#14b8a6' })
@@ -227,9 +228,7 @@ test('analytics distinguishes unrecorded assets from recorded zero debt', async 
   await create(request, 'data-points', { asset_id: loan.id, year_month: month(0), value: 0 })
   await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  await expect(page.getByTestId('trend-assets').getByRole('img')).toHaveCount(0)
-  await expect(page.getByTestId('trend-assets')).toContainText('—')
-  await expect(page.getByTestId('trend-debts')).toContainText('0,00')
-  expect(await chartValue(page, 'Debts chart', month(0))).toBe(0)
-  expect(await chartValue(page, 'Debts chart', month(-1))).toBeNull()
+  await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
+  expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([formatMonth(month(0)) + ' 0,00 €'])
+  await expect(page.locator('.own-row')).toHaveCount(0)
 })

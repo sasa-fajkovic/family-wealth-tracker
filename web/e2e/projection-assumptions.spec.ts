@@ -1,4 +1,3 @@
-import { choose } from './choose'
 import type { APIRequestContext } from '@playwright/test'
 import { expect, test } from './household-fixture'
 
@@ -49,7 +48,7 @@ test('projection assumptions list inherited and overridden asset rates including
   const categorySeries = projection.series.find((item: { category_id: string }) => item.category_id === category.id)
   expect(next).toBeGreaterThanOrEqual(0)
   expect(categorySeries.values[next]).toBeCloseTo(1000 * (1.05 ** (1 / 12)) + 700 + 50, 5)
-  await choose(page.getByRole('combobox', { name: 'Growth rates' }), /^1\.5 × rates/)
+  await page.getByRole('group', { name: 'Growth rates' }).getByRole('button', { name: '1.5×', exact: true }).click()
   for (const row of [currentRow, futureRow]) await expect(row).toContainText(/7,5\s*% inherited/)
   await expect(overrideRow).toContainText(/0\s*% custom/)
   await expect(customRow).toContainText(/3\s*% custom/)

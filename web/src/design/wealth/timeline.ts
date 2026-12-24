@@ -9,7 +9,6 @@ export interface Holding {
   category: string
   group: string
   color: string
-  person: string
   debt: boolean
   joined: boolean
   note?: string
@@ -39,7 +38,7 @@ export function recordedTimeline(summary: SummaryResponse): Timeline {
     today: today < 0 ? summary.months.length - 1 : today,
     holdings: summary.asset_series.filter(row => row.category_type === 'asset' || row.category_type === 'liability').map(row => ({
       id: row.asset_id, name: row.asset_name, category: row.category_id, group: row.category_name, color: row.color,
-      person: row.person_id, debt: row.category_type === 'liability', joined: true,
+      debt: row.category_type === 'liability', joined: true,
       values: row.values.map((value, i) => hasBalance(row, summary.months, i) ? value : null),
     })),
   }
@@ -56,7 +55,7 @@ export function forecastTimeline({ historical, projection }: ProjectionsResponse
     if (!type || (!before && !after)) return []
     return [{
       id: asset.id, name: asset.name, category: type.id, group: type.name, color: type.color,
-      person: asset.person_id, debt: type.type === 'liability',
+      debt: type.type === 'liability',
       joined: !fact || fact.effective_include_in_current_wealth === fact.effective_include_in_projections,
       note: after && growthNote(asset, fact?.annual_growth ?? 0, projection.asOf),
       values: [...before?.values ?? past.months.map(() => null), ...after ?? projection.months.map(() => null)],
@@ -65,17 +64,8 @@ export function forecastTimeline({ historical, projection }: ProjectionsResponse
   return { months: [...past.months, ...projection.months], today: past.months.length - 1, holdings }
 }
 
-export function filtered(timeline: Timeline, { person, category }: { person?: string | null; category?: string | null }): Timeline {
-  return {
-    ...timeline,
-    holdings: timeline.holdings.filter(holding => (!person || holding.person === person) && (!category || holding.category === category)),
-  }
-}
-
 export function lineOf({ holdings, months }: Timeline) {
-  const debt = holdings.length > 0 && holdings.every(holding => holding.debt)
-  const values = months.map((_, i) => total(holdings.map(holding => holding.values[i])))
-  return { debt, joined: holdings.every(holding => holding.joined), values: debt ? values.map(owed) : values }
+  return { joined: holdings.every(holding => holding.joined), values: months.map((_, i) => total(holdings.map(holding => holding.values[i]))) }
 }
 
 function row(holdings: Holding[], at: number, from: number | undefined, facts: Pick<Row, 'id' | 'name' | 'note'>): Row {
@@ -97,7 +87,8 @@ function ordered(rows: Row[]) {
 export function rowsAt({ holdings }: Timeline, at: number, from?: number) {
   return ordered([...new Set(holdings.map(holding => holding.category))].map(id => {
     const own = holdings.filter(holding => holding.category === id)
-    return { ...row(own, at, from, { id, name: own[0].group }), items: itemsAt(own, at, from) }
+    const note = own.every(holding => holding.note === own[0].note) ? own[0].note : undefined
+    return { ...row(own, at, from, { id, name: own[0].group, note }), items: itemsAt(own, at, from) }
   }))
 }
 
@@ -107,19 +98,4 @@ export function itemsAt(holdings: Holding[], at: number, from?: number) {
 
 export function firstMonth(values: Amount[]) {
   return Math.max(0, values.findIndex(value => value !== null))
-}
-
-export function sinceMonth(summary: SummaryResponse, start: number): SummaryResponse {
-  return {
-    ...summary,
-    months: summary.months.slice(start),
-    totals: summary.totals.slice(start),
-    series: summary.series.map(row => ({ ...row, values: row.values.slice(start) })),
-    asset_series: summary.asset_series.map(row => ({
-      ...row,
-      values: row.values.slice(start),
-      observation_months: row.observation_months.slice(start),
-      observation_status: row.observation_status.slice(start),
-    })),
-  }
 }

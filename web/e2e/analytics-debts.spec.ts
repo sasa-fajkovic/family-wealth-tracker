@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test'
-import { chartSeries } from './drawn-charts'
-import { formatMonth } from '../src/utils/format'
+import { formatEur, formatMonth } from '../src/utils/format'
 import { expect, test } from './household-fixture'
+import { wideValues } from './wide-chart'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
   const response = await request.post(`/api/v1/${path}`, { data })
@@ -35,37 +35,18 @@ test('debts show what is still owed, and a paid off loan leaves no gap before th
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
 
-  const debts = page.getByTestId('trend-debts')
-  await expect(debts.getByRole('button', { name: /^Debts/ })).toBeVisible()
-  await expect(debts).toContainText('What you still owe')
-  await expect(debts.locator('p.tabular-nums')).toHaveText('800,00 €')
-  const recent = async (label: string) => {
-    const chart = await chartSeries(page, label)
-    return chart && chart.series[0].data.slice(chart.months.indexOf(month(-8)), chart.months.indexOf(month(0)) + 1)
-  }
-  const owed = [600, 300, 0, 0, 0, 0, 900, 900, 800]
-  await expect.poll(() => recent('Debts chart')).toEqual(owed)
-  expect(await recent('Net worth trend chart')).toEqual(owed.map(amount => 100 - amount))
-  await expect(page.locator('.asset-totals')).toContainText('Debt800,00 €')
+  await expect(page.locator('.own-row')).toHaveText([/Savings.*100,00\s€/, /Private loans.*owed.*\+200\s€800,00\s€/])
+  expect(await wideValues(page)).toEqual([-500, -200, 100, 100, 100, 100, -800, -800, -700].map((amount, i) =>
+    `${formatMonth(month(i - 8))} ${formatEur(amount)}`))
 
-  const explorer = page.getByRole('region', { name: 'Explore balances' })
-  await expect(explorer.getByRole('button', { name: /^Private loans/ })).toContainText('owed 800,00 €')
-  await expect(explorer.locator('.explorer-total')).toContainText('owed 800,00 €')
-  expect(await recent('Private loans balance history')).toEqual(owed)
-  await expect(explorer.getByRole('link', { name: /Garden house loan/ })).toContainText('800,00 €−100,00 €')
-  await explorer.getByRole('button', { name: 'People' }).click()
-  await expect(explorer.locator('.explorer-total')).toContainText('−700,00 €')
-  await expect(explorer.getByRole('link', { name: /Garden house loan/ })).toContainText('owed 800,00 €')
-  await explorer.getByRole('button', { name: 'Items' }).click()
-  await expect(explorer.getByRole('button', { name: /Boat loan/ })).toHaveCount(0)
-
-  await page.getByRole('button', { name: '6M', exact: true }).click()
-  await page.getByRole('button', { name: /^Explain since/ }).click()
-  await page.getByRole('group', { name: 'Changes by category' }).locator('summary').filter({ hasText: 'Private loans' }).click()
-  await expect(page.getByRole('link', { name: /Garden house loan/ }).first()).toHaveText('Garden house loan— → 800,00 € · New in this period+800,00 €')
+  await page.locator('.own-row').filter({ hasText: 'Private loans' }).click()
+  await expect(page.locator('.wealth-head')).toContainText('Private loans · ')
+  await expect(page.locator('.wealth-head')).toContainText('800,00 €')
+  expect(await wideValues(page)).toEqual([600, 300, 0, 0, 0, 0, 900, 900, 800].map((amount, i) =>
+    `${formatMonth(month(i - 8))} ${formatEur(amount)}`))
 })
 
-test('a loan paid off in the period falls to zero in what changed', async ({ page, request }) => {
+test('a loan paid off in the period stays in the list with what was paid back', async ({ page, request }) => {
   const person = await create(request, 'persons', { name: 'Sam Willow' })
   const loans = await create(request, 'categories', { name: 'Private loans', type: 'liability', projected_yearly_growth: 0, color: '#c2557a' })
   const boat = await create(request, 'assets', { name: 'Boat loan', category_id: loans.id, person_id: person.id, projected_yearly_growth: null })
@@ -77,10 +58,6 @@ test('a loan paid off in the period falls to zero in what changed', async ({ pag
   await expect(await request.put('/api/v1/assets/' + id, { data: { ...fields, closed_at: month(-3) } })).toBeOK()
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
-  await expect(page.getByTestId('trend-debts').locator('p.tabular-nums')).toHaveText('0,00 €')
-  await page.getByRole('button', { name: /^Explain since/ }).click()
-  const changes = page.getByRole('region', { name: 'What changed' })
-  await changes.locator('summary').filter({ hasText: 'Private loans' }).click()
-  await expect(changes.getByRole('link')).toHaveText(`Boat loan600,00 € → 0,00 € · Closed ${formatMonth(month(-3), 'short')}−600,00 €`)
-  await expect(changes.getByText(/only at one of the two dates/)).toHaveCount(0)
+  await expect(page.locator('.wealth-head')).toContainText('+600 € since ' + formatMonth(month(-11)))
+  await expect(page.locator('.own-row')).toHaveText([/Private loans.*−600\s€0,00\s€/])
 })

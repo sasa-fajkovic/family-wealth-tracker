@@ -1,17 +1,6 @@
-.wealth-title { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; align-items: center; margin-bottom: 1rem; }
-.wealth-title .wt-section-tabs { margin: 0; }
-.wealth-idea .wide-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--panel-gap); align-content: start; padding-top: .6rem; }
-.wealth-idea .wide-field > * { margin-block: 0; }
-.wealth-idea .wealth-wait { margin-inline: var(--page-inset); }
-.wealth-idea .wealth-parts { margin-bottom: 0; }
-@media (max-width: 899px) {
-  .wealth-title { grid-template-columns: minmax(0, 1fr) auto; margin-bottom: .8rem; }
-  .wealth-title .wt-section-tabs { grid-area: 2/1/3/-1; }
-}
-.wealth-idea .wealth-tools svg { width: 1rem; height: 1rem; flex: none; color: var(--wt-text-muted); }
-.wealth-idea .wealth-none { padding: 2.5rem 1rem; text-align: center; color: var(--wt-text-muted); }
-.wealth-idea .wide-field[aria-busy=true] { opacity: .6; }
-.history-title .idea-switch { margin-left: auto; }
-@media (max-width: 767px) {
-  .history-title .idea-switch { margin-left: 0; }
-}
+.wealth-page .wide-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--panel-gap); align-content: start; padding-top: .6rem; }
+.wealth-page .wide-field > * { margin-block: 0; }
+.wealth-page .wealth-wait { margin-inline: var(--page-inset); }
+.wealth-page .wealth-tools svg { width: 1rem; height: 1rem; flex: none; color: var(--wt-text-muted); }
+.wealth-page .wealth-none { padding: 2.5rem 1rem; text-align: center; color: var(--wt-text-muted); }
+.wealth-page .wide-field[aria-busy=true] { opacity: .6; }

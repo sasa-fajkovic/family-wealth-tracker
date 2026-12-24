@@ -7,17 +7,10 @@ import { formatShare, formatWholeEur } from '../../utils/formatters'
 import Change from './Change.vue'
 import type { Row } from './timeline'
 
-const props = defineProps<{ title: string; note?: string; rows: Row[]; later?: boolean; to?: (row: Row) => RouteLocationRaw | undefined }>()
-const emit = defineEmits<{ pick: [row: Row] }>()
+const props = defineProps<{ title: string; note?: string; rows: Row[]; later?: boolean; to?: (row: Row) => RouteLocationRaw }>()
 const owned = computed(() => props.rows.filter(row => row.share))
 const largest = computed(() => Math.max(1, ...props.rows.map(row => Math.abs(row.value))))
 const amount = (value: number) => props.later ? formatWholeEur(value) : formatEur(value)
-function part(row: Row) {
-  const link = props.to?.(row)
-  if (link) return { is: RouterLink, props: { to: link } }
-  if (props.to) return { is: 'button', props: { type: 'button', onClick: () => emit('pick', row) } }
-  return { is: 'summary', props: {} }
-}
 </script>
 
 <template>
@@ -30,7 +23,7 @@ function part(row: Row) {
       <i v-for="row in owned" :key="row.id" :style="{ flexGrow: row.share!, background: row.color }" />
     </div>
     <component :is="to ? 'div' : 'details'" v-for="row in rows" :key="row.id" class="own-group" :style="{ '--tint': row.color }">
-      <component :is="part(row).is" v-bind="part(row).props" class="own-row">
+      <component :is="to ? RouterLink : 'summary'" :to="to?.(row)" class="own-row">
         <i class="own-dot" aria-hidden="true" />
         <span class="own-name">{{ row.name }}<small><template v-if="row.debt">{{ $t('owed') }}</template><template v-else-if="row.share">{{ formatShare(row.share) }} {{ $t('ofAssets') }}</template><template v-if="row.note"> · {{ row.note }}</template></small></span>
         <span class="own-bar" aria-hidden="true"><i v-if="row.value" :style="{ width: Math.abs(row.value) / largest * 100 + '%' }" /></span>
@@ -69,7 +62,7 @@ small { display: block; margin-top: .05rem; color: var(--wt-text-muted); font-si
 strong { font-weight: 640; text-align: right; }
 svg { width: 1rem; height: 1rem; color: var(--wt-text-muted); }
 details[open] svg { transform: rotate(90deg); }
-.own-item { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem 8.5rem; gap: .9rem; align-items: center; min-height: 2.9rem; margin-left: .75rem; padding: .4rem 1.4rem .4rem 1rem; border-left: 2px solid var(--tint); font-size: .86rem; }
+.own-item { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem 8.5rem; gap: .9rem; align-items: center; min-height: 2.9rem; margin-left: .75rem; padding: .4rem 1.9rem .4rem 1rem; border-left: 2px solid var(--tint); font-size: .86rem; }
 details[open] { padding-bottom: .5rem; }
 .own-item span { min-width: 0; overflow-wrap: anywhere; }
 .own-item strong { font-weight: 560; }

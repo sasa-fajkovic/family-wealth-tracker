@@ -17,7 +17,6 @@ const props = defineProps<{
   years?: string[]
 }>()
 const year = defineModel<string>('year')
-const emit = defineEmits<{ pick: [month: string] }>()
 const gradient = 'wide-' + useId()
 const focus = ref<number>()
 const plot = ref<HTMLElement>()
@@ -66,9 +65,8 @@ function move(step: number) {
   focus.value = Math.max(0, Math.min(props.months.length - 1, told.value + step))
 }
 function choose() {
-  const month = props.months[told.value]
-  if (props.years?.includes(month.slice(0, 4))) year.value = month.slice(0, 4)
-  emit('pick', month)
+  const chosen = props.months[told.value].slice(0, 4)
+  if (props.years?.includes(chosen)) year.value = chosen
 }
 watch(() => [props.months, props.values], () => { focus.value = undefined })
 </script>

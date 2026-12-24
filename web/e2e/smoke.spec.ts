@@ -1,4 +1,4 @@
-import { editMonth, willowHousehold } from './budget-household'
+import { editMonth, monthFromNow, willowHousehold } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 import { formatMonth } from '../src/utils/format'
@@ -86,7 +86,7 @@ test.describe('Data Points page', () => {
     })
     await createJson(request, '/api/v1/data-points', {
       asset_id: asset.id,
-      year_month: '2026-04',
+      year_month: monthFromNow(0),
       value: 12345,
     })
 
@@ -95,10 +95,11 @@ test.describe('Data Points page', () => {
     await expect(page.getByRole('heading', { name: 'Wealth', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Add Data Point' })).toHaveCount(0)
 
-    await page.getByRole('combobox', { name: 'Filter by person' }).click()
-    await page.getByRole('option', { name: person.name, exact: true }).click()
-    await expect(rowContaining(page, asset.name)).toBeVisible()
-    await expect(rowContaining(page, '12.345,00')).toBeVisible()
+    await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
+    const row = page.locator(`[data-month="${monthFromNow(0)}"]`)
+    await expect(row).toContainText('12.345,00')
+    await row.getByRole('button').click()
+    await expect(row).toContainText(asset.name)
   })
 })
 
@@ -163,22 +164,24 @@ test.describe('Admin page', () => {
     })
 
     const rejected = await request.post('/api/v1/data-points', {
-      data: { asset_id: asset.id, year_month: '2026-04', value: 1000 },
+      data: { asset_id: asset.id, year_month: monthFromNow(0), value: 1000 },
     })
     expect(rejected.status()).toBe(400)
     await expect((await rejected.json()).error).toContain('Liability values must be zero or negative')
 
     await createJson(request, '/api/v1/data-points', {
       asset_id: asset.id,
-      year_month: '2026-04',
+      year_month: monthFromNow(0),
       value: -1000,
     })
 
     await page.goto('/data-points')
-    await page.getByRole('combobox', { name: 'Filter by person' }).click()
-    await page.getByRole('option', { name: person.name, exact: true }).click()
-    await expect(rowContaining(page, asset.name)).toBeVisible()
-    await expect(rowContaining(page, asset.name)).toContainText('1.000,00 €')
+    await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
+    await expect(page.locator('.wealth-head')).toContainText(/Amount owed.*1\.000,00/)
+    const row = page.locator(`[data-month="${monthFromNow(0)}"]`)
+    await row.getByRole('button').click()
+    await expect(row).toContainText(asset.name)
+    await expect(row).toContainText('1.000,00 €')
     await expect(page.getByRole('main')).not.toContainText('−1.000,00')
   })
 })
@@ -392,36 +395,13 @@ test.describe('Projections page', () => {
     await page.goto('/projections')
     await expect(page).toHaveTitle(/Projections|WealthTrack/)
     await expect(page.getByRole('combobox', { name: 'Years ahead' })).toContainText('10 years')
-    await expect(page.getByRole('navigation', { name: 'Projection views' })).toBeVisible()
-  })
-
-  test('growth scenarios are selectable with their household labels', async ({ page }) => {
-    await page.goto('/projections')
-    const rates = page.getByRole('combobox', { name: 'Growth rates' })
-    for (const label of ['0.5 × rates', '1.5 × rates', '1 × rates']) {
-      await choose(rates, new RegExp('^' + label.replace('.', '\\.')))
-      await expect(rates).toContainText(label)
-    }
+    await expect(page.getByRole('group', { name: 'Growth rates' }).getByRole('button')).toHaveText(['0.5×', '1×', '1.5×'])
   })
 
   test('offers each whole-year horizon from one through thirty', async ({ page }) => {
     await page.goto('/projections')
     await page.getByRole('combobox', { name: 'Years ahead' }).click()
     await expect(page.getByRole('option')).toHaveText(Array.from({ length: 30 }, (_, i) => i ? (i + 1) + ' years' : '1 year'))
-  })
-
-  test('applying a custom horizon triggers a data reload', async ({ page, request }) => {
-    await createBalance(request)
-    await page.goto('/projections')
-    await page.waitForLoadState('networkidle')
-    const reloaded = page.waitForResponse(response => response.url().includes('/projections?years=7&scenario=all') && response.ok())
-    await choose(page.getByRole('combobox', { name: 'Years ahead' }), '7 years')
-    const { projection } = await (await reloaded).json()
-    expect(projection.months).toHaveLength(84)
-    await expect(page.getByRole('combobox', { name: 'Years ahead' })).toContainText('7 years')
-    const years = page.getByRole('group', { name: 'Select a projected year' }).getByRole('button')
-    await expect(years).toHaveCount(7)
-    await expect(years.last()).toContainText(projection.months.at(-1).slice(0, 4))
   })
 
   test('horizon rejects out-of-range values and accepts keyboard selection', async ({ page, request }) => {
@@ -437,48 +417,8 @@ test.describe('Projections page', () => {
     await years.press('ArrowDown')
     await years.press('Enter')
     await expect(years).toContainText('2 years')
-    await expect(page.getByRole('group', { name: 'Select a projected year' }).getByRole('button')).toHaveCount(2)
-  })
-
-  test('category controls open without an unrelated income warning', async ({ page }) => {
-    await page.goto('/projections')
-    await page.getByRole('button', { name: 'All categories' }).click()
-    await expect(page.getByRole('region', { name: 'Included categories' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Show information about income/i })).toHaveCount(0)
-    await expect(page.getByText(/Income excluded from projections/)).toHaveCount(0)
-  })
-
-  test('debt control changes category selection and allows individual overrides', async ({ page, request }) => {
-    const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Locked Debt Person') })
-    const category = await createJson(request, '/api/v1/categories', {
-      name: uniqueName('Locked Debt Category'),
-      projected_yearly_growth: -0.04,
-      color: '#ef4444',
-      type: 'liability',
-    })
-    const asset = await createJson(request, '/api/v1/assets', {
-      name: uniqueName('Locked Debt Asset'),
-      category_id: category.id,
-      projected_yearly_growth: null,
-      person_id: person.id,
-    })
-    await createJson(request, '/api/v1/data-points', {
-      asset_id: asset.id,
-      year_month: '2026-04',
-      value: -5000,
-    })
-
-    await page.goto('/projections')
-    await page.waitForLoadState('networkidle')
-    await page.getByRole('button', { name: 'All categories' }).click()
-    const debt = page.getByRole('button', { name: startsWith(category.name) })
-    await expect(debt).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('button', { name: 'Exclude debts' }).click()
-    await expect(debt).toHaveAttribute('aria-pressed', 'false')
-    await expect(page.getByRole('button', { name: 'Include debts' })).toBeVisible()
-    await debt.click()
-    await expect(debt).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('button', { name: 'Exclude debts' })).toBeVisible()
+    const coming = new Set(Array.from({ length: 24 }, (_, i) => monthFromNow(i + 1).slice(0, 4)))
+    await expect(page.getByRole('group', { name: 'Pick a year' }).getByRole('button')).toHaveText([...coming])
   })
 
   test('assumptions explain the growth rates on demand', async ({ page }) => {
@@ -499,9 +439,12 @@ test.describe('Projections page', () => {
     for (const years of [5, 30, 12]) {
       const reloaded = page.waitForResponse(response => response.url().includes(`/projections?years=${years}&`))
       await choose(horizon, years + ' years')
-      expect((await (await reloaded).json()).projection.months).toHaveLength(12 * years)
+      const months: string[] = (await (await reloaded).json()).projection.months
+      expect(months).toHaveLength(12 * years)
       await expect(horizon).toContainText(years + ' years')
-      await expect(page.getByRole('group', { name: 'Select a projected year' }).getByRole('button')).toHaveCount(years)
+      const buttons = page.getByRole('group', { name: 'Pick a year' }).getByRole('button')
+      await expect(buttons).toHaveCount(new Set(months.map(month => month.slice(0, 4))).size)
+      await expect(buttons.last()).toHaveAccessibleName(months.at(-1)!.slice(0, 4))
     }
   })
 
@@ -654,67 +597,9 @@ test.describe('Analytics page', () => {
     await page.goto('/analytics')
     await expect(page).toHaveTitle(/Analytics|WealthTrack/)
     await expect(page.getByRole('heading', { name: 'Wealth', level: 1 })).toBeVisible()
-    await expect(page.locator('.insight-heading [aria-current="page"]')).toHaveText('Overview')
+    await expect(page.locator('.wt-section-tabs [aria-current="page"]')).toHaveText('Overview')
     await expect(page.getByRole('button', { name: '1Y', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Max', exact: true })).toBeVisible()
-  })
-
-  test('shows metric cards when wealth data exists', async ({ page, request }) => {
-    const person = await createJson(request, '/api/v1/persons', { name: uniqueName('AN Person') })
-    const category = await createAssetCategory(request, 'AN Category')
-    const asset = await createJson(request, '/api/v1/assets', {
-      name: uniqueName('AN Asset'),
-      category_id: category.id,
-      projected_yearly_growth: null,
-      person_id: person.id,
-    })
-    await createJson(request, '/api/v1/data-points', {
-      asset_id: asset.id,
-      year_month: '2026-03',
-      value: 10000,
-    })
-
-    await page.goto('/analytics')
-    await expect(page.getByText('Net worth').first()).toBeVisible()
-    await expect(page.getByText('Monthly change', { exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Net worth over time' })).toBeVisible()
-  })
-
-  test('drills from category to individual assets', async ({ page, request }) => {
-    const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Drill Person') })
-    const category = await createJson(request, '/api/v1/categories', {
-      name: uniqueName('Drilldown Category'),
-      projected_yearly_growth: 0.06,
-      color: '#6366f1',
-      type: 'asset',
-    })
-    const firstAsset = await createJson(request, '/api/v1/assets', {
-      name: uniqueName('Drill Asset A'),
-      category_id: category.id,
-      projected_yearly_growth: null,
-      person_id: person.id,
-    })
-    const secondAsset = await createJson(request, '/api/v1/assets', {
-      name: uniqueName('Drill Asset B'),
-      category_id: category.id,
-      projected_yearly_growth: null,
-      person_id: person.id,
-    })
-    await createJson(request, '/api/v1/data-points', { asset_id: firstAsset.id, year_month: '2026-03', value: 10000 })
-    await createJson(request, '/api/v1/data-points', { asset_id: secondAsset.id, year_month: '2026-03', value: 15000 })
-
-    await page.goto('/analytics')
-    await page.waitForLoadState('networkidle')
-
-    await expect(page.getByTestId('analytics-drilldown')).toBeVisible()
-    await page.getByTestId('analytics-drilldown').getByRole('button', { name: new RegExp(category.name) }).click()
-    await expect(page.getByText(firstAsset.name)).toBeVisible()
-    await expect(page.getByText(secondAsset.name)).toBeVisible()
-
-    await page.getByLabel('Group by').getByRole('button', { name: 'Items' }).click()
-    const items = page.getByRole('group', { name: 'Items', exact: true })
-    await expect(items.getByRole('button', { name: startsWith(firstAsset.name) })).toBeVisible()
-    await expect(items.getByRole('button', { name: startsWith(secondAsset.name) })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'All', exact: true })).toBeVisible()
   })
 })
 
@@ -865,16 +750,16 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     await expect(page.getByRole('dialog')).not.toBeVisible()
   })
 
-  test('Projections page: charts and horizon controls have accessible labels', async ({ page }) => {
+  test('Projections page: the chart, years and horizon have accessible labels', async ({ page, request }) => {
+    await createBalance(request)
     await page.goto('/projections')
-    await page.waitForLoadState('networkidle')
-    const views = page.getByRole('navigation', { name: 'Projection views' })
-    await expect(views.getByRole('link', { name: 'By year' })).toBeVisible()
-    await expect(views.getByRole('link', { name: 'Asset mix' })).toBeVisible()
+    await expect(page.getByRole('slider', { name: 'Net worth by month' })).toHaveAttribute('aria-valuetext', /€$/)
+    await expect(page.getByRole('group', { name: 'Pick a year' }).getByRole('button').first()).toHaveAccessibleName(/^\d{4}$/)
     await expect(page.getByRole('combobox', { name: 'Years ahead' })).toBeVisible()
   })
 
-  test('Data Points page filter dropdowns are keyboard-focusable', async ({ page }) => {
+  test('Data Points page filter dropdowns are keyboard-focusable', async ({ page, request }) => {
+    await createBalance(request)
     await page.setViewportSize({ width: 320, height: 760 })
     await page.goto('/data-points')
     await page.waitForLoadState('networkidle')
@@ -974,7 +859,7 @@ test('import preview cannot be applied to a different file while awaiting respon
 test('range persists between wealth and income while home stays unfiltered', async ({ page, request }) => {
   const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Shared filter person') })
   await page.goto('/analytics')
-  const range = page.getByRole('button', { name: '6M', exact: true })
+  const range = page.getByRole('button', { name: '3Y', exact: true })
   const filter = page.getByRole('combobox', { name: 'Filter by person' })
   await range.click()
   await choose(filter, person.name)
@@ -1065,7 +950,6 @@ test('home balances card counts household balances without income and links to m
   await expect(rows.filter({ hasText: asset.name })).toHaveCount(0)
   await expect(rows.filter({ hasText: future.name })).toHaveCount(0)
 })
-
 
 test('unsaved dialog supports keyboard escape to stay', async ({ page, request }) => {
   const person = await createJson(request, '/api/v1/persons', { name: uniqueName('Keyboard guard person') })

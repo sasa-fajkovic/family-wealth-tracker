@@ -571,7 +571,7 @@ describe('GET /api/v1/projections', () => {
     assert.equal(response.status, 200)
     const result = await response.json() as import('../../../contracts/insights.js').ProjectionComparison
     assert.ok(result.categories.every(category => category.type !== 'cash-inflow'))
-    assert.ok(result.assets.every(asset => !('notes' in asset) && typeof asset.person_id === 'string'))
+    assert.ok(result.assets.every(asset => !('notes' in asset) && !('person_id' in asset)))
     assert.ok(result.assets.every(asset => result.categories.some(category => category.id === asset.category_id)))
     for (const scenario of ['base', 'conservative', 'aggressive'] as const) {
       const expected = await get('/api/v1/projections?years=5&scenario=' + scenario)

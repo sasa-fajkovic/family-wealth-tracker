@@ -1,3 +1,4 @@
+import { monthFromNow } from './budget-household'
 import { choose } from './choose'
 import type { APIRequestContext } from '@playwright/test'
 import { expect, test } from './household-fixture'
@@ -7,19 +8,7 @@ async function create(request: APIRequestContext, path: string, data: unknown) {
   expect(response.ok()).toBeTruthy()
   return response.json()
 }
-function date(offset: number) {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth() + offset, 1)
-}
-function month(offset: number) {
-  const value = date(offset)
-  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}`
-}
-function monthLabel(offset: number) {
-  return new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(date(offset))
-}
-
-test('analytics names calendar-month value changes explicitly and leaves income out', async ({ page, request }) => {
+test('the Overview counts entered and carried balances, leaves income out, and Home says how many are missing', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Label person ${suffix}` })
   const wealth = await create(request, 'categories', { name: `Label property ${suffix}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
@@ -29,33 +18,22 @@ test('analytics names calendar-month value changes explicitly and leaves income 
   const latest = await create(request, 'assets', { name: `New balance ${suffix}`, category_id: wealth.id, person_id: person.id, projected_yearly_growth: null })
   const salary = await create(request, 'assets', { name: `Recorded income ${suffix}`, category_id: income.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points/batch', { items: [
-    { asset_id: changed.id, year_month: month(-3), value: 180000 },
-    { asset_id: changed.id, year_month: month(0), value: 200000 },
-    { asset_id: carried.id, year_month: month(-3), value: 100 },
-    { asset_id: latest.id, year_month: month(0), value: 50 },
-    { asset_id: salary.id, year_month: month(-2), value: 100 },
-    { asset_id: salary.id, year_month: month(0), value: 200 },
+    { asset_id: changed.id, year_month: monthFromNow(-3), value: 180000 },
+    { asset_id: changed.id, year_month: monthFromNow(0), value: 200000 },
+    { asset_id: carried.id, year_month: monthFromNow(-3), value: 100 },
+    { asset_id: latest.id, year_month: monthFromNow(0), value: 50 },
+    { asset_id: salary.id, year_month: monthFromNow(-2), value: 100 },
+    { asset_id: salary.id, year_month: monthFromNow(0), value: 200 },
   ] })
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  const detail = page.getByTestId('analytics-drilldown-detail')
-  const changedRow = detail.getByText(changed.name, { exact: true }).locator('../..')
-  await expect(detail).toContainText(`Change since ${monthLabel(-1)}`)
-  await expect(changedRow).toContainText('+20.000,00')
-  await expect(changedRow).toContainText(`Recorded ${monthLabel(0)}`)
-  await expect(changedRow).not.toContainText(`Change since ${monthLabel(-3)}`)
-  const carriedRow = detail.getByText(carried.name, { exact: true }).locator('../..')
-  await expect(carriedRow).toContainText(`Carried from ${monthLabel(-3)}`)
-  await expect(carriedRow).toContainText('+0,00')
-  await expect(detail.getByText(latest.name, { exact: true }).locator('../..')).toContainText('No comparison')
-  await expect(detail).not.toContainText(' mo')
+  await expect(page.locator('.wealth-head')).toContainText('200.150,00 €')
+  await expect(page.locator('.own-row')).toHaveText([/Label property.*\+20\.050\s€200\.150,00\s€/])
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   }
-  await expect(page.getByLabel('Show balances for').getByRole('button')).toHaveText(['All balances', 'Assets', 'Debts'])
-  await expect(detail.getByText(salary.name)).toHaveCount(0)
   const personal = (await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()).monthly_coverage
   expect(personal).toEqual({ observed: 2, carried: 1, missing: 0, total: 3 })
   const household = (await (await request.get('/api/v1/summary?range=1y')).json()).monthly_coverage

@@ -19,13 +19,13 @@ These six screens show the fictional household in the [local demo walkthrough](#
 
 | Payment calendar | Projections by year |
 |---|---|
-| ![December payment calendar with income, costs and debt payments, and a list of lines without a day](docs/demo/payments.png) | ![Year-by-year net worth projection with the selected year’s changes by category](docs/demo/outlook.png) |
+| ![December payment calendar with income, costs and debt payments, and a list of lines without a day](docs/demo/payments.png) | ![Net worth forecast with a button for every coming year and what the household would own and owe in the chosen one](docs/demo/outlook.png) |
 
 ## Features
 
 - 📊 Track net worth across categories (stocks, real estate, crypto, cash, liabilities, …)
-- 📈 Interactive charts — area, line, bar, and pie
-- 🔮 Projections page with configurable growth rates and milestones
+- 📈 Net worth charts across the page, with a button for every year
+- 🔮 Projections with configurable growth rates: what you would own and owe in any coming year
 - 💸 Monthly budget that gives every euro a purpose: costs, savings pockets, investments and debt payments
 - 📋 Copy the last month in one step, then change only what is different
 - 🔁 Move money between pockets, with a ledger and a payment calendar for every month
@@ -382,7 +382,7 @@ Assets inherit each setting when its override is missing or `null`; explicit
 | No | No | Keep the records without contributing to wealth or projections. |
 
 Current-wealth inclusion classifies all recorded months, so changing it also
-recalculates historical wealth charts, allocation and period changes. Inventory,
+recalculates historical wealth charts, shares and period changes. Inventory,
 Wealth › Update balances and Wealth › History remain accessible. The wealth chart's
 planned timeline follows current-wealth membership too.
 

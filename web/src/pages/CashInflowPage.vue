@@ -66,7 +66,7 @@ function planLink(month: string) {
 
 <template>
   <PageShell class="insights insight-income">
-    <InsightsHeading view="income" />
+    <InsightsHeading />
       <InsightFilters :persons="people" />
 
       <div v-if="error" class="mb-4">

@@ -1,0 +1,146 @@
+import type { APIRequestContext, Page } from '@playwright/test'
+import { formatMonth } from '../src/utils/format'
+import { monthFromNow } from './budget-household'
+import { choose } from './choose'
+import { expect, test } from './household-fixture'
+
+async function create(request: APIRequestContext, path: string, data: unknown) {
+  const response = await request.post('/api/v1/' + path, { data })
+  await expect(response).toBeOK()
+  return response.json()
+}
+
+async function wealth(request: APIRequestContext) {
+  const alex = (await create(request, 'persons', { name: 'Alex' })).id as string
+  const sam = (await create(request, 'persons', { name: 'Sam' })).id as string
+  const group = async (name: string, type: string, projected_yearly_growth: number) =>
+    (await create(request, 'categories', { name, type, color: '#11845b', projected_yearly_growth })).id as string
+  const item = async (name: string, category_id: string, person_id: string, amounts: [number, number][]) => {
+    const asset = await create(request, 'assets', { name, category_id, person_id, projected_yearly_growth: null })
+    await create(request, 'data-points/batch', { items: amounts.map(([month, value]) => ({ asset_id: asset.id, year_month: monthFromNow(month), value })) })
+    return asset.id as string
+  }
+  const [cash, funds, loans] = [await group('Cash', 'asset', 0), await group('Funds', 'asset', 0), await group('Loans', 'liability', 0)]
+  return {
+    cash, funds, loans,
+    jar: await item('Kitchen jar', cash, alex, [[-26, 1000], [0, 1400]]),
+    fund: await item('Aster fund', funds, sam, [[-26, 2000], [-12, 2500], [0, 5000]]),
+    loan: await item('Violin loan', loans, sam, [[-12, -900], [0, -400]]),
+  }
+}
+
+const head = (page: Page) => page.locator('.wealth-head')
+const chart = (page: Page) => page.locator('.wide-plot')
+const row = (page: Page, name: string) => page.locator('.own-row').filter({ hasText: name })
+const year = (offset: number) => monthFromNow(offset).slice(0, 4)
+
+test('the range and the person drive the net worth chart, the changes and the list', async ({ page, request }) => {
+  await wealth(request)
+  await page.goto('/analytics')
+  await page.getByRole('button', { name: '1Y', exact: true }).click()
+  await expect(head(page)).toContainText('6.000,00 €')
+  await expect(head(page)).toContainText('+3.400 € since ' + formatMonth(monthFromNow(-12)))
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await expect(head(page)).toContainText('+3.000 € since ' + formatMonth(monthFromNow(-26)))
+  await chart(page).focus()
+  await page.keyboard.press('Home')
+  await expect(page.locator('.wide-hover')).toHaveText(formatMonth(monthFromNow(-26)) + '3.000,00 €')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.wide-hover')).toHaveCount(0)
+  await expect(page.locator('.own-row')).toHaveText([/Funds/, /Cash/, /Loans.*owed/])
+
+  await choose(page.getByRole('combobox', { name: 'Filter by person' }), 'Alex')
+  await expect(head(page)).toContainText('1.400,00 €')
+  await expect(page.locator('.own-row')).toHaveText([/Cash/])
+})
+
+test('the list opens the history and a year button shows only that year', async ({ page, request }) => {
+  await wealth(request)
+  await page.goto('/analytics')
+  await page.getByRole('button', { name: '1Y', exact: true }).click()
+  await expect(row(page, 'Funds')).toContainText('+2.500 €')
+  await expect(row(page, 'Loans')).toContainText('−500 €')
+  await row(page, 'Funds').click()
+  await expect(page).toHaveURL(/\/data-points\?category=/)
+  await expect(head(page)).toContainText('Funds · ' + formatMonth(monthFromNow(0)))
+  await expect(head(page)).toContainText('5.000,00 €')
+  const years = page.getByRole('group', { name: 'Pick a year' })
+  await years.getByRole('button', { name: year(-26) }).click()
+  await expect(years.getByRole('button', { name: year(-26) })).toHaveAttribute('aria-pressed', 'true')
+  await expect(head(page)).toContainText('2.000,00 €')
+  await expect(page).toHaveURL(new RegExp('year=' + year(-26)))
+  await expect(page.locator('[data-month]')).toHaveCount(1)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/analytics/)
+})
+
+test('a coming year shows what the household would own then', async ({ page, request }) => {
+  await wealth(request)
+  await page.goto('/projections')
+  const years = page.getByRole('group', { name: 'Pick a year' }).getByRole('button')
+  await expect(years.last()).toHaveAttribute('aria-pressed', 'true')
+  const next = String(+year(0) + 1)
+  await page.getByRole('group', { name: 'Pick a year' }).getByRole('button', { name: next }).click()
+  await expect(head(page)).toContainText('Net worth · December ' + next)
+  await expect(page.getByRole('heading', { name: 'What you would own and owe in ' + next })).toBeVisible()
+  await row(page, 'Funds').click()
+  await expect(page.getByRole('link', { name: /Aster fund/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Manage rates' })).toBeVisible()
+})
+
+test('What if opens from the explanation, leads back to Projections and old links still work', async ({ page, request }) => {
+  await wealth(request)
+  for (const view of ['mix', 'timeline']) {
+    await page.goto('/projections?view=' + view)
+    await expect(chart(page)).toBeVisible()
+  }
+  await page.getByText('How this works', { exact: true }).click()
+  await page.getByRole('link', { name: 'What if?' }).click()
+  await expect(page).toHaveURL(/view=planning/)
+  await expect(page.getByRole('heading', { name: 'Planning scenario' })).toBeVisible()
+  await expect(chart(page)).toHaveCount(0)
+  await page.locator('.what-if').getByRole('link', { name: 'Projections' }).last().click()
+  await expect(page).not.toHaveURL(/view=/)
+  await expect(chart(page)).toBeVisible()
+})
+
+test('Wealth keeps its title and tabs in one place on every tab', async ({ page, request }) => {
+  await wealth(request)
+  for (const width of [1440, 820, 402, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    const places = new Set<string>()
+    for (const path of ['/analytics', '/monthly-update', '/data-points', '/projections', '/projections?view=planning']) {
+      await page.goto(path)
+      const title = (await page.getByRole('heading', { name: 'Wealth', exact: true }).boundingBox())!
+      const tabs = (await page.locator('.wt-section-tabs').boundingBox())!
+      places.add([title.x, title.y, tabs.x, tabs.y].map(Math.round).join())
+    }
+    expect([width, ...places]).toHaveLength(2)
+  }
+})
+
+test('a category outside net worth has its own history and stays out of the Overview', async ({ page, request }) => {
+  await wealth(request)
+  const owner = (await create(request, 'persons', { name: 'Robin' })).id
+  const plans = (await create(request, 'categories', { name: 'Plans', type: 'asset', color: '#3565c8', projected_yearly_growth: 0, include_in_current_wealth: false, include_in_projections: false })).id
+  const plan = (await create(request, 'assets', { name: 'Company plan', category_id: plans, person_id: owner, projected_yearly_growth: null })).id
+  await create(request, 'data-points/batch', { items: [[-3, 700], [0, 900]].map(([month, value]) => ({ asset_id: plan, year_month: monthFromNow(month), value })) })
+  await page.goto('/data-points')
+  await expect(head(page)).toContainText('6.000,00 €')
+  await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Plans')
+  await expect(head(page)).toContainText('900,00 €')
+  await expect(head(page)).toContainText('Not counted in net worth')
+  await expect(chart(page)).toBeVisible()
+  await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'All categories')
+  await expect(head(page)).toContainText('6.000,00 €')
+  await page.locator('.wt-section-tabs').getByRole('link', { name: 'Overview' }).click()
+  await expect(page.locator('.own-row')).toHaveText([/Funds/, /Cash/, /Loans/])
+})
+
+test('an empty household sees a way to start on every tab', async ({ page }) => {
+  for (const path of ['/analytics', '/data-points', '/projections']) {
+    await page.goto(path)
+    await expect(page.locator('.wide-field')).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  }
+})

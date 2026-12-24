@@ -2,15 +2,14 @@ import { tr } from '../i18n'
 import { budgetVersion } from '../composables/useBudgetMonth'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ApiError, getPersons, getSummary } from '../api/client'
-import type { Person, RangeKey, SummaryResponse } from '../types'
-import { recordedSummary } from '../utils/observations'
+import type { Person, SummaryResponse } from '../types'
 import { useDataRefresh } from './useDataRefresh'
 import { useSharedFilters } from './useSharedFilters'
 import { useShowPlanned } from './useShowPlanned'
 
-export function useInsights(view: 'wealth' | 'income', whole?: RangeKey) {
+export function useInsights(view: 'wealth' | 'income') {
   const { range, person } = useSharedFilters()
-  const period = computed(() => whole ?? range.value)
+  const period = computed(() => view === 'wealth' ? 'max' : range.value)
   const { showPlanned } = useShowPlanned()
   const { referenceDataVersion, dataPointsVersion } = useDataRefresh()
   const people = shallowRef<Person[]>([])
@@ -19,7 +18,6 @@ export function useInsights(view: 'wealth' | 'income', whole?: RangeKey) {
   const snapshot = shallowRef<{ owner: string | null; summary: SummaryResponse } | null>(null)
   const current = computed(() => snapshot.value?.owner === person.value ? snapshot.value : null)
   const timeline = computed(() => current.value?.summary ?? null)
-  const recorded = computed(() => timeline.value ? recordedSummary(timeline.value) : null)
   const loading = ref(true)
   const error = ref<string | null>(null)
   let peopleRequest = 0
@@ -68,6 +66,6 @@ export function useInsights(view: 'wealth' | 'income', whole?: RangeKey) {
 
   return {
     person, people, peopleError, peopleLoading, loadPeople, showPlanned,
-    timeline, recorded, loading, error, reload,
+    timeline, loading, error, reload,
   }
 }

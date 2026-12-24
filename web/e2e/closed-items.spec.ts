@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test'
 import { choose } from './choose'
 import { formatEur, formatMonth } from '../src/utils/format'
-import { chartValue } from './drawn-charts'
+import { wideValues } from './wide-chart'
 import { expect, test } from './household-fixture'
 
 async function create(request: APIRequestContext, path: string, data: unknown) {
@@ -58,10 +58,7 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   await page.goto('/projections')
   await expect(page.getByText('How this works', { exact: true })).toBeVisible()
   await expect(page.locator('.fc-assumptions').getByText(asset.name, { exact: true })).toHaveCount(0)
-  await page.goto('/data-points')
-  await page.getByRole('combobox', { name: 'Filter by item' }).click()
-  await page.getByRole('option', { name: asset.name, exact: true }).click()
-  await expect(page).toHaveURL('/data-points?asset=' + asset.id)
+  await page.goto('/data-points?asset=' + asset.id)
   await expect(page.locator('[data-month]')).toHaveCount(2)
   await expect(page.locator(`[data-month="${month(-2)}"]`)).toContainText('500,00')
 
@@ -130,7 +127,7 @@ test('future closure remains active through its month and income may close with 
   expect(stored.closed_at).toBe(month(0))
 })
 
-test('a closed-only portfolio keeps its payoff change and historical analytics values', async ({ page, request }) => {
+test('a closed-only portfolio keeps its payoff change and its past amounts on the Overview', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Paid portfolio ${suffix}` })
   const category = await create(request, 'categories', { name: `Paid debt ${suffix}`, type: 'liability', projected_yearly_growth: 0, color: '#f43f5e' })
@@ -150,15 +147,13 @@ test('a closed-only portfolio keeps its payoff change and historical analytics v
   expect(summary.period_start_month).toBe(month(-2))
   expect(summary.asset_breakdown).toHaveLength(0)
   expect(summary.monthly_coverage.total).toBe(0)
-  const now = new Date()
-  const baseline = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' }).format(new Date(now.getFullYear(), now.getMonth() - 2, 1))
   await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await page.getByRole('button', { name: '1Y', exact: true }).click()
-  const period = page.getByRole('button', { name: /Explain since/i }).locator('../..')
-  await expect(period).toContainText('+500,00')
-  await expect(period).toContainText(`Since ${baseline}`)
-  await expect.poll(() => chartValue(page, 'Net worth trend chart', month(-2))).toBe(-500)
+  await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
+  await expect(page.locator('.wealth-line')).toContainText('+500 € since ' + formatMonth(month(-2)))
+  await expect(page.locator('.own-row')).toHaveText([new RegExp(category.name + 'owed−500\\s€0,00\\s€$')])
+  expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([[-2, '−500,00 €'], [-1, '0,00 €'], [0, '0,00 €']].map(([offset, amount]) => `${formatMonth(month(+offset))} ${amount}`))
 })
 
 test('closed and archived cards chart the months they were recorded in', async ({ page, request }) => {
