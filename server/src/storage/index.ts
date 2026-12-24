@@ -38,7 +38,7 @@ async function _snapshotPriorState(filePath: string): Promise<void> {
   try {
     const snapDir = join(dirname(filePath), 'snapshots')
     await mkdir(snapDir, { recursive: true })
-    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23)
     const hash = createHash('sha256').update(raw).digest('hex').slice(0, 8)
     const file = basename(filePath)
     await writeFile(join(snapDir, `${ts}_${hash}_${file}`), raw)
