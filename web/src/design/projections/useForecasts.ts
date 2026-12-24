@@ -2,12 +2,13 @@ import { tr } from '../../i18n'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { getProjectionComparison } from '../../api/client'
-import type { ProjectionScenario } from '../../types'
+import type { ProjectionComparison, ProjectionScenario } from '../../types'
 import { paths, scenarios, snapshot, type Forecasts, type Household } from './model'
 
 interface ForecastData extends Household {
   forecasts: Forecasts
   issues: string[]
+  alternatives: ProjectionComparison['alternatives']
 }
 
 export function useForecasts(show: () => boolean) {
@@ -37,7 +38,7 @@ export function useForecasts(show: () => boolean) {
         else forecasts[id] = { historical, projection: alternative }
       }
       if (!forecasts[scenario.value]) scenario.value = 'base'
-      data.value = { forecasts, categories, assets, issues }
+      data.value = { forecasts, categories, assets, issues, alternatives }
       hidden.value = new Set([...hidden.value].filter(id => categories.some(c => c.id === id)))
     } catch (e) {
       if (!obsolete) error.value = e instanceof Error ? e.message : tr('unableToLoadProjections')

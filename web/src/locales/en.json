@@ -1093,5 +1093,17 @@
   "onlyPlannedYet": "Only planned amounts so far",
   "backTo": "Back to {amount}",
   "day": "Day",
-  "belongsTo": "Belongs to"
+  "belongsTo": "Belongs to",
+  "design": "Design",
+  "designNow": "Now",
+  "likeHome": "Like Home",
+  "pickAYear": "Pick a year",
+  "oneTimeline": "One timeline",
+  "changeInMonth": "{change} in {month}",
+  "changeInYear": "{change} in {year}",
+  "fromTodayIfGrowthStays": "{change} from today, if growth stays as set",
+  "ownAndOwe": "What you own and owe",
+  "wouldOwnAndOwe": "What you would own and owe in {year}",
+  "changeFromToday": "Change from today",
+  "noEntriesInYear": "No entries in {year}. The amounts stayed the same."
 }

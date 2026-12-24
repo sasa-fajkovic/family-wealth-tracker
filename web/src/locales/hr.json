@@ -1093,5 +1093,17 @@
   "onlyPlannedYet": "Zasad samo planirani iznosi",
   "backTo": "Vrati na {amount}",
   "day": "Dan",
-  "belongsTo": "Pripada uz"
+  "belongsTo": "Pripada uz",
+  "design": "Dizajn",
+  "designNow": "Sada",
+  "likeHome": "Kao Početna",
+  "pickAYear": "Odaberi godinu",
+  "oneTimeline": "Jedna vremenska crta",
+  "changeInMonth": "{month}: {change}",
+  "changeInYear": "{change} u {year}.",
+  "fromTodayIfGrowthStays": "{change} od danas, ako rast ostane kako je zadan",
+  "ownAndOwe": "Što posjeduješ i duguješ",
+  "wouldOwnAndOwe": "Što bi posjedovao i dugovao {year}.",
+  "changeFromToday": "Promjena od danas",
+  "noEntriesInYear": "Nema unosa u {year}. Iznosi su ostali isti."
 }

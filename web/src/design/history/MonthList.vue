@@ -9,26 +9,26 @@ import { revealElement } from '../../utils/reveal'
 import ItemLines from './ItemLines.vue'
 import { byYear, type ItemLine, type MonthRow } from './history'
 
-const props = defineProps<{ rows: MonthRow[]; single?: boolean; debt?: boolean; line?: string }>()
+const props = defineProps<{ rows: MonthRow[]; single?: boolean; debt?: boolean; line?: string; year?: string }>()
 const emit = defineEmits<{ edit: [line: ItemLine, month: string] }>()
 const open = defineModel<Set<string>>('open', { default: () => new Set() })
 const today = currentMonth()
 const list = ref<HTMLElement>()
 const showPlanned = ref(false)
-const planned = computed(() => props.rows.filter(row => row.month > today))
-const recorded = computed(() => props.rows.filter(row => row.month <= today))
+const planned = computed(() => !props.year || today.startsWith(props.year) ? props.rows.filter(row => row.month > today) : [])
+const recorded = computed(() => props.rows.filter(row => row.month <= today && (!props.year || row.month.startsWith(props.year))))
 const groups = computed(() => [
   ...(planned.value.length ? [{ year: '', amount: 0, change: null, rows: planned.value.slice().reverse() }] : []),
   ...byYear(recorded.value, !!props.line),
 ])
 const size = (row: MonthRow) => Math.abs((props.line ? row.amount : row.change) ?? 0)
 const largest = computed(() => {
-  const sizes = props.rows.map(size).sort((a, b) => a - b)
+  const sizes = (props.year ? recorded.value : props.rows).map(size).sort((a, b) => a - b)
   return sizes[Math.ceil(sizes.length * .95) - 1] || .01
 })
 
 watch(() => recorded.value[recorded.value.length - 1]?.month, (newest, before) => {
-  if (newest && (before || !open.value.size)) open.value = new Set([newest])
+  if (newest && !props.year && (before || !open.value.size)) open.value = new Set([newest])
 }, { immediate: true })
 
 function tone(change: number | null) {

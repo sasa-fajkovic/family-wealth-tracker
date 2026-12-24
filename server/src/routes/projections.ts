@@ -71,8 +71,8 @@ router.get('/', zValidator('query', querySchema, hook), async (c) => {
 
   // PROJ-05: combined response with both keys
   if (scenario === 'all') {
-    const assets = wealthAssets.map(({ id, name, category_id, closed_at, expected_end, projected_yearly_growth, include_in_current_wealth, include_in_projections }) => ({
-      id, name, category_id, closed_at, expected_end, projected_yearly_growth, include_in_current_wealth, include_in_projections,
+    const assets = wealthAssets.map(({ id, name, category_id, person_id, closed_at, expected_end, projected_yearly_growth, include_in_current_wealth, include_in_projections }) => ({
+      id, name, category_id, person_id, closed_at, expected_end, projected_yearly_growth, include_in_current_wealth, include_in_projections,
     }))
     return c.json({
       historical, projection, categories: wealthCategories, assets,
