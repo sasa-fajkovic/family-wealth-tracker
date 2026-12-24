@@ -1,4 +1,3 @@
-import type { BatchUpsertResult } from '../api/client'
 import type { BalanceMonth } from '../types'
 import { shiftMonth } from '../utils/budget'
 import { amountText } from '../utils/format'
@@ -34,9 +33,7 @@ export interface NetWorth {
 export interface SaveSummary {
   created: number
   updated: number
-  skipped: number
   failed: number
-  errors: BatchUpsertResult['errors']
 }
 
 export function shownAmount({ categoryType }: Pick<MonthlyRow, 'categoryType'>, value: number | null) {
@@ -80,6 +77,18 @@ export function monthlyRows(snapshot: BalanceMonth): MonthlyRow[] {
     nameOrder.compare(a.categoryName, b.categoryName) ||
     nameOrder.compare(a.personName, b.personName),
   )
+}
+
+export function isChanged(row: MonthlyRow) {
+  return row.inputValue !== row.existingValue
+}
+
+export function hasBigChange(row: MonthlyRow): boolean {
+  if (row.inputValue === null || row.prevValue === null) return false
+  if (!Number.isFinite(row.inputValue) || !Number.isFinite(row.prevValue)) return false
+  if (row.prevValue === 0) return false
+  const ratio = Math.abs((row.inputValue - row.prevValue) / row.prevValue)
+  return ratio > 0.10
 }
 
 export function canReuse(row: MonthlyRow, month: string) {

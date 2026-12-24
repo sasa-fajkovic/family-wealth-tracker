@@ -14,13 +14,8 @@ import { useUnsavedChoice } from '../composables/useUnsavedChoice'
 import PageShell from '../components/ui/PageShell.vue'
 import UnsavedDialog from '../components/ui/UnsavedDialog.vue'
 import { parseAmount } from '../utils/format'
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-import { balanceText, monthlyRows, canReuse, type MonthlyRow, type NetWorth, type SaveSummary } from '../design/balances'
+import { balanceText, monthlyRows, canReuse, isChanged, type MonthlyRow, type NetWorth, type SaveSummary } from '../design/balances'
 import EntryBook from '../design/EntryBook.vue'
-
-// ── Helpers ────────────────────────────────────────────────────────────────────
 
 // ── State ──────────────────────────────────────────────────────────────────────
 
@@ -80,10 +75,9 @@ const hasFilters = computed(() =>
 )
 
 const reusableRows = computed(() => filteredRows.value.filter(row => canReuse(row, rowsMonth.value)))
-const itemsToSaveCount = computed(() => rows.value.filter(row => row.inputValue !== row.existingValue).length)
+const itemsToSaveCount = computed(() => rows.value.filter(isChanged).length)
 
-const displayedMonth = computed(() => rowsMonth.value)
-const isPlannedMonth = computed(() => displayedMonth.value > currentMonth())
+const isPlannedMonth = computed(() => rowsMonth.value > currentMonth())
 const dirty = computed(() => itemsToSaveCount.value > 0)
 const { asking, ask, choose } = useUnsavedChoice()
 async function allowLeave(): Promise<boolean> {
@@ -216,14 +210,6 @@ function updateAmount(row: MonthlyRow, text: string) {
   saveError.value = null
 }
 
-function hasBigChange(row: MonthlyRow): boolean {
-  if (row.inputValue === null || row.prevValue === null) return false
-  if (!Number.isFinite(row.inputValue) || !Number.isFinite(row.prevValue)) return false
-  if (row.prevValue === 0) return false
-  const ratio = Math.abs((row.inputValue - row.prevValue) / row.prevValue)
-  return ratio > 0.10
-}
-
 async function showNetWorth(month: string) {
   const saved = saveSummary.value
   try {
@@ -245,7 +231,6 @@ async function saveAll(): Promise<void> {
   for (const row of rows.value) row.rowError = null
 
   const batchItems: { asset_id: string; year_month: string; value: number; notes?: string }[] = []
-  let skipped = 0
   let localFailed = 0
 
   for (const row of rows.value) {
@@ -254,13 +239,10 @@ async function saveAll(): Promise<void> {
       localFailed++
       continue
     }
+    if (!isChanged(row)) continue
     if (row.inputValue === null) {
-      if (row.existingValue !== null) { row.rowError = tr('enterAValueUseHistoryToDeleteAn'); localFailed++; continue }
-      skipped++
-      continue
-    }
-    if (row.existingValue !== null && row.inputValue === row.existingValue) {
-      skipped++
+      row.rowError = tr('enterAValueUseHistoryToDeleteAn')
+      localFailed++
       continue
     }
     if (row.categoryType === 'liability' && row.inputValue > 0) {
@@ -272,7 +254,7 @@ async function saveAll(): Promise<void> {
   }
 
   if (batchItems.length === 0) {
-    saveSummary.value = { created: 0, updated: 0, skipped, failed: localFailed, errors: [] }
+    saveSummary.value = { created: 0, updated: 0, failed: localFailed }
     return
   }
 
@@ -288,9 +270,7 @@ async function saveAll(): Promise<void> {
     saveSummary.value = {
       created: result.created,
       updated: result.updated,
-      skipped,
       failed: result.failed + localFailed,
-      errors: result.errors,
     }
 
     const failedIds = new Set(result.errors.map(err => err.asset_id))
@@ -322,7 +302,7 @@ async function saveAll(): Promise<void> {
       v-model:kind="filterType" v-model:missing="filterMissingOnly" v-model:asset="assetFilter"
       :people="persons" :categories="categories" :asset-name="selectedAsset" :rows="filteredRows"
       :month="selectedMonth" :planned="isPlannedMonth" :error="error || saveError" :summary="saveSummary" :net-worth="netWorth"
-      :filtered="hasFilters" :has-big-change="hasBigChange" :copy-count="reusableRows.length" :changes="itemsToSaveCount"
+      :filtered="hasFilters" :copy-count="reusableRows.length" :changes="itemsToSaveCount"
       :busy="loading || initLoading || rowsMonth !== selectedMonth" :saving="saving" :failed="!!error"
       @clear="clearFilters" @month="requestMonth" @copy="copyForward" @save="saveAll"
       @input="updateAmount" @retry="retryLoad"
