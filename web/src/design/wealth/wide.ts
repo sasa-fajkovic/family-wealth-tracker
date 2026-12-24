@@ -7,6 +7,7 @@ interface Input {
   values: (number | null)[]
   today: number
   joined?: boolean
+  stopAtZero?: boolean
   width: number
   height: number
   edge: number
@@ -24,16 +25,17 @@ export function yearSpans(months: string[]) {
   return spans
 }
 
-function scaleOf(values: number[], height: number) {
+function scaleOf(values: number[], height: number, stopAtZero: boolean) {
   const max = Math.max(...values)
   const min = Math.min(...values)
   const increment = ((max - min) || Math.max(Math.abs(min) * .1, 100)) / 4
   const step = 10 ** Math.floor(Math.log10(increment))
   const gap = Math.max(.01, Math.ceil(increment / step * 2) * step / 2)
   const below = Math.floor((min - gap * .22) / gap) * gap
-  const low = min >= 0 ? Math.max(0, below) : below
+  const low = stopAtZero && min >= 0 ? Math.max(0, below) : below
   const count = Math.max(2, Math.ceil((max - low) / gap))
-  const y = (value: number) => height - 3 - (value - low) / (count * gap) * (height - 17)
+  const inset = stopAtZero ? 3 : 0
+  const y = (value: number) => height - inset - (value - low) / (count * gap) * (height - 14 - inset)
   const ticks = Array.from({ length: count }, (_, i) => {
     const value = Math.round((low + gap * (i + 1)) * 100) / 100
     return { y: y(value), value: formatAxisValue(value, gap) }
@@ -50,10 +52,10 @@ function trace(shore: Spot[], height: number) {
   return { line, land: `${line} V${height} H${start.x} Z`, end }
 }
 
-export function wideChart({ months, values, today, joined = true, width, height, edge }: Input) {
+export function wideChart({ months, values, today, joined = true, stopAtZero = true, width, height, edge }: Input) {
   const known = values.filter(value => value !== null)
   if (!known.length || !width) return null
-  const { y, ticks } = scaleOf(known, height)
+  const { y, ticks } = scaleOf(known, height, stopAtZero)
   const left = Math.max(edge, Math.max(...ticks.map(tick => tick.value.length)) * 7 + 20)
   const last = months.length - 1
   const spacing = last ? (width - left - edge) / last : 0

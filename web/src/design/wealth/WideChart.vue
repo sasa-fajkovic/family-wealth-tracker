@@ -4,6 +4,7 @@ import { tr } from '../../i18n'
 import { formatEur, formatMonth } from '../../utils/format'
 import { formatWholeEur } from '../../utils/formatters'
 import { chartEdge } from '../plot'
+import { useSize } from '../size'
 import { monthLabels, wideChart, yearLabels } from './wide'
 
 const props = defineProps<{
@@ -20,13 +21,7 @@ const year = defineModel<string>('year')
 const gradient = 'wide-' + useId()
 const focus = ref<number>()
 const plot = ref<HTMLElement>()
-const size = ref({ width: 0, height: 0 })
-watch(plot, (node, _, cleanup) => {
-  if (!node) return
-  const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => { size.value = { width, height } })
-  observer.observe(node)
-  cleanup(() => observer.disconnect())
-})
+const size = useSize(plot)
 const chart = computed(() => wideChart({ ...props, joined: props.joined !== false, ...size.value, edge: chartEdge(size.value.width) }))
 const byYear = computed(() => !!props.years || props.months.length > 48)
 const labels = computed(() => !chart.value ? [] : byYear.value ? yearLabels(chart.value, props.months, year.value) : monthLabels(chart.value, props.today))
