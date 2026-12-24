@@ -2,7 +2,7 @@ import { access, mkdir, readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { parse, stringify } from 'yaml'
 import writeFileAtomic from 'write-file-atomic'
-import { DB_PATH, CSV_PATH, readOptional, recoverPendingTransaction, mutateDbAndDataPoints } from './storage/index.js'
+import { DB_PATH, CSV_PATH, readOptional, applyPendingTransaction, mutateDbAndDataPoints } from './storage/index.js'
 import { decodeDataPoints, encodeDataPoints } from './storage/csv.js'
 import { upgradeHousehold } from './storage/upgradeBudget.js'
 import { deriveMonthBounds } from './util/monthBounds.js'
@@ -21,7 +21,7 @@ type LegacyDatabase = Omit<Database, 'categories'> & {
 }
 
 export async function bootstrapDatabase(): Promise<void> {
-  await recoverPendingTransaction()
+  await applyPendingTransaction()
   // Check if the database file already exists
   let fileExists = true
   try {

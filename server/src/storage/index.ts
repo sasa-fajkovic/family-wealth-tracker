@@ -112,14 +112,14 @@ async function _writeCsv(points: DataPoint[]): Promise<void> {
 // Read YAML config under the mutex.
 // If the file cannot be parsed (corrupt YAML), crash with a clear error (Decision D-01).
 export async function readDb(): Promise<Database> {
-  return dbMutex.runExclusive(async () => { await recoverPendingTransaction(); return _readYaml() })
+  return dbMutex.runExclusive(async () => { await applyPendingTransaction(); return _readYaml() })
 }
 
 // Read both YAML config and CSV data points under a single mutex acquisition.
 // Callers that need a consistent snapshot of both (summary, projections) should use this.
 export async function readDbAndDataPoints(): Promise<{ db: Database; dataPoints: DataPoint[] }> {
   return dbMutex.runExclusive(async () => {
-    await recoverPendingTransaction()
+    await applyPendingTransaction()
     const db = await _readYaml()
     const dataPoints = await _readCsv()
     return { db, dataPoints }
@@ -137,7 +137,7 @@ export async function mutateDb(
   audit?: Audit,
 ): Promise<void> {
   await dbMutex.runExclusive(async () => {
-    await recoverPendingTransaction()
+    await applyPendingTransaction()
     const db = await _readYaml()
     const points = await _readCsv()
     const updated = fn(db, points)
@@ -153,7 +153,7 @@ export async function mutateDb(
 
 // Read data points from CSV under the mutex.
 export async function readDataPoints(): Promise<DataPoint[]> {
-  return dbMutex.runExclusive(async () => { await recoverPendingTransaction(); return _readCsv() })
+  return dbMutex.runExclusive(async () => { await applyPendingTransaction(); return _readCsv() })
 }
 
 export async function saveDataPoints(db: Database, points: DataPoint[], previous?: DataPoint[]): Promise<void> {
@@ -168,7 +168,7 @@ export async function mutateDataPoints(
   audit?: Audit,
 ): Promise<void> {
   await dbMutex.runExclusive(async () => {
-    await recoverPendingTransaction()
+    await applyPendingTransaction()
     const points = await _readCsv()
     const db = await _readYaml()
     const updated = fn(points, db)
@@ -187,7 +187,7 @@ export async function mutateDbAndDataPoints(
   beforeWrite?: (db: Database, points: DataPoint[]) => Promise<void>,
 ): Promise<{ db: Database; points: DataPoint[] }> {
   return dbMutex.runExclusive(async () => {
-    await recoverPendingTransaction()
+    await applyPendingTransaction()
     const db = await _readYaml()
     const points = await _readCsv()
     const result = fn(db, points)
@@ -229,7 +229,7 @@ function transactionHash(payload: TransactionPayload): string {
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
 }
 
-export async function recoverPendingTransaction(): Promise<void> {
+export async function applyPendingTransaction(): Promise<void> {
   const raw = await readOptional(TRANSACTION_PATH)
   if (raw === null) return
   const transaction = JSON.parse(raw) as TransactionPayload & { hash: string }
@@ -269,5 +269,5 @@ async function _writePair(db: Database, points: DataPoint[]): Promise<void> {
   await mkdir(dirname(DB_PATH), { recursive: true })
   await writeFileAtomic(TRANSACTION_PATH, JSON.stringify({ ...payload, hash: transactionHash(payload) }), { fsync: true, mode: 0o600 })
   await syncDirectory(TRANSACTION_PATH)
-  await recoverPendingTransaction()
+  await applyPendingTransaction()
 }
