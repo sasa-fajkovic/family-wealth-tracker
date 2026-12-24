@@ -1,7 +1,11 @@
 import type { Asset, Category } from '../../../contracts/household.js'
 
+export function isActiveInMonth(item: Pick<Asset, 'closed_at'>, month: string) {
+  return !item.closed_at || month <= item.closed_at
+}
+
 export function isActiveItem(item: Pick<Asset, 'archived' | 'closed_at'>, month: string) {
-  return !item.archived && (!item.closed_at || item.closed_at >= month)
+  return !item.archived && isActiveInMonth(item, month)
 }
 
 export function acceptsMonthlyEntry(item: Asset, month: string) {

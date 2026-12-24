@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isActiveInMonth, hasRecordedClosingZero } from './closure.js'
+import { isActiveInMonth } from '../shared/household.js'
+import { hasRecordedClosingZero } from './closure.js'
 import { aggregateSummary, observationCoverage } from './summary.js'
 import { buildProjection } from './projections.js'
 import type { Asset, Category, DataPoint } from '../models/index.js'

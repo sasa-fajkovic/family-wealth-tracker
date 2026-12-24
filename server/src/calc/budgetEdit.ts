@@ -4,7 +4,7 @@ import type {
 } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 import { emptyBudget, type Budget, type Pocket } from '../models/budget.js'
-import { acceptsMonthlyEntry } from '../shared/household.js'
+import { acceptsMonthlyEntry, isActiveInMonth } from '../shared/household.js'
 import { toSlug } from '../shared/slug.js'
 import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { dropEmptyMonths, filledMonths } from './budgetState.js'
@@ -49,7 +49,7 @@ function checkWealth(db: Database, id: string, month: string) {
 }
 
 function checkOpen(asset: Asset, month: string) {
-  if (asset.closed_at && month > asset.closed_at) {
+  if (!isActiveInMonth(asset, month)) {
     throw new RangeError(`"${asset.name}" was closed in ${asset.closed_at}. Reopen it before adding later amounts.`)
   }
 }

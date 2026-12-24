@@ -6,6 +6,7 @@ import type { Category, ProjectionComparison, ProjectionsResponse } from '../../
 import { rateFmt } from '../../utils/formatters'
 import { owed } from '../../utils/debts'
 import { formatEur, formatMonth } from '../../utils/format'
+import { isActiveInMonth } from '../../utils/household'
 import { useMonthLink } from '../month'
 
 const monthLink = useMonthLink()
@@ -21,7 +22,7 @@ const rows = computed(() => {
   const recorded = new Map(historical.asset_breakdown.map(a => [a.asset_id, a]))
   const metadata = new Map(projection.asset_metadata.map(m => [m.asset_id, m]))
   return props.categories.filter(c => c.type !== 'cash-inflow').map(c => {
-    const assets = props.assets.filter(a => a.category_id === c.id && (!a.closed_at || a.closed_at >= projection.asOf)).map(a => {
+    const assets = props.assets.filter(a => a.category_id === c.id && isActiveInMonth(a, projection.asOf)).map(a => {
       const row = recorded.get(a.id)
       const meta = metadata.get(a.id)!
       const start = meta.projection_start_month

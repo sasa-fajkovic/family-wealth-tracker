@@ -11,6 +11,7 @@ import { planningSchema } from '../models/planning.js'
 import { changeSchema, type Source } from '../models/review.js'
 import { monthCopy, monthEdit, pocketInput, pocketPatch } from '../routes/budget.js'
 import { summarize } from '../routes/summary.js'
+import { isActiveInMonth } from '../shared/household.js'
 import { readDb, readDbAndDataPoints } from '../storage/index.js'
 import { ApiCallError, callApi, query } from './call.js'
 import { balanceChecklist, describeCategory, listAssets, listBalances } from './data.js'
@@ -191,7 +192,7 @@ function registerReadTools(tool: Tool, has: Has) {
     const { db, dataPoints } = await readDbAndDataPoints()
     const now = currentMonth()
     const summary = summarize(db, dataPoints, { range: '1y' })
-    const closed = db.assets.filter(asset => asset.closed_at && asset.closed_at < now).length
+    const closed = db.assets.filter(asset => !isActiveInMonth(asset, now)).length
     return result({
       current_month: now,
       persons: db.persons.map(person => ({ id: person.id, name: person.name })),

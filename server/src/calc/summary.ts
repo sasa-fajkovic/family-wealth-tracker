@@ -3,8 +3,8 @@ import type { ObservationStatus, PeriodChange, SummaryResponse } from '../../../
 export type { ObservationStatus, SummaryResponse } from '../../../contracts/insights.js'
 import type { DataPoint, Asset, Category } from '../models/index.js'
 import { indexObservations, type ObservationIndex } from './observations.js'
-import { acceptsMonthlyEntry, isActiveItem } from '../shared/household.js'
-import { isActiveInMonth, hasRecordedClosingZero } from './closure.js'
+import { acceptsMonthlyEntry, isActiveInMonth, isActiveItem } from '../shared/household.js'
+import { hasRecordedClosingZero } from './closure.js'
 
 function addAmounts(left: number, right: number) {
   const cents = Math.round(left * 100) + Math.round(right * 100)
@@ -148,7 +148,7 @@ export function aggregateSummary(
   const closedZeros = new Set(assets.filter(asset => hasRecordedClosingZero(asset, observations)).map(asset => asset.id))
   const known = (i: number) => asset_series.some(asset =>
     asset.observation_status[i] !== 'missing'
-      || (asset.closed_at && months[i] > asset.closed_at && closedZeros.has(asset.asset_id)))
+      || (!isActiveInMonth(asset, months[i]) && closedZeros.has(asset.asset_id)))
 
   const percentage = (value: number) => currentTotal === 0 ? 0 : value / currentTotal * 100
   const category_breakdown = series.map(({ values, ...category }) => {

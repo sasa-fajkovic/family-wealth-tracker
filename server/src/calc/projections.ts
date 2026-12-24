@@ -3,8 +3,7 @@ import type { ProjectionSeries, ProjectionBlock } from '../../../contracts/insig
 export type { ProjectionSeries, ProjectionBlock } from '../../../contracts/insights.js'
 import type { Asset, Category, DataPoint } from '../models/index.js'
 import { indexObservations, type ObservationIndex } from './observations.js'
-import { isActiveInMonth } from './closure.js'
-import { resolveInclusion } from '../shared/household.js'
+import { isActiveInMonth, resolveInclusion } from '../shared/household.js'
 import { adjacentMonth, currentMonth, monthIndex, monthRange } from './utils.js'
 
 // ── compoundMonthlyRate ───────────────────────────────────────────────────────
