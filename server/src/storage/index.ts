@@ -85,11 +85,16 @@ async function _readYaml(): Promise<Database> {
   }
 }
 
-async function _writeYaml(db: Database): Promise<void> {
+function encodeAndCache(db: Database): string {
   const raw = encodeDatabase(db)
+  lastParsed = { raw, db: JSON.parse(JSON.stringify(db)) }
+  return raw
+}
+
+async function _writeYaml(db: Database): Promise<void> {
+  const raw = encodeAndCache(db)
   await _snapshotPriorState(DB_PATH)
   await writeFileAtomic(DB_PATH, raw)
-  lastParsed = { raw, db: JSON.parse(JSON.stringify(db)) }
 }
 
 async function _readCsv(): Promise<DataPoint[]> {
@@ -257,7 +262,7 @@ export async function applyPendingTransaction(): Promise<void> {
 }
 
 async function _writePair(db: Database, points: DataPoint[]): Promise<void> {
-  const yaml = encodeDatabase(db)
+  const yaml = encodeAndCache(db)
   await _snapshotPriorState(DB_PATH)
   await _snapshotPriorState(CSV_PATH)
   const payload: TransactionPayload = {
