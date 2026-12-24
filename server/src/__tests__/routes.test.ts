@@ -169,6 +169,16 @@ describe('POST /api/v1/persons', () => {
       assert.equal((await app.request(`/api/v1/persons/${id}`, { method: 'DELETE' })).status, 200)
     }
   })
+
+  test('refuses a name that was saved under an older id', async () => {
+    const original = await readFile(DATA_FILE, 'utf8')
+    const db = parse(original)
+    await writeFile(DATA_FILE, stringify({ ...db, persons: [...db.persons, { id: 'oneil', name: "O'Neil" }] }))
+    const res = await json('/api/v1/persons', 'POST', { name: "O'Neil" })
+    assert.equal(res.status, 409)
+    assert.deepEqual(await res.json(), { error: "Person with id 'oneil' already exists" })
+    await writeFile(DATA_FILE, original)
+  })
 })
 
 describe('PUT /api/v1/persons/:id', () => {

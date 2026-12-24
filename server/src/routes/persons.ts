@@ -37,9 +37,8 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const person: Person = { id, ...body }
   await mutateDb(
     (db) => {
-      if ((db.persons ?? []).find((p) => p.id === id)) {
-        throw new HTTPException(409, { message: `Person with id '${id}' already exists` })
-      }
+      const existing = db.persons.find(p => p.id === id || toSlug(p.name) === id)
+      if (existing) throw new HTTPException(409, { message: `Person with id '${existing.id}' already exists` })
       return { ...db, persons: [...db.persons, person] }
     },
     { action: 'person.create', meta: { id: person.id, name: person.name } },
