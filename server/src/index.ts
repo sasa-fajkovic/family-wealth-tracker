@@ -62,6 +62,7 @@ await pruneAuditLogs()
 
 const PORT = Number(process.env.PORT ?? 8080)
 
-serve({ fetch: app.fetch, port: PORT, hostname: process.env.HOST }, () => {
+const server = serve({ fetch: app.fetch, port: PORT, hostname: process.env.HOST }, () => {
   console.log(`WealthTrack listening on port ${PORT}`)
 })
+process.once('SIGTERM', () => server.close())
