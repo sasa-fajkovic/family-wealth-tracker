@@ -39,22 +39,20 @@ const conflict = ref<ImportConflict | null>(null)
 const success = ref<ImportSuccess | null>(null)
 const preview = ref<ImportPreview | null>(null)
 const changedKinds = computed(() => Object.entries(preview.value?.changes ?? {}).filter(([, change]) => change.added || change.replaced || change.removed))
-const previewedFile = ref<File | null>(null)
-const previewedTarget = ref<ImportTarget | null>(null)
 let requestSequence = 0
 
 const accept = computed(() => targetOptions.find(o => o.value === target.value)!.accept)
 
-function reset() {
+function clearResult() {
   requestSequence++
-  previewedFile.value = null
-  previewedTarget.value = null
-  file.value = null
-  if (fileInput.value) fileInput.value.value = ''
   error.value = null
   conflict.value = null
   preview.value = null
   success.value = null
+}
+
+function reset() {
+  onTargetChange()
   submitting.value = false
 }
 
@@ -64,28 +62,15 @@ function close() {
 }
 
 function onFileChange(e: Event) {
-  requestSequence++
-  previewedFile.value = null
-  previewedTarget.value = null
-  const f = (e.target as HTMLInputElement).files?.[0] ?? null
-  file.value = f
-  conflict.value = null
-  preview.value = null
-  success.value = null
-  error.value = null
+  clearResult()
+  file.value = (e.target as HTMLInputElement).files?.[0] ?? null
 }
 
 function onTargetChange() {
-  requestSequence++
-  previewedFile.value = null
-  previewedTarget.value = null
+  clearResult()
   // Reset the file when target changes — the previously-selected file likely has the wrong extension.
   file.value = null
   if (fileInput.value) fileInput.value.value = ''
-  conflict.value = null
-  preview.value = null
-  success.value = null
-  error.value = null
 }
 
 async function inspect() {
@@ -98,8 +83,6 @@ async function inspect() {
   try {
     const result = await previewImport(selectedTarget, selectedFile)
     if (sequence !== requestSequence || file.value !== selectedFile || target.value !== selectedTarget) return
-    previewedFile.value = selectedFile
-    previewedTarget.value = selectedTarget
     preview.value = result
   } catch (e) {
     if (sequence === requestSequence) error.value = e instanceof ApiError ? e.message : tr('unexpectedError')
@@ -109,7 +92,7 @@ async function inspect() {
 }
 
 async function submit(force = false) {
-  if (!file.value || submitting.value || file.value !== previewedFile.value || target.value !== previewedTarget.value) return
+  if (!file.value || submitting.value || !preview.value) return
   const selectedFile = file.value
   const selectedTarget = target.value
   if (!await confirmDanger({
