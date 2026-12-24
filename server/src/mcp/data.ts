@@ -1,5 +1,4 @@
-import { acceptsMonthlyEntry, isActiveItem } from '../shared/household.js'
-import { resolveInclusion } from '../calc/inclusion.js'
+import { acceptsMonthlyEntry, isActiveItem, resolveInclusion } from '../shared/household.js'
 import { ObservationIndex } from '../calc/observations.js'
 import { resolveGrowthRate } from '../calc/projections.js'
 import type { Category, DataPoint, Database } from '../models/index.js'

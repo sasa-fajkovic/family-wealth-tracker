@@ -5,6 +5,7 @@ import { currentMonth, monthIndex, shiftMonth } from '../../utils/budget.ts'
 import { owed } from '../../utils/debts.ts'
 import { formatEur, formatMonth, formatSignedEur } from '../../utils/format.ts'
 import { pctFmt } from '../../utils/formatters.ts'
+import { resolveInclusion } from '../../utils/household.ts'
 import type { Figure } from './Figures.vue'
 
 export interface HistoryItem {
@@ -66,7 +67,7 @@ export function historyItems(assets: Asset[], categories: Category[], people: Pi
       name: asset.name,
       person: names.get(asset.person_id) ?? '',
       debt: category?.type === 'liability',
-      counted: asset.include_in_current_wealth ?? category?.include_in_current_wealth ?? true,
+      counted: resolveInclusion(asset, category).effective_include_in_current_wealth,
     }
   })
 }

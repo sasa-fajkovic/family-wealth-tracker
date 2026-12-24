@@ -6,7 +6,7 @@ import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
 import NewReference from '../../design/NewReference.vue'
 import { currentMonth, isMonth } from '../../utils/budget'
-import { assetsIn } from '../../utils/household'
+import { assetsIn, resolveInclusion } from '../../utils/household'
 import { formatEur, formatMonth, parseAmount } from '../../utils/format'
 import { rateFmt } from '../../utils/formatters'
 import Dialog from 'primevue/dialog'
@@ -67,10 +67,10 @@ const dialogTitle = computed(() => {
 })
 const ownerId = ref(props.item?.property_id ?? null)
 const owners = computed(() => assetsIn(props.allCategories, props.items))
-const futureOnly = computed(() =>
-  !(counts.include_in_current_wealth ?? selectedCategory.value?.include_in_current_wealth ?? true) &&
-  (counts.include_in_projections ?? selectedCategory.value?.include_in_projections ?? true),
-)
+const futureOnly = computed(() => {
+  const inclusion = resolveInclusion(counts, selectedCategory.value)
+  return !inclusion.effective_include_in_current_wealth && inclusion.effective_include_in_projections
+})
 const notes = ref(props.mode === 'edit' ? (props.item!.notes ?? '') : '')
 const showFrom = ref(props.mode === 'edit' ? (props.item!.show_from ?? '') : '')
 const showUntil = ref(props.mode === 'edit' ? (props.item!.show_until ?? '') : '')

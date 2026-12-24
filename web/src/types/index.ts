@@ -1,5 +1,5 @@
 import type { IconId } from '../../../contracts/household'
-export type { IconId, Category, Person, AssetDetails as Asset, DataPoint, BalanceMonth, HouseholdMonth } from '../../../contracts/household'
+export type { IconId, Category, Person, Asset, DataPoint, BalanceMonth, HouseholdMonth } from '../../../contracts/household'
 
 // ── API Request Payloads ───────────────────────────────────────────────────────
 // Used by the API client create/update functions.

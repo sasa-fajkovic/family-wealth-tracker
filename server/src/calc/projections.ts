@@ -4,7 +4,7 @@ export type { ProjectionSeries, ProjectionBlock } from '../../../contracts/insig
 import type { Asset, Category, DataPoint } from '../models/index.js'
 import { indexObservations, type ObservationIndex } from './observations.js'
 import { isActiveInMonth } from './closure.js'
-import { resolveInclusion } from './inclusion.js'
+import { resolveInclusion } from '../shared/household.js'
 import { adjacentMonth, currentMonth, monthIndex, monthRange } from './utils.js'
 
 // ── compoundMonthlyRate ───────────────────────────────────────────────────────

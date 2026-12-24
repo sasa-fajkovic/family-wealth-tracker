@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveInclusion } from './inclusion.js'
+import { resolveInclusion } from '../shared/household.js'
 import { buildProjection, compoundMonthlyRate } from './projections.js'
 import type { Asset, Category, DataPoint } from '../models/index.js'
 
