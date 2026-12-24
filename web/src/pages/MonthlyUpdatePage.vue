@@ -300,6 +300,8 @@ async function saveAll(): Promise<void> {
       if (row && !failedIds.has(item.asset_id)) {
         row.existingValue = item.value
         row.inputText = balanceText(row, item.value)
+        row.span ??= { months: [item.year_month], values: [] }
+        row.span.values[row.span.months.indexOf(item.year_month)] = item.value
       }
     }
     notifyDataPointsChanged()
