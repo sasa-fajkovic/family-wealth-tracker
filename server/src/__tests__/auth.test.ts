@@ -200,6 +200,17 @@ describe('with a configured sign-in', () => {
     assert.equal(locked.headers.get('set-cookie'), null)
   })
 
+  test('locks sign-in and password change during parallel attempts', async () => {
+    const session = await signIn()
+    const statuses = async (attempt: (password: string) => Response | Promise<Response>) =>
+      (await Promise.all(Array.from({ length: 20 }, (_, i) => attempt(`wrong-${i}`)))).map(res => res.status)
+    const signIns = await statuses(password => form({ username: USER, password }))
+    assert.deepEqual([401, 429].map(status => signIns.filter(item => item === status).length), [5, 15])
+    auth.resetLoginThrottle()
+    const changes = await statuses(current_password => json('/api/v1/account/password', 'PUT', { current_password, new_password: PASSWORD }, { Cookie: session }))
+    assert.deepEqual([400, 429].map(status => changes.filter(item => item === status).length), [5, 15])
+  })
+
   test('only redirects to local paths after sign-in', () => {
     assert.equal(auth.safeNext('/budget?month=2026-12'), '/budget?month=2026-12')
     for (const value of ['https://evil.example', '//evil.example', '/\\evil.example', '/login', 'budget', '/a\nb', undefined]) {
