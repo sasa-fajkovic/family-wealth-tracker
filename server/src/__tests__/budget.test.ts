@@ -326,6 +326,7 @@ test('pockets have unique names, optional starting money and guarded endings', a
   await refused(addMove({ date: '2024-02-01', ...out }), 400, /Restore the pocket "Trips"/)
   await refused(patch('2024-05', { pockets: [{ pocket_id: 'holiday', amount_cents: 1 }] }), 400, /Restore the pocket "Trips"/)
   assert.deepEqual((await month('2024-06')).pockets.map(row => row.id), ['car'])
+  assert.deepEqual(await ok(get('/budget/pockets')), [{ id: 'holiday', name: 'Trips', icon_color: '#be8119', archived: true }, { id: 'car', name: 'Car' }])
   assert.deepEqual((await ok<PocketHistory>(get('/budget/pockets/holiday/history'))).lines.map(line => [line.date, line.delta_cents, line.balance_cents]), [['2024-02-01', -900, 0], ['2024-01-05', 900, 900]])
   assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/holiday', { archived: false }))).archived, undefined)
 

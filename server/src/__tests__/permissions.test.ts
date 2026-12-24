@@ -47,7 +47,7 @@ describe('API key permissions', () => {
       const [method, path] = route.split(' ')
       assert.deepEqual(requiredAccess(method, '/api/v1/budget/' + path), ['budget'], route)
     }
-    for (const path of ['', '/overview', '/months/2024-06', '/pockets/holidays/history']) assert.deepEqual(requiredAccess('GET', '/api/v1/budget' + path), ['read'])
+    for (const path of ['', '/overview', '/months/2024-06', '/pockets', '/pockets/holidays/history']) assert.deepEqual(requiredAccess('GET', '/api/v1/budget' + path), ['read'])
     assert.deepEqual(requiredAccess('PUT', '/api/v1/budget'), ['full'])
     assert.deepEqual(requiredAccess('POST', '/api/v1/review/statements/apply'), ['review'])
     assert.deepEqual(requiredAccess('POST', '/api/v1/import/datapoints'), ['full'])

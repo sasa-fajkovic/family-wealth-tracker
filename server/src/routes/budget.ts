@@ -11,7 +11,7 @@ import { budgetState } from '../calc/budgetState.js'
 import { pocketBalances } from '../calc/pockets.js'
 import { centsSchema, dateSchema, daySchema, emptyBudget, keptInSchema, movementInput } from '../models/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
-import { mutateDb, mutateDbAndDataPoints, readDbAndDataPoints } from '../storage/index.js'
+import { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints } from '../storage/index.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
@@ -142,6 +142,8 @@ function pocketOf(pockets: Pocket[], id: string) {
   if (!pocket) throw new HTTPException(404, { message: 'Pocket not found' })
   return pocket
 }
+
+router.get('/pockets', async c => c.json((await readDb()).budget?.pockets ?? []))
 
 router.post('/pockets', zValidator('json', pocketInput, hook), async c => {
   const { starting, ...fields } = c.req.valid('json')

@@ -290,6 +290,10 @@ export function deleteMovement(id: string): Promise<void> {
   return apiFetch('/budget/movements/' + id, { method: 'DELETE' })
 }
 
+export function getPockets(): Promise<Pocket[]> {
+  return apiFetch('/budget/pockets')
+}
+
 export function createPocket(pocket: PocketInput): Promise<Pocket> {
   return apiFetch('/budget/pockets', { method: 'POST', body: JSON.stringify(pocket) })
 }
