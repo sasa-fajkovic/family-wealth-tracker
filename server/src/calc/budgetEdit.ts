@@ -5,14 +5,13 @@ import type {
 import type { Asset, Database, DataPoint } from '../models/index.js'
 import { emptyBudget, type Budget, type Pocket } from '../models/budget.js'
 import { acceptsMonthlyEntry } from '../shared/household.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
 import { toSlug } from '../shared/slug.js'
 import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { filledMonths, plannedMonths } from './budgetState.js'
 import { findOrAddCategory, uniqueId } from './categories.js'
 import { pocketBalances } from './pockets.js'
 import { carriedMonth, hasBegun, isAwaited, isDue } from './repeats.js'
-import { adjacentMonth } from './utils.js'
+import { adjacentMonth, currentMonth } from './utils.js'
 
 export interface Household {
   db: Database
@@ -271,7 +270,7 @@ function addDueItems(draft: Draft, data: BudgetData, edit: Required<Pick<MonthEd
 
 export function patchMonth(
   { db, points }: Household, month: string, { income = [], costs = [], pockets = [], wealth = [] }: MonthEdit,
-  current = deriveMonthBounds([]).currentMonth,
+  current = currentMonth(),
 ): Household {
   const { repeats = { costs: [], income: [] }, ...saved } = structuredClone(db.budget ?? emptyBudget())
   const budget: Budget = { ...saved, repeats }

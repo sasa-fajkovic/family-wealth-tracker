@@ -4,7 +4,7 @@ import type { Asset, Database, DataPoint } from '../models/index.js'
 import { withBudget } from '../calc/budgetEdit.js'
 import { pocketBalances } from '../calc/pockets.js'
 import { findOrAddCategory, uniqueId } from '../calc/categories.js'
-import { adjacentMonth, monthRange } from '../calc/utils.js'
+import { adjacentMonth, monthIndex, monthRange } from '../calc/utils.js'
 import { daysInMonth } from '../models/budget.js'
 import { displayName, iconSchema, idSchema, monthSchema } from '../models/fields.js'
 import { databaseSchema, ValidationError } from '../models/validation.js'
@@ -78,18 +78,13 @@ interface Payment extends z.infer<typeof terms> {
   occurrences: string[]
 }
 
-function monthNumber(month: string) {
-  const [year, number] = month.split('-').map(Number)
-  return year * 12 + number
-}
-
 function covers(period: { from: string; until?: string }, month: string) {
   return period.from <= month && (!period.until || month < period.until)
 }
 
 function runsIn(rule: Rule, month: string, forced: boolean) {
   const start = rule.revisions[0].effective_from
-  const due = month >= start && (rule.frequency === 'weekly' || (monthNumber(month) - monthNumber(start)) % interval[rule.frequency] === 0)
+  const due = month >= start && (rule.frequency === 'weekly' || (monthIndex(month) - monthIndex(start)) % interval[rule.frequency] === 0)
   return due && (forced || ((!rule.end_from || month < rule.end_from) && !rule.pauses?.some(pause => covers(pause, month))))
 }
 
@@ -131,8 +126,8 @@ function plannedMonths({ rules, one_offs, pockets }: LegacyBudget, currentMonth:
   ])
   const last = [...named].sort().at(-1)!
   const center = first > currentMonth ? first : currentMonth
-  const near = (month: string) => named.has(month) || monthNumber(month) - monthNumber(center) <= MAX_AHEAD
-  if (monthNumber(last) - monthNumber(first) < MAX_MONTHS) return monthRange(first, last).filter(near)
+  const near = (month: string) => named.has(month) || monthIndex(month) - monthIndex(center) <= MAX_AHEAD
+  if (monthIndex(last) - monthIndex(first) < MAX_MONTHS) return monthRange(first, last).filter(near)
   const end = [last, adjacentMonth(center, MAX_MONTHS / 2) ?? last].sort()[0]
   return monthRange([first, adjacentMonth(end, 1 - MAX_MONTHS) ?? first].sort().at(-1)!, end).filter(near)
 }

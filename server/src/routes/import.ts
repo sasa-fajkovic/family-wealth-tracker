@@ -32,7 +32,7 @@ import { DB_PATH, CSV_PATH, readOptional, applyPendingTransaction, saveDataPoint
 import { dbMutex } from '../storage/mutex.js'
 import { decodeDataPoints, MAX_CSV_BYTES } from '../storage/csv.js'
 import { hasOldBudget, upgradeHousehold } from '../storage/upgradeBudget.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
+import { currentMonth } from '../calc/utils.js'
 import { auditLog } from '../audit/index.js'
 import { validateDatabase as validateDatabaseShape, validatePoints, duplicateKeys } from '../models/validation.js'
 import type { Database, DataPoint } from '../models/index.js'
@@ -120,7 +120,7 @@ function validateDatabase(raw: string): Database {
     throw new HTTPException(400, { message: 'This file has a budget from an older version. Restore a full household backup instead.' })
   }
   try {
-    const db = validateDatabaseShape(upgradeHousehold(parsed, [], deriveMonthBounds([]).currentMonth).db)
+    const db = validateDatabaseShape(upgradeHousehold(parsed, [], currentMonth()).db)
     if (db.planning) validateRentSource(db.planning, db)
     return db
   } catch (error) {

@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import type { ApiKeyGroup } from '../auth/credentials.js'
 import { monthTotals } from '../calc/budget.js'
 import { readBudget } from '../calc/budgetData.js'
+import { currentMonth } from '../calc/utils.js'
 import { movementInput, type Budget } from '../models/budget.js'
 import { idSchema, monthSchema } from '../models/fields.js'
 import type { Asset, Category, Database, DataPoint, Person } from '../models/index.js'
@@ -11,7 +12,6 @@ import { changeSchema, type Source } from '../models/review.js'
 import { monthCopy, monthEdit, pocketInput, pocketPatch } from '../routes/budget.js'
 import { summarize } from '../routes/summary.js'
 import { readDb, readDbAndDataPoints } from '../storage/index.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
 import { ApiCallError, callApi, query } from './call.js'
 import { balanceChecklist, describeCategory, listAssets, listBalances } from './data.js'
 
@@ -76,10 +76,6 @@ export function instructions(groups: readonly ApiKeyGroup[]): string {
   if (revisioned.length === 1) lines.push(`${revisioned[0]} needs the revision from the matching get tool. If it reports that the data changed, read it again and reapply the change.`)
   if (revisioned.length > 1) lines.push(`${list(revisioned)} need the revision from the matching get tool. If one reports that the data changed, read it again and reapply the change.`)
   return [...GUIDE, ...lines].join('\n')
-}
-
-function currentMonth(): string {
-  return deriveMonthBounds([]).currentMonth
 }
 
 function result(data: Json): ToolResult {

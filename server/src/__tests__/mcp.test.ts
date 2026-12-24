@@ -16,8 +16,8 @@ process.env.LOGS_DIR = LOGS_DIR
 process.env.AUTH_FILE = join(tempRoot, 'auth.json')
 process.env.SNAPSHOTS_ENABLED = 'false'
 
-const { deriveMonthBounds } = await import('../util/monthBounds.js')
-const NOW = deriveMonthBounds([]).currentMonth
+const { currentMonth } = await import('../calc/utils.js')
+const NOW = currentMonth()
 const rentMonth = { costs: [{ id: 'rent', name: 'Rent', category_id: 'housing', amount_cents: 120000, day: 1 }], pockets: [], wealth: [] }
 
 await writeFile(DATA_FILE, stringify({

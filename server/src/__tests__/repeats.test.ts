@@ -18,15 +18,14 @@ process.env.DATA_POINTS_FILE = csv
 process.env.LOGS_DIR = join(root, 'logs')
 const { encodeDataPoints } = await import('../storage/csv.js')
 const { api, handleError } = await import('../api.js')
-const { deriveMonthBounds } = await import('../util/monthBounds.js')
-const { adjacentMonth } = await import('../calc/utils.js')
+const { adjacentMonth, currentMonth } = await import('../calc/utils.js')
 const app = new Hono()
 app.onError(handleError)
 app.route('/', api)
 after(() => rm(root, { recursive: true, force: true }))
 
 const time = '2024-01-01T00:00:00Z'
-const at = (offset: number) => adjacentMonth(deriveMonthBounds([]).currentMonth, offset)!
+const at = (offset: number) => adjacentMonth(currentMonth(), offset)!
 function item(id: string, category_id: string, name: string): Asset {
   return { id, name, category_id, person_id: 'alex', projected_yearly_growth: null, created_at: time }
 }

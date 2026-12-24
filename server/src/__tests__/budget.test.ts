@@ -18,14 +18,14 @@ process.env.LOGS_DIR = join(root, 'logs')
 const { encodeDataPoints } = await import('../storage/csv.js')
 const { api, handleError } = await import('../api.js')
 const { defaultPlanning } = await import('../models/planning.js')
-const { deriveMonthBounds } = await import('../util/monthBounds.js')
+const { currentMonth } = await import('../calc/utils.js')
 const app = new Hono()
 app.onError(handleError)
 app.route('/', api)
 after(() => rm(root, { recursive: true, force: true }))
 
 const time = '2024-01-01T00:00:00Z'
-const NOW = deriveMonthBounds([]).currentMonth
+const NOW = currentMonth()
 function item(id: string, category_id: string, name: string, extra: Partial<Asset> = {}): Asset {
   return { id, name, category_id, person_id: 'alex', projected_yearly_growth: null, created_at: time, ...extra }
 }

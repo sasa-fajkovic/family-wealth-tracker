@@ -8,6 +8,11 @@ export function toMonthKey(year: number, month: number): string {
   return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0')
 }
 
+export function currentMonth() {
+  const now = new Date()
+  return toMonthKey(now.getFullYear(), now.getMonth() + 1)
+}
+
 export function monthIndex(month: string) {
   const [year, part] = month.split('-').map(Number)
   return year * 12 + part - 1

@@ -5,6 +5,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { plannedMonths } from '../calc/budgetState.js'
 import { simulate } from '../calc/planning.js'
+import { currentMonth } from '../calc/utils.js'
 import { resolveInclusion } from '../calc/inclusion.js'
 import { isActiveItem } from '../shared/household.js'
 import { defaultPlanning, planningSchema, validatePlanningOwners, validateRentSource } from '../models/planning.js'
@@ -13,7 +14,6 @@ import type { Database } from '../models/index.js'
 import type { Planning } from '../models/planning.js'
 import { mutateDb, readDb, readDbAndDataPoints } from '../storage/index.js'
 import { digest } from '../util/digest.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
@@ -22,7 +22,7 @@ const save = z.object({ revision: z.string().regex(/^[0-9a-f]{64}$/), plan: plan
 function check(plan: Planning, db: Database) {
   validatePlanningOwners(plan, db)
   validateRentSource(plan, db)
-  if (plan.as_of > deriveMonthBounds([]).currentMonth) throw new RangeError('Opening month must be current or earlier')
+  if (plan.as_of > currentMonth()) throw new RangeError('Opening month must be current or earlier')
 }
 
 function budgetSources(db: Database, plan: Planning): PlanState['sources'] {
@@ -48,7 +48,7 @@ function budgetSources(db: Database, plan: Planning): PlanState['sources'] {
 
 router.get('/', async c => {
   const db = await readDb()
-  const current_month = deriveMonthBounds([]).currentMonth
+  const current_month = currentMonth()
   const plan = db.planning ?? defaultPlanning(current_month)
   return c.json({ revision: digest(db.planning ?? null), plan, current_month,
     persons: db.persons.map(({ id, name }) => ({ id, name })),

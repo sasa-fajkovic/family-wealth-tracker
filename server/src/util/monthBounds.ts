@@ -1,5 +1,5 @@
 import type { DataPoint } from '../models/index.js'
-import { toMonthKey } from '../calc/utils.js'
+import { currentMonth } from '../calc/utils.js'
 
 /**
  * Derive the latest and earliest year_month values across a set of data points.
@@ -12,11 +12,10 @@ export function deriveMonthBounds(dataPoints: DataPoint[]): {
   earliestMonth: string
   currentMonth: string
 } {
-  const now = new Date()
-  const currentMonth = toMonthKey(now.getFullYear(), now.getMonth() + 1)
+  const today = currentMonth()
 
   if (dataPoints.length === 0) {
-    return { latestMonth: currentMonth, earliestMonth: currentMonth, currentMonth }
+    return { latestMonth: today, earliestMonth: today, currentMonth: today }
   }
 
   let latestMonth = dataPoints[0].year_month
@@ -25,5 +24,5 @@ export function deriveMonthBounds(dataPoints: DataPoint[]): {
     if (dp.year_month > latestMonth) latestMonth = dp.year_month
     if (dp.year_month < earliestMonth) earliestMonth = dp.year_month
   }
-  return { latestMonth, earliestMonth, currentMonth }
+  return { latestMonth, earliestMonth, currentMonth: today }
 }

@@ -11,7 +11,7 @@ import { auditLog } from '../audit/index.js'
 import { encodeDataPoints, decodeDataPoints } from './csv.js'
 import { validateDatabase, validatePoints } from '../models/validation.js'
 import { withRecordedDays } from '../calc/budgetState.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
+import { currentMonth } from '../calc/utils.js'
 import { upgradeHousehold } from './upgradeBudget.js'
 
 // STOR-04: configurable via DATA_FILE env var, default is /data/database.yaml
@@ -247,7 +247,7 @@ export async function applyPendingTransaction(): Promise<void> {
     !(payload.before?.csv === null || typeof payload.before?.csv === 'string') || transactionHash(payload) !== hash) {
     throw new Error('Invalid pending database transaction; manual recovery required')
   }
-  const pending = upgradeHousehold(parseDatabase(payload.after.yaml), decodeDataPoints(payload.after.csv), deriveMonthBounds([]).currentMonth)
+  const pending = upgradeHousehold(parseDatabase(payload.after.yaml), decodeDataPoints(payload.after.csv), currentMonth())
   validatePoints(pending.points, validateDatabase(pending.db), true)
   const currentYaml = await readOptional(DB_PATH)
   const currentCsv = await readOptional(CSV_PATH)

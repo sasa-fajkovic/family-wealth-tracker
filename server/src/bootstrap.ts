@@ -5,7 +5,7 @@ import writeFileAtomic from 'write-file-atomic'
 import { DB_PATH, CSV_PATH, readOptional, parseDatabase, applyPendingTransaction, mutateDbAndDataPoints } from './storage/index.js'
 import { decodeDataPoints, encodeDataPoints } from './storage/csv.js'
 import { upgradeHousehold } from './storage/upgradeBudget.js'
-import { deriveMonthBounds } from './util/monthBounds.js'
+import { currentMonth } from './calc/utils.js'
 import { validateDatabase, validatePoints, duplicateKeys, ValidationError } from './models/validation.js'
 import { SEED_CATEGORIES } from './models/seed.js'
 import type { Database, Category, DataPoint } from './models/index.js'
@@ -85,7 +85,7 @@ export async function bootstrapDatabase(): Promise<void> {
   const csvPoints = decodeDataPoints((await readOptional(CSV_PATH)) ?? '')
   const recorded = legacyPoints ?? csvPoints
   const household = { ...config, categories }
-  const { db: upgraded, points } = upgradeHousehold(household, recorded, deriveMonthBounds([]).currentMonth)
+  const { db: upgraded, points } = upgradeHousehold(household, recorded, currentMonth())
   const db = validateDatabase(upgraded)
   validatePoints(points, db, true)
   if (legacyPoints !== undefined && csvPoints.length) {

@@ -8,19 +8,12 @@ import { ObservationIndex } from './observations.js'
 import { isActiveInMonth } from './closure.js'
 import { plannedMonth } from './repeats.js'
 import { compoundMonthlyRate, resolveGrowthRate } from './projections.js'
-import { toMonthKey } from './utils.js'
+import { adjacentMonth } from './utils.js'
 
 function cents(value: number) {
   const rounded = Math.round(value)
   if (!Number.isSafeInteger(rounded)) throw new RangeError('Scenario exceeds safe cent precision')
   return rounded
-}
-
-function shifted(month: string, count: number) {
-  const [year, part] = month.split('-').map(Number)
-  const index = year * 12 + part - 1 + count
-  if (index >= 120000) throw new RangeError('Scenario extends beyond year 9999')
-  return toMonthKey(Math.floor(index / 12), index % 12 + 1)
 }
 
 function balances() {
@@ -93,7 +86,8 @@ export function simulate(db: Database, points: readonly DataPoint[], p: Planning
   const propertyRate = compoundMonthlyRate(property.annual_growth_pct / 100)
   const months: Simulation['months'] = []
   for (let i = 1; i <= p.years * 12; i++) {
-    const month = shifted(asOf, i)
+    const month = adjacentMonth(asOf, i)
+    if (!month) throw new RangeError('Scenario extends beyond year 9999')
     const events: Simulation['months'][number]['events'] = []
     const event = (label: string, owner: string | null, amount: number, kind?: ScenarioEventKind) => {
       if (included(owner)) events.push({ kind, label, owner_id: owner, amount_cents: amount })
