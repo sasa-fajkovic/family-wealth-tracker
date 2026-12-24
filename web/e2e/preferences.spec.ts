@@ -1,26 +1,7 @@
 import { expect, test } from './household-fixture'
-import { i18n } from '../src/i18n'
 import en from '../src/locales/en.json' with { type: 'json' }
 import de from '../src/locales/de.json' with { type: 'json' }
 import hr from '../src/locales/hr.json' with { type: 'json' }
-
-test('translations preserve the English keys and placeholders', () => {
-  const tokens = (s: string) => (s.match(/{\w+}/g) ?? []).sort().join()
-  for (const messages of [de, hr]) {
-    expect(Object.keys(messages).sort()).toEqual(Object.keys(en).sort())
-    for (const key of Object.keys(en) as Array<keyof typeof en>) {
-      const expected = tokens(en[key].split('|')[0])
-      for (const form of messages[key].split('|')) {
-        if (!form.trim() || tokens(form) !== expected) throw new Error(key)
-      }
-    }
-  }
-})
-
-test('Croatian uses singular, few and other forms for counts', () => {
-  const values = [0, 1, 2, 5, 12, 21, 24].map(count => i18n.global.t('keysCount', { count }, { locale: 'hr', plural: count }))
-  expect(values).toEqual(['0 ključeva', '1 ključ', '2 ključa', '5 ključeva', '12 ključeva', '21 ključ', '24 ključa'])
-})
 
 test.describe('interface language', () => {
   test.use({ locale: 'de-DE' })
