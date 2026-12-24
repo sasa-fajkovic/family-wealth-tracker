@@ -16,6 +16,7 @@
 //  6. writeFileAtomic the new content over the live file.
 //  7. Audit-log success only after step 6 returns.
 
+import type { ImportSummary, OrphanReport } from '../../../contracts/backup.js'
 import { validateRentSource } from '../models/planning.js'
 import { validationException } from '../util/validationException.js'
 import { Hono } from 'hono'
@@ -38,20 +39,6 @@ import { validateDatabase as validateDatabaseShape, validatePoints, duplicateKey
 import type { Database, DataPoint } from '../models/index.js'
 
 const router = new Hono()
-
-interface ImportSummary {
-  ok: true
-  backup: string
-  bytes: number
-  hash: string
-  counts: Record<string, number>
-}
-
-interface OrphanReport {
-  needs_force: true
-  message: string
-  orphans: { kind: string; ids: string[] }[]
-}
 
 function tooLarge(maxBytes: number): never {
   throw new HTTPException(413, { message: `File exceeds ${maxBytes} bytes` })

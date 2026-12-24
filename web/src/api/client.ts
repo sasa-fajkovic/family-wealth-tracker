@@ -1,5 +1,6 @@
 import { tr, translateApiError } from '../i18n.ts'
-import type { RestorePreview, RestoreResult } from '../../../contracts/backup'
+import type { ApiKeyGroup, ApiKeySummary } from '../../../contracts/account'
+import type { ImportSummary, OrphanReport, RestorePreview, RestoreResult } from '../../../contracts/backup'
 // web/src/api/client.ts
 import type {
   BudgetMonth, BudgetOverview, BudgetState, MonthCopy, MonthEdit, Movement, MovementInput, Pocket, PocketHistory, PocketInput, PocketPatch,
@@ -210,20 +211,7 @@ export function deletePerson(id: string, expectedCount: number, reassignTo?: str
 
 // ── Import ─────────────────────────────────────────────────────────────────────
 
-export interface ImportSuccess {
-  ok: true
-  backup: string
-  bytes: number
-  hash: string
-  counts: Record<string, number>
-}
-
-export interface ImportConflict {
-  ok: false
-  needs_force: true
-  message: string
-  orphans: { kind: string; ids: string[] }[]
-}
+export type ImportConflict = OrphanReport & { ok: false }
 
 export type ImportTarget = 'database' | 'datapoints'
 
@@ -260,8 +248,8 @@ export function previewImport(target: ImportTarget, file: File): Promise<ImportP
   return apiFetch(`/import/${target}?preview=true`, fileUpload(file))
 }
 
-export async function importFile(target: ImportTarget, file: File, force = false): Promise<ImportSuccess | ImportConflict> {
-  const { ok, status, statusText, data } = await apiFetchRaw<ImportSuccess | Omit<ImportConflict, 'ok'>>(
+export async function importFile(target: ImportTarget, file: File, force = false): Promise<ImportSummary | ImportConflict> {
+  const { ok, status, statusText, data } = await apiFetchRaw<ImportSummary | OrphanReport>(
     `/import/${target}${force ? '?force=true' : ''}`, fileUpload(file))
   if ('needs_force' in data) return { ok: false, ...data }
   if (ok) return { ...data, ok: true }
@@ -318,21 +306,7 @@ export function getPocketHistory(id: string): Promise<PocketHistory> {
   return apiFetch(`/budget/pockets/${id}/history`)
 }
 
-export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const
-export type ApiKeyGroup = typeof API_KEY_GROUPS[number]
-export type ApiKeyAccess = 'read' | 'full' | 'custom'
 export type ApiKeyRequest = { scope: 'read' | 'write' } | { groups: ApiKeyGroup[] }
-
-export interface ApiKeySummary {
-  id: string
-  name: string
-  scope: 'read' | 'write'
-  access: ApiKeyAccess
-  groups: ApiKeyGroup[]
-  prefix: string
-  created_at: string
-  last_used_at: string | null
-}
 
 export function getAccount(): Promise<{ username: string }> {
   return apiFetch('/account')

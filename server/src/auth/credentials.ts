@@ -2,8 +2,10 @@ import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqua
 import { link, readFile, stat, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import writeFileAtomic from 'write-file-atomic'
+import type { ApiKeyAccess, ApiKeyGroup, ApiKeySummary } from '../../../contracts/account.js'
 import { dbMutex } from '../storage/mutex.js'
 
+export type { ApiKeyGroup } from '../../../contracts/account.js'
 export { MIN_PASSWORD_LENGTH, passwordProblem } from '../shared/password.js'
 
 export const AUTH_PATH = process.env.AUTH_FILE ?? join(dirname(process.env.DATA_FILE ?? '/data/database.yaml'), 'auth.json')
@@ -55,11 +57,9 @@ const API_KEY_PREFIX = 'wt_'
 const MAX_API_KEYS = 50
 const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000
 const API_KEY_SCOPES = ['read', 'write'] as const
-export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const
+export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const satisfies readonly ApiKeyGroup[]
 
 export type ApiKeyScope = typeof API_KEY_SCOPES[number]
-export type ApiKeyGroup = typeof API_KEY_GROUPS[number]
-export type ApiKeyAccess = 'read' | 'full' | 'custom'
 
 export interface ApiKey {
   id: string
@@ -68,17 +68,6 @@ export interface ApiKey {
   groups: ApiKeyGroup[]
   prefix: string
   hash: string
-  created_at: string
-  last_used_at: string | null
-}
-
-export interface ApiKeySummary {
-  id: string
-  name: string
-  scope: ApiKeyScope
-  access: ApiKeyAccess
-  groups: ApiKeyGroup[]
-  prefix: string
   created_at: string
   last_used_at: string | null
 }

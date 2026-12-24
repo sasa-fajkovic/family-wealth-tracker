@@ -32,3 +32,17 @@ export interface RestorePreview {
 export interface RestoreResult {
   backup: string
 }
+
+export interface ImportSummary {
+  ok: true
+  backup: string
+  bytes: number
+  hash: string
+  counts: Record<string, number>
+}
+
+export interface OrphanReport {
+  needs_force: true
+  message: string
+  orphans: { kind: string; ids: string[] }[]
+}

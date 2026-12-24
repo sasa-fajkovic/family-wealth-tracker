@@ -6,7 +6,8 @@ import Dialog from 'primevue/dialog'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import { ApiError, importFile, previewImport } from '../../api/client'
-import type { ImportConflict, ImportSuccess, ImportTarget, ImportPreview } from '../../api/client'
+import type { ImportConflict, ImportTarget, ImportPreview } from '../../api/client'
+import type { ImportSummary } from '../../../../contracts/backup'
 
 const confirmDanger = useDangerConfirm()
 const props = defineProps<{
@@ -36,7 +37,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const submitting = ref(false)
 const error = ref<string | null>(null)
 const conflict = ref<ImportConflict | null>(null)
-const success = ref<ImportSuccess | null>(null)
+const success = ref<ImportSummary | null>(null)
 const preview = ref<ImportPreview | null>(null)
 const changedKinds = computed(() => Object.entries(preview.value?.changes ?? {}).filter(([, change]) => change.added || change.replaced || change.removed))
 let requestSequence = 0

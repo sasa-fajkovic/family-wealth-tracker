@@ -11,10 +11,8 @@ import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
-import {
-  ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey,
-  type ApiKeyAccess, type ApiKeyGroup, type ApiKeyRequest, type ApiKeySummary,
-} from '../../api/client'
+import { ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey, type ApiKeyRequest } from '../../api/client'
+import type { ApiKeyAccess, ApiKeyGroup, ApiKeySummary } from '../../../../contracts/account'
 import { formatDateTime } from '../../utils/format'
 import EmptyState from '../ui/EmptyState.vue'
 
