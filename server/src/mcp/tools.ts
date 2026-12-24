@@ -186,7 +186,7 @@ type Has = (name: ApiKeyGroup) => boolean
 function registerReadTools(tool: Tool, has: Has) {
   tool('get_overview', {
     title: 'Household overview',
-    description: 'People, categories, asset counts, current net worth with its change since last month and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and budget totals. Call this first.',
+    description: 'People, categories, asset counts, current net worth with its change since last month (null when last month has no balance) and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and budget totals. Call this first.',
     inputSchema: noInput,
     annotations: READ,
   }, async () => {
@@ -272,7 +272,7 @@ function registerReadTools(tool: Tool, has: Has) {
 
   tool('get_financial_history', {
     title: 'Net worth or income history',
-    description: 'Monthly totals over a period. view "wealth" covers assets and liabilities included in net worth, with the current total and its change since last month and since period_start_month. view "income" sums income sources per month, with period_total for the whole range. detail adds per-category or per-asset series.',
+    description: 'Monthly totals over a period. view "wealth" covers assets and liabilities included in net worth, with the current total and its change since last month (null when last month has no balance or is before the range, as in January with ytd) and since period_start_month. view "income" sums income sources per month, with period_total for the whole range. detail adds per-category or per-asset series.',
     inputSchema: z.object({
       range: z.enum(['ytd', '6m', '1y', '2y', '3y', '5y', '10y', 'max']).default('1y'),
       person_id: id.optional(),
