@@ -7,13 +7,13 @@
   .wt-period-current { justify-content: center; min-width: 44px; padding: 0; }
   .wt-period-current svg { display: block; }
   .wt-period-current span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .wt-month-trigger { min-width: 8.6rem; padding-inline: .1rem; font-size: .92rem; }
-  .entry-book .wt-month-trigger { min-width: 5.8rem; }
+  .wt-month-trigger { min-width: 8.9rem; padding-inline: .1rem; font-size: .92rem; }
+  .entry-book .wt-month-trigger { min-width: 6rem; }
   .entry-book .wt-month-short { display: inline; }
   .entry-book .wt-month-full { display: none; }
 }
 @media (max-width: 385px) {
-  .wt-month-trigger { min-width: 5.8rem; }
+  .wt-month-trigger { min-width: 6rem; }
   .wt-month-trigger .wt-month-short { display: inline; }
   .wt-month-trigger .wt-month-full { display: none; }
 }
