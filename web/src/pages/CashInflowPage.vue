@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
-import { householdMonth, useMonthLink } from '../design/month'
+import { chosenMonth, useMonthLink } from '../design/month'
 import InsightsHeading from '../design/InsightsHeading.vue'
 import { ref, computed, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -87,7 +87,7 @@ function planLink(month: string) {
 
           <span>{{ $t('typeYourIncomeInThePlan') }}</span>
           <span class="income-next">
-            <RouterLink class="wt-link-button" :to="planLink(householdMonth(route.query.month))">{{ $t('planIncome') }}</RouterLink>
+            <RouterLink class="wt-link-button" :to="planLink(chosenMonth(route.query.month))">{{ $t('planIncome') }}</RouterLink>
             <ActionLink class="wt-link-button wt-link-button-secondary" :to="monthLink('/admin?view=income&add=1')">{{ $t('addIncomeSource') }}</ActionLink>
           </span>
 
@@ -105,7 +105,7 @@ function planLink(month: string) {
         />
         <div class="house-callout">
           <span>{{ $t('incomeComesFromThePlan') }}</span>
-          <RouterLink :to="planLink(householdMonth(route.query.month))">{{ $t('planIncome') }}<ArrowRight aria-hidden="true" /></RouterLink>
+          <RouterLink :to="planLink(chosenMonth(route.query.month))">{{ $t('planIncome') }}<ArrowRight aria-hidden="true" /></RouterLink>
         </div>
       </template>
   </PageShell>

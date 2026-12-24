@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { editBudgetMonth, isSigningIn } from '../api/client'
-import { householdMonth } from '../design/month'
+import { chosenMonth } from '../design/month'
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import { amountInput } from '../utils/budget'
@@ -158,7 +158,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     if ((changes.value.length || running.value) && !isSigningIn()) event.preventDefault()
   }
   onBeforeRouteLeave(mayLeave)
-  onBeforeRouteUpdate(to => householdMonth(to.query.month) === month.value || mayLeave())
+  onBeforeRouteUpdate(to => chosenMonth(to.query.month) === month.value || mayLeave())
   onMounted(() => window.addEventListener('beforeunload', warn))
   onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
 

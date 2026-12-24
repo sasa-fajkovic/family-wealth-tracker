@@ -13,7 +13,7 @@ import { isActiveItem } from '../../utils/household'
 import { itemColor } from '../../utils/itemColor'
 import Glyph from '../Glyph.vue'
 import { inventoryKey } from '../inventory'
-import { householdMonth } from '../month'
+import { chosenMonth } from '../month'
 import { balanceTrace } from '../trace'
 import AmountDialog from './AmountDialog.vue'
 import Figures, { type Figure } from './Figures.vue'
@@ -33,7 +33,7 @@ const active = computed(() => isActiveItem(asset.value, today))
 const owner = computed(() => items.value.find(({ id }) => id === asset.value.property_id))
 const line = computed(() => lineKey(income.value ? 'income' : 'wealth', props.item.id))
 const back = computed(() => route.query.from === 'plan'
-  ? { to: { path: '/budget', query: { month: householdMonth(route.query.month), focus: line.value } }, label: tr('budget') }
+  ? { to: { path: '/budget', query: { month: chosenMonth(route.query.month), focus: line.value } }, label: tr('budget') }
   : income.value ? { to: { path: '/admin', query: { view: 'income' } }, label: tr('allIncomeSources') }
   : { to: { path: '/data-points', query: { ...route.query, asset: undefined } }, label: tr('allHistory') })
 const status = computed(() => asset.value.archived ? tr('archived')

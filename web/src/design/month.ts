@@ -8,7 +8,7 @@ export function rememberMonth(value: unknown) {
   if (isMonth(value)) selection.value = value
 }
 
-export function householdMonth(value: unknown) {
+export function chosenMonth(value: unknown) {
   return isMonth(value) ? value : selection.value || currentMonth()
 }
 
@@ -18,6 +18,6 @@ export function useMonthLink(keepMonth = true) {
   return (to: RouteLocationRaw): RouteLocationRaw => {
     if (!keepMonth) return to
     const { path, query, hash } = router.resolve(to)
-    return { path, query: { month: householdMonth(route.query.month), ...query }, hash }
+    return { path, query: { month: chosenMonth(route.query.month), ...query }, hash }
   }
 }

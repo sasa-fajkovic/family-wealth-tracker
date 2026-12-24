@@ -1,6 +1,6 @@
 import { inject, nextTick, provide, shallowRef, watch, type InjectionKey } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
-import { householdMonth } from '../design/month'
+import { chosenMonth } from '../design/month'
 import type { Category } from '../types'
 import { currentMonth } from '../utils/budget'
 import { focusMonth } from '../utils/budgetInput'
@@ -36,7 +36,7 @@ export function provideActionDialog() {
   }
   function open(to: RouteLocationRaw, opener?: HTMLElement) {
     const { path, query } = router.resolve(to)
-    const month = householdMonth(query.month ?? route.query.month)
+    const month = chosenMonth(query.month ?? route.query.month)
     if (path === '/budget') {
       const [kind, id] = text(query.item)?.split(':') ?? []
       const form = query.copy ? 'copy' : budgetForm(text(query.add) ?? kind)

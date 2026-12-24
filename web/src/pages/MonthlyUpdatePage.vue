@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { tr, translateApiError } from '../i18n'
-import { householdMonth } from '../design/month'
+import { chosenMonth } from '../design/month'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -22,7 +22,7 @@ import EntryBook from '../design/EntryBook.vue'
 const route = useRoute()
 const router = useRouter()
 const initialMonth = readQueryString('month')
-const selectedMonth = ref(isSupportedMonth(initialMonth) ? initialMonth : householdMonth(undefined))
+const selectedMonth = ref(isSupportedMonth(initialMonth) ? initialMonth : chosenMonth(undefined))
 const categories = ref<BalanceMonth['categories']>([])
 const persons = ref<BalanceMonth['persons']>([])
 const rows = ref<MonthlyRow[]>([])
@@ -92,11 +92,11 @@ async function requestMonth(month: string) {
 }
 onBeforeRouteLeave(async () => allowLeave())
 onBeforeRouteUpdate(to => {
-  const month = householdMonth(to.query.month)
+  const month = chosenMonth(to.query.month)
   if (isSupportedMonth(month) && month !== selectedMonth.value) return allowLeave()
 })
 watch(() => route.query, (next, prev) => {
-  const month = householdMonth(next.month)
+  const month = chosenMonth(next.month)
   if (isSupportedMonth(month)) selectedMonth.value = month
   if (next.asset !== prev.asset || next.person !== prev.person || next.type !== prev.type || next.category !== prev.category || next.missing !== prev.missing) {
     clearFilters()

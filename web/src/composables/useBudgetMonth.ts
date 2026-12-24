@@ -5,7 +5,7 @@ import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import type { LineKey } from '../utils/budgetAmounts'
 import { isMonth } from '../utils/budget'
-import { householdMonth } from '../design/month'
+import { chosenMonth } from '../design/month'
 import { useDataRefresh } from './useDataRefresh'
 
 export const budgetVersion = ref(0)
@@ -30,7 +30,7 @@ export function isEmptyMonth({ month, filled }: BudgetMonth) {
 export function usePlanningMonth() {
   const route = useRoute()
   const router = useRouter()
-  const month = computed(() => householdMonth(route.query.month))
+  const month = computed(() => chosenMonth(route.query.month))
   function selectMonth(value: string) {
     if (isMonth(value)) void router.replace({ query: { ...route.query, month: value } })
   }
