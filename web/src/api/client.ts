@@ -68,14 +68,20 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   return res.json() as Promise<T>
 }
 
-// apiFetchRaw returns the parsed body even for non-ok responses (used by safe deletes)
-async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
+// apiFetchRaw returns the parsed body even for non-ok responses
+async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; statusText: string; data: T & { error?: string } }> {
   const res = await send(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   })
   const data = await res.json().catch(() => ({} as T))
-  return { ok: res.ok, status: res.status, data }
+  return { ok: res.ok, status: res.status, statusText: res.statusText, data }
+}
+
+function fileUpload(file: File): RequestInit {
+  const body = new FormData()
+  body.append('file', file)
+  return { method: 'POST', headers: {}, body }
 }
 
 async function deleteLinked(path: string, expectedCount: number, extra: Record<string, string>): Promise<boolean> {
@@ -250,28 +256,16 @@ export interface ImportPreview {
   orphans: { kind: string; ids: string[] }[]
   needs_force: boolean
 }
-export async function previewImport(target: ImportTarget, file: File): Promise<ImportPreview> {
-  const fd = new FormData()
-  fd.append('file', file)
-  const res = await send(`${BASE}/import/${target}?preview=true`, { method: 'POST', body: fd })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? res.statusText)
-  return data as ImportPreview
+export function previewImport(target: ImportTarget, file: File): Promise<ImportPreview> {
+  return apiFetch(`/import/${target}?preview=true`, fileUpload(file))
 }
 
 export async function importFile(target: ImportTarget, file: File, force = false): Promise<ImportSuccess | ImportConflict> {
-  const fd = new FormData()
-  fd.append('file', file)
-  const res = await send(`${BASE}/import/${target}${force ? '?force=true' : ''}`, {
-    method: 'POST',
-    body: fd,
-  })
-  const data = await res.json().catch(() => ({} as Record<string, unknown>))
-  if (res.ok) return { ok: true, ...(data as Omit<ImportSuccess, 'ok'>) }
-  if (res.status === 409 && (data as { needs_force?: boolean }).needs_force) {
-    return { ok: false, needs_force: true, message: (data as { message: string }).message, orphans: (data as { orphans: { kind: string; ids: string[] }[] }).orphans }
-  }
-  throw new ApiError(res.status, (data as { error?: string }).error ?? res.statusText)
+  const { ok, status, statusText, data } = await apiFetchRaw<ImportSuccess | Omit<ImportConflict, 'ok'>>(
+    `/import/${target}${force ? '?force=true' : ''}`, fileUpload(file))
+  if ('needs_force' in data) return { ok: false, ...data }
+  if (ok) return { ...data, ok: true }
+  throw new ApiError(status, data.error ?? statusText)
 }
 
 const budgetPath = (month: string) => `/budget/months/${encodeURIComponent(month)}`
