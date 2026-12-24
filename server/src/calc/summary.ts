@@ -161,38 +161,27 @@ export function aggregateSummary(
 
   const coverage = { observed: 0, carried: 0, missing: 0, total: 0 }
   const asset_breakdown: SummaryResponse['asset_breakdown'] = []
-  for (const s of asset_series) {
-    const status = s.observation_status[end] ?? 'missing'
-    if (!asOf || isActiveItem(s, asOf)) {
+  for (const { values, observation_months, observation_status, ...asset } of asset_series) {
+    const status = observation_status[end] ?? 'missing'
+    if (!asOf || isActiveItem(asset, asOf)) {
       coverage[status]++
       coverage.total++
-    } else if (!isFlow || !s.observation_status.some((v, i) => i <= end && v === 'observed')) {
+    } else if (!isFlow || !observation_status.some((v, i) => i <= end && v === 'observed')) {
       continue
     }
-    const value = aggregateValues(s.values)
-    const recorded = (i: number) => s.observation_status[i] !== 'missing'
+    const value = aggregateValues(values)
+    const recorded = (i: number) => observation_status[i] !== 'missing'
     asset_breakdown.push({
-      ...(s.archived && { archived: true }),
-      closed_at: s.closed_at,
-      observation_month: s.observation_months[end] ?? null,
+      ...asset,
+      observation_month: observation_months[end] ?? null,
       observation_status: status,
-      asset_id: s.asset_id,
-      asset_name: s.asset_name,
-      ...(s.asset_icon && { asset_icon: s.asset_icon }),
-      ...(s.asset_icon_color && { asset_icon_color: s.asset_icon_color }),
-      ...(s.category_icon && { category_icon: s.category_icon }),
-      category_id: s.category_id,
-      category_name: s.category_name,
-      color: s.color,
-      category_type: s.category_type,
-      person_id: s.person_id,
       value,
       pct_of_total: percentage(value),
-      monthly_delta_abs: monthlyChange(s.values, recorded),
-      ...periodChange(s.values, recorded),
+      monthly_delta_abs: monthlyChange(values, recorded),
+      ...periodChange(values, recorded),
     })
   }
-  const response = {
+  return {
     coverage,
     months,
     series,
@@ -206,13 +195,6 @@ export function aggregateSummary(
     asset_series,
     asset_breakdown,
   }
-  assertFiniteNumbers(response)
-  return response
-}
-
-function assertFiniteNumbers(value: unknown): void {
-  if (typeof value === 'number' && !Number.isFinite(value)) throw new RangeError('Summary exceeds finite numeric range')
-  if (value !== null && typeof value === 'object') for (const child of Object.values(value)) assertFiniteNumbers(child)
 }
 
 export function observationCoverage(assets: Asset[], categories: Category[], points: DataPoint[] | ObservationIndex, month: string) {
