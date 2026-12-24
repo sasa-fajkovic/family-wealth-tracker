@@ -63,6 +63,7 @@
 
 @layer wt-base {
   *, ::before, ::after { box-sizing: border-box; border: 0 solid var(--wt-surface-border); }
+  html { touch-action: manipulation; overscroll-behavior-y: none; }
   body { margin: 0; background: var(--wt-bg); color: var(--wt-text); font: 1rem/1.5 var(--type); font-synthesis: none; }
   h1, h2, h3, p, dl, dd, fieldset { margin: 0; }
   fieldset { min-width: 0; padding: 0; }

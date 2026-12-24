@@ -81,4 +81,7 @@ const options = computed((): ChartOptions<'line'> => {
 <style scoped>
 .history-plot { height: clamp(12rem, 29vh, 19rem); }
 .clickable :deep(canvas) { cursor: pointer; }
+@media (max-width: 640px) {
+  .history-plot { height: 13rem; }
+}
 </style>

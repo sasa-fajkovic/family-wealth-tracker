@@ -140,6 +140,6 @@ const trendOptions = computed((): ChartOptions<'line'> => {
 .trend-changes > .wt-card { padding: var(--panel-pad); }
 .trend-changes > .wt-link-button { margin-block: 2rem 1rem; }
 @media (max-width: 640px) {
-  .wealth-trend .wt-chart-plot { height: clamp(13rem, 32vh, 17rem); }
+  .wealth-trend .wt-chart-plot { height: 14rem; }
 }
 </style>

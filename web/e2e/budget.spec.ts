@@ -399,6 +399,9 @@ test.describe('on a touch screen', () => {
     await rent.tap()
     await page.keyboard.type('3200')
     await expect(rent).toHaveValue('3200')
+    const left = (await bar(page).boundingBox())!
+    const icon = (await page.locator('.house-dock [aria-current] svg').boundingBox())!
+    expect(left.y + left.height).toBeLessThanOrEqual(icon.y)
   })
 })
 
@@ -1087,7 +1090,7 @@ test('the calendar puts day 31 on the last day of February and lists lines witho
   await expect(page.getByText('Holidays')).toHaveCount(0)
   for (const [width, height] of [[1440, 900], [2200, 1200], [800, 1000]]) {
     await page.setViewportSize({ width, height })
-    const bottom = height - (width < 950 ? 60 : 0)
+    const bottom = width < 950 ? (await page.locator('.house-dock [aria-current] svg').boundingBox())!.y : height
     await expect.poll(() => page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])).toEqual([0, 0])
     const grid = (await page.locator('.calendar-days').boundingBox())!
     const strip = (await undated.boundingBox())!
