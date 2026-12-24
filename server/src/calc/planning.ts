@@ -39,7 +39,7 @@ function expectedRows(data: BudgetData, month: string) {
   ].filter(row => !row.asset_id || isActiveInMonth(data.items.get(row.asset_id)!.asset, month))
 }
 
-export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId?: Owner): Simulation {
+export function simulate(db: Database, points: readonly DataPoint[], p: Planning, ownerId?: Owner): Simulation {
   if (ownerId != null && !db.persons.some(person => person.id === ownerId)) throw new RangeError('Unknown projection owner')
   const included = (owner: string | null) => ownerId === undefined || ownerId === owner
   const states = new Map<string | null, ReturnType<typeof balances>>([[null, balances()], ...db.persons.map(person => [person.id, balances()] as const)])

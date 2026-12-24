@@ -67,12 +67,10 @@ router.post('/preview', zValidator('json', preview, hook), async c => {
 })
 router.put('/', zValidator('json', save, hook), async c => {
   const { plan, revision } = c.req.valid('json')
-  const { db, dataPoints } = await readDbAndDataPoints()
-  check(plan, db)
-  simulate(db, dataPoints, plan)
   const next = digest(plan)
-  await mutateDb(current => {
+  await mutateDb((current, points) => {
     check(plan, current)
+    simulate(current, points, plan)
     const previous = digest(current.planning ?? null)
     if (previous === next) return
     if (previous !== revision) throw new HTTPException(409, { message: 'Scenario changed. Reload before saving.' })
