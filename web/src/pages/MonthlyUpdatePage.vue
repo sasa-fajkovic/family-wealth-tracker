@@ -14,7 +14,6 @@ import { useUnsavedChoice } from '../composables/useUnsavedChoice'
 import PageShell from '../components/ui/PageShell.vue'
 import UnsavedDialog from '../components/ui/UnsavedDialog.vue'
 import { parseAmount } from '../utils/format'
-import { hasObservation } from '../utils/observations'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -232,7 +231,7 @@ async function showNetWorth(month: string) {
     if (saved !== saveSummary.value) return
     netWorth.value = {
       total: summary.current_total,
-      change: hasObservation(summary, summary.months.length - 2) ? summary.monthly_delta_abs : null,
+      change: summary.monthly_delta_abs,
     }
   } catch {
     netWorth.value = null

@@ -90,8 +90,9 @@ export function aggregateSummary(
     return total
   }
 
-  function monthlyChange(values: number[]) {
-    return isFlow || end < 1 ? 0 : addAmounts(values[end], -values[end - 1])
+  function monthlyChange(values: number[], known: (index: number) => boolean) {
+    if (isFlow) return 0
+    return end > 0 && known(end - 1) && known(end) ? addAmounts(values[end], -values[end - 1]) : null
   }
 
   function periodChange(values: number[], known: (index: number) => boolean): PeriodChange {
@@ -145,9 +146,9 @@ export function aggregateSummary(
   const totals = months.map((_, i) => series.reduce((sum, s) => addAmounts(sum, s.values[i]), 0))
   const currentTotal = aggregateValues(totals)
   const closedZeros = new Set(assets.filter(asset => hasRecordedClosingZero(asset, observations)).map(asset => asset.id))
-  const period = periodChange(totals, i => asset_series.some(asset =>
+  const known = (i: number) => asset_series.some(asset =>
     asset.observation_status[i] !== 'missing'
-      || (asset.closed_at && months[i] > asset.closed_at && closedZeros.has(asset.asset_id))))
+      || (asset.closed_at && months[i] > asset.closed_at && closedZeros.has(asset.asset_id)))
 
   const percentage = (value: number) => currentTotal === 0 ? 0 : value / currentTotal * 100
   const category_breakdown = series.map(({ values, ...category }) => {
@@ -169,6 +170,7 @@ export function aggregateSummary(
       continue
     }
     const value = aggregateValues(s.values)
+    const recorded = (i: number) => s.observation_status[i] !== 'missing'
     asset_breakdown.push({
       ...(s.archived && { archived: true }),
       closed_at: s.closed_at,
@@ -186,8 +188,8 @@ export function aggregateSummary(
       person_id: s.person_id,
       value,
       pct_of_total: percentage(value),
-      monthly_delta_abs: monthlyChange(s.values),
-      ...periodChange(s.values, i => s.observation_status[i] !== 'missing'),
+      monthly_delta_abs: monthlyChange(s.values, recorded),
+      ...periodChange(s.values, recorded),
     })
   }
   const response = {
@@ -198,8 +200,8 @@ export function aggregateSummary(
     current_total: currentTotal,
     gross_assets: totalOf('asset'),
     total_liabilities: totalOf('liability'),
-    monthly_delta_abs: monthlyChange(totals),
-    ...period,
+    monthly_delta_abs: monthlyChange(totals, known),
+    ...periodChange(totals, known),
     category_breakdown,
     asset_series,
     asset_breakdown,

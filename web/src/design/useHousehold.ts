@@ -6,7 +6,7 @@ import { budgetVersion, usePlanningMonth } from '../composables/useBudgetMonth'
 import type { BudgetMonth, BudgetOverview, UpcomingRow } from '../types/budget'
 import type { SummaryResponse } from '../types'
 import { currentMonth, today } from '../utils/budget'
-import { hasObservation } from '../utils/observations'
+import { hasBalance } from '../utils/wealthComparisons'
 import { useSharedFilters } from '../composables/useSharedFilters'
 
 function datedRows({ income, costs, wealth, expected = [] }: BudgetMonth) {
@@ -66,12 +66,12 @@ export function useHousehold() {
   const points = computed(() => {
     const data = summary.value
     if (!data) return []
-    const all = data.months.map((month,i) => ({ month, value: hasObservation(data,i) ? data.totals[i] : null }))
+    const all = data.months.map((month,i) => ({ month, value: data.asset_series.some(row => hasBalance(row, data.months, i)) ? data.totals[i] : null }))
     const start = all.findIndex(point => point.value !== null)
     return start === -1 ? [] : all.slice(start)
   })
   const wealth = computed(() => points.value[points.value.length - 1]?.value)
-  const change = computed(() => wealth.value != null && points.value[points.value.length - 2]?.value != null ? summary.value?.monthly_delta_abs : null)
+  const change = computed(() => summary.value?.monthly_delta_abs)
   const coverage = computed(() => summary.value?.monthly_coverage)
   const period = computed(() => summary.value?.current_month ?? currentMonth())
   const payments = computed(() => {

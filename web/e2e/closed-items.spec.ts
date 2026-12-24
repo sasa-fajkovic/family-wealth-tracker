@@ -127,7 +127,7 @@ test('future closure remains active through its month and income may close with 
   expect(stored.closed_at).toBe(month(0))
 })
 
-test('a closed-only portfolio keeps its payoff change and its past amounts on the Overview', async ({ page, request }) => {
+test('a closed-only portfolio keeps its payoff change and its past amounts on the Overview, and its zero on Home', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Paid portfolio ${suffix}` })
   const category = await create(request, 'categories', { name: `Paid debt ${suffix}`, type: 'liability', projected_yearly_growth: 0, color: '#f43f5e' })
@@ -154,6 +154,9 @@ test('a closed-only portfolio keeps its payoff change and its past amounts on th
   await expect(page.locator('.wealth-line')).toContainText('+500 € since ' + formatMonth(month(-2)))
   await expect(page.locator('.own-row')).toHaveText([new RegExp(category.name + 'owed−500\\s€0,00\\s€$')])
   expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([[-2, '−500,00 €'], [-1, '0,00 €'], [0, '0,00 €']].map(([offset, amount]) => `${formatMonth(month(+offset))} ${amount}`))
+  await page.goto('/')
+  await expect(page.getByTestId('home-net-worth')).toHaveText('0,00 €')
+  await expect(page.locator('.worth-change')).toContainText('No change')
 })
 
 test('closed and archived cards chart the months they were recorded in', async ({ page, request }) => {
