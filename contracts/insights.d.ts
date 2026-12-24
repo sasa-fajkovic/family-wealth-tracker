@@ -104,6 +104,6 @@ export interface ProjectionsResponse {
 
 export interface ProjectionComparison extends ProjectionsResponse {
   categories: Category[]
-  assets: Pick<Asset, 'id' | 'name' | 'category_id' | 'closed_at' | 'projected_yearly_growth' | 'expected_end' | 'include_in_current_wealth' | 'include_in_projections'>[]
+  assets: Pick<Asset, 'id' | 'name' | 'category_id' | 'person_id' | 'closed_at' | 'projected_yearly_growth' | 'expected_end' | 'include_in_current_wealth' | 'include_in_projections'>[]
   alternatives: Record<Exclude<ProjectionScenario, 'base'>, ProjectionBlock | { error: string }>
 }

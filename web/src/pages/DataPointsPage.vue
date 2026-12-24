@@ -10,6 +10,10 @@ import PageShell from '../components/ui/PageShell.vue'
 import SectionTabs from '../components/ui/SectionTabs.vue'
 import { useDataRefresh } from '../composables/useDataRefresh'
 import AllHistory from '../design/history/AllHistory.vue'
+import IdeaHistory from '../design/wealth/IdeaHistory.vue'
+import IdeaSwitch from '../design/wealth/IdeaSwitch.vue'
+import { useIdea } from '../design/wealth/ideas'
+import '../design/wealth/wealth.css'
 import ItemPage from '../design/history/ItemPage.vue'
 import { historyItems } from '../design/history/history'
 import { provideInventory } from '../design/inventory'
@@ -22,11 +26,13 @@ const { dataPointsVersion } = useDataRefresh()
 const points = shallowRef<DataPoint[]>()
 const problem = ref('')
 const open = ref(new Set<string>())
+const idea = useIdea()
 const items = computed(() => historyItems(inventory.items.value, inventory.categories.value, inventory.people.value))
 const wealthTypes = computed(() => inventory.categories.value.filter(({ type }) => type === 'asset' || type === 'liability'))
 const wealth = computed(() => items.value.filter(({ category }) => category && wealthTypes.value.includes(category)))
 const item = computed(() => items.value.find(({ id }) => id === route.query.asset))
 const error = computed(() => inventory.error.value || problem.value)
+const wide = computed(() => !!idea.value && !item.value && !(route.query.asset && !ready.value))
 const ready = computed(() => !!points.value && !inventory.loading.value)
 
 let sequence = 0
@@ -50,20 +56,21 @@ watch(() => route.query.asset, () => window.scrollTo({ top: 0 }), { flush: 'post
 </script>
 
 <template>
-  <PageShell class="insights history-page">
-    <header v-if="!item && !(route.query.asset && !ready)" class="house-title history-title">
+  <PageShell class="insights history-page" :class="{ 'wide-page wealth-idea': wide }">
+    <header v-if="!item && !(route.query.asset && !ready)" :class="wide ? 'wide-top wealth-title' : 'house-title history-title'">
       <h1 class="wt-page-title">{{ $t('wealth') }}</h1>
       <SectionTabs />
+      <IdeaSwitch />
     </header>
-    <div v-if="error" class="mb-4">
+    <div v-if="error" class="mb-4 wealth-wait">
       <Message severity="error" class="w-full">{{ $t('couldNotLoadData') }} {{ error }}</Message>
       <Button class="mt-2" :label="$t('retry')" text size="small" @click="retry" />
     </div>
     <template v-if="ready && points">
       <ItemPage v-if="item" :key="item.id" :item="item" :points="points" />
-      <AllHistory v-else-if="inventory.items.value.length || !error" v-model:open="open" :items="wealth" :points="points" :people="inventory.people.value" :categories="wealthTypes" />
+      <component :is="idea ? IdeaHistory : AllHistory" v-else-if="inventory.items.value.length || !error" v-model:open="open" v-bind="idea ? { idea } : {}" :items="wealth" :points="points" :people="inventory.people.value" :categories="wealthTypes" />
     </template>
-    <Skeleton v-else-if="!error" height="24rem" border-radius="18px" />
+    <div v-else-if="!error" class="wealth-wait"><Skeleton height="24rem" border-radius="18px" /></div>
   </PageShell>
 </template>
 

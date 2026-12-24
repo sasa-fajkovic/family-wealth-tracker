@@ -96,6 +96,9 @@ function changeText({ debt, change }: { debt: boolean; change: Amount }) {
 .fc-tile a small { display: block; }
 .fc-tile a strong { font-weight: 600; flex: none; }
 .fc-tile :is(summary, a):focus-visible { outline-offset: -3px; border-radius: var(--card-radius); }
+@media (max-width: 930px) {
+  .fc-mix { grid-template-columns: minmax(0,1fr); }
+}
 @media (max-width: 930px) and (min-width: 621px) {
   .fc-balance { grid-template-columns: 35% 1fr; align-items: center; }
   .fc-balance .house-ring { grid-column: 1; grid-row: 1 / span 6; }

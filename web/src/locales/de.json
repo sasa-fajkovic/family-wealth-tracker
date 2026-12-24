@@ -1093,5 +1093,17 @@
   "onlyPlannedYet": "Bisher nur geplante Beträge",
   "backTo": "Zurück auf {amount}",
   "day": "Tag",
-  "belongsTo": "Gehört zu"
+  "belongsTo": "Gehört zu",
+  "design": "Design",
+  "designNow": "Jetzt",
+  "likeHome": "Wie Start",
+  "pickAYear": "Jahr wählen",
+  "oneTimeline": "Eine Zeitachse",
+  "changeInMonth": "{change} im {month}",
+  "changeInYear": "{change} in {year}",
+  "fromTodayIfGrowthStays": "{change} ab heute, wenn das Wachstum wie eingestellt bleibt",
+  "ownAndOwe": "Was du besitzt und schuldest",
+  "wouldOwnAndOwe": "Was du {year} besitzen und schulden würdest",
+  "changeFromToday": "Änderung ab heute",
+  "noEntriesInYear": "Keine Einträge in {year}. Die Beträge blieben gleich."
 }

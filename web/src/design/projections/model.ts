@@ -46,6 +46,10 @@ function byBalanceToday(a: Ranked, b: Ranked) {
     || a.name.localeCompare(b.name)
 }
 
+export function growthNote({ expected_end }: Pick<Household['assets'][number], 'expected_end'>, rate: number, asOf: string) {
+  return expected_end && expected_end > asOf ? tr('until', { month: formatMonth(expected_end, 'short') }) : rateFmt.format(rate) + ' ' + tr('perYear')
+}
+
 function projectedItems({ historical, projection }: ProjectionsResponse, assets: Household['assets']) {
   const recorded = new Map(historical.asset_breakdown.filter(a => a.observation_status !== 'missing').map(a => [a.asset_id, a.value]))
   const values = new Map(projection.asset_series.map(a => [a.asset_id, a.values]))
@@ -54,9 +58,7 @@ function projectedItems({ historical, projection }: ProjectionsResponse, assets:
     id: a.id, name: a.name, category: a.category_id,
     current: recorded.get(a.id) ?? null,
     projected: values.get(a.id) ?? projection.months.map(() => null),
-    growth: a.expected_end && a.expected_end > projection.asOf
-      ? tr('until', { month: formatMonth(a.expected_end, 'short') })
-      : rateFmt.format(rates.get(a.id) ?? 0) + ' ' + tr('perYear'),
+    growth: growthNote(a, rates.get(a.id) ?? 0, projection.asOf),
   })).filter(item => item.current || item.projected.some(value => value !== null)).sort(byBalanceToday)
 }
 
@@ -93,10 +95,14 @@ export function milestones(plan: Snapshot) {
 }
 
 export function yearlyChanges(plan: Snapshot, start: number) {
+  return changesBetween(plan, start - 1, start + 11)
+}
+
+export function changesBetween(plan: Snapshot, from: number, to: number) {
   return plan.series.map(({ items, ...category }) => {
     const range = (row: { current: Amount; projected: Amount[] }) => ({
-      before: start ? row.projected[start - 1] : category.canBridge ? row.current : null,
-      after: row.projected[start + 11],
+      before: from >= 0 ? row.projected[from] : category.canBridge ? row.current : null,
+      after: row.projected[to],
       debt: category.debt,
     })
     const amounts = range(category)
