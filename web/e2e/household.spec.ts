@@ -799,7 +799,7 @@ test.describe('Willow', () => {
     for (const path of ['/pockets', '/admin?view=categories', '/monthly-update']) {
       await page.goto(path)
       await expect(page.locator('h1').first()).toBeAttached()
-      await expect(page.locator('html')).toHaveCSS('touch-action', 'manipulation')
+      await expect(page.locator('html')).toHaveCSS('touch-action', 'pan-y pinch-zoom')
       await expect(page.locator('html')).toHaveCSS('overscroll-behavior-y', 'none')
       const sizes = await page.locator('input:visible:not([type=checkbox], [type=radio], [type=range]), textarea:visible, select:visible')
         .evaluateAll(fields => fields.map(field => parseFloat(getComputedStyle(field).fontSize)))

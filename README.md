@@ -31,7 +31,7 @@ These six screens show the fictional household in the [local demo walkthrough](#
 - 🔁 Move money between pockets, with a ledger and a payment calendar for every month
 - 🧾 [Statement API](docs/review-contract.md) for importing N26 and Trade Republic CSV files and matching payments
 - 🏠 Owner-specific planning scenarios for property, loans and contingent income
-- 📱 Installs as an app on a phone or laptop, with its own icon and window
+- 📱 Installs as an app on a phone or laptop, with its own icon and window. On a phone, a swipe goes from Home to Budget, Wealth and Household
 - 🌙 Dark / light theme
 - 🗃️ Data stored in plain YAML + CSV files — easy to back up and edit
 - 🐳 Single Docker image, single port

@@ -13,6 +13,7 @@ import { usePlanningMonth } from '../composables/useBudgetMonth'
 import Mark from './Mark.vue'
 import { useActionDialog } from '../composables/useActionDialog'
 import { useMonthLink } from './month'
+import { usePageSwipe } from './pageSwipe'
 
 const { open } = useActionDialog()
 const quickAdd = ref<HTMLButtonElement>()
@@ -31,6 +32,11 @@ const primary = [
   { path: '/admin', label: tr('household'), icon: Users },
 ]
 const destination = useMonthLink(true)
+usePageSwipe(step => {
+  const here = primary.findIndex(link => link.path === section.value?.path)
+  const next = here < 0 ? undefined : primary[here + step]
+  return next && destination(next.path)
+})
 const tasks = computed(() => [
   { label: tr('income'), detail: tr('moneyComingIn'), icon: Banknote, path: '/budget?month=' + month.value + '&add=income' },
   { label: tr('cost'), detail: tr('billsAndEverydaySpending'), icon: ReceiptText, path: '/budget?month=' + month.value + '&add=cost' },

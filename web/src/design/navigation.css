@@ -39,6 +39,11 @@ html[data-design] .house-add svg { stroke-width: 2.2; }
   .house-nav nav a { padding-inline: .8rem; }
 }
 @media (max-width: 949px) {
+  html:not([data-zoomed]) { touch-action: pan-y pinch-zoom; }
+  html[data-swipe] .house-shell { overflow-x: clip; }
+  html[data-swipe] main { will-change: translate; }
+  html[data-swipe] .house-nav { view-transition-name: house-nav; }
+  html[data-swipe] .house-dock { view-transition-name: house-dock; }
   html[data-design] .house-shell { --nav-height: 3.8rem; --dock-gap: max(.65rem, env(safe-area-inset-bottom) - .5rem); --wt-bottom-bar: calc(4.6rem + var(--dock-gap)); }
   .house-nav { gap: .34rem; }
   .house-nav .house-brand { font-size: 1.46rem; margin-right: auto; gap: .25rem; }
@@ -104,3 +109,9 @@ html[data-design] .house-action-grid button:focus-visible { outline-offset: -2px
   [data-design=willow] .house-nav { gap: .68rem; }
   [data-design=willow] .house-nav nav a { padding-inline: .55rem; }
 }
+html[data-swipe]::view-transition { pointer-events: none; }
+html[data-swipe]::view-transition-image-pair(root) { isolation: auto; }
+html[data-swipe]::view-transition-old(root), html[data-swipe]::view-transition-new(root) { animation: page-leaves .28s cubic-bezier(.2,.8,.3,1) both; mix-blend-mode: normal; }
+html[data-swipe]::view-transition-new(root) { animation-name: page-arrives; }
+@keyframes page-leaves { to { translate: calc(var(--swipe) * -1); } }
+@keyframes page-arrives { from { translate: var(--swipe); } }
