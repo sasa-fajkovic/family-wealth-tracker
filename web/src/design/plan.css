@@ -227,13 +227,10 @@ html[data-design] .calendar-day .day-header { gap: .3rem; }
 html[data-design] .calendar-add:hover { background: var(--wt-selected); color: var(--wt-accent); }
 html[data-design] .calendar-add:is(:hover,:focus-visible) svg { opacity: 1; }
 html[data-design] .calendar-add:focus-visible { outline-offset: -2px; }
-html[data-design] .calendar-payment { border-radius: .4rem; }
-html[data-design] .calendar-payment:hover { color: var(--wt-accent); background: var(--wt-selected); }
 @media (min-width: 768px) {
   html[data-design] .calendar-day:nth-child(7n), html[data-design] .calendar-day:nth-child(7n - 1) { background: color-mix(in srgb, var(--wt-bg) 57%, var(--wt-surface)); }
   html[data-design] .calendar-day.is-today { background: var(--wt-selected); }
   html[data-design] .is-today .calendar-add time { background: var(--wt-action); color: var(--wt-on-action); }
-  html[data-design] .calendar-day .calendar-payment:hover { background: var(--wt-selected); }
   html[data-design] .day-header:has(.expand-day) .calendar-add svg { display: none; }
 }
 @media (hover: hover) and (min-width: 768px) {
@@ -249,8 +246,6 @@ html[data-design=willow] .calendar-payment {
   color: color-mix(in srgb,var(--tint) 20%,var(--wt-text));
   background: color-mix(in srgb,var(--tint) 16%,var(--wt-surface));
   margin-bottom: 2px;
-  padding-inline: .43rem;
-  font-weight: 600;
   gap: .38rem;
 }
 html[data-design=willow] .calendar-payment.expected {
