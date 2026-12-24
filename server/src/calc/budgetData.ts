@@ -1,7 +1,7 @@
 import type { Database, DataPoint } from '../models/index.js'
 import { daysInMonth, type MonthEntries, type Movement } from '../models/budget.js'
 import { sharesName } from '../shared/household.js'
-import { budgetState, plannedMonths } from './budgetState.js'
+import { budgetState, filledMonths } from './budgetState.js'
 import { ObservationIndex } from './observations.js'
 import { currentMonth } from './utils.js'
 
@@ -39,7 +39,7 @@ export function readBudget(db: Database, points: readonly DataPoint[], current =
     if (rows) rows.push(move)
     else moves.set(move.date.slice(0, 7), [move])
   }
-  return { revision, budget, categories, items, income, moves, current, filled: plannedMonths(budget.months) }
+  return { revision, budget, categories, items, income, moves, current, filled: filledMonths(budget.months) }
 }
 
 export type BudgetData = ReturnType<typeof readBudget>

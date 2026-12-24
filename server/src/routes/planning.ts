@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { plannedMonths } from '../calc/budgetState.js'
+import { filledMonths } from '../calc/budgetState.js'
 import { simulate } from '../calc/planning.js'
 import { currentMonth } from '../calc/utils.js'
 import { resolveInclusion } from '../calc/inclusion.js'
@@ -27,7 +27,7 @@ function check(plan: Planning, db: Database) {
 
 function budgetSources(db: Database, plan: Planning): PlanState['sources'] {
   const months = Object.entries(db.budget?.months ?? {}).sort(([a], [b]) => a.localeCompare(b))
-  const base = plannedMonths(db.budget?.months ?? {}).filter(month => month <= plan.as_of).at(-1) ?? ''
+  const base = filledMonths(db.budget?.months ?? {}).filter(month => month <= plan.as_of).at(-1) ?? ''
   const kinds = new Map(db.categories.map(category => [category.id, category.type]))
   const sources = new Map<string, PlanState['sources'][number] & { current: boolean }>()
   for (const item of db.assets) {
