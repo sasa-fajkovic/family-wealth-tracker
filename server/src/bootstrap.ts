@@ -2,7 +2,7 @@ import { access, mkdir, readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { parse, stringify } from 'yaml'
 import writeFileAtomic from 'write-file-atomic'
-import { DB_PATH, CSV_PATH, recoverPendingTransaction, mutateDbAndDataPoints } from './storage/index.js'
+import { DB_PATH, CSV_PATH, readOptional, recoverPendingTransaction, mutateDbAndDataPoints } from './storage/index.js'
 import { decodeDataPoints, encodeDataPoints } from './storage/csv.js'
 import { upgradeHousehold } from './storage/upgradeBudget.js'
 import { deriveMonthBounds } from './util/monthBounds.js'
@@ -48,10 +48,7 @@ export async function bootstrapDatabase(): Promise<void> {
   }
 
   if (!fileExists) {
-    const csv = await readFile(CSV_PATH, 'utf8').catch(error => {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
-      throw error
-    })
+    const csv = (await readOptional(CSV_PATH)) ?? ''
     if (decodeDataPoints(csv).length) throw new Error('Database configuration is missing while data points exist; restore database.yaml before startup')
     // First run — create the directory (e.g. /data might not exist in dev) and write seed data
     await mkdir(dirname(DB_PATH), { recursive: true })
@@ -88,11 +85,7 @@ export async function bootstrapDatabase(): Promise<void> {
     const { track_only, ...rest } = cat
     return { ...rest, type: cat.type === undefined ? (track_only ? 'cash-inflow' : 'asset') : cat.type }
   })
-  const csvRaw = await readFile(CSV_PATH, 'utf8').catch(error => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
-    throw error
-  })
-  const csvPoints = decodeDataPoints(csvRaw)
+  const csvPoints = decodeDataPoints((await readOptional(CSV_PATH)) ?? '')
   const recorded = legacyPoints ?? csvPoints
   const household = { ...config, categories }
   const { db: upgraded, points } = upgradeHousehold(household, recorded, deriveMonthBounds([]).currentMonth)

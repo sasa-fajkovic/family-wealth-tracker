@@ -93,13 +93,7 @@ async function _writeYaml(db: Database): Promise<void> {
 }
 
 async function _readCsv(): Promise<DataPoint[]> {
-  let raw: string
-  try {
-    raw = await readFile(CSV_PATH, 'utf8')
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw err
-  }
+  const raw = (await readOptional(CSV_PATH)) ?? ''
   try {
     return decodeDataPoints(raw)
   } catch (err) {
@@ -224,7 +218,7 @@ async function syncDirectory(path: string): Promise<void> {
   try { await handle.sync() } finally { await handle.close() }
 }
 
-async function readOptional(path: string): Promise<string | null> {
+export async function readOptional(path: string): Promise<string | null> {
   try { return await readFile(path, 'utf8') } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw error

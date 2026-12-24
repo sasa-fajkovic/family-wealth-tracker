@@ -27,7 +27,7 @@ import { writeBackupAndVerify } from '../storage/backup.js'
 import { parse } from 'yaml'
 import { encodeDatabase, MAX_YAML_BYTES } from '../storage/yaml.js'
 import writeFileAtomic from 'write-file-atomic'
-import { DB_PATH, CSV_PATH, recoverPendingTransaction, saveDataPoints } from '../storage/index.js'
+import { DB_PATH, CSV_PATH, readOptional, recoverPendingTransaction, saveDataPoints } from '../storage/index.js'
 import { dbMutex } from '../storage/mutex.js'
 import { decodeDataPoints, MAX_CSV_BYTES } from '../storage/csv.js'
 import { hasOldBudget, upgradeHousehold } from '../storage/upgradeBudget.js'
@@ -158,11 +158,7 @@ router.post('/database', async (c) => {
   return dbMutex.runExclusive(async () => {
     await recoverPendingTransaction()
     // Referential integrity: imported assets must cover existing data points (else orphan).
-    const currentCsvRaw = await readFile(CSV_PATH, 'utf8').catch(err => {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return ''
-      throw err
-    })
-    const currentPoints = currentCsvRaw ? decodeDataPoints(currentCsvRaw) : []
+    const currentPoints = decodeDataPoints((await readOptional(CSV_PATH)) ?? '')
     try { validatePoints(currentPoints, newDb, true) } catch (error) {
       throw validationException(error, 'Database conflicts with existing data points')
     }
