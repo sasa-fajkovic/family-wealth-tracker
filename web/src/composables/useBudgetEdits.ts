@@ -77,7 +77,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   }
 
   function setAmount(key: LineKey, cents: number) {
-    type(key, amountInput(cents).replace('.', ','))
+    type(key, amountInput(cents))
     leave(key)
   }
 

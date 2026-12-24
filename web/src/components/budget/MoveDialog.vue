@@ -22,7 +22,7 @@ const old = line && { month, from: endKey(line.from), to: endKey(line.to), amoun
 
 const from = ref(old?.from ?? props.action.from ?? '')
 const to = ref(old?.to ?? props.action.to ?? '')
-const amount = ref(line ? amountInput(line.amount_cents).replace('.', ',') : '')
+const amount = ref(line ? amountInput(line.amount_cents) : '')
 const date = ref(line?.date ?? (month === currentMonth() ? today() : month + '-01'))
 const note = ref(line?.note ?? '')
 const category = ref(line?.to.kind === 'spent' ? line.to.id ?? '' : '')
@@ -85,7 +85,7 @@ const remove = line && (async () => {
   <BudgetForm :title="title" :action="line || to === 'spent' ? undefined : $t('move')" :save="save" :remove="remove" @close="$emit('close')">
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" autofocus />
-      <button v-if="all" type="button" class="use-all" @click="amount = amountInput(all).replace('.', ',')">{{ $t('useAll', { amount: budgetMoney(all) }) }}</button>
+      <button v-if="all" type="button" class="use-all" @click="amount = amountInput(all)">{{ $t('useAll', { amount: budgetMoney(all) }) }}</button>
     </div>
     <ChoiceField v-model="from" :label="$t('moveSource')" :options="sources" :placeholder="$t('chooseWhere')" required />
     <ChoiceField v-model="to" :label="$t('moveDestination')" :options="targets" :placeholder="$t('chooseWhere')" required />

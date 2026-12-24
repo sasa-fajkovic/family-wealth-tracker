@@ -30,7 +30,7 @@ const setsAside = pocket && props.data.filled
 const name = ref(pocket?.name ?? '')
 const icon = ref<IconId | undefined>(pocket?.icon)
 const place = ref(pocket?.kept_in ?? '')
-const amount = ref(props.action.amount ?? (setsAside ? amountInput(pocket.amount_cents).replace('.', ',') : ''))
+const amount = ref(props.action.amount ?? (setsAside ? amountInput(pocket.amount_cents) : ''))
 const day = ref(String(pocket?.day ?? ''))
 const note = ref(pocket?.note ?? '')
 
