@@ -57,7 +57,7 @@ app.get('*', async (c) => {
   }
 })
 
-// Bootstrap runs before accepting requests (STOR-01: create database.yaml with seed data if missing)
+// Bootstrap runs before accepting requests (STOR-01: create an empty database.yaml if missing)
 await bootstrapDatabase()
 // Best-effort log retention; never blocks startup if it fails.
 await pruneAuditLogs()

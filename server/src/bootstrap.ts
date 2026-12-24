@@ -7,7 +7,6 @@ import { decodeDataPoints, encodeDataPoints } from './storage/csv.js'
 import { upgradeHousehold } from './storage/upgradeBudget.js'
 import { currentMonth } from './calc/utils.js'
 import { validateDatabase, validatePoints, duplicateKeys, ValidationError } from './models/validation.js'
-import { SEED_CATEGORIES } from './models/seed.js'
 import type { Database, Category, DataPoint } from './models/index.js'
 import { auditLog } from './audit/index.js'
 
@@ -48,17 +47,17 @@ export async function bootstrapDatabase(): Promise<void> {
   if (raw === null) {
     const csv = (await readOptional(CSV_PATH)) ?? ''
     if (decodeDataPoints(csv).length) throw new Error('Database configuration is missing while data points exist; restore database.yaml before startup')
-    // First run — create the directory (e.g. /data might not exist in dev) and write seed data
+    // First run — create the directory (e.g. /data might not exist in dev) and write an empty household
     await mkdir(dirname(DB_PATH), { recursive: true })
     const initial: Database = {
-      categories: SEED_CATEGORIES,
+      categories: [],
       assets: [],
       persons: [],
     }
     // writeFileAtomic: temp-file + rename — never writes directly to DB_PATH (STOR-03)
     await writeFileAtomic(DB_PATH, stringify(initial, { lineWidth: 0 }))
-    console.log(`Initialized database at ${DB_PATH} with ${SEED_CATEGORIES.length} seed categories`)
-    await auditLog('database.init', { path: DB_PATH, seed_categories: SEED_CATEGORIES.length })
+    console.log(`Initialized database at ${DB_PATH} with 0 seed categories`)
+    await auditLog('database.init', { path: DB_PATH, seed_categories: 0 })
     return
   }
 
