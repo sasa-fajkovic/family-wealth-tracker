@@ -37,7 +37,7 @@ declare module 'hono' {
 }
 
 export const SESSION_COOKIE = 'wealthtrack_session'
-const PUBLIC_PATHS = new Set(['/api/v1/health', '/login', '/setup', '/logout'])
+const PUBLIC_PATHS = new Set(['/api/v1/health', '/login', '/setup', '/logout', '/manifest.webmanifest', '/app-icon-192.png', '/app-icon-512.png'])
 const ACCOUNT_API = '/api/v1/account'
 export const MCP_PATH = '/mcp'
 const DISCOVERY_PATHS = ['/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration']

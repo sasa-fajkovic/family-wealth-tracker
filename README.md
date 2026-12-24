@@ -31,6 +31,7 @@ These six screens show the fictional household in the [local demo walkthrough](#
 - 🔁 Move money between pockets, with a ledger and a payment calendar for every month
 - 🧾 [Statement API](docs/review-contract.md) for importing N26 and Trade Republic CSV files and matching payments
 - 🏠 Owner-specific planning scenarios for property, loans and contingent income
+- 📱 Installs as an app on a phone or laptop, with its own icon and window
 - 🌙 Dark / light theme
 - 🗃️ Data stored in plain YAML + CSV files — easy to back up and edit
 - 🐳 Single Docker image, single port
@@ -72,9 +73,16 @@ docker compose up -d
 
 These examples bind to localhost. For access from another device, put WealthTrack behind a household-controlled HTTPS reverse proxy so the password and session cookie never cross the network in plain text.
 
+### Install as an app
+
+- **iPhone and iPad**: open WealthTrack in Safari, then **Share › Add to Home Screen** (under **View More** on newer versions). Sign in once more inside the app.
+- **Chrome, Edge or Brave on a laptop, and Android**: choose **Install** in the address bar or the browser menu. This needs HTTPS or `localhost`.
+
+The installed app needs a connection to your server, just like the page in the browser.
+
 ### Sign-in
 
-WealthTrack has one account. Every page and API route except `GET /api/v1/health` requires it: pages redirect to `/login`, and API calls get `401`. Writes from another origin get `403`.
+WealthTrack has one account. Every page and API route except `GET /api/v1/health` requires it (the app icons and the web app manifest are public too, because phones fetch them without the session): pages redirect to `/login`, and API calls get `401`. Writes from another origin get `403`.
 
 The first visit asks you to create the account: a username and a password of at least 4 characters. Choose a long, unique password for a household with real financial data. Until then, the app serves only that page, and whoever reaches it first claims the instance, so create the account before exposing WealthTrack to other devices. The account is stored as a scrypt password hash in `auth.json` next to `database.yaml`.
 

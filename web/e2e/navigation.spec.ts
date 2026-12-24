@@ -125,3 +125,20 @@ for (const updated of [true, false]) {
     await expect(page.getByRole('dialog', { name: 'Add cost' })).toBeVisible()
   })
 }
+
+for (const installed of [true, false]) {
+  test(`the ${installed ? 'installed app uses the whole screen' : 'browser page keeps its margins'} and the bar above takes the page color`, async ({ page }) => {
+    if (installed) await page.addInitScript(() => {
+      const media = window.matchMedia.bind(window)
+      window.matchMedia = query => query === '(display-mode: standalone)' ? { ...media(query), matches: true } : media(query)
+    })
+    await page.goto('/')
+    await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content', 'width=device-width, initial-scale=1.0' + (installed ? ', viewport-fit=cover' : ''))
+    const bar = page.locator('meta[name=theme-color]')
+    await expect(bar).toHaveAttribute('content', '#f5f6ef')
+    await expect(page.locator('.house-nav')).toHaveCSS('background-color', 'rgb(245, 246, 239)')
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+    await expect(bar).toHaveAttribute('content', '#15161a')
+    await expect(page.locator('.house-nav')).toHaveCSS('background-color', 'rgb(21, 22, 26)')
+  })
+}
