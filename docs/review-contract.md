@@ -1,6 +1,6 @@
 # Actuals and statement review
 
-The household ledger lives in the optional `review` section of `database.yaml`. Admin export, preview, import and verified pre-import backups include it. A legacy database opens with an empty ledger. A full metadata restore also restores the import history. The effective plan and the account owners participate in the revision used for review writes.
+The household ledger lives in the optional `review` section of `database.yaml`. Household export, preview, import and verified pre-import backups include it. A legacy database opens with an empty ledger. A full metadata restore also restores the import history. The effective plan and the account owners participate in the revision used for review writes.
 
 ## Monthly review
 
@@ -64,4 +64,4 @@ Apply uses the preview request with `revision`, `fingerprint` and `choices:[{row
 
 N26 identity uses the chosen account, booking date, statement account name, counterparty, IBAN, transaction type, reference and booked amount. Sequential occurrences distinguish identical bookings in one export. Overlap alone cannot prove two identical bookings are the same. Trade Republic identity uses the selected account and transaction ID. An exact normalized file fingerprint also captures row multiplicity and order.
 
-All accepted changes validate and commit under the existing database lock. Invalid actions reject the whole operation. A stale revision or mismatched fingerprint returns 409. Refresh the preview before applying changed choices. CSV text is limited to 5 MiB, the JSON statement envelope to 16 MiB, and the resulting canonical metadata to the Admin restore limit of 5 MiB.
+All accepted changes validate and commit under the existing database lock. Invalid actions reject the whole operation. A stale revision or mismatched fingerprint returns 409. Refresh the preview before applying changed choices. CSV text is limited to 5 MiB, the JSON statement envelope to 16 MiB, and the resulting canonical metadata to the Household restore limit of 5 MiB.

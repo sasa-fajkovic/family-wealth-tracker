@@ -3,7 +3,7 @@ import { budgetSchema, emptyBudget, type Budget } from '../models/budget.js'
 import type { Database, DataPoint } from '../models/index.js'
 import { digest } from '../util/digest.js'
 
-export function filledMonths(months: Budget['months']): Budget['months'] {
+export function dropEmptyMonths(months: Budget['months']): Budget['months'] {
   return Object.fromEntries(Object.entries(months)
     .map(([month, { income_days = {}, income_notes = {}, ...entries }]) => [month, {
       ...entries, ...(Object.keys(income_days).length && { income_days }), ...(Object.keys(income_notes).length && { income_notes }),
@@ -12,7 +12,7 @@ export function filledMonths(months: Budget['months']): Budget['months'] {
     .sort(([a], [b]) => a.localeCompare(b)))
 }
 
-export function plannedMonths(months: Budget['months']) {
+export function filledMonths(months: Budget['months']) {
   return Object.keys(months).filter(month => {
     const { costs, pockets, wealth } = months[month]
     return costs.length || pockets.length || wealth.length
@@ -28,10 +28,10 @@ export function withRecordedDays(budget: Budget, points: readonly DataPoint[], p
   for (const { month, field, id, value } of stale) {
     delete months[month][field]![id]
     const old = previous.find(p => p.asset_id === id && p.year_month === month)
-    const moved = points.find(p => p.id === old?.id)?.year_month
+    const moved = points.find(p => p.id === old?.id && p.asset_id === id)?.year_month
     if (moved) months[moved] = { ...months[moved] ?? { costs: [], pockets: [], wealth: [] }, [field]: { ...months[moved]?.[field], [id]: value } }
   }
-  return { ...budget, months: filledMonths(months) }
+  return { ...budget, months: dropEmptyMonths(months) }
 }
 
 export function budgetState(db: Database, points: readonly DataPoint[]): BudgetState {

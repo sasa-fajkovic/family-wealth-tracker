@@ -8,57 +8,95 @@
 
 :root {
   --type: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
-  --display-weight: 650;
+  --display-weight: 675;
   color-scheme: light;
-  --wt-bg: #f7f8f8;
-  --wt-surface: #fff;
-  --wt-surface-border: #d7dddc;
-  --wt-field-border: #788780;
-  --wt-hover: #edf1f0;
-  --wt-selected: #e2ece9;
-  --wt-text: #172321;
-  --wt-text-muted: #52615e;
-  --wt-control-text: #3a4744;
-  --wt-accent: #186550;
-  --wt-action: #194f42;
-  --wt-action-hover: #103f34;
+  --wt-bg: #f5f6ef;
+  --wt-surface: #fffffc;
+  --wt-surface-border: color-mix(in srgb, var(--wt-text) 10%, var(--wt-surface));
+  --wt-field-border: color-mix(in srgb, var(--wt-text-muted) 50%, var(--wt-surface));
+  --wt-hover: color-mix(in srgb, var(--wt-text) 6%, var(--wt-surface));
+  --wt-selected: color-mix(in srgb, var(--wt-action) 10%, var(--wt-surface));
+  --wt-text: #1c332d;
+  --wt-text-muted: #5c6e65;
+  --wt-control-text: color-mix(in srgb, var(--wt-text) 75%, var(--wt-surface));
+  --wt-accent: #1c332d;
+  --wt-action: #c4331d;
+  --wt-action-hover: #a32614;
   --wt-on-action: #fff;
-  --wt-danger: #a92c46;
-  --wt-danger-bg: #fcebf0;
-  --wt-positive: #17703f;
-  --wt-asset: #6366f1;
-  --wt-inflow: #22c55e;
-  --wt-liability: #f43f5e;
-  --wt-total-line: #111827;
-  --wt-radius: 3px;
-  --wt-gutter: clamp(1rem, 2.2vw, 2rem);
-  --wt-page-max: 92rem;
+  --wt-danger: #a1264f;
+  --wt-danger-bg: color-mix(in srgb, var(--wt-danger) 9%, var(--wt-surface));
+  --wt-positive: #126d4e;
+  --paper: color-mix(in srgb, var(--wt-bg) 80%, var(--wt-surface));
+  --garden: color-mix(in srgb, var(--chart-in) 12%, var(--wt-surface));
+  --field: #dfe9dc;
+  --field-top: #c6dccb;
+  --chart-main: #208364;
+  --chart-in: #289568;
+  --chart-out: #ea8955;
+  --chart-fund: #8678cc;
+  --chart-gold: #e3aa3d;
+  --chart-blue: #548ec6;
+  --chart-pink: #ce6983;
+  --chart-rest: #65b496;
+  --shadow: 0 2px 3px #3c301105, 0 5px 16px #33302003;
+  --wt-radius: .8rem;
+  --card-radius: 1.35rem;
+  --panel-pad: clamp(1.05rem, 1.65vw, 1.45rem);
+  --panel-gap: clamp(.85rem, 1.35vw, 1.35rem);
+  --wt-gutter: clamp(1rem, 2.45vw, 2.75rem);
+  --wt-page-max: 80rem;
+  --page-inset: max(var(--wt-gutter), (100% - var(--wt-page-max)) / 2, env(safe-area-inset-left), env(safe-area-inset-right));
+  --nav-height: 4.1rem;
   --wt-bottom-bar: 0px;
+  --p-primary-color: var(--wt-accent);
+  --p-primary-contrast-color: var(--wt-on-action);
+  --p-highlight-background: var(--wt-selected);
+  --p-highlight-color: var(--wt-accent);
+  --p-form-field-focus-border-color: var(--wt-accent);
+  --p-content-background: var(--wt-surface);
+  --p-content-color: var(--wt-text);
+  --p-overlay-modal-background: var(--wt-surface);
+  --p-overlay-modal-color: var(--wt-text);
+  --p-text-color: var(--wt-text);
+  --p-text-muted-color: var(--wt-text-muted);
 }
 
+@media (max-width: 949px) {
+  :root { --nav-height: 3.8rem; }
+}
 @media (max-width: 767px) {
-  :root { --wt-bottom-bar: calc(56px + env(safe-area-inset-bottom)); }
+  :root { --wt-bottom-bar: calc(60px + env(safe-area-inset-bottom)); }
 }
 
 .p-dark {
   color-scheme: dark;
-  --wt-bg: #131617;
-  --wt-surface: #191d1e;
-  --wt-surface-border: #343c3c;
-  --wt-field-border: #657270;
-  --wt-hover: #252c2c;
-  --wt-selected: #293d37;
-  --wt-text: #f0f3f2;
-  --wt-text-muted: #a7b3b0;
-  --wt-control-text: #c5cfcc;
-  --wt-accent: #9bd6bd;
-  --wt-action: #b7ddcd;
-  --wt-action-hover: #cceadd;
-  --wt-on-action: #152c24;
-  --wt-danger: #ffabb8;
-  --wt-danger-bg: #42252c;
-  --wt-positive: #86dfa8;
-  --wt-total-line: #f4f4f5;
+  --wt-bg: #15161a;
+  --wt-surface: #212329;
+  --wt-surface-border: color-mix(in srgb, var(--wt-text) 12%, var(--wt-surface));
+  --wt-field-border: color-mix(in srgb, var(--wt-text-muted) 57%, var(--wt-surface));
+  --wt-text: #f5f5f8;
+  --wt-text-muted: #b2b7c5;
+  --wt-accent: #f2c230;
+  --wt-action: var(--wt-accent);
+  --wt-action-hover: #ffd75c;
+  --wt-on-action: #211a02;
+  --wt-danger: #ffa698;
+  --wt-positive: #8ed4ff;
+  --field: #1a1f2d;
+  --field-top: #2a3352;
+  --chart-main: #97afff;
+  --chart-in: #80d3fc;
+  --chart-out: #ffa174;
+  --chart-fund: #c3a7ff;
+  --chart-gold: #f8c56d;
+  --chart-blue: #68aaf3;
+  --chart-pink: #f18eae;
+  --chart-rest: #7899f7;
+  --shadow: none;
+  --p-primary-hover-color: var(--wt-action-hover);
+  --p-primary-active-color: var(--chart-main);
+  --p-highlight-focus-background: var(--wt-selected);
+  --p-highlight-focus-color: var(--wt-text);
 }
 
 @layer wt-base {
@@ -127,14 +165,9 @@
   min-width: 0;
   background: var(--wt-surface);
   border: 1px solid var(--wt-surface-border);
-  border-radius: var(--wt-radius);
 }
 
-.wt-chart-card { padding: clamp(.85rem, 1.4vw, 1.25rem); }
-.wt-chart-plot { height: 280px; min-width: 0; position: relative; }
-@media (min-width: 640px) {
-  .income-chart-plot { height: 420px; }
-}
+.wt-chart-plot { min-width: 0; position: relative; }
 
 .p-button, .wt-link-button {
   display: inline-flex;
@@ -147,10 +180,9 @@
   background: var(--wt-action);
   color: var(--wt-on-action);
   font-size: .875rem;
-  font-weight: 600;
   box-shadow: none;
 }
-.wt-link-button { gap: .5rem; line-height: 1.25rem; }
+.wt-link-button { line-height: 1.25rem; }
 :is(.p-button, .wt-link-button):not(:disabled):hover { background: var(--wt-action-hover); }
 .p-button-secondary, .p-button-outlined, .wt-link-button-secondary {
   background: var(--wt-surface);
@@ -182,8 +214,6 @@
 .p-select-label { color: var(--wt-text); }
 .p-inputtext:focus:enabled, .p-select.p-focus { border-color: var(--wt-accent); }
 
-/* Recently-added DataPoint rows (< 10 min old) — subtle amber left border + faint tint */
-
 .wt-soft-select {
   display: inline-flex;
   width: max-content;
@@ -206,8 +236,6 @@
 }
 .wt-soft-select .p-togglebutton-content {
   padding: .3rem .65rem;
-  border-block: 2px solid transparent;
-  border-radius: var(--wt-radius);
   background: transparent;
   box-shadow: none;
   white-space: nowrap;
@@ -242,7 +270,6 @@
 }
 .wt-period-group > :first-child { border-right: 0; border-radius: var(--wt-radius) 0 0 var(--wt-radius); }
 .wt-period-group > :last-child { border-left: 0; border-radius: 0 var(--wt-radius) var(--wt-radius) 0; }
-.wt-period-group > button:focus-visible { outline-offset: -3px; }
 :is(.wt-period-arrow, .wt-period-current, .wt-month-trigger):enabled:hover { background: var(--wt-hover); }
 .wt-period-current { padding-inline: .75rem; font-size: .875rem; font-weight: 500; }
 .wt-period-current:disabled { color: var(--wt-text-muted); border-color: var(--wt-surface-border); background: transparent; }
@@ -272,62 +299,21 @@
 .wt-month-panel-grid button.is-today { box-shadow: inset 0 0 0 1px var(--wt-field-border); }
 .wt-month-panel-grid button[aria-current="true"] { background: var(--wt-action); color: var(--wt-on-action); font-weight: 700; }
 .wt-month-panel-grid button:disabled { opacity: .4; }
-.wt-section-tabs, .wt-admin-tabs .p-tablist-tab-list {
-  display: flex;
-  gap: clamp(.85rem, 2vw, 1.75rem);
-  border: 0;
-  border-bottom: 1px solid var(--wt-surface-border);
-  background: transparent;
-}
-.wt-section-tabs a, .wt-admin-tabs .p-tab {
+.wt-section-tabs { display: flex; }
+.wt-section-tabs a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: .5rem .35rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
   margin-bottom: -1px;
-  color: var(--wt-control-text);
   background: transparent;
-  font-size: .875rem;
-  font-weight: 500;
-}
-.wt-section-tabs a:hover, .wt-admin-tabs .p-tab:hover { color: var(--wt-text); }
-.wt-section-tabs a:focus-visible, .wt-admin-tabs .p-tab:focus-visible { outline-offset: -2px; }
-.wt-section-tabs [aria-current="page"], .wt-admin-tabs .p-tab[aria-selected="true"] {
-  border-color: var(--wt-accent);
-  color: var(--wt-text);
 }
 .wt-section-tabs {
-  margin: -.5rem 0 1.25rem;
   overflow-x: auto;
   scrollbar-width: none;
 }
 .wt-section-tabs::-webkit-scrollbar { display: none; }
 .wt-section-tabs a { flex: none; white-space: nowrap; }
-.wt-admin-tabs .p-tablist-active-bar { display: none; }
-.wt-admin-tabs .p-tablist { background: transparent; }
-
-/* ═══════════════════════════════════════════════════════════════════════════
- * WealthTrack Responsive Design System
- * ───────────────────────────────────────────────────────────────────────────
- * Touch targets:  44×44 px minimum (WCAG 2.5.5 / iOS HIG) via .wt-touch-target
- * Page shell:     .wt-page + .wt-page-inner — safe-area-inset aware
- * Navigation:     .wt-nav / .wt-bottom-nav — safe-area padding
- * Control bars:   .wt-control-strip (scrollable strip)
- * Cards:          .wt-card (existing), .wt-metric-card, .wt-chart-card
- * Empty/error:    .wt-empty + .wt-empty-icon
- * Dialog sheet:   .wt-sheet-mask + .wt-sheet via Dialog pt.mask / pt.root
- * Components:     components/ui/PageShell.vue, MetricCard.vue, EmptyState.vue
- * ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Page shell ──────────────────────────────────────────────────────────── */
-
-/* Root page wrapper. Uses 100svh (small viewport height — stable on mobile as
-   browser chrome hides/shows) and honours iOS notch / Android safe areas. */
-.wt-page {
-  min-height: 100svh;
-}
 
 /* Content column capped at --wt-page-max with responsive padding and safe-area awareness. */
 .wt-page-inner {
@@ -337,21 +323,10 @@
   padding: clamp(1rem, 2vw, 2rem) max(var(--wt-gutter), env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(var(--wt-gutter), env(safe-area-inset-left));
 }
 
-@media (max-width: 767px) {
-  .wt-page-inner { padding-bottom: calc(1.5rem + var(--wt-bottom-bar)); }
-}
-
-/* ── Navigation safe areas ───────────────────────────────────────────────── */
-
-/* .wt-nav — applied to <nav> so the bar respects device notches. */
-
 .wt-page-title {
   margin: 0;
   color: var(--wt-text);
-  font-size: 1.5rem;
-  font-weight: 700;
   line-height: 2.75rem;
-  letter-spacing: -0.025em;
 }
 
 /* ── Touch targets ───────────────────────────────────────────────────────── */
@@ -367,10 +342,9 @@
 }
 
 @media (pointer: coarse) {
-  .p-button, .wt-link-button, .p-togglebutton, .p-tab, .wt-touch-row { min-height: 44px; }
+  .p-button, .wt-link-button, .p-togglebutton, .wt-touch-row { min-height: 44px; }
   .p-button-icon-only { width: 44px; }
   .p-select, .p-inputtext { min-height: 44px; }
-  .p-select-label { padding-block: 9px; }
   summary { min-height: 44px; padding-block: .625rem; }
   .wt-section-tabs a { min-width: 44px; justify-content: center; }
   .wt-chart-title { display: flex; flex-direction: column; justify-content: center; min-height: 44px; }
@@ -413,7 +387,6 @@
 }
 .wt-visibility:hover:not(:disabled) { color: var(--wt-text); text-decoration: underline; text-underline-offset: .2em; }
 .wt-visibility:disabled { opacity: .5; }
-.wt-visibility svg { width: 1rem; height: 1rem; }
 
 /* ── Empty / error state ─────────────────────────────────────────────────── */
 
@@ -440,12 +413,12 @@
 
 /* ── Dialog mobile sheet ─────────────────────────────────────────────────── */
 
-/* Full-screen sheet layout for PrimeVue Dialog on mobile.
+/* Bottom sheet layout for PrimeVue Dialog on mobile.
  *
  * Usage on a Dialog component:
  *   :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
  *
- * On mobile (≤640 px) the dialog fills the viewport like a native editing
+ * On mobile (≤640 px) the dialog fills the viewport width like a native editing
  * sheet; on desktop it stays as a centred modal.
  */
 @media (max-width: 640px) {
@@ -454,18 +427,13 @@
     align-items: flex-end !important;
   }
 
-  /* Make the dialog panel full-screen so page controls never peek through */
+  /* Make the dialog panel as wide as the viewport */
   .wt-sheet {
     width: 100% !important;
-    height: 100dvh !important;
     max-width: 100% !important;
-    max-height: 100dvh !important;
     margin: 0 !important;
-    border-radius: 0 !important;
     display: flex !important;
     flex-direction: column !important;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .wt-sheet .p-dialog-header {
@@ -491,14 +459,7 @@
   }
 }
 
-.p-dialog { max-width: calc(100vw - 2rem); }
 .p-dialog-content { scroll-padding-block: 3rem; }
-.p-dialog-footer { flex-wrap: wrap; }
-.p-confirmdialog { width: calc(100vw - 2rem); max-width: 26rem; }
-.wt-sheet .p-dialog-footer {
-  border-top: 1px solid var(--wt-surface-border);
-  padding-top: .75rem;
-}
 
 /* ── Form controls inside dialogs ────────────────────────────────────────── */
 
@@ -513,70 +474,22 @@
   min-height: 44px;
 }
 
-/* Finance inputs are typed from the keyboard; browser stepper arrows add visual
-   noise and can accidentally change values while scrolling. */
-
 .wt-admin-table {
-  overflow: hidden;
+  position: relative;
+  overflow-x: auto;
   border: 1px solid var(--wt-surface-border);
   border-radius: var(--wt-radius);
   background: var(--wt-surface);
 }
-
-.wt-admin-table .p-datatable-wrapper { overflow-x: auto; }
-
-.wt-admin-table .p-datatable-table {
-  border-collapse: collapse !important;
-  width: 100%;
-  color: var(--wt-text);
-  font-size: .875rem;
-}
-
-.wt-admin-table .p-datatable-thead > tr > th {
-  padding: .625rem .75rem !important;
-  border-width: 0 0 1px !important;
-  border-color: var(--wt-surface-border) !important;
-  background: transparent !important;
-  color: var(--wt-text-muted) !important;
-  font-size: .8125rem !important;
-  font-weight: 500 !important;
-  white-space: nowrap;
-}
-
-.wt-admin-table .p-datatable-thead > tr > th:is(.p-datatable-column-sorted, .p-datatable-sortable-column:hover) { color: var(--wt-text) !important; }
-.wt-admin-table .p-datatable-sortable-column:focus-visible { outline-offset: -3px; }
-.wt-admin-table .p-datatable-sort-icon { width: .75rem; height: .75rem; color: var(--wt-text-muted); }
-.wt-admin-table .p-datatable-column-sorted .p-datatable-sort-icon { color: var(--wt-accent); }
-.wt-admin-table th.wt-col-actions .p-datatable-column-title {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.wt-admin-table .p-datatable-tbody > tr {
-  background: transparent !important;
-  color: var(--wt-text) !important;
-  transition: background-color 150ms ease;
-}
-
-.wt-admin-table .p-datatable-tbody > tr:hover { background: var(--wt-hover) !important; }
-
-.wt-admin-table .p-datatable-tbody > tr > td {
-  padding: .625rem .75rem !important;
-  border-width: 0 0 1px !important;
-  border-color: var(--wt-surface-border) !important;
-  background: transparent !important;
-  vertical-align: middle;
-}
-
-.wt-admin-table .p-datatable-tbody > tr:last-child > td { border-bottom-width: 0 !important; }
-.wt-admin-table .p-datatable-thead > tr > th:first-child,
-.wt-admin-table .p-datatable-tbody > tr > td:first-child { padding-left: 1rem !important; }
-.wt-admin-table .p-datatable-thead > tr > th:last-child,
-.wt-admin-table .p-datatable-tbody > tr > td:last-child { padding-right: .5rem !important; }
+.wt-admin-table table { width: 100%; border-collapse: collapse; color: var(--wt-text); font-size: .875rem; }
+.wt-admin-table :is(th, td) { padding: .625rem .75rem; border-bottom: 1px solid var(--wt-surface-border); }
+.wt-admin-table :is(th, td):where(:first-child) { padding-left: 1rem; }
+.wt-admin-table :is(th, td):where(:last-child) { padding-right: .5rem; }
+.wt-admin-table th { color: var(--wt-text-muted); font-size: .8125rem; font-weight: 600; text-align: start; white-space: nowrap; }
+.wt-admin-table th:last-child { width: 6rem; }
+.wt-admin-table tbody tr { transition: background-color 150ms ease; }
+.wt-admin-table tbody tr:hover { background: var(--wt-hover); }
+.wt-admin-table tbody tr:last-child td { border-bottom: 0; }
 
 .wt-admin-name { font-weight: 600; overflow-wrap: anywhere; }
 .wt-admin-meta { color: var(--wt-text-muted); font-size: .8125rem; overflow-wrap: anywhere; }
@@ -586,42 +499,27 @@
 .wt-admin-actions .p-button.p-button-text.p-button-danger:not(:disabled):hover { color: var(--wt-danger); background: var(--wt-danger-bg); }
 
 @media (max-width: 639px) {
-  .wt-stack-table .p-datatable-table, .wt-stack-table .p-datatable-tbody { display: block; width: 100%; }
-  .wt-stack-table .p-datatable-thead {
-    position: absolute !important;
+  .wt-admin-table :is(table, tbody, td) { display: block; }
+  .wt-admin-table thead {
+    position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-    white-space: nowrap;
   }
-  .wt-stack-table .p-datatable-tbody > tr {
+  .wt-admin-table tbody tr {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: .375rem .5rem;
-    padding: .5rem 0;
+    gap: .25rem .5rem;
+    padding: .75rem .5rem .75rem 1rem;
     border-bottom: 1px solid var(--wt-surface-border);
-    background: transparent;
   }
-  .wt-stack-table .p-datatable-tbody > tr > td {
-    display: block;
-    width: auto !important;
-    min-width: 0;
-    max-width: 100%;
-    padding: 0 !important;
-    border: 0 !important;
-    font-size: .8125rem;
-  }
-  .wt-stack-table .p-datatable-tbody > tr > td.wt-cell-main { flex: 1 1 calc(100% - 6.5rem); order: -2; font-size: .875rem; }
-  .wt-stack-table .p-datatable-tbody > tr > td.wt-cell-actions { flex: none; order: -1; margin-left: auto; }
-  .wt-stack-table .wt-cell-actions > div { gap: .25rem; }
-  .wt-stack-table .wt-cell-actions .p-button { width: 44px; min-height: 44px; }
-  .wt-stack-table .p-datatable-empty-message > td { flex: 1 1 100%; }
-  .wt-admin-table.wt-stack-table .p-datatable-tbody > tr { gap: .25rem .5rem; padding: .75rem .5rem .75rem 1rem; }
-  .wt-admin-table.wt-stack-table .p-datatable-tbody > tr:last-child { border-bottom: 0; }
-  .wt-admin-table.wt-stack-table .p-datatable-tbody > tr > td { padding: 0 !important; color: var(--wt-text-muted); }
-  .wt-admin-table.wt-stack-table .p-datatable-tbody > tr > td.wt-cell-main { color: var(--wt-text); }
+  .wt-admin-table tbody tr:last-child { border-bottom: 0; }
+  .wt-admin-table td { min-width: 0; max-width: 100%; padding: 0; border: 0; color: var(--wt-text-muted); font-size: .8125rem; }
+  .wt-admin-table .wt-cell-main { flex: 1 1 calc(100% - 6.5rem); order: -2; color: var(--wt-text); font-size: .875rem; }
+  .wt-admin-table .wt-cell-actions { flex: none; order: -1; margin-left: auto; }
+  .wt-cell-actions .p-button { width: 44px; min-height: 44px; }
 }
 
 .wt-choice {
@@ -674,11 +572,8 @@
 }
 .p-select-overlay, .p-autocomplete-overlay {
   max-width: calc(100vw - 1.5rem);
-  background: var(--wt-surface);
-  color: var(--wt-text);
   border: 1px solid var(--wt-field-border);
   border-radius: 6px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / .18);
 }
 .p-select-option, .p-autocomplete-option {
   min-height: 2.5rem;

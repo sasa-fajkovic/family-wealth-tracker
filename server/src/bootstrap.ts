@@ -1,13 +1,12 @@
-import { access, mkdir, readFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { parse, stringify } from 'yaml'
+import { stringify } from 'yaml'
 import writeFileAtomic from 'write-file-atomic'
-import { DB_PATH, CSV_PATH, recoverPendingTransaction, mutateDbAndDataPoints } from './storage/index.js'
+import { DB_PATH, CSV_PATH, readOptional, parseDatabase, applyPendingTransaction, mutateDbAndDataPoints } from './storage/index.js'
 import { decodeDataPoints, encodeDataPoints } from './storage/csv.js'
 import { upgradeHousehold } from './storage/upgradeBudget.js'
-import { deriveMonthBounds } from './util/monthBounds.js'
+import { currentMonth } from './calc/utils.js'
 import { validateDatabase, validatePoints, duplicateKeys, ValidationError } from './models/validation.js'
-import { SEED_CATEGORIES } from './models/seed.js'
 import type { Database, Category, DataPoint } from './models/index.js'
 import { auditLog } from './audit/index.js'
 
@@ -21,11 +20,10 @@ type LegacyDatabase = Omit<Database, 'categories'> & {
 }
 
 export async function bootstrapDatabase(): Promise<void> {
-  await recoverPendingTransaction()
-  // Check if the database file already exists
-  let fileExists = true
+  let raw: string | null
   try {
-    await access(DB_PATH)
+    await applyPendingTransaction()
+    raw = await readOptional(DB_PATH)
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code
     if (code === 'EACCES' || code === 'EPERM') {
@@ -43,41 +41,36 @@ export async function bootstrapDatabase(): Promise<void> {
       )
       process.exit(1)
     }
-    if (code !== 'ENOENT') throw err
-    fileExists = false
+    throw err
   }
 
-  if (!fileExists) {
-    const csv = await readFile(CSV_PATH, 'utf8').catch(error => {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
-      throw error
-    })
+  if (raw === null) {
+    const csv = (await readOptional(CSV_PATH)) ?? ''
     if (decodeDataPoints(csv).length) throw new Error('Database configuration is missing while data points exist; restore database.yaml before startup')
-    // First run — create the directory (e.g. /data might not exist in dev) and write seed data
+    // First run — create the directory (e.g. /data might not exist in dev) and write an empty household
     await mkdir(dirname(DB_PATH), { recursive: true })
     const initial: Database = {
-      categories: SEED_CATEGORIES,
+      categories: [],
       assets: [],
       persons: [],
     }
     // writeFileAtomic: temp-file + rename — never writes directly to DB_PATH (STOR-03)
     await writeFileAtomic(DB_PATH, stringify(initial, { lineWidth: 0 }))
-    console.log(`Initialized database at ${DB_PATH} with ${SEED_CATEGORIES.length} seed categories`)
-    await auditLog('database.init', { path: DB_PATH, seed_categories: SEED_CATEGORIES.length })
+    console.log(`Initialized database at ${DB_PATH} with 0 seed categories`)
+    await auditLog('database.init', { path: DB_PATH, seed_categories: 0 })
     return
   }
 
   // File exists — validate it can be parsed before the server accepts any requests.
   // Decision D-01: if YAML is corrupt, crash with a clear message rather than silently
   // continuing with empty state (which would overwrite real user data on the next write).
-  const raw = await readFile(DB_PATH, 'utf8')
+  let current: LegacyDatabase
   try {
-    parse(raw)
+    current = parseDatabase(raw)
   } catch (err) {
     throw new Error(`Failed to parse database at ${DB_PATH}: ${(err as Error).message}`, { cause: err })
   }
 
-  const current = parse(raw) as LegacyDatabase
   if (!current || typeof current !== 'object' || Array.isArray(current)) throw new Error('Database root must be an object')
   if (current.dataPoints !== undefined && !Array.isArray(current.dataPoints)) throw new Error('Legacy dataPoints must be an array')
   const { dataPoints: legacyPoints, ...config } = current
@@ -88,14 +81,10 @@ export async function bootstrapDatabase(): Promise<void> {
     const { track_only, ...rest } = cat
     return { ...rest, type: cat.type === undefined ? (track_only ? 'cash-inflow' : 'asset') : cat.type }
   })
-  const csvRaw = await readFile(CSV_PATH, 'utf8').catch(error => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
-    throw error
-  })
-  const csvPoints = decodeDataPoints(csvRaw)
+  const csvPoints = decodeDataPoints((await readOptional(CSV_PATH)) ?? '')
   const recorded = legacyPoints ?? csvPoints
   const household = { ...config, categories }
-  const { db: upgraded, points } = upgradeHousehold(household, recorded, deriveMonthBounds([]).currentMonth)
+  const { db: upgraded, points } = upgradeHousehold(household, recorded, currentMonth())
   const db = validateDatabase(upgraded)
   validatePoints(points, db, true)
   if (legacyPoints !== undefined && csvPoints.length) {

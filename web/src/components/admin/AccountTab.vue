@@ -1,22 +1,18 @@
 <script setup lang="ts">
-import { tr } from '../../i18n'
+import { tr, translateApiError } from '../../i18n'
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '../../../../server/src/shared/password'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { computed, ref } from 'vue'
 import { KeyRound, Lock } from '@lucide/vue'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
-import Column from 'primevue/column'
-import DataTable from 'primevue/datatable'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
-import {
-  ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey,
-  type ApiKeyAccess, type ApiKeyGroup, type ApiKeyRequest, type ApiKeySummary,
-} from '../../api/client'
+import { ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey, type ApiKeyRequest } from '../../api/client'
+import type { ApiKeyAccess, ApiKeyGroup, ApiKeySummary } from '../../../../contracts/account'
 import { formatDateTime } from '../../utils/format'
 import EmptyState from '../ui/EmptyState.vue'
 
@@ -117,7 +113,8 @@ async function load() {
 
 async function submitPassword() {
   passwordChanged.value = false
-  passwordError.value = passwordProblem(newPassword.value) ?? null
+  const problem = passwordProblem(newPassword.value)
+  passwordError.value = problem ? translateApiError(problem) : null
   if (passwordError.value) return
   if (newPassword.value !== repeatPassword.value) {
     passwordError.value = tr('theNewPasswordsDoNotMatch')
@@ -253,45 +250,42 @@ void load()
         <details class="text-sm text-gray-500 dark:text-zinc-400 mb-4 max-w-2xl">
           <summary>{{ $t('howKeysAndPermissionsWork') }}</summary>
           {{ $t('scriptsAndAutomationsSendAKeyInThe') }} <code>Authorization: Bearer &lt;key&gt;</code> {{ $t('headerToCall') }} <code>/api/v1</code>.
-          Read-only keys can only read. Custom keys can also change the areas you choose, and full-access keys can change everything, including database imports.
-          Keys cannot open pages, change the password or manage keys.
+          {{ $t('readOnlyKeysCanOnlyRead') }}
         </details>
 
         <Skeleton v-if="loading" height="6rem" border-radius="8px" />
         <EmptyState v-else-if="!loadError && keys.length === 0" icon="pi pi-key" :title="$t('noAPIKeysYet')">
           {{ $t('createAKeyForEachScriptOrAutomation') }}
         </EmptyState>
-        <DataTable
-          v-else-if="!loadError"
-          class="wt-admin-table wt-stack-table"
-          :value="keys"
-          data-key="id"
-          size="small"
-          :pt="{ table: { 'aria-label': $t('apiKeysTable') } }"
-        >
-          <Column :header="$t('name')" body-class="wt-cell-main">
-            <template #body="{ data: row }">
-              <p class="wt-admin-name">{{ row.name }}</p>
-              <p class="wt-admin-meta">{{ row.prefix }}…</p>
-            </template>
-          </Column>
-          <Column :header="$t('access')">
-            <template #body="{ data: row }">{{ accessLabel(row) }}</template>
-          </Column>
-          <Column :header="$t('created')">
-            <template #body="{ data: row }">{{ formatDateTime(row.created_at) }}</template>
-          </Column>
-          <Column :header="$t('lastUsed')">
-            <template #body="{ data: row }">{{ row.last_used_at ? formatDateTime(row.last_used_at) : $t('never') }}</template>
-          </Column>
-          <Column :header="$t('actions')" header-class="wt-col-actions" body-class="wt-cell-actions" style="width: 6rem">
-            <template #body="{ data: row }">
-              <div class="wt-admin-actions">
-                <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="tr('revokeKeyNamed', { name: row.name })" @click="revoking = row; revokeError = null" />
-              </div>
-            </template>
-          </Column>
-        </DataTable>
+        <div v-else-if="!loadError" class="wt-admin-table">
+          <table :aria-label="$t('apiKeysTable')">
+            <thead>
+              <tr>
+                <th>{{ $t('name') }}</th>
+                <th>{{ $t('access') }}</th>
+                <th>{{ $t('created') }}</th>
+                <th>{{ $t('lastUsed') }}</th>
+                <th><span class="sr-only">{{ $t('actions') }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in keys" :key="row.id">
+                <td class="wt-cell-main">
+                  <p class="wt-admin-name">{{ row.name }}</p>
+                  <p class="wt-admin-meta">{{ row.prefix }}…</p>
+                </td>
+                <td>{{ accessLabel(row) }}</td>
+                <td>{{ formatDateTime(row.created_at) }}</td>
+                <td>{{ row.last_used_at ? formatDateTime(row.last_used_at) : $t('never') }}</td>
+                <td class="wt-cell-actions">
+                  <div class="wt-admin-actions">
+                    <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="tr('revokeKeyNamed', { name: row.name })" @click="revoking = row; revokeError = null" />
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </template>
     </section>
 

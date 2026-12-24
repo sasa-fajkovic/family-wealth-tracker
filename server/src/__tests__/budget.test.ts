@@ -18,14 +18,14 @@ process.env.LOGS_DIR = join(root, 'logs')
 const { encodeDataPoints } = await import('../storage/csv.js')
 const { api, handleError } = await import('../api.js')
 const { defaultPlanning } = await import('../models/planning.js')
-const { deriveMonthBounds } = await import('../util/monthBounds.js')
+const { currentMonth } = await import('../calc/utils.js')
 const app = new Hono()
 app.onError(handleError)
 app.route('/', api)
 after(() => rm(root, { recursive: true, force: true }))
 
 const time = '2024-01-01T00:00:00Z'
-const NOW = deriveMonthBounds([]).currentMonth
+const NOW = currentMonth()
 function item(id: string, category_id: string, name: string, extra: Partial<Asset> = {}): Asset {
   return { id, name, category_id, person_id: 'alex', projected_yearly_growth: null, created_at: time, ...extra }
 }
@@ -326,6 +326,7 @@ test('pockets have unique names, optional starting money and guarded endings', a
   await refused(addMove({ date: '2024-02-01', ...out }), 400, /Restore the pocket "Trips"/)
   await refused(patch('2024-05', { pockets: [{ pocket_id: 'holiday', amount_cents: 1 }] }), 400, /Restore the pocket "Trips"/)
   assert.deepEqual((await month('2024-06')).pockets.map(row => row.id), ['car'])
+  assert.deepEqual(await ok(get('/budget/pockets')), [{ id: 'holiday', name: 'Trips', icon_color: '#be8119', archived: true }, { id: 'car', name: 'Car' }])
   assert.deepEqual((await ok<PocketHistory>(get('/budget/pockets/holiday/history'))).lines.map(line => [line.date, line.delta_cents, line.balance_cents]), [['2024-02-01', -900, 0], ['2024-01-05', 900, 900]])
   assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/holiday', { archived: false }))).archived, undefined)
 
@@ -535,6 +536,18 @@ test('a payment day and a note follow their income amount and income alone does 
 
   await reset({ ...willow, budget: { version: 2, months: { '2028-05': { costs: [], pockets: [], wealth: [], income_days: { lantern: 25 } } }, pockets: [], movements: [] } })
   assert.deepEqual([(await month('2028-05')).filled, (await month('2028-06')).copy_from], [false, undefined])
+})
+
+test('a balances file that moves an income amount keeps its payment day and note', async () => {
+  await edited('2028-05', { income: [{ asset_id: 'lantern', amount_cents: 100000, day: 25, note: 'With bonus' }] })
+  const csv = encodeDataPoints((await readPoints()).map(p => p.year_month === '2028-05' ? { ...p, year_month: '2028-06' } : p))
+  await ok(app.request('/api/v1/import/datapoints', { method: 'POST', body: csv }))
+  assert.deepEqual((await month('2028-06')).income.map(row => [row.amount_cents, row.day, row.note]), [[100000, 25, 'With bonus']])
+
+  const other = encodeDataPoints((await readPoints()).map(p => p.year_month === '2028-06' ? { ...p, asset_id: 'studio' } : p))
+  await ok(app.request('/api/v1/import/datapoints', { method: 'POST', body: other }))
+  const { income } = await edited('2028-06', { income: [{ asset_id: 'lantern', amount_cents: 30000 }] })
+  assert.deepEqual(income.map(row => [row.asset_id, row.day, row.note]).sort(), [['lantern', undefined, undefined], ['studio', undefined, undefined]])
 })
 
 test('an income source used as rent leaves the scenario when it is deleted or becomes an asset', async () => {

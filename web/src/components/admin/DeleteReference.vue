@@ -7,7 +7,7 @@ import Select from 'primevue/select'
 import { ApiError, deleteCategory, deletePerson, getBudgetState } from '../../api/client'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
-import { inventoryKey } from '../../design/inventory'
+import { inventoryKey } from '../../composables/useInventory'
 import NewReference from '../../design/NewReference.vue'
 import { formatDay } from '../../utils/format'
 import type { Category, Person } from '../../types'
@@ -69,8 +69,8 @@ async function remove() {
   saving.value = true
   error.value = ''
   try {
-    const result = kind ? await deleteCategory(id, count, to?.id) : await deletePerson(id, count, to?.id)
-    if (!result.ok) {
+    const deleted = kind ? await deleteCategory(id, count, to?.id) : await deletePerson(id, count, to?.id)
+    if (!deleted) {
       error.value = tr('theLinkedItemsChangedReviewThemAgain')
       inventory.refresh()
       void loadBudget()

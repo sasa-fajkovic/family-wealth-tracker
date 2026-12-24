@@ -4,7 +4,7 @@ import { categoryNames, categoryOptions } from './householdCategories'
 import ActionLink from '../ui/ActionLink.vue'
 import { ref, computed, inject } from 'vue'
 import { ArrowRight, Pencil, Plus, Search, Trash2 } from '@lucide/vue'
-import { inventoryKey } from '../../design/inventory'
+import { inventoryKey } from '../../composables/useInventory'
 import { createCategory, updateCategory, ApiError } from '../../api/client'
 import type { Asset, Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import CategoryModal from './CategoryModal.vue'
@@ -69,9 +69,9 @@ async function handleSave(payload: CreateCategoryPayload | UpdateCategoryPayload
   saveError.value = null
   try {
     if (modal.value?.mode === 'create') {
-      await createCategory(payload as CreateCategoryPayload)
+      await createCategory(payload)
     } else if (modal.value?.mode === 'edit') {
-      await updateCategory((modal.value as { mode: 'edit'; item: Category }).item.id, payload as UpdateCategoryPayload)
+      await updateCategory((modal.value as { mode: 'edit'; item: Category }).item.id, payload)
     }
     modal.value = null
     notifyReferenceDataChanged()

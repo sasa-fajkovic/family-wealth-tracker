@@ -2,10 +2,9 @@ import { expect, test } from './household-fixture'
 
 const types = '/admin?month=2026-12&view=categories'
 
-test('household categories show their type and add an item in place', async ({ page }, info) => {
+test('household categories show their type and add an item in place', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 })
   await page.goto(types)
-  await expect(page.getByText('Budget types')).toHaveCount(0)
   await page.getByRole('button', { name: 'Add category', exact: true }).click()
   const dialog = page.getByRole('dialog')
   const category = dialog.getByRole('group', { name: 'Type' })
@@ -15,7 +14,6 @@ test('household categories show their type and add an item in place', async ({ p
     await expect(category.getByRole('radio', { name })).toBeChecked()
   }
   await dialog.getByLabel('Category name').fill('Example salary')
-  await dialog.screenshot({ path: info.outputPath('category.png') })
   await dialog.getByRole('button', { name: 'Save' }).click()
   await page.getByRole('link', { name: 'Add item to Example salary' }).click()
   await expect(dialog.getByRole('combobox', { name: 'Category', exact: true })).toContainText('Example salary')

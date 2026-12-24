@@ -38,6 +38,10 @@ export function lineEdit(key: LineKey, amount_cents: number | null, scope: LineS
   return { wealth: [{ asset_id: id, amount_cents }] }
 }
 
+export function removalEdit(key: LineKey, amount_cents: number, scope: LineScope) {
+  return lineEdit(key, scope.repeat ? amount_cents : null, scope)
+}
+
 export function linesEdit(lines: { key: LineKey; cents: number }[]): MonthEdit {
   const edits = lines.map(({ key, cents }) => lineEdit(key, cents))
   return {

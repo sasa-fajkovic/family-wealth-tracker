@@ -10,7 +10,7 @@ import type { DataPoint } from '../../types'
 import { isMonth } from '../../utils/budget'
 import { amountText, formatEur, formatMonth, parseAmount } from '../../utils/format'
 import { owed } from '../../utils/debts'
-import { saveAmount } from '../inventory'
+import { saveAmount } from '../../composables/useInventory'
 
 const props = defineProps<{
   item: { id: string; name: string }

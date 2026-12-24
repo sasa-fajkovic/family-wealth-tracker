@@ -5,14 +5,11 @@ import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDbAndDataPoints } from '../storage/index.js'
-import { resolveInclusion } from '../calc/inclusion.js'
-import { monthRange } from '../calc/utils.js'
-import { getRangeBounds } from '../calc/ranges.js'
 import { ObservationIndex } from '../calc/observations.js'
-import { aggregateSummary } from '../calc/summary.js'
 import { buildProjection } from '../calc/projections.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
+import { scenarioRates } from '../shared/scenarios.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
+import { summarize } from './summary.js'
 
 const router = new Hono()
 
@@ -28,27 +25,15 @@ const querySchema = z.object({
 router.get('/', zValidator('query', querySchema, hook), async (c) => {
   const { years, scenario } = c.req.valid('query')
   // PROJ-SC: scenario → rate multiplier. base preserves existing behaviour exactly.
-  const rateMultiplier = scenario === 'conservative' ? 0.5 : scenario === 'aggressive' ? 1.5 : 1.0
+  const rateMultiplier = scenarioRates[scenario === 'all' ? 'base' : scenario]
   const { db, dataPoints } = await readDbAndDataPoints()
 
   // Exclude cash-inflow-only categories from projections (same as net-worth chart)
   const wealthCategories = db.categories.filter(c => c.type !== 'cash-inflow' && c.type !== 'expense')
-  const categoriesById = new Map(wealthCategories.map(category => [category.id, category]))
-  const wealthAssets = db.assets.filter(asset => categoriesById.has(asset.category_id))
+  const categoryIds = new Set(wealthCategories.map(category => category.id))
+  const wealthAssets = db.assets.filter(asset => categoryIds.has(asset.category_id))
   const observations = new ObservationIndex(dataPoints)
-  const historicalAssets = wealthAssets.filter(asset =>
-    resolveInclusion(asset, categoriesById.get(asset.category_id)).effective_include_in_current_wealth)
-  const historicalAssetIds = new Set(historicalAssets.map(asset => asset.id))
-  const historicalPoints = dataPoints.filter(point => historicalAssetIds.has(point.asset_id))
-
-  const { latestMonth, earliestMonth, currentMonth } = deriveMonthBounds(historicalPoints)
-
-  // Historical portion: from earliest data month → today (clamped to currentMonth so
-  // future-dated data points don't leak into the historical chart).
-  // DO NOT reimplement LOCF or aggregation — reuse the tested functions from summary.ts
-  const { startYM, endYM } = getRangeBounds('max', latestMonth, earliestMonth, currentMonth)
-  const histMonths = monthRange(startYM, endYM)
-  const historical = aggregateSummary(historicalAssets, wealthCategories, observations, histMonths)
+  const { current_month: currentMonth, monthly_coverage: _, ...historical } = summarize(db, dataPoints, { range: 'max' })
 
   // Projection starts at "now"; future-dated (planned) data points override growth in their months.
   function forecast(multiplier: number) {
@@ -76,7 +61,7 @@ router.get('/', zValidator('query', querySchema, hook), async (c) => {
     }))
     return c.json({
       historical, projection, categories: wealthCategories, assets,
-      alternatives: { conservative: alternative(0.5), aggressive: alternative(1.5) },
+      alternatives: { conservative: alternative(scenarioRates.conservative), aggressive: alternative(scenarioRates.aggressive) },
     } satisfies ProjectionComparison)
   }
   return c.json({ historical, projection })

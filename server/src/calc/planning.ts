@@ -2,13 +2,12 @@ import type { Simulation, Owner, ScenarioEventKind } from '../../../contracts/pl
 import type { Database, DataPoint } from '../models/index.js'
 import type { Planning } from '../models/planning.js'
 import { readBudget, type BudgetData } from './budgetData.js'
-import { payments } from './ledger.js'
-import { resolveInclusion } from './inclusion.js'
+import { confirmedPayments } from './ledger.js'
+import { isActiveInMonth, resolveInclusion } from '../shared/household.js'
 import { ObservationIndex } from './observations.js'
-import { isActiveInMonth } from './closure.js'
 import { plannedMonth } from './repeats.js'
 import { compoundMonthlyRate, resolveGrowthRate } from './projections.js'
-import { toMonthKey } from './utils.js'
+import { adjacentMonth } from './utils.js'
 
 function cents(value: number) {
   const rounded = Math.round(value)
@@ -16,19 +15,12 @@ function cents(value: number) {
   return rounded
 }
 
-function shifted(month: string, count: number) {
-  const [year, part] = month.split('-').map(Number)
-  const index = year * 12 + part - 1 + count
-  if (index >= 120000) throw new RangeError('Scenario extends beyond year 9999')
-  return toMonthKey(Math.floor(index / 12), index % 12 + 1)
-}
-
 function balances() {
   return { cash_cents: 0, investments_cents: 0, unallocated_cents: 0, recorded_assets_cents: 0, recorded_debt_cents: 0,
     property_cents: 0, deposit_cents: 0, loan_cents: 0 }
 }
 
-function expectedRows(data: BudgetData, month: string) {
+function plannedFlows(data: BudgetData, month: string) {
   const { entries: { costs, wealth }, income } = plannedMonth(data, month)
   const name = (id: string) => data.items.get(id)!.asset.name
   const debts = wealth.filter(line => data.items.get(line.asset_id)!.category.type === 'liability')
@@ -39,7 +31,7 @@ function expectedRows(data: BudgetData, month: string) {
   ].filter(row => !row.asset_id || isActiveInMonth(data.items.get(row.asset_id)!.asset, month))
 }
 
-export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId?: Owner): Simulation {
+export function simulate(db: Database, points: readonly DataPoint[], p: Planning, ownerId?: Owner): Simulation {
   if (ownerId != null && !db.persons.some(person => person.id === ownerId)) throw new RangeError('Unknown projection owner')
   const included = (owner: string | null) => ownerId === undefined || ownerId === owner
   const states = new Map<string | null, ReturnType<typeof balances>>([[null, balances()], ...db.persons.map(person => [person.id, balances()] as const)])
@@ -61,7 +53,7 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
   const debts = new Map<string, { account: ReturnType<typeof balances>; owed: number }>()
   const recorded: Simulation['recorded'] = []
   const stocks: { account: ReturnType<typeof balances>; key: 'recorded_assets_cents' | 'recorded_debt_cents'; value: number; rate: number }[] = []
-  const schedules: { account: ReturnType<typeof balances>; value: number; points: DataPoint[]; next: number }[] = []
+  const schedules = new Map<string, { account: ReturnType<typeof balances>; value: number; points: DataPoint[]; next: number; paidOff: boolean }>()
   const cashIds = new Set(p.cash_asset_ids)
   for (const asset of db.assets) {
     const cat = db.categories.find(c => c.id === asset.category_id)
@@ -80,12 +72,12 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
     }
     if (key === 'recorded_debt_cents') {
       const scheduled = observations.after(asset.id, asOf)
-      if (!scheduled.length) debts.set(asset.id, { account, owed: -value })
-      else if (flags.effective_include_in_projections) schedules.push({ account, value, next: 0, points: scheduled })
+      if (scheduled.length && flags.effective_include_in_projections) schedules.set(asset.id, { account, value, next: 0, points: scheduled, paidOff: false })
+      else debts.set(asset.id, { account, owed: -value })
     }
   }
   const opening = snapshot()
-  const settled = new Set(db.review ? payments(db.review).filter(a => a.occurrence_id && a.date.slice(0, 7) <= asOf).map(a => a.occurrence_id) : [])
+  const settled = new Set(db.review ? confirmedPayments(db.review).filter(a => a.occurrence_id && a.date.slice(0, 7) <= asOf).map(a => a.occurrence_id) : [])
   const owners = new Map(p.budget_owners.map(s => [s.source, s.owner_id]))
   const excluded = new Set(p.excluded_budget_sources)
   const property = p.property
@@ -93,7 +85,8 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
   const propertyRate = compoundMonthlyRate(property.annual_growth_pct / 100)
   const months: Simulation['months'] = []
   for (let i = 1; i <= p.years * 12; i++) {
-    const month = shifted(asOf, i)
+    const month = adjacentMonth(asOf, i)
+    if (!month) throw new RangeError('Scenario extends beyond year 9999')
     const events: Simulation['months'][number]['events'] = []
     const event = (label: string, owner: string | null, amount: number, kind?: ScenarioEventKind) => {
       if (included(owner)) events.push({ kind, label, owner_id: owner, amount_cents: amount })
@@ -105,7 +98,8 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
       stock.value = cents(stock.value + gain)
       stock.account[stock.key] = cents(stock.account[stock.key] + gain)
     }
-    for (const debt of schedules) {
+    for (const debt of schedules.values()) {
+      debt.paidOff = !debt.value
       while (debt.next < debt.points.length && debt.points[debt.next].year_month <= month) {
         const value = cents(debt.points[debt.next++].value * 100)
         debt.account.recorded_debt_cents = cents(debt.account.recorded_debt_cents + value - debt.value)
@@ -146,11 +140,12 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
         event('Expected rent', property.owner_id, property.monthly_rent_cents, 'scenarioExpectedRent')
       }
     }
-    if (p.include_budget || property.rent_asset_id) for (const row of expectedRows(data, month)) {
+    if (p.include_budget || property.rent_asset_id) for (const row of plannedFlows(data, month)) {
       if (settled.has(row.key + ':' + month)) continue
       const linked = property.rent_asset_id !== null && row.key === 'income:' + property.rent_asset_id
       if (linked ? !property.enabled || !property.rent_month || month < property.rent_month : !p.include_budget || excluded.has(row.key)) continue
       const item = row.asset_id ? data.items.get(row.asset_id)!.asset : null
+      if (item && schedules.get(item.id)?.paidOff) continue
       const owner = linked ? property.owner_id : owners.has(row.key) ? owners.get(row.key)! : item?.person_id ?? null
       let amount = row.amount_cents
       const debt = row.amount_cents < 0 && item && debts.get(item.id)
@@ -188,9 +183,8 @@ export function simulate(db: Database, points: DataPoint[], p: Planning, ownerId
     const closing = snapshot()
     months.push({ month, ...closing, expected_flow_cents: netFlow, events })
   }
-  const followed = new Set(schedules.flatMap(debt => debt.points.map(point => point.asset_id)))
   const owned = new Set([...data.items.values()].filter(({ asset, category }) =>
-    category.type !== 'cash-inflow' && included(asset.person_id) && !followed.has(asset.id)).map(({ asset }) => asset.id))
+    category.type !== 'cash-inflow' && included(asset.person_id) && !schedules.has(asset.id)).map(({ asset }) => asset.id))
   return { as_of: asOf, opening, recorded, months, ignored_future_points: points.filter(dp => dp.year_month > asOf && owned.has(dp.asset_id)).length,
     missing_opening: recorded.filter(r => r.amount_cents === null).length }
 }

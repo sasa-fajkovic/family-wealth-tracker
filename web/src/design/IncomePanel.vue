@@ -70,6 +70,7 @@ const current = computed(() => formatMonth(props.history.chart.current_month, 's
 .income-diff.down { color: var(--wt-danger); }
 .income-disabled { display: grid; justify-items: center; align-content: center; min-height: 12rem; gap: 1rem; color: var(--wt-text-muted); }
 .income-panel :deep(.wt-chart-card:not(.wt-chart-fullscreen) .income-chart-plot) { height: clamp(13rem,30vh,23rem); }
+.income-panel :deep(.wt-chart-fullscreen .income-panel-body) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 @media (max-width: 640px) {
   .income-panel :deep(.wt-chart-card:not(.wt-chart-fullscreen) .income-chart-plot) { height: clamp(11rem,23vh,15rem); }
 }

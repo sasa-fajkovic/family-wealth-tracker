@@ -53,7 +53,7 @@ export function resetLoginThrottle(): void {
   throttle.lockedUntil = 0
 }
 
-function recordFailure(now: number): void {
+function countAttempt(now: number): void {
   throttle.failures += 1
   if (throttle.failures >= FREE_ATTEMPTS) {
     throttle.lockedUntil = now + LOCK_MS * 2 ** Math.min(throttle.failures - FREE_ATTEMPTS, MAX_LOCK_STEPS)
@@ -137,7 +137,7 @@ function mcpChallenge(c: Context, error: string, invalidToken: boolean): Respons
   return c.json({ error }, 401)
 }
 
-export const requireSession: MiddlewareHandler = async (c, next) => {
+export const requireAccess: MiddlewareHandler = async (c, next) => {
   if (PUBLIC_PATHS.has(c.req.path) || isDiscoveryPath(c.req.path)) return next()
   const mcp = c.req.path === MCP_PATH
   const token = mcp || c.req.path.startsWith('/api/') ? bearerToken(c) : undefined
@@ -177,10 +177,8 @@ function startSession(c: Context, credentials: Credentials, now = Date.now()): v
   })
 }
 
-function lockMessage(now: number): string | undefined {
-  if (throttle.lockedUntil <= now) return undefined
-  const minutes = Math.ceil((throttle.lockedUntil - now) / 60_000)
-  return `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`
+function lockedMinutes(now: number): number {
+  return Math.max(0, Math.ceil((throttle.lockedUntil - now) / 60_000))
 }
 
 const formLimit = bodyLimit({ maxSize: 16 * 1024, onError: c => c.text('Request too large', 413) })
@@ -204,14 +202,14 @@ authRoutes.post('/login', formLimit, async c => {
   const body = await c.req.parseBody()
   const username = field(body, 'username')
   const next = safeNext(body.next)
-  const now = Date.now()
-  const locked = lockMessage(now)
-  if (locked) return c.html(loginPage({ language: getCookie(c, 'willow-language'), mode: 'sign-in', next, username, message: Math.ceil((throttle.lockedUntil - now) / 60_000) }), 429)
   const credentials = await loadCredentials()
   if (!credentials) return c.redirect(`/login?next=${encodeURIComponent(next)}`, 303)
+  const now = Date.now()
+  const minutes = lockedMinutes(now)
+  if (minutes) return c.html(loginPage({ language: getCookie(c, 'willow-language'), mode: 'sign-in', next, username, message: minutes }), 429)
+  countAttempt(now)
   const passwordOk = await verifyPassword(field(body, 'password'), credentials.password_hash)
   if (!(sameText(username, credentials.username) && passwordOk)) {
-    recordFailure(now)
     return c.html(loginPage({ language: getCookie(c, 'willow-language'), mode: 'sign-in', next, username, message: 'incorrect' }), 401)
   }
   resetLoginThrottle()
@@ -269,10 +267,10 @@ authRoutes.put(`${ACCOUNT_API}/password`, bodyLimit({ maxSize: 16 * 1024 }), asy
   if (!credentials) return c.json(SIGN_IN_REQUIRED, 403)
   const body = await c.req.json().catch(() => ({})) as Record<string, unknown>
   const now = Date.now()
-  const locked = lockMessage(now)
-  if (locked) return c.json({ error: locked }, 429)
+  const minutes = lockedMinutes(now)
+  if (minutes) return c.json({ error: `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` }, 429)
+  countAttempt(now)
   if (!await verifyPassword(field(body, 'current_password'), credentials.password_hash)) {
-    recordFailure(now)
     return c.json({ error: 'The current password is incorrect.' }, 400)
   }
   resetLoginThrottle()

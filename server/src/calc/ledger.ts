@@ -153,9 +153,9 @@ export function validateLedger(ledger: Ledger, people: { id: string }[]) {
       }
     } else if (d.kind === 'refund') {
       const original = sources.get(d.original_id)
-      const entries = original && parts(original, ledger)
-      if (amount <= 0 || !original || !entries?.length || (entries.length > 1 && d.part === undefined)) throw new RangeError('Refund needs a specific confirmed expense')
-      const part = entries[d.part ?? 0]
+      const originalParts = original && parts(original, ledger)
+      if (amount <= 0 || !original || !originalParts?.length || (originalParts.length > 1 && d.part === undefined)) throw new RangeError('Refund needs a specific confirmed expense')
+      const part = originalParts[d.part ?? 0]
       if (!part || part.bucket === 'income' || original.amount_cents! >= 0 || !original.date || original.date > source.date) {
         throw new RangeError('Refund must reference an expense booked on or before the credit')
       }
@@ -175,7 +175,7 @@ export function validateLedger(ledger: Ledger, people: { id: string }[]) {
   if (!Number.isSafeInteger(gross)) throw new RangeError('Combined ledger amounts exceed safe integer cents')
 }
 
-export function payments(ledger: Ledger) {
+export function confirmedPayments(ledger: Ledger) {
   const imported = ledger.sources.flatMap(s => parts(s, ledger))
   const matched = new Set(imported.map(p => p.occurrence_id ?? p.manual_id))
   const sources = new Map(ledger.sources.map(s => [s.id, s]))

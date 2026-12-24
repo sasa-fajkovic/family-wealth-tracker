@@ -1,9 +1,9 @@
 import type { Database, DataPoint } from '../models/index.js'
 import { daysInMonth, type MonthEntries, type Movement } from '../models/budget.js'
 import { sharesName } from '../shared/household.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
-import { budgetState, plannedMonths } from './budgetState.js'
+import { budgetState, filledMonths } from './budgetState.js'
 import { ObservationIndex } from './observations.js'
+import { currentMonth } from './utils.js'
 
 export const emptyMonth: MonthEntries = { costs: [], pockets: [], wealth: [] }
 
@@ -12,7 +12,7 @@ export function dated(month: string, day?: number) {
   return { day, date: month + '-' + String(Math.min(day, daysInMonth(month))).padStart(2, '0') }
 }
 
-export function readBudget(db: Database, points: readonly DataPoint[], current = deriveMonthBounds([]).currentMonth) {
+export function readBudget(db: Database, points: readonly DataPoint[], current = currentMonth()) {
   const { revision, budget } = budgetState(db, points)
   const categories = new Map(db.categories.map(c => [c.id, c]))
   const people = new Map(db.persons.map(p => [p.id, p.name]))
@@ -39,7 +39,7 @@ export function readBudget(db: Database, points: readonly DataPoint[], current =
     if (rows) rows.push(move)
     else moves.set(move.date.slice(0, 7), [move])
   }
-  return { revision, budget, categories, items, income, moves, current, filled: plannedMonths(budget.months) }
+  return { revision, budget, categories, items, income, moves, current, filled: filledMonths(budget.months) }
 }
 
 export type BudgetData = ReturnType<typeof readBudget>

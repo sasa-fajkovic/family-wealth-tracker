@@ -44,6 +44,7 @@ docker run -d \
   --name wealthtrack \
   --memory=512m --memory-swap=1024m \
   -p 127.0.0.1:8080:8080 \
+  -e TZ=Europe/Berlin \
   -v "$(pwd)/data:/data" \
   ghcr.io/sasa-fajkovic/family-wealth-tracker:latest
 
@@ -62,6 +63,8 @@ services:
     memswap_limit: 1024m
     ports:
       - "127.0.0.1:8080:8080"
+    environment:
+      TZ: Europe/Berlin
     volumes:
       - ./data:/data
     restart: unless-stopped
@@ -305,10 +308,13 @@ A budget from an earlier version is [converted at startup](docs/budget-contract.
 |---|---|---|
 | `PORT` | `8080` | HTTP port |
 | `HOST` | All interfaces | Bind address; browser tests use `127.0.0.1` to keep disposable test data on loopback. |
+| `TZ` | UTC | Time zone of the household, such as `Europe/Berlin`. The server takes the current month from it. |
 | `DATA_FILE` | `/data/database.yaml` | Path to the YAML database |
 | `DATA_POINTS_FILE` | `/data/datapoints.csv` | Path to the CSV data points file |
 | `AUTH_FILE` | `auth.json` beside `DATA_FILE` | Path to the sign-in file |
 | `LOGS_DIR` | `/data/logs` | Directory for audit logs |
+| `SNAPSHOTS_ENABLED` | `true` | Keeps a copy of a data file in `snapshots/` before each write. `false` turns it off. |
+| `SNAPSHOT_RETENTION` | `1000` | Number of copies to keep per file |
 | `WEB_DIST` | `/app/web/dist` | Path to built web assets |
 | `AUDIT_LOG_RETENTION_MONTHS` | `24` | Number of monthly audit log files to retain. `0` disables pruning. |
 | `MCP_TOOL_CALLS_PER_MINUTE` | `120` | MCP tool calls each API key may make per minute |
@@ -454,7 +460,7 @@ For scripts, download `GET /api/v1/export/household`. To restore, send the origi
 Stop the container and back up the entire mounted data directory, including
 `database.yaml`, `datapoints.csv` and any transaction journal.
 Restore that directory to a new location while the app is stopped and mount it
-when starting the restored instance. Admin YAML and CSV exports contain metadata
+when starting the restored instance. Household YAML and CSV exports contain metadata
 and observations. An interrupted paired write
 is recovered from its transaction journal before requests are served; a damaged
 journal or unexpected file edits stop recovery for manual inspection. Preserve

@@ -2,8 +2,8 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import type { BudgetMonth, MonthEdit, MovementInput, Pocket, PocketInput } from '../src/types/budget'
 import { expect } from './household-fixture'
 
-async function create<T = { id: string }>(request: APIRequestContext, path: string, data: object): Promise<T> {
-  const response = await request.post('/api/v1' + path, { data })
+export async function create<T = { id: string; name: string }>(request: APIRequestContext, path: string, data: object): Promise<T> {
+  const response = await request.post('/api/v1/' + path, { data })
   await expect(response).toBeOK()
   return response.json()
 }
@@ -11,11 +11,11 @@ async function create<T = { id: string }>(request: APIRequestContext, path: stri
 export async function willowHousehold(request: APIRequestContext) {
   const add = async (path: string, data: object) => (await create(request, path, data)).id
   const category = (name: string, type: string, color: string) =>
-    add('/categories', { name, type, color, projected_yearly_growth: 0 })
+    add('categories', { name, type, color, projected_yearly_growth: 0 })
   const asset = (name: string, category_id: string, person_id: string) =>
-    add('/assets', { name, category_id, person_id, projected_yearly_growth: null })
-  const aster = await add('/persons', { name: 'Aster Willow' })
-  const briar = await add('/persons', { name: 'Briar Willow' })
+    add('assets', { name, category_id, person_id, projected_yearly_growth: null })
+  const aster = await add('persons', { name: 'Aster Willow' })
+  const briar = await add('persons', { name: 'Briar Willow' })
   const wages = await category('Wages', 'cash-inflow', '#089981')
   const savings = await category('Savings', 'asset', '#35736C')
   const loans = await category('Loans', 'liability', '#A74D60')
@@ -50,8 +50,8 @@ export async function editMonth(request: APIRequestContext, month: string, data:
   return response.json()
 }
 
-export const addPocket = (request: APIRequestContext, data: PocketInput) => create<Pocket>(request, '/budget/pockets', data)
-export const addMove = (request: APIRequestContext, data: MovementInput) => create(request, '/budget/movements', data)
+export const addPocket = (request: APIRequestContext, data: PocketInput) => create<Pocket>(request, 'budget/pockets', data)
+export const addMove = (request: APIRequestContext, data: MovementInput) => create<{ id: string }>(request, 'budget/movements', data)
 
 export function willowMonth(ids: WillowHousehold, holidays: string): MonthEdit {
   return {

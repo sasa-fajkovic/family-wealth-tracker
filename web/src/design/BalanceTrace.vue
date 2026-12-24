@@ -39,7 +39,7 @@ function inspect(event: PointerEvent) {
     <template v-if="trace">
       <div class="trace-plot">
         <Spark :values="trace.values" :marker="active ? index : undefined" :join="!income"
-          :dashed="trace.now < trace.values.length - 1 ? trace.now : undefined" fade />
+          :dashed="trace.now < trace.values.length - 1 ? trace.now : undefined" />
         <input type="range" min="0" :max="trace.values.length - 1" :value="index"
           :aria-label="$t('recordedBalancesFor') + ' ' + name" :aria-valuetext="reading.month + ', ' + reading.amount"
           @pointermove="inspect" @pointerdown="inspect" @pointerleave="active = false"

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import type { Chart } from 'chart.js'
 
 export function drawnCharts(page: Page) {
@@ -35,7 +35,7 @@ export function drawnLine(card: Locator) {
   })
 }
 
-export async function chartSeries(page: Page, label: string) {
+async function readSeries(page: Page, label: string) {
   const charts = await drawnCharts(page)
   return charts.evaluate((charts, label) => {
     const chart = charts.find(chart => chart.canvas.getAttribute('aria-label') === label)
@@ -47,7 +47,13 @@ export async function chartSeries(page: Page, label: string) {
   }, label)
 }
 
+export async function chartSeries(page: Page, label: string) {
+  let chart: Awaited<ReturnType<typeof readSeries>> = null
+  await expect.poll(async () => chart = await readSeries(page, label), { message: `${label} is drawn` }).not.toBeNull()
+  return chart!
+}
+
 export async function chartValue(page: Page, label: string, month: string, series = 0) {
   const chart = await chartSeries(page, label)
-  return chart?.series[series]?.data[chart.months.indexOf(month)]
+  return chart.series[series]?.data[chart.months.indexOf(month)]
 }

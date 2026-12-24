@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ChartData, ChartOptions, TooltipItem } from 'chart.js'
-import { Line } from '../charts'
 import { areaPaint, trendStyle } from '../plot'
 import { useTheme } from '../../composables/useTheme'
+import { lazyPart } from '../../router'
 import { buildTooltipDefaults, getChartTokens } from '../../theme/tokens'
 import { monthTicks, monthTooltipTitle } from '../../utils/chartAxes'
 import { eurFmt, moneyTick } from '../../utils/formatters'
 import { plannedSegment } from '../../utils/plannedChart'
 
-const props = defineProps<{ label: string; months: string[]; values: (number | null)[]; now: number; color?: string; join?: boolean; zero?: boolean; clickable?: boolean }>()
-const emit = defineEmits<{ open: [month: string] }>()
+const Line = lazyPart(() => import('../charts').then(({ Line }) => ({ default: Line })))
+const props = defineProps<{ label: string; months: string[]; values: (number | null)[]; now: number; color?: string; join?: boolean; zero?: boolean }>()
 const { theme } = useTheme()
 const dark = computed(() => theme.value === 'dark')
 
@@ -41,11 +41,7 @@ const options = computed((): ChartOptions<'line'> => {
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
-    onClick: (_event, hits) => {
-      if (hits.length) emit('open', props.months[hits[0].index])
-    },
     plugins: {
-      legend: { display: false },
       tooltip: {
         ...buildTooltipDefaults(tokens),
         callbacks: {
@@ -73,14 +69,13 @@ const options = computed((): ChartOptions<'line'> => {
 </script>
 
 <template>
-  <div class="wt-chart-plot history-plot" :class="{ clickable }">
+  <div class="wt-chart-plot history-plot">
     <Line :aria-label="label" :data="data" :options="options" />
   </div>
 </template>
 
 <style scoped>
 .history-plot { height: clamp(12rem, 29vh, 19rem); }
-.clickable :deep(canvas) { cursor: pointer; }
 @media (max-width: 640px) {
   .history-plot { height: 13rem; }
 }

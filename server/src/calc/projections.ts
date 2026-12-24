@@ -3,25 +3,8 @@ import type { ProjectionSeries, ProjectionBlock } from '../../../contracts/insig
 export type { ProjectionSeries, ProjectionBlock } from '../../../contracts/insights.js'
 import type { Asset, Category, DataPoint } from '../models/index.js'
 import { indexObservations, type ObservationIndex } from './observations.js'
-import { isActiveInMonth } from './closure.js'
-import { resolveInclusion } from './inclusion.js'
-import { monthIndex, monthRange, toMonthKey } from './utils.js'
-
-// ── addOneMonth (private) ─────────────────────────────────────────────────────
-// Integer carry loop — DST-safe, no new Date().
-function addOneMonth(ym: string): string {
-  let [y, m] = ym.split('-').map(Number)
-  m++
-  if (m > 12) { m = 1; y++ }
-  return toMonthKey(y, m)
-}
-
-// ── currentMonthKey (private) ─────────────────────────────────────────────────
-// toMonthKey with integer parts — NEVER toISOString().slice(0,7)
-function currentMonthKey(): string {
-  const now = new Date()
-  return toMonthKey(now.getFullYear(), now.getMonth() + 1)
-}
+import { isActiveInMonth, resolveInclusion } from '../shared/household.js'
+import { adjacentMonth, currentMonth, monthIndex, monthRange } from './utils.js'
 
 // ── compoundMonthlyRate ───────────────────────────────────────────────────────
 
@@ -73,12 +56,6 @@ export function resolveGrowthRate(asset: Asset, categories: Category[]): number 
  * PROJ-02: Monthly rate = compoundMonthlyRate(annualRate) — NEVER annualRate/12.
  * PROJ-03: Growth rate per asset via resolveGrowthRate (asset override or category default).
  *
- * Seed selection per asset:
- *   1. Find the lexicographically greatest year_month among the asset's data points.
- *   2. Among data points with that year_month, pick the one with the greatest updated_at
- *      (ISO 8601 strings compare correctly — same upsert rule as locfFill).
- *   3. If the asset has no data points, seed = 0.
- *
  * Planned values (data points after the anchor) are used as-is. Months between two known
  * values (seed or planned) are interpolated linearly; growth applies only after the last one.
  * Assets that only have planned values stay 0 until their first planned month.
@@ -95,22 +72,12 @@ export function buildProjection(
   dataPoints: DataPoint[] | ObservationIndex,
   years: number,
   rateMultiplier = 1.0,
-  asOf = currentMonthKey(),
+  asOf = currentMonth(),
 ): ProjectionBlock {
-  const latestMonth = asOf
   const observations = indexObservations(dataPoints)
 
-  // 2. Build months array: years*12 months starting one month after latestMonth
-  //    PROJ-04: projStart = addOneMonth(latestMonth) — never latestMonth itself
-  const projStart = addOneMonth(latestMonth)
-
-  // Compute projEnd via integer carry arithmetic — no new Date()
-  let [ey, em] = projStart.split('-').map(Number)
-  em += years * 12 - 1
-  while (em > 12) { em -= 12; ey++ }
-  const projEnd = toMonthKey(ey, em)
-
-  const months = monthRange(projStart, projEnd)  // length === years * 12
+  // 2. Build months array: years*12 months starting one month after asOf
+  const months = monthRange(adjacentMonth(asOf, 1)!, adjacentMonth(asOf, years * 12)!)
 
   const inputs = assets.filter(asset => isActiveInMonth(asset, asOf)).map(asset => {
     const inclusion = resolveInclusion(asset, categories.find(category => category.id === asset.category_id))
@@ -137,27 +104,13 @@ export function buildProjection(
       const seed = opening?.value ?? 0
       const assetValues: (number | null)[] = Array(months.length).fill(null)
       const monthlyRate = compoundMonthlyRate(metadata.annual_growth)
-      // Safety clamps by category type:
-      //  - assets cannot be worth less than 0 (a depreciating car bottoms out at 0)
-      //  - liabilities cannot be worth more than 0 (a paid-off debt bottoms out at 0;
-      //    they're stored as negative numbers, so 0 is the "fully paid" ceiling)
-
-      const finite = (x: number) => {
-        if (!Number.isFinite(x)) throw new RangeError('Projection exceeds finite numeric range')
-        return x
-      }
-      const clamp = cat.type === 'liability'
-        ? (x: number) => (finite(x) < 0 ? x : 0)
-        : cat.type === 'asset'
-          ? (x: number) => (finite(x) > 0 ? x : 0)
-          : (x: number) => finite(x)
       // Keep every future anchor, including those beyond the displayed horizon.
       // The same projected month must use the same interpolation bounds at any horizon.
       const last = planned.at(-1) ?? opening
       const end = cat.type === 'liability' && last && last.value < 0 && asset.expected_end
-      const paidOff = end && end > latestMonth && end > last.year_month ? [{ year_month: end, value: 0 }] : []
+      const paidOff = end && end > asOf && end > last.year_month ? [{ year_month: end, value: 0 }] : []
       const plannedValues = [...planned, ...paidOff].map(({ year_month, value }) =>
-        ({ index: monthIndex(year_month) - monthIndex(projStart), value }))
+        ({ index: monthIndex(year_month) - monthIndex(months[0]), value }))
       let v = seed
       let prevI = opening ? -1 : null
       let prevV = seed
@@ -172,15 +125,13 @@ export function buildProjection(
         } else if (next && prevI !== null) {
           v = prevV + (next.value - prevV) * (i - prevI) / (next.index - prevI)
         } else {
-          v = clamp(v * (1 + monthlyRate))
+          v *= 1 + monthlyRate
         }
-        if (!Number.isFinite(v)) throw new RangeError('Projection exceeds finite numeric range')
         if (metadata.projection_start_month && months[i] >= metadata.projection_start_month) {
           available[i] = true
           assetValues[i] = Math.round(v * 100) / 100
         }
         values[i] += v
-        if (!Number.isFinite(values[i])) throw new RangeError('Projection exceeds finite numeric range')
       }
       if (metadata.projection_start_month) asset_series.push({ asset_id: asset.id, category_id: cat.id, values: assetValues })
     }

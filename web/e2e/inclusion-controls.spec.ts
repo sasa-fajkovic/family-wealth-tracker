@@ -1,15 +1,8 @@
 import { choose } from './choose'
-import type { APIRequestContext } from '@playwright/test'
-import { monthFromNow, willowHousehold } from './budget-household'
+import { create, monthFromNow, willowHousehold } from './budget-household'
 import { formatMonth } from '../src/utils/format'
 import { expect, test } from './household-fixture'
 import { wideValues } from './wide-chart'
-
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post(`/api/v1/${path}`, { data })
-  expect(response.ok()).toBeTruthy()
-  return response.json()
-}
 
 test('category defaults and asset overrides control current wealth and planned projections', async ({ page, request }) => {
   const suffix = Date.now()
@@ -99,15 +92,13 @@ test('category defaults and asset overrides control current wealth and planned p
   const actualOnly = await create(request, 'assets', { name: `Actual only ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null, include_in_current_wealth: true, include_in_projections: false })
   const outside = await create(request, 'assets', { name: `Beyond horizon ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   const none = await create(request, 'assets', { name: `No plan ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
-  const now = new Date()
-  const month = (offset: number) => { const date = new Date(now.getFullYear(), now.getMonth() + offset, 1); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` }
   await create(request, 'data-points/batch', { items: [
-    { asset_id: planned.id, year_month: month(0), value: 999 },
-    { asset_id: planned.id, year_month: month(3), value: 700 },
-    { asset_id: actualOnly.id, year_month: month(0), value: 100 },
-    { asset_id: outside.id, year_month: month(0), value: 200 },
-    { asset_id: outside.id, year_month: month(72), value: 400 },
-    { asset_id: none.id, year_month: month(0), value: 300 },
+    { asset_id: planned.id, year_month: monthFromNow(0), value: 999 },
+    { asset_id: planned.id, year_month: monthFromNow(3), value: 700 },
+    { asset_id: actualOnly.id, year_month: monthFromNow(0), value: 100 },
+    { asset_id: outside.id, year_month: monthFromNow(0), value: 200 },
+    { asset_id: outside.id, year_month: monthFromNow(72), value: 400 },
+    { asset_id: none.id, year_month: monthFromNow(0), value: 300 },
   ] })
   const summary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
   expect(summary.current_total).toBe(100)
@@ -126,8 +117,8 @@ test('category defaults and asset overrides control current wealth and planned p
   await assumptions.locator('summary').filter({ hasText: categoryName }).click()
   const row = (name: string) => assumptions.getByText(name, { exact: true }).locator('..')
   await expect(row(plannedName)).toContainText('Today · Excluded')
-  await expect(row(plannedName)).toContainText(`Forecast · From ${formatMonth(month(3), 'short')}`)
-  await expect(row(outside.name)).toContainText(`Forecast · From ${formatMonth(month(72), 'short')}`)
+  await expect(row(plannedName)).toContainText(`Forecast · From ${formatMonth(monthFromNow(3), 'short')}`)
+  await expect(row(outside.name)).toContainText(`Forecast · From ${formatMonth(monthFromNow(72), 'short')}`)
   await expect(row(none.name)).toContainText('No starting balance')
   await expect(row(actualOnly.name)).toContainText('Today · 100,00')
   await expect(row(actualOnly.name)).toContainText('Forecast · Excluded')
@@ -135,8 +126,8 @@ test('category defaults and asset overrides control current wealth and planned p
   await page.locator('.own-row').filter({ hasText: categoryName }).click()
   await expect(page.locator('.own-item')).toHaveText([new RegExp('^' + plannedName)])
   const values = (await wideValues(page)).map(text => text.replace(/\s/g, ' '))
-  const today = values.indexOf(`${formatMonth(month(0))} 100,00 €`)
-  expect(values.slice(today + 1, today + 4)).toEqual([1, 2].map(offset => formatMonth(month(offset)) + ' No data').concat(formatMonth(month(3)) + ' 700 €'))
+  const today = values.indexOf(`${formatMonth(monthFromNow(0))} 100,00 €`)
+  expect(values.slice(today + 1, today + 4)).toEqual([1, 2].map(offset => formatMonth(monthFromNow(offset)) + ' No data').concat(formatMonth(monthFromNow(3)) + ' 700 €'))
 
   await page.goto('/admin')
   await page.getByRole('link', { name: /^Categories \d+/ }).click()

@@ -1,24 +1,18 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { formatMonth } from '../src/utils/format'
-import { monthFromNow } from './budget-household'
+import { create, monthFromNow } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post('/api/v1/' + path, { data })
-  await expect(response).toBeOK()
-  return response.json()
-}
-
 async function wealth(request: APIRequestContext) {
-  const alex = (await create(request, 'persons', { name: 'Alex' })).id as string
-  const sam = (await create(request, 'persons', { name: 'Sam' })).id as string
+  const alex = (await create(request, 'persons', { name: 'Alex' })).id
+  const sam = (await create(request, 'persons', { name: 'Sam' })).id
   const group = async (name: string, type: string, projected_yearly_growth: number) =>
-    (await create(request, 'categories', { name, type, color: '#11845b', projected_yearly_growth })).id as string
+    (await create(request, 'categories', { name, type, color: '#11845b', projected_yearly_growth })).id
   const item = async (name: string, category_id: string, person_id: string, amounts: [number, number][]) => {
     const asset = await create(request, 'assets', { name, category_id, person_id, projected_yearly_growth: null })
     await create(request, 'data-points/batch', { items: amounts.map(([month, value]) => ({ asset_id: asset.id, year_month: monthFromNow(month), value })) })
-    return asset.id as string
+    return asset.id
   }
   const [cash, funds, loans] = [await group('Cash', 'asset', 0), await group('Funds', 'asset', 0), await group('Loans', 'liability', 0)]
   return {

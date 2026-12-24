@@ -10,14 +10,11 @@ import { checkMove, clearMonth, copyMonth, newPocket, patchMonth, withBudget, ty
 import { budgetState } from '../calc/budgetState.js'
 import { pocketBalances } from '../calc/pockets.js'
 import { centsSchema, dateSchema, daySchema, emptyBudget, keptInSchema, movementInput } from '../models/budget.js'
-import { colorSchema, displayName, iconSchema, idSchema, monthSchema } from '../models/fields.js'
-import { ValidationError } from '../models/validation.js'
-import { mutateDb, mutateDbAndDataPoints, readDbAndDataPoints } from '../storage/index.js'
-import { validationException } from '../util/validationException.js'
+import { colorSchema, displayName, iconSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
+import { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints } from '../storage/index.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
-const revision = z.string().regex(/^[0-9a-f]{64}$/)
 const monthParam = zValidator('param', z.object({ month: monthSchema }), hook)
 const idParam = zValidator('param', z.object({ id: idSchema }), hook)
 const amount = centsSchema.nullable()
@@ -32,7 +29,7 @@ function changesSchedule({ amount_cents, repeat, later }: Pick<CostEdit, 'amount
 const wrongSchedule = 'Use later only to remove or stop a line, and repeat only to keep it.'
 
 export const monthEdit = z.object({
-  revision: revision.optional(),
+  revision: revisionSchema.optional(),
   income: z.array(z.object({ asset_id: idSchema, amount_cents: amount, day, note, repeat, later }).strict().refine(changesSchedule, wrongSchedule)).optional(),
   costs: z.array(z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
@@ -42,7 +39,7 @@ export const monthEdit = z.object({
   pockets: z.array(z.object({ pocket_id: idSchema.optional(), pocket: displayName.optional(), amount_cents: amount.optional(), day, note }).strict()).optional(),
   wealth: z.array(z.object({ asset_id: idSchema, amount_cents: amount.optional(), day, note }).strict()).optional(),
 }).strict() satisfies z.ZodType<MonthEdit>
-export const monthCopy = z.object({ revision, from: monthSchema }).strict() satisfies z.ZodType<MonthCopy>
+export const monthCopy = z.object({ revision: revisionSchema, from: monthSchema }).strict() satisfies z.ZodType<MonthCopy>
 export const pocketInput = z.object({
   name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(), kept_in: keptInSchema.optional(),
   starting: z.object({ date: dateSchema, amount_cents: centsSchema }).strict().optional(),
@@ -61,12 +58,8 @@ function checkRevision(expected: string | undefined, { db, points }: Household) 
 }
 
 async function saveMonth(month: string, change: (household: Household) => Household, audit: Audit) {
-  let result!: Household
-  await mutateDbAndDataPoints((db, points) => result = change({ db, points }), audit).catch(error => {
-    if (error instanceof ValidationError) throw validationException(error, 'Invalid state')
-    throw error
-  })
-  return budgetMonth(readBudget(result.db, result.points), month)
+  const { db, points } = await mutateDbAndDataPoints((db, points) => change({ db, points }), audit)
+  return budgetMonth(readBudget(db, points), month)
 }
 
 router.get('/', async c => {
@@ -149,6 +142,8 @@ function pocketOf(pockets: Pocket[], id: string) {
   if (!pocket) throw new HTTPException(404, { message: 'Pocket not found' })
   return pocket
 }
+
+router.get('/pockets', async c => c.json((await readDb()).budget?.pockets ?? []))
 
 router.post('/pockets', zValidator('json', pocketInput, hook), async c => {
   const { starting, ...fields } = c.req.valid('json')

@@ -12,7 +12,7 @@ const status = (page: Page) => page.locator('.bar-status')
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true })
 const confirmation = (page: Page) => page.locator('dialog.danger-confirm')
 const field = (form: Locator, name: string) => form.getByRole('combobox', { name, exact: true })
-const columns = (form: Locator) => form.locator('.form-pair').evaluateAll(pairs => pairs.map(pair => [...pair.children].map(({ clientWidth, offsetLeft }: HTMLElement) => [offsetLeft, clientWidth])))
+const columns = (form: Locator) => form.locator('.form-pair').evaluateAll(pairs => pairs.map(pair => [...pair.children as HTMLCollectionOf<HTMLElement>].map(({ clientWidth, offsetLeft }) => [offsetLeft, clientWidth])))
 
 async function menu(page: Page, name: string, action: string) {
   await page.getByRole('button', { name: 'More options for ' + name, exact: true }).click()
@@ -439,6 +439,7 @@ test('the keyboard comes back to where a repeating item was opened', async ({ pa
 
   await copy(page, '2031-02')
   await menu(page, 'Broadcast fee', 'Edit')
+  await expect(form.getByLabel('Name', { exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(form).toBeHidden()
   await expect(line(page, 'Broadcast fee').getByRole('button', { name: 'More options for Broadcast fee' })).toBeFocused()

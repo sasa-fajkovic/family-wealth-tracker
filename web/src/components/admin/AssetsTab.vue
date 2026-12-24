@@ -2,7 +2,7 @@
 import { tr } from '../../i18n'
 import { ref, computed, inject } from 'vue'
 import { useRoute } from 'vue-router'
-import { inventoryKey } from '../../design/inventory'
+import { inventoryKey } from '../../composables/useInventory'
 import Inventory from '../../design/Inventory.vue'
 import { setIncomeArchived, countDataPoints, deleteAsset, ApiError } from '../../api/client'
 import type { Asset } from '../../types/index'
@@ -83,8 +83,7 @@ async function handleDeleteClick(row: Asset) {
       message: total ? tr('deleteWithHistory', { noun, history }) : tr('deleteReferenceMessage', { noun, move: '' }),
       action: tr('deletePermanently'),
     })) return
-    const result = await deleteAsset(row.id, total)
-    if (!result.ok) {
+    if (!await deleteAsset(row.id, total)) {
       deleteError.value = tr('theRecordedEntriesChangedReview')
       inventory.refresh()
       return

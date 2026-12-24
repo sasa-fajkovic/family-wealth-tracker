@@ -1,20 +1,20 @@
-import { shallowRef } from 'vue'
+import { defineAsyncComponent, shallowRef, type Component } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
-import { rememberMonth } from '../design/month'
+import { rememberMonth } from '../composables/chosenMonth'
 import { pageTitle } from './sections'
 
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior: (to, from, saved) => saved ?? (to.path !== from.path ? { top: 0 } : false),
   routes: [
-    { path: '/',              component: () => import('../design/family/Home.vue') },
+    { path: '/',              component: () => import('../pages/HomePage.vue') },
     { path: '/budget',       component: () => import('../pages/BudgetPage.vue') },
     { path: '/costs',        component: () => import('../pages/CostPage.vue') },
     { path: '/pockets',      component: () => import('../pages/PocketsPage.vue') },
     { path: '/ledger',       component: () => import('../pages/LedgerPage.vue') },
     { path: '/calendar',     component: () => import('../pages/PaymentCalendarPage.vue') },
     { path: '/review',       redirect: '/budget' },
-    { path: '/analytics',    component: () => import('../design/wealth/Overview.vue') },
+    { path: '/analytics',    component: () => import('../pages/WealthOverviewPage.vue') },
     { path: '/projections',  component: () => import('../pages/ProjectionsPage.vue') },
     { path: '/income',      component: () => import('../pages/CashInflowPage.vue') },
     { path: '/data-points',  component: () => import('../pages/DataPointsPage.vue') },
@@ -27,7 +27,7 @@ const preloadErrors = new WeakSet<Error>()
 window.addEventListener('vite:preloadError', event => preloadErrors.add(event.payload))
 export const failedPage = shallowRef<string>()
 
-export async function recoverLoad(error: Error, href: string) {
+async function recoverLoad(error: Error, href: string) {
   if (!preloadErrors.has(error)) {
     console.error(error)
     return
@@ -42,6 +42,19 @@ export async function recoverLoad(error: Error, href: string) {
   }
 }
 router.onError((error, to) => recoverLoad(error, router.resolve(to).href))
+
+export function lazyPart<T extends Component>(load: () => Promise<{ default: T }>, failed?: () => void) {
+  return defineAsyncComponent(async () => {
+    failedPage.value = undefined
+    try {
+      return (await load()).default
+    } catch (error) {
+      failed?.()
+      void recoverLoad(error as Error, router.currentRoute.value.fullPath)
+      throw error
+    }
+  })
+}
 
 router.afterEach((to, _from, failure) => {
   if (failure) return

@@ -34,8 +34,7 @@ test('latest range response wins on Income', async ({ page, request }) => {
   const person = await (await request.post('/api/v1/persons', { data: { name: `Race person ${Date.now()}` } })).json()
   const category = await (await request.post('/api/v1/categories', { data: { name: `Race category ${Date.now()}`, type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' } })).json()
   const asset = await (await request.post('/api/v1/assets', { data: { name: `Race asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
-  const today = new Date()
-  const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
+  const month = monthFromNow(0)
   await expect(await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: month, value: 100 } })).toBeOK()
   await page.goto('/income')
   const chart = 'Line chart of income by month'
@@ -60,7 +59,7 @@ test('latest range response wins on Income', async ({ page, request }) => {
   release?.()
   await earlier
   await page.waitForLoadState('networkidle')
-  await expect.poll(async () => (await chartSeries(page, chart))?.months.length).toBe(6)
+  await expect.poll(async () => (await chartSeries(page, chart)).months.length).toBe(6)
 })
 
 test('latest person wins on the Overview, whose filters stay in place meanwhile', async ({ page, request }) => {

@@ -15,8 +15,8 @@ import HistoryChart from '../design/history/HistoryChart.vue'
 import ItemFrame from '../design/history/ItemFrame.vue'
 import MonthList from '../design/history/MonthList.vue'
 import { costRows, costTrace, lastYear, rowNear, type MonthRow } from '../design/history/history'
-import { provideInventory } from '../design/inventory'
-import { householdMonth } from '../design/month'
+import { provideInventory } from '../composables/useInventory'
+import { chosenMonth } from '../composables/chosenMonth'
 import { tr } from '../i18n'
 import type { CostRow } from '../types/budget'
 import { currentMonth, dayLabel } from '../utils/budget'
@@ -27,7 +27,7 @@ import { everyLabel, nextDue } from '../utils/repeats'
 const route = useRoute()
 const { show } = useActionDialog()
 const id = String(route.query.item ?? '')
-const month = ref(householdMonth(route.query.month))
+const month = ref(chosenMonth(route.query.month))
 const today = currentMonth()
 const { items } = provideInventory(month)
 const back = { to: { path: '/budget', query: { month: month.value, focus: lineKey('cost', id) } }, label: tr('budget') }

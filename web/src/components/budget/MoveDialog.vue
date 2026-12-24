@@ -22,7 +22,7 @@ const old = line && { month, from: endKey(line.from), to: endKey(line.to), amoun
 
 const from = ref(old?.from ?? props.action.from ?? '')
 const to = ref(old?.to ?? props.action.to ?? '')
-const amount = ref(line ? amountInput(line.amount_cents).replace('.', ',') : '')
+const amount = ref(line ? amountInput(line.amount_cents) : '')
 const date = ref(line?.date ?? (month === currentMonth() ? today() : month + '-01'))
 const note = ref(line?.note ?? '')
 const category = ref(line?.to.kind === 'spent' ? line.to.id ?? '' : '')
@@ -37,12 +37,14 @@ watch(() => date.value.slice(0, 7), async (period, _, invalidate) => {
   if (current) shown.value = next
 })
 
+const matching = computed(() => shown.value.month === date.value.slice(0, 7))
+const withBalance = (name: string, cents: number) => matching.value ? `${name} · ${budgetMoney(cents)}` : name
 const pockets = computed(() => balances.value.pockets
   .filter(({ id, archived }) => !archived || [old?.from, old?.to].includes('pocket:' + id))
-  .map(({ id, name, balance_cents }) => ({ value: endKey({ kind: 'pocket', id }), name, label: `${name} · ${budgetMoney(balance_cents)}` })))
+  .map(({ id, name, balance_cents }) => ({ value: endKey({ kind: 'pocket', id }), name, label: withBalance(name, balance_cents) })))
 const itemChoice = (end?: LedgerEnd) => end?.kind === 'wealth' && end.id ? [{ value: endKey(end), label: endLabel(end) }] : []
 const [itemFrom, itemTo] = [itemChoice(line?.from), itemChoice(line?.to)]
-const available = computed(() => ({ value: 'available', label: `${tr('incomeLeft')} · ${budgetMoney(balances.value.totals.left_cents)}` }))
+const available = computed(() => ({ value: 'available', label: withBalance(tr('incomeLeft'), balances.value.totals.left_cents) }))
 const samePlace = (source: string, target: string) => source === target || (source.startsWith('wealth:') && target === 'wealth')
 const sources = computed(() => [available.value, ...pockets.value, ...itemFrom, { value: 'existing', label: tr('moneyYouAlreadyHad') }]
   .filter(({ value }) => !samePlace(value, to.value)))
@@ -52,7 +54,7 @@ const categories = [{ value: '', label: tr('noCategory') },
   ...props.household.categories.filter(({ type }) => type === 'expense').map(({ id, name }) => ({ value: id, label: name }))]
 
 const cents = computed(() => typedCents(amount.value) ?? 0)
-const preview = computed(() => balancePreview(balances.value, { month: date.value.slice(0, 7), from: from.value, to: to.value, amount: cents.value }))
+const preview = computed(() => matching.value ? balancePreview(balances.value, { month: date.value.slice(0, 7), from: from.value, to: to.value, amount: cents.value }) : [])
 const all = computed(() => preview.value.find(({ key, before }) => key === from.value && key !== 'available' && before > 0)?.before)
 const itemName = (key: string) => [...itemFrom, ...itemTo].find(({ value }) => value === key)?.label
 const place = (key: string) => itemName(key) ?? pockets.value.find(({ value }) => value === key)?.name ?? endLabel({ kind: key as LedgerEnd['kind'] })
@@ -83,7 +85,7 @@ const remove = line && (async () => {
   <BudgetForm :title="title" :action="line || to === 'spent' ? undefined : $t('move')" :save="save" :remove="remove" @close="$emit('close')">
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" autofocus />
-      <button v-if="all" type="button" class="use-all" @click="amount = amountInput(all).replace('.', ',')">{{ $t('useAll', { amount: budgetMoney(all) }) }}</button>
+      <button v-if="all" type="button" class="use-all" @click="amount = amountInput(all)">{{ $t('useAll', { amount: budgetMoney(all) }) }}</button>
     </div>
     <ChoiceField v-model="from" :label="$t('moveSource')" :options="sources" :placeholder="$t('chooseWhere')" required />
     <ChoiceField v-model="to" :label="$t('moveDestination')" :options="targets" :placeholder="$t('chooseWhere')" required />

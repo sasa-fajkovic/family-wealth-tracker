@@ -15,7 +15,7 @@ process.env.DATA_FILE = yamlPath
 process.env.DATA_POINTS_FILE = csvPath
 process.env.LOGS_DIR = join(root, 'logs')
 const { encodeDataPoints } = await import('./csv.js')
-const { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints, recoverPendingTransaction, TRANSACTION_PATH } = await import('./index.js')
+const { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints, applyPendingTransaction, TRANSACTION_PATH } = await import('./index.js')
 const { bootstrapDatabase } = await import('../bootstrap.js')
 const db: Database = {
   categories: [{ id: 'stock', name: 'Stock', projected_yearly_growth: 0, color: '#123456', type: 'asset' }],
@@ -53,7 +53,7 @@ for (const boundary of ['staged', 'yaml-renamed', 'both-renamed']) {
     await bootstrapDatabase()
     await assertPair(afterPair)
     await assert.rejects(access(TRANSACTION_PATH), { code: 'ENOENT' })
-    await recoverPendingTransaction()
+    await applyPendingTransaction()
     await assertPair(afterPair)
   })
 }
@@ -82,7 +82,7 @@ test('manifest cannot reference another database or CSV destination', async () =
   const altered = payload()
   altered.targets.csv = join(root, 'another.csv')
   await stage(altered)
-  await assert.rejects(recoverPendingTransaction, /Invalid pending database transaction/)
+  await assert.rejects(applyPendingTransaction, /Invalid pending database transaction/)
   await assertPair(before)
   await assert.rejects(access(altered.targets.csv), { code: 'ENOENT' })
 })
@@ -91,14 +91,14 @@ test('manifest validation rejects malformed staged state before touching either 
   const altered = payload()
   altered.after.yaml = 'null'
   await stage(altered)
-  await assert.rejects(recoverPendingTransaction)
+  await assert.rejects(applyPendingTransaction)
   await assertPair(before)
 })
 
 test('recovery refuses unexpected live edits and preserves old and new bytes in the manifest', async () => {
   await stage()
   await writeFile(csvPath, 'operator-edited-file')
-  await assert.rejects(recoverPendingTransaction, /Live files conflict/)
+  await assert.rejects(applyPendingTransaction, /Live files conflict/)
   assert.equal(await readFile(yamlPath, 'utf8'), before.yaml)
   assert.equal(await readFile(csvPath, 'utf8'), 'operator-edited-file')
   const manifest = JSON.parse(await readFile(TRANSACTION_PATH, 'utf8'))

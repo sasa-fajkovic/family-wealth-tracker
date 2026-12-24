@@ -66,7 +66,7 @@ async function restore() {
     emit('imported')
   } catch (e) {
     preview.value = undefined
-    error.value = e instanceof ApiError ? e.message : tr('couldNotConfirmTheRestoreCheckTheHousehold')
+    error.value = e instanceof ApiError && e.status ? e.message : tr('couldNotConfirmTheRestoreCheckTheHousehold')
   } finally {
     applying.value = false
   }

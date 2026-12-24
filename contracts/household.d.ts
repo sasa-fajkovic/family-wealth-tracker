@@ -57,11 +57,6 @@ export interface DataPoint {
   updated_at: string
 }
 
-export interface AssetDetails extends Asset {
-  effective_include_in_current_wealth?: boolean
-  effective_include_in_projections?: boolean
-}
-
 export interface MonthlyBalance {
   span?: { months: string[]; values: (number | null)[] }
   asset_id: string

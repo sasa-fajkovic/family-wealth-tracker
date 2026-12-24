@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { editMonth, monthFromNow, openPlan, willowHousehold } from './budget-household'
+import { create, editMonth, monthFromNow, openPlan, willowHousehold } from './budget-household'
 import { expect, test } from './household-fixture'
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
@@ -78,10 +78,9 @@ test('short, vertical, edge and dialog swipes stay on the page', async ({ page, 
 })
 
 test('a slow drag reads the chart and a flick over it turns the page', async ({ page, request }) => {
-  const create = async (path: string, data: unknown) => (await request.post('/api/v1/' + path, { data })).json()
-  const person = await create('persons', { name: 'Alex' })
-  const cash = await create('categories', { name: 'Cash', type: 'asset', color: '#11845b', projected_yearly_growth: 0 })
-  const jar = await create('assets', { name: 'Kitchen jar', category_id: cash.id, person_id: person.id, projected_yearly_growth: null })
+  const person = await create(request, 'persons', { name: 'Alex' })
+  const cash = await create(request, 'categories', { name: 'Cash', type: 'asset', color: '#11845b', projected_yearly_growth: 0 })
+  const jar = await create(request, 'assets', { name: 'Kitchen jar', category_id: cash.id, person_id: person.id, projected_yearly_growth: null })
   const items = [[-6, 1000], [0, 1400]].map(([month, value]) => ({ asset_id: jar.id, year_month: monthFromNow(month), value }))
   await expect(await request.post('/api/v1/data-points/batch', { data: { items } })).toBeOK()
   await page.goto('/analytics')

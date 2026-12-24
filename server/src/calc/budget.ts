@@ -193,10 +193,12 @@ export function pocketHistory(data: BudgetData, id: string): PocketHistory | und
   if (!pocket) return
   const lines: (LedgerLine & { month: string; delta_cents: number })[] = []
   for (const month of data.filled) {
-    const line = entriesOf(data, month).pockets.find(line => line.pocket_id === id)
+    const content = contentOf(data, month)
+    const line = content.entries.pockets.find(line => line.pocket_id === id)
     if (line?.amount_cents) lines.push({ ...pocketLine(month, { ...pocket, ...line, ...dated(month, line.day) }), month, delta_cents: line.amount_cents })
-    for (const row of costRows(data, month)) {
-      if (row.pocket_id === id && row.amount_cents) lines.push({ ...costLine(month, row), month, delta_cents: -row.amount_cents })
+    const costs = content.entries.costs.filter(cost => cost.pocket_id === id && cost.amount_cents)
+    for (const row of costRows(data, month, { ...content, entries: { ...content.entries, costs } })) {
+      lines.push({ ...costLine(month, row), month, delta_cents: -row.amount_cents })
     }
   }
   for (const move of data.budget.movements) {

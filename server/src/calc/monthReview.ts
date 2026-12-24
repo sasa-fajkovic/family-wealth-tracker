@@ -1,11 +1,11 @@
-import { payments } from './ledger.js'
+import { confirmedPayments } from './ledger.js'
 import { plannedRows, type Plan } from './plannedRows.js'
 import type { Database } from '../models/index.js'
 import type { Ledger } from '../models/review.js'
 
 export function monthReview(plan: Plan, ledger: Ledger, month: string) {
   const planned = plan(month)
-  const all = payments(ledger)
+  const all = confirmedPayments(ledger)
   const byOccurrence = new Map(all.filter(p => p.occurrence_id).map(p => [p.occurrence_id, p]))
   const occurrences = planned.map(row => {
     const actual = byOccurrence.get(row.id) ?? null
@@ -56,7 +56,7 @@ export function validateReviewVariances(db: Database, ledger: Ledger) {
   if (!ledger.sources.some(s => s.decision.kind === 'refund')) return
   const plan = plannedRows(db, [])
   const byMonth = new Map<string, Map<string, number>>()
-  for (const payment of payments(ledger)) {
+  for (const payment of confirmedPayments(ledger)) {
     if (payment.bucket !== 'flexible') continue
     const month = payment.date.slice(0, 7)
     const categories = byMonth.get(month) ?? new Map<string, number>()

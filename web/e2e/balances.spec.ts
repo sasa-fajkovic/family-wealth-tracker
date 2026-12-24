@@ -19,6 +19,7 @@ test('copy takes only last month, Tab goes to the next amount and saving shows t
   const loan = page.getByRole('textbox', { name: 'Car loan amount' })
   const older = page.locator('.entry-previous .older')
   await expect(older).toHaveText('Jan 2026')
+  await expect(fund).toHaveValue('')
   await page.getByRole('button', { name: 'Copy February 2026 (1)' }).click()
   await expect(fund).toHaveValue('1200')
   await expect(loan).toHaveValue('')
@@ -32,6 +33,18 @@ test('copy takes only last month, Tab goes to the next amount and saving shows t
   await expect(worth).toContainText('+350,00 € since February 2026')
   await worth.getByRole('link', { name: 'See wealth' }).click()
   await expect(page).toHaveURL('/analytics?month=2026-03')
+})
+
+test('the small line of an item follows a saved amount', async ({ page }) => {
+  await page.goto('/monthly-update?month=2026-01')
+  const line = (name: string) => page.getByRole('slider', { name: 'Recorded balances for ' + name })
+  await page.getByRole('textbox', { name: 'Index fund amount' }).fill('1100')
+  await page.getByRole('button', { name: 'Save all (1)' }).click()
+  await expect(line('Index fund')).toHaveAttribute('aria-valuetext', /Jan 2026, 1\.100,00/)
+  await page.goto('/monthly-update?month=2025-12')
+  await page.getByRole('textbox', { name: 'Car loan amount' }).fill('500')
+  await page.getByRole('button', { name: 'Save all (1)' }).click()
+  await expect(line('Car loan')).toHaveAttribute('aria-valuetext', /Dec 2025, 500,00/)
 })
 
 test('on a phone each balance fits in one compact row', async ({ page }) => {

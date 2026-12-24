@@ -3,8 +3,8 @@ import type { ObservationStatus, PeriodChange, SummaryResponse } from '../../../
 export type { ObservationStatus, SummaryResponse } from '../../../contracts/insights.js'
 import type { DataPoint, Asset, Category } from '../models/index.js'
 import { indexObservations, type ObservationIndex } from './observations.js'
-import { isActiveItem } from '../shared/household.js'
-import { isActiveInMonth, hasRecordedClosingZero } from './closure.js'
+import { acceptsMonthlyEntry, isActiveInMonth, isActiveItem } from '../shared/household.js'
+import { hasRecordedClosingZero } from './closure.js'
 
 function addAmounts(left: number, right: number) {
   const cents = Math.round(left * 100) + Math.round(right * 100)
@@ -90,8 +90,9 @@ export function aggregateSummary(
     return total
   }
 
-  function monthlyChange(values: number[]) {
-    return isFlow || end < 1 ? 0 : addAmounts(values[end], -values[end - 1])
+  function monthlyChange(values: number[], known: (index: number) => boolean) {
+    if (isFlow) return 0
+    return end > 0 && known(end - 1) && known(end) ? addAmounts(values[end], -values[end - 1]) : null
   }
 
   function periodChange(values: number[], known: (index: number) => boolean): PeriodChange {
@@ -145,9 +146,9 @@ export function aggregateSummary(
   const totals = months.map((_, i) => series.reduce((sum, s) => addAmounts(sum, s.values[i]), 0))
   const currentTotal = aggregateValues(totals)
   const closedZeros = new Set(assets.filter(asset => hasRecordedClosingZero(asset, observations)).map(asset => asset.id))
-  const period = periodChange(totals, i => asset_series.some(asset =>
+  const known = (i: number) => asset_series.some(asset =>
     asset.observation_status[i] !== 'missing'
-      || (asset.closed_at && months[i] > asset.closed_at && closedZeros.has(asset.asset_id))))
+      || (!isActiveInMonth(asset, months[i]) && closedZeros.has(asset.asset_id)))
 
   const percentage = (value: number) => currentTotal === 0 ? 0 : value / currentTotal * 100
   const category_breakdown = series.map(({ values, ...category }) => {
@@ -160,37 +161,27 @@ export function aggregateSummary(
 
   const coverage = { observed: 0, carried: 0, missing: 0, total: 0 }
   const asset_breakdown: SummaryResponse['asset_breakdown'] = []
-  for (const s of asset_series) {
-    const status = s.observation_status[end] ?? 'missing'
-    if (!asOf || isActiveItem(s, asOf)) {
+  for (const { values, observation_months, observation_status, ...asset } of asset_series) {
+    const status = observation_status[end] ?? 'missing'
+    if (!asOf || isActiveItem(asset, asOf)) {
       coverage[status]++
       coverage.total++
-    } else if (!isFlow || !s.observation_status.some((v, i) => i <= end && v === 'observed')) {
+    } else if (!isFlow || !observation_status.some((v, i) => i <= end && v === 'observed')) {
       continue
     }
-    const value = aggregateValues(s.values)
+    const value = aggregateValues(values)
+    const recorded = (i: number) => observation_status[i] !== 'missing'
     asset_breakdown.push({
-      ...(s.archived && { archived: true }),
-      closed_at: s.closed_at,
-      observation_month: s.observation_months[end] ?? null,
+      ...asset,
+      observation_month: observation_months[end] ?? null,
       observation_status: status,
-      asset_id: s.asset_id,
-      asset_name: s.asset_name,
-      ...(s.asset_icon && { asset_icon: s.asset_icon }),
-      ...(s.asset_icon_color && { asset_icon_color: s.asset_icon_color }),
-      ...(s.category_icon && { category_icon: s.category_icon }),
-      category_id: s.category_id,
-      category_name: s.category_name,
-      color: s.color,
-      category_type: s.category_type,
-      person_id: s.person_id,
       value,
       pct_of_total: percentage(value),
-      monthly_delta_abs: monthlyChange(s.values),
-      ...periodChange(s.values, i => s.observation_status[i] !== 'missing'),
+      monthly_delta_abs: monthlyChange(values, recorded),
+      ...periodChange(values, recorded),
     })
   }
-  const response = {
+  return {
     coverage,
     months,
     series,
@@ -198,19 +189,12 @@ export function aggregateSummary(
     current_total: currentTotal,
     gross_assets: totalOf('asset'),
     total_liabilities: totalOf('liability'),
-    monthly_delta_abs: monthlyChange(totals),
-    ...period,
+    monthly_delta_abs: monthlyChange(totals, known),
+    ...periodChange(totals, known),
     category_breakdown,
     asset_series,
     asset_breakdown,
   }
-  assertFiniteNumbers(response)
-  return response
-}
-
-function assertFiniteNumbers(value: unknown): void {
-  if (typeof value === 'number' && !Number.isFinite(value)) throw new RangeError('Summary exceeds finite numeric range')
-  if (value !== null && typeof value === 'object') for (const child of Object.values(value)) assertFiniteNumbers(child)
 }
 
 export function observationCoverage(assets: Asset[], categories: Category[], points: DataPoint[] | ObservationIndex, month: string) {
@@ -218,7 +202,7 @@ export function observationCoverage(assets: Asset[], categories: Category[], poi
   const flows = new Set(categories.filter(category => category.type === 'cash-inflow').map(category => category.id))
   const coverage = { observed: 0, carried: 0, missing: 0, total: 0 }
   for (const asset of assets) {
-    if (flows.has(asset.category_id) || !isActiveItem(asset, month)) continue
+    if (flows.has(asset.category_id) || !acceptsMonthlyEntry(asset, month)) continue
     const last = observations.latest(asset.id, month)
     if (last?.year_month === month) coverage.observed++
     else if (last) coverage.carried++

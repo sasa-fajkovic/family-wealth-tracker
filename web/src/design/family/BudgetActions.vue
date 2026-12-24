@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import { Ellipsis } from '@lucide/vue'
 import Menu from 'primevue/menu'
 
@@ -15,6 +15,7 @@ const trigger = ref<HTMLButtonElement>()
 const menu = ref<InstanceType<typeof Menu>>()
 const id = useId()
 const open = ref(false)
+const used = ref(false)
 
 const items = computed(() => props.actions.map(({ label, icon, danger, disabled, run }) => ({
   label, disabled, icon: 'pi pi-' + icon, class: danger ? 'destructive' : undefined,
@@ -23,14 +24,20 @@ const items = computed(() => props.actions.map(({ label, icon, danger, disabled,
     run(trigger.value!)
   },
 })))
+
+async function toggle(event: Event) {
+  used.value = true
+  await nextTick()
+  menu.value?.toggle(event, trigger.value)
+}
 </script>
 
 <template>
   <button ref="trigger" class="line-menu" type="button" aria-haspopup="menu" :aria-controls="id" :aria-expanded="open"
-    :aria-label="$t('moreOptionsFor') + ' ' + name" :title="$t('moreOptions')" @click="menu?.toggle($event)">
+    :aria-label="$t('moreOptionsFor') + ' ' + name" :title="$t('moreOptions')" @click="toggle">
     <Ellipsis :size="19" aria-hidden="true" />
   </button>
-  <Menu ref="menu" :id="id" class="willow-actions" popup :model="items" @show="open = true" @hide="open = false" />
+  <Menu v-if="used" ref="menu" :id="id" class="willow-actions" popup :model="items" @show="open = true" @hide="open = false" />
 </template>
 
 <style>

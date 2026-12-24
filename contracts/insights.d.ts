@@ -44,7 +44,7 @@ interface AssetHistory extends SummaryAsset {
 interface AssetBreakdown extends SummaryAsset, Share, PeriodChange {
   observation_month: string | null
   observation_status: ObservationStatus
-  monthly_delta_abs: number
+  monthly_delta_abs: number | null
 }
 
 export interface SummaryOptions {
@@ -65,7 +65,7 @@ export interface SummaryResponse extends PeriodChange {
   current_total: number
   gross_assets: number
   total_liabilities: number
-  monthly_delta_abs: number
+  monthly_delta_abs: number | null
   category_breakdown: (SummaryCategory & Share)[]
   asset_series: AssetHistory[]
   asset_breakdown: AssetBreakdown[]

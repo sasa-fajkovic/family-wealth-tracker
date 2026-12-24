@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
 import Projections from '../design/wealth/Projections.vue'
+import { lazyPart } from '../router'
 
-const WhatIf = defineAsyncComponent(() => import('../design/wealth/WhatIf.vue'))
+const WhatIf = lazyPart(() => import('../design/wealth/WhatIf.vue'))
 </script>
 
 <template>

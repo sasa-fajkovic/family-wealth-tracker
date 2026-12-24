@@ -3,7 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftRight, Plus } from '@lucide/vue'
 import Button from 'primevue/button'
-import { getBudgetState, updatePocket } from '../api/client'
+import { getPockets, updatePocket } from '../api/client'
 import BudgetLayout from '../components/budget/BudgetLayout.vue'
 import PocketRow from '../components/budget/PocketRow.vue'
 import { useActionDialog } from '../composables/useActionDialog'
@@ -26,7 +26,7 @@ const color = computed(() => pocketColors(rows.value))
 const archived = ref<Pocket[]>([])
 const problem = ref('')
 watch(budgetVersion, async () => {
-  archived.value = await getBudgetState().then(({ budget }) => budget.pockets.filter(pocket => pocket.archived), () => [])
+  archived.value = await getPockets().then(pockets => pockets.filter(pocket => pocket.archived), () => [])
 }, { immediate: true })
 
 const opened = reactive<Record<string, boolean>>({})

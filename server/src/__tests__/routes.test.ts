@@ -63,40 +63,7 @@ await writeFile(
 )
 
 // Now import the modules under test. Dynamic imports keep env-var ordering correct.
-const { Hono } = await import('hono')
-const { HTTPException } = await import('hono/http-exception')
-const categoriesRouter = (await import('../routes/categories.js')).default
-const assetsRouter = (await import('../routes/assets.js')).default
-const personsRouter = (await import('../routes/persons.js')).default
-const dataPointsRouter = (await import('../routes/dataPoints.js')).default
-const summaryRouter = (await import('../routes/summary.js')).default
-const projectionsRouter = (await import('../routes/projections.js')).default
-const importRouter = (await import('../routes/import.js')).default
-const householdBackup = (await import('../routes/householdBackup.js')).default
-
-function buildApp() {
-  const app = new Hono()
-  app.onError((err, c) => {
-  if (err instanceof RangeError) return c.json({ error: err.message }, 400)
-    if (err instanceof HTTPException) {
-      if (err.res) return err.getResponse()
-      return c.json({ error: err.message }, err.status)
-    }
-    console.error(err)
-    return c.json({ error: 'Internal server error' }, 500)
-  })
-  app.route('/api/v1/categories', categoriesRouter)
-  app.route('/api/v1/assets', assetsRouter)
-  app.route('/api/v1/persons', personsRouter)
-  app.route('/api/v1/data-points', dataPointsRouter)
-  app.route('/api/v1/summary', summaryRouter)
-  app.route('/api/v1/projections', projectionsRouter)
-  app.route('/api/v1/import', importRouter)
-  app.route('/api/v1', householdBackup)
-  return app
-}
-
-const app = buildApp()
+const { api: app } = await import('../api.js')
 
 const get = (path: string) => app.fetch(new Request(`http://test${path}`))
 const json = (path: string, method: string, body: unknown) =>
@@ -188,6 +155,29 @@ describe('GET /api/v1/persons', () => {
     assert.equal(res.status, 200)
     const body = await res.json() as Array<{ name: string }>
     assert.deepEqual(body.map((p) => p.name), ['Alice', 'Bob'])
+  })
+})
+
+describe('POST /api/v1/persons', () => {
+  test('derives a plain id from accented and emoji names', async () => {
+    for (const [name, id] of [['Ana', 'ana'], ['Žana', 'zana'], ['Đuro', 'duro'], ['Straße', 'strasse'], ['🏠 House', 'house']]) {
+      const res = await json('/api/v1/persons', 'POST', { name })
+      assert.equal(res.status, 201, name)
+      assert.deepEqual(await res.json(), { id, name })
+    }
+    for (const id of ['ana', 'zana', 'duro', 'strasse', 'house']) {
+      assert.equal((await app.request(`/api/v1/persons/${id}`, { method: 'DELETE' })).status, 200)
+    }
+  })
+
+  test('refuses a name that was saved under an older id', async () => {
+    const original = await readFile(DATA_FILE, 'utf8')
+    const db = parse(original)
+    await writeFile(DATA_FILE, stringify({ ...db, persons: [...db.persons, { id: 'oneil', name: "O'Neil" }] }))
+    const res = await json('/api/v1/persons', 'POST', { name: "O'Neil" })
+    assert.equal(res.status, 409)
+    assert.deepEqual(await res.json(), { error: "Person with id 'oneil' already exists" })
+    await writeFile(DATA_FILE, original)
   })
 })
 
@@ -583,8 +573,10 @@ describe('GET /api/v1/projections', () => {
   })
 
   test('rejects out-of-range years', async () => {
-    const res = await get('/api/v1/projections?years=999')
-    assert.equal(res.status, 400)
+    for (const years of ['0', '31', '1.5', '999']) {
+      const res = await get('/api/v1/projections?years=' + years)
+      assert.equal(res.status, 400, years)
+    }
   })
 
   test('rejects unknown scenario', async () => {
@@ -648,6 +640,26 @@ assets:
     const body = await res.json() as { needs_force: boolean; orphans: { kind: string; ids: string[] }[] }
     assert.equal(body.needs_force, true)
     assert.ok(body.orphans[0].ids.includes('vanguard-vti'))
+  })
+
+  test('accepts a file of exactly the size limit and stops reading a larger upload', async () => {
+    const limit = 5 * 1024 * 1024
+    const path = '/api/v1/import/database?preview=true'
+    const raw = (body: string | ReadableStream) => app.fetch(new Request(`http://test${path}`, { method: 'POST', body, duplex: 'half' }))
+    const file = 'categories: []\nassets: []\npersons: []\n#'.padEnd(limit, 'x')
+    assert.equal((await raw(file)).status, 200)
+    assert.equal((await postMultipart(path, 'db.yaml', file, 'text/yaml')).status, 200)
+    let sent = 0
+    const large = new ReadableStream({ pull(controller) {
+      if (sent > 4 * limit) return controller.close()
+      sent += limit
+      controller.enqueue(new Uint8Array(limit))
+    } })
+    for (const response of [await raw(file + 'x'), await postMultipart(path, 'db.yaml', file + 'x', 'text/yaml'), await raw(large)]) {
+      assert.equal(response.status, 413)
+      assert.deepEqual(await response.json(), { error: `File exceeds ${limit} bytes` })
+    }
+    assert.ok(sent < 4 * limit)
   })
 
   test('rejects CSV with malformed header', async () => {

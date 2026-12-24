@@ -7,8 +7,8 @@ import { categoryId } from '../calc/categories.js'
 import { itemRoles } from '../shared/itemRoles.js'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Category, Database } from '../models/index.js'
-import { colorSchema, iconSchema } from '../models/fields.js'
-import { toSlug } from '../util/slug.js'
+import { categoryTypeSchema, colorSchema, iconSchema } from '../models/fields.js'
+import { toSlug } from '../shared/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
@@ -19,7 +19,7 @@ const baseSchema = z.object({
   name: displayName.refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
   projected_yearly_growth: growthSchema,
   color: colorSchema,
-  type: z.enum(['asset', 'cash-inflow', 'liability', 'expense']),
+  type: categoryTypeSchema,
   include_in_current_wealth: z.boolean().optional(),
   include_in_projections: z.boolean().optional(),
 }).strict()
@@ -43,9 +43,7 @@ router.get('/', async (c) => {
 // CAT-02: POST — validate, generate slug id, persist
 router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const body = c.req.valid('json')
-  const id = toSlug(body.name)
-
-  const category: Category = { include_in_current_wealth: true, include_in_projections: true, id, ...body }
+  const category: Category = { include_in_current_wealth: true, include_in_projections: true, id: toSlug(body.name), ...body }
   await mutateDb(
     (db) => {
       category.id = categoryId(db.categories, body.type, body.name)
@@ -53,13 +51,12 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
         category.include_in_current_wealth = false
         category.include_in_projections = false
       }
-      if (db.categories.some(cat => cat.id === category.id || (cat.type === body.type && cat.name.toLowerCase() === body.name.toLowerCase()))) {
-        throw new HTTPException(409, { message: `Category with id '${id}' already exists` })
-      }
+      const existing = db.categories.find(cat => cat.id === category.id || (cat.type === body.type && cat.name.toLowerCase() === body.name.toLowerCase()))
+      if (existing) throw new HTTPException(409, { message: `Category with id '${existing.id}' already exists` })
 
       return { ...db, categories: [...db.categories, category] }
     },
-    { action: 'category.create', meta: { id: category.id, name: category.name } },
+    { action: 'category.create', meta: () => ({ id: category.id, name: category.name }) },
   )
   return c.json(category, 201)
 })

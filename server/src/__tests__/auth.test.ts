@@ -14,7 +14,7 @@ const auth = await import('../auth/index.js')
 
 const app = new Hono()
 app.use('*', auth.sameOrigin)
-app.use('*', auth.requireSession)
+app.use('*', auth.requireAccess)
 app.get('/api/v1/health', c => c.json({ status: 'ok' }))
 app.route('/', auth.authRoutes)
 app.get('/api/v1/assets', c => c.json([]))
@@ -198,6 +198,17 @@ describe('with a configured sign-in', () => {
     const locked = await form({ username: USER, password: PASSWORD })
     assert.equal(locked.status, 429)
     assert.equal(locked.headers.get('set-cookie'), null)
+  })
+
+  test('locks sign-in and password change during parallel attempts', async () => {
+    const session = await signIn()
+    const statuses = async (attempt: (password: string) => Response | Promise<Response>) =>
+      (await Promise.all(Array.from({ length: 20 }, (_, i) => attempt(`wrong-${i}`)))).map(res => res.status)
+    const signIns = await statuses(password => form({ username: USER, password }))
+    assert.deepEqual([401, 429].map(status => signIns.filter(item => item === status).length), [5, 15])
+    auth.resetLoginThrottle()
+    const changes = await statuses(current_password => json('/api/v1/account/password', 'PUT', { current_password, new_password: PASSWORD }, { Cookie: session }))
+    assert.deepEqual([400, 429].map(status => changes.filter(item => item === status).length), [5, 15])
   })
 
   test('only redirects to local paths after sign-in', () => {
@@ -479,15 +490,17 @@ describe('API key storage', () => {
   test('refuses a malformed group list', async () => {
     for (const groups of ['setup', null]) {
       await store([legacy('broken', 'read', { groups })])
-      const errors: unknown[] = []
-      const original = console.error
-      console.error = (...args: unknown[]) => { errors.push(args) }
-      try {
-        assert.equal(await credentials.loadCredentials(), null)
-      } finally {
-        console.error = original
-      }
-      assert.match(String(errors[0]), /api_keys\.0\.groups is missing or invalid/)
+      await assert.rejects(credentials.loadCredentials(), /api_keys\.0\.groups is missing or invalid/)
     }
+  })
+
+  test('a damaged sign-in file neither offers a new account nor is overwritten', async t => {
+    await writeFile(credentials.AUTH_PATH, '{"username":')
+    const log = t.mock.method(console, 'error', () => {})
+    const page = await app.request(`${BASE}/login`)
+    assert.equal(page.status, 500)
+    assert.match(String(log.mock.calls[0].arguments[0]), /auth\.json .* Repair or delete this file\./)
+    await assert.rejects(credentials.saveCredentials(USER, PASSWORD), /Sign-in is unavailable/)
+    assert.equal(await readFile(credentials.AUTH_PATH, 'utf8'), '{"username":')
   })
 })

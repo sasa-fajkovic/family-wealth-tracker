@@ -1,13 +1,12 @@
 import { tr } from '../i18n'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { getBudgetOverview, getSummary } from '../api/client'
-import { useDataRefresh } from '../composables/useDataRefresh'
-import { budgetVersion, usePlanningMonth } from '../composables/useBudgetMonth'
+import { useDataRefresh } from './useDataRefresh'
+import { budgetVersion, usePlanningMonth } from './useBudgetMonth'
 import type { BudgetMonth, BudgetOverview, UpcomingRow } from '../types/budget'
 import type { SummaryResponse } from '../types'
 import { currentMonth, today } from '../utils/budget'
-import { hasObservation } from '../utils/observations'
-import { useSharedFilters } from '../composables/useSharedFilters'
+import { hasBalance } from '../utils/wealthComparisons'
 
 function datedRows({ income, costs, wealth, expected = [] }: BudgetMonth) {
   const rows = [
@@ -22,7 +21,6 @@ function datedRows({ income, costs, wealth, expected = [] }: BudgetMonth) {
 
 export function useHousehold() {
   const { month, selectMonth } = usePlanningMonth()
-  const { range } = useSharedFilters()
   const { dataPointsVersion, referenceDataVersion } = useDataRefresh()
   const summary = shallowRef<SummaryResponse>()
   const overview = shallowRef<BudgetOverview>()
@@ -47,13 +45,13 @@ export function useHousehold() {
     }
   }, { immediate: true })
   const pastMonth = computed(() => month.value < currentMonth() ? month.value : undefined)
-  watch([range, pastMonth, retry, dataPointsVersion, referenceDataVersion], async ([period, asOf], old, invalidate) => {
+  watch([pastMonth, retry, dataPointsVersion, referenceDataVersion], async ([asOf], old, invalidate) => {
     let valid = true
     invalidate(() => { valid = false })
     wealthError.value = ''
-    if (asOf !== old[1]) summary.value = undefined
+    if (asOf !== old[0]) summary.value = undefined
     try {
-      const result = await getSummary({ range: period, asOf })
+      const result = await getSummary({ range: '1y', asOf })
       if (valid) summary.value = result
     } catch {
       if (valid) {
@@ -66,12 +64,12 @@ export function useHousehold() {
   const points = computed(() => {
     const data = summary.value
     if (!data) return []
-    const all = data.months.map((month,i) => ({ month, value: hasObservation(data,i) ? data.totals[i] : null }))
+    const all = data.months.map((month,i) => ({ month, value: data.asset_series.some(row => hasBalance(row, data.months, i)) ? data.totals[i] : null }))
     const start = all.findIndex(point => point.value !== null)
     return start === -1 ? [] : all.slice(start)
   })
   const wealth = computed(() => points.value[points.value.length - 1]?.value)
-  const change = computed(() => wealth.value != null && points.value[points.value.length - 2]?.value != null ? summary.value?.monthly_delta_abs : null)
+  const change = computed(() => summary.value?.monthly_delta_abs)
   const coverage = computed(() => summary.value?.monthly_coverage)
   const period = computed(() => summary.value?.current_month ?? currentMonth())
   const payments = computed(() => {

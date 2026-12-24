@@ -1,11 +1,11 @@
 import { computed, nextTick, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, copyBudgetMonth, getBudgetMonth } from '../api/client'
+import { ApiError, copyBudgetMonth, editBudgetMonth, getBudgetMonth } from '../api/client'
 import { tr } from '../i18n'
-import type { BudgetMonth } from '../types/budget'
+import type { BudgetMonth, MonthEdit } from '../types/budget'
 import type { LineKey } from '../utils/budgetAmounts'
 import { isMonth } from '../utils/budget'
-import { householdMonth } from '../design/month'
+import { chosenMonth } from './chosenMonth'
 import { useDataRefresh } from './useDataRefresh'
 
 export const budgetVersion = ref(0)
@@ -30,7 +30,7 @@ export function isEmptyMonth({ month, filled }: BudgetMonth) {
 export function usePlanningMonth() {
   const route = useRoute()
   const router = useRouter()
-  const month = computed(() => householdMonth(route.query.month))
+  const month = computed(() => chosenMonth(route.query.month))
   function selectMonth(value: string) {
     if (isMonth(value)) void router.replace({ query: { ...route.query, month: value } })
   }
@@ -71,6 +71,10 @@ export function changeBudgetMonth(month: string, change: (revision: string) => P
   })
 }
 
+export function editMonth(month: string, edit: MonthEdit) {
+  return changeBudgetMonth(month, revision => editBudgetMonth(month, { ...edit, revision }))
+}
+
 export async function copyMonth(month: string, from: string) {
   await changeBudgetMonth(month, revision => copyBudgetMonth(month, { revision, from }))
   monthCopies.value++
@@ -80,7 +84,8 @@ export async function copyMonth(month: string, from: string) {
 export function useMonthPlan(month: Readonly<Ref<string>>) {
   const plan = shallowRef<BudgetMonth>()
   const error = ref('')
-  watch([month, budgetVersion], async ([requested], _, invalidate) => {
+  const { referenceDataVersion } = useDataRefresh()
+  watch([month, budgetVersion, referenceDataVersion], async ([requested], _, invalidate) => {
     let current = true
     invalidate(() => { current = false })
     try {

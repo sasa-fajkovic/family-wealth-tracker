@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useMonthLink } from '../../design/month'
+import { useMonthLink } from '../../composables/chosenMonth'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { sectionOf } from '../../router/sections'

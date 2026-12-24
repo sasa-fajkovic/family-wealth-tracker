@@ -89,12 +89,10 @@ test('mutateDataPoints snapshots the prior CSV before overwriting', async () => 
 })
 
 test('snapshot retention prunes oldest copies beyond SNAPSHOT_RETENTION', async () => {
-  // We've already produced 1 yaml snapshot. Add 4 more mutations → 5 total → cap=3 keeps newest 3.
-  for (let i = 0; i < 4; i++) {
-    await mutateDb(db => ({ ...db, persons: [...db.persons.filter(p => p.id !== 'tmp'), { id: 'tmp', name: `T${i}` }] }))
-    // ensure each snapshot lands in a distinct second so timestamp ordering is deterministic
-    await new Promise(r => setTimeout(r, 1100))
-  }
+  const planted = ['01', '02', '03'].map(day => `2000-01-${day}T00-00-00-000_00000000_database.yaml`)
+  for (const name of planted) await writeFile(join(SNAP_DIR, name), '')
+  await mutateDb(db => ({ ...db, persons: [...db.persons, { id: 'p3', name: 'Carol' }] }))
   const entries = (await readdir(SNAP_DIR)).filter(e => e.endsWith('_database.yaml')).sort()
   assert.equal(entries.length, 3, 'only newest SNAPSHOT_RETENTION (3) should remain')
+  assert.deepEqual(entries.filter(e => planted.includes(e)), planted.slice(2))
 })

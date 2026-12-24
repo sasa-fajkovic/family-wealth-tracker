@@ -4,15 +4,13 @@ import { Hono } from 'hono'
 import { withBudget } from '../calc/budgetEdit.js'
 import { withRecordedDays } from '../calc/budgetState.js'
 import { withoutLostRent } from '../models/planning.js'
-import { ValidationError } from '../models/validation.js'
-import { validationException } from '../util/validationException.js'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb, mutateDbAndDataPoints } from '../storage/index.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 import { colorSchema, iconSchema, idSchema } from '../models/fields.js'
-import { toSlug } from '../util/slug.js'
+import { toSlug } from '../shared/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
@@ -68,7 +66,7 @@ router.get('/', async (c) => {
 router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const asset = newAsset(c.req.valid('json'))
   await mutateDb(db => addAsset(db, asset),
-    { action: 'asset.create', meta: { id: asset.id, name: asset.name, category_id: asset.category_id } })
+    { action: 'asset.create', meta: () => ({ id: asset.id, name: asset.name, category_id: asset.category_id }) })
   return c.json(asset, 201)
 })
 
@@ -199,10 +197,7 @@ router.delete('/:id', async (c) => {
     const next = { ...db, assets: db.assets.filter(a => a.id !== id), ...(budget && { budget: withRecordedDays(budget, left) }) }
     const repeats = budget?.repeats && { ...budget.repeats, income: budget.repeats.income.filter(repeat => repeat.asset_id !== id) }
     return { db: withoutLostRent(repeats ? withBudget(next, () => ({ repeats })) : next), points: left }
-  }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) }).catch(error => {
-    if (error instanceof ValidationError) throw validationException(error, 'Cannot delete this item')
-    throw error
-  })
+  }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) })
   return c.json({ success: true })
 })
 

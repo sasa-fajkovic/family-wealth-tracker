@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
-import { useMonthLink } from './month'
+import { useMonthLink } from '../composables/chosenMonth'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Check, CheckCheck, Copy, History, Plus, Undo2, X } from '@lucide/vue'
 import Button from 'primevue/button'
@@ -14,7 +14,7 @@ import { formatEur, formatMonth, formatSignedEur } from '../utils/format'
 import { shiftMonth } from '../utils/budget'
 import { moveBetweenAmounts } from '../utils/budgetInput'
 import type { BalanceMonth, Person } from '../types'
-import { balanceText, shownAmount, type MonthlyRow, type NetWorth, type SaveSummary } from './balances'
+import { balanceText, hasBigChange, isChanged, shownAmount, type MonthlyRow, type NetWorth, type SaveSummary } from './balances'
 import Glyph from './Glyph.vue'
 import BalanceTrace from './BalanceTrace.vue'
 import FilterBar from './FilterBar.vue'
@@ -33,7 +33,6 @@ const props = defineProps<{
   filtered: boolean
   copyCount: number
   changes: number
-  hasBigChange: (row: MonthlyRow) => boolean
   busy: boolean
   saving: boolean
   failed: boolean
@@ -94,7 +93,7 @@ const currencyText = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, 
 function displayBalance(row: MonthlyRow) {
   return filled(row) ? currencyText.format(shownAmount(row, row.inputValue)!) : ''
 }
-const hiddenChanges = computed(() => props.changes - props.rows.filter(row => row.inputValue !== row.existingValue).length)
+const hiddenChanges = computed(() => props.changes - props.rows.filter(isChanged).length)
 const recorded = computed(() => props.rows.filter(row => row.existingValue !== null).length)
 const ready = computed(() => props.rows.filter(filled).length)
 const canSave = computed(() => !!props.changes && !props.failed && !props.busy && !props.saving)
@@ -168,7 +167,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
           </div>
           <span v-if="group.total !== null" class="balance-total">{{ group.filled < group.rows.length ? $t('filledLabel') : $t('total') }} <b>{{ formatEur(group.total) }}</b></span>
         </header>
-        <article v-for="(row,i) in group.rows" :key="row.assetId" :class="{changed: row.inputValue !== row.existingValue, invalid:row.rowError}" class="entry-row" :style="{ '--tint': row.color }">
+        <article v-for="(row,i) in group.rows" :key="row.assetId" :class="{changed: isChanged(row), invalid:row.rowError}" class="entry-row" :style="{ '--tint': row.color }">
           <div class="entry-item">
             <Glyph :icon="row.icon" :index="i" :color="colors.get(row.categoryId)" :item-color="row.iconColor" :name="row.assetName + ' ' + row.categoryName" :type="row.categoryType" />
             <div><b>{{ row.assetName }}</b><p>{{ row.personName }}<span v-if="groupBy !== 'categoryName'" class="entry-category"> · {{ row.categoryName }}</span></p></div>
@@ -184,10 +183,10 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
             <div v-if="filled(row)" class="balance-amount" aria-hidden="true">{{ displayBalance(row) }}</div>
             <input class="wt-field" type="text" inputmode="decimal" :aria-label="$t('namedAmount', { name: row.assetName })" :aria-invalid="!!row.rowError || Number.isNaN(row.inputValue)" :disabled="saving" :value="row.inputText" :placeholder="$t('empty')" :class="{ unfilled: !row.inputText }" autocomplete="off" @focus="($event.target as HTMLInputElement).select()" @input="emit('input',row,($event.target as HTMLInputElement).value)" />
             <span>€</span>
-            <small v-if="row.inputValue !== row.existingValue && hasBigChange(row)" class="entry-check">{{ $t('over10Change') }}</small>
+            <small v-if="isChanged(row) && hasBigChange(row)" class="entry-check">{{ $t('over10Change') }}</small>
           </div>
           <div class="entry-actions">
-            <button v-if="row.inputValue !== row.existingValue" type="button" :disabled="saving" :aria-label="$t('undo') + ' ' + row.assetName" :title="$t('undoChange')" @click="emit('input',row,balanceText(row,row.existingValue))"><Undo2 /></button>
+            <button v-if="isChanged(row)" type="button" :disabled="saving" :aria-label="$t('undo') + ' ' + row.assetName" :title="$t('undoChange')" @click="emit('input',row,balanceText(row,row.existingValue))"><Undo2 /></button>
             <Check v-else-if="row.existingValue !== null" :aria-label="$t('saved')" />
             <RouterLink :to="monthLink({path:'/data-points',query:{asset:row.assetId}})" :aria-label="$t('historyFor') + ' ' + row.assetName" :title="$t('history')"><History /></RouterLink>
           </div>

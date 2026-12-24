@@ -9,7 +9,7 @@ import Button from 'primevue/button'
 import { isActiveItem } from '../utils/household'
 import { owed } from '../utils/debts'
 import { itemColor } from '../utils/itemColor'
-import { inventoryKey } from './inventory'
+import { inventoryKey } from '../composables/useInventory'
 import type { Category, Asset, Person } from '../types'
 import FilterBar from './FilterBar.vue'
 import BalanceTrace from './BalanceTrace.vue'
@@ -127,11 +127,6 @@ function amountCell({ item, active, latest }: ReturnType<typeof detail>) {
         {{ group.title }} <span>{{ group.items.length }}</span>
       </h2>
       <section class="inventory-list" :aria-label="group.title || $t('itemListTitle', { noun })">
-        <header class="inventory-head">
-          <span>{{ $t('item') }}</span><span>{{ $t('owner') }}</span><span>{{ $t('category') }}</span>
-          <span class="inventory-chart">{{ $t('recordedPeriod') }}</span>
-          <span class="inventory-value">{{ $t('lastRecorded') }}</span><span></span>
-        </header>
         <article v-for="(row, index) in group.items" :key="row.item.id" class="inventory-item" :class="{ 'is-closed': !row.active }"
           :style="{ '--tint': row.tint }">
           <RouterLink class="inventory-name" :to="itemPage(row.item)" :aria-label="row.item.name">

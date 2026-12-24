@@ -3,7 +3,7 @@ import { tr } from '../../i18n'
 import ActionLink from '../ui/ActionLink.vue'
 import { isActiveItem } from '../../utils/household'
 import { ref, computed, inject } from 'vue'
-import { inventoryKey } from '../../design/inventory'
+import { inventoryKey } from '../../composables/useInventory'
 import { formatMonth } from '../../utils/format'
 import { ArrowRight, Pencil, Trash2 } from '@lucide/vue'
 import { createPerson, updatePerson, ApiError } from '../../api/client'
@@ -50,9 +50,9 @@ async function handleSave(payload: CreatePersonPayload | UpdatePersonPayload) {
   saveError.value = null
   try {
     if (modal.value?.mode === 'create') {
-      await createPerson(payload as CreatePersonPayload)
+      await createPerson(payload)
     } else if (modal.value?.mode === 'edit') {
-      await updatePerson((modal.value as { mode: 'edit'; item: Person }).item.id, payload as UpdatePersonPayload)
+      await updatePerson((modal.value as { mode: 'edit'; item: Person }).item.id, payload)
     }
     modal.value = null
     notifyReferenceDataChanged()

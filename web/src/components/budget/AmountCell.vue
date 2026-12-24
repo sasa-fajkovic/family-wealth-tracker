@@ -30,7 +30,7 @@ function cancel(event: KeyboardEvent) {
   <label class="amount-cell" :class="{ invalid, changed }">
     <span v-if="!focused">{{ invalid ? draft : budgetMoney(cents) }}</span>
     <input :aria-label="label + ' (€)'" inputmode="decimal" autocomplete="off" :aria-invalid="invalid" :aria-describedby="invalid ? 'plan-status' : undefined" enterkeyhint="next"
-      :value="draft ?? amountInput(cents).replace('.', ',')" @focus="focus" @mousedown="press" @mouseup="press" @blur="blur"
+      :value="draft ?? amountInput(cents)" @focus="focus" @mousedown="press" @mouseup="press" @blur="blur"
       @input="emit('type', ($event.target as HTMLInputElement).value)" @keydown.esc.stop.prevent="cancel">
   </label>
 </template>

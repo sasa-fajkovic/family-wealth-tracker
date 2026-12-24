@@ -1,14 +1,8 @@
 import type { APIRequestContext } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { formatEur, formatMonth } from '../src/utils/format'
-import { addPocket, editMonth, getMonth, monthFromNow, openPlan, willowHousehold, willowMonth } from './budget-household'
+import { addPocket, create, editMonth, getMonth, monthFromNow, openPlan, willowHousehold, willowMonth } from './budget-household'
 import { expect, test } from './household-fixture'
-
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post('/api/v1/' + path, { data })
-  expect(response.ok()).toBe(true)
-  return response.json()
-}
 
 test.describe('Willow', () => {
   test.beforeEach(async ({ page }) => {
@@ -150,7 +144,7 @@ test.describe('Willow', () => {
     await expect(value).toHaveText('1.402.841,31 €')
     for (const width of [320, 1536]) {
       await page.setViewportSize({ width, height: 768 })
-      expect(await value.evaluate(el => el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true)
+      expect(await value.evaluate((el: HTMLElement) => el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true)
     }
     await expect(carCard.locator('.house-spark')).toHaveCSS('color', 'rgb(52, 117, 237)')
     await expect(active).not.toContainText(bike)
@@ -299,7 +293,7 @@ test.describe('Willow', () => {
       const months = page.getByRole('navigation', { name: 'Budget months' }).getByRole('button')
       const next = page.getByRole('button', { name: 'Next month', exact: true })
       await expect(body).toContainText('Cinema 01')
-      const height = await body.evaluate(node => node.offsetHeight)
+      const height = await body.evaluate((node: HTMLElement) => node.offsetHeight)
       await page.route(february, async route => {
         await hold
         await route.continue()
@@ -311,7 +305,7 @@ test.describe('Willow', () => {
       await expect(months.nth(3)).toHaveAttribute('aria-current', 'date')
       await expect(body).toHaveJSProperty('inert', true)
       await expect(page.locator('.budget-tools')).toHaveJSProperty('inert', true)
-      expect(await body.evaluate(node => node.offsetHeight)).toBe(height)
+      expect(await body.evaluate((node: HTMLElement) => node.offsetHeight)).toBe(height)
       const cancelled = page.waitForEvent('requestfailed', failed => failed.url().endsWith('/budget/months/2018-02'))
       await next.click()
       await cancelled
@@ -577,6 +571,23 @@ test.describe('Willow', () => {
     expect(await (await request.get('/api/v1/data-points?asset_id=' + item.id)).json()).toMatchObject([{ value: 82 }])
   })
 
+  test('the costs of a deleted category move to the card of the chosen one', async ({ page, request }) => {
+    const ids = await willowHousehold(request)
+    await editMonth(request, monthFromNow(0), { costs: [
+      { id: 'rent', name: 'Rent', category_id: ids.housing, amount_cents: 110000 },
+      { id: 'groceries', name: 'Groceries', category_id: ids.food, amount_cents: 60000 },
+    ] })
+    await page.goto('/admin?view=categories')
+    const costs = page.getByRole('article').filter({ hasText: 'Housing' }).locator('.member-list').getByRole('link')
+    await expect(costs).toHaveText(['Rent'])
+    await page.getByRole('button', { name: 'Delete category Food' }).click()
+    await page.getByRole('combobox', { name: 'Move to category' }).click()
+    await page.getByRole('option', { name: 'Housing', exact: true }).click()
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete & reassign' }).click()
+    await expect(costs).toHaveText(['Rent', 'Groceries'])
+  })
+
   test('Willow saves cost and category icons independently', async ({ page, request }) => {
     const { housing } = await willowHousehold(request)
     const costs = [{ id: 'radio', name: 'Broadcasting fee', category_id: housing, amount_cents: 1836 }]
@@ -749,7 +760,6 @@ test.describe('Willow', () => {
     await views.getByRole('link', { name: 'Income' }).click()
     await expect(page).toHaveURL('/income')
     await expect(main.locator('[aria-current]')).toHaveText('Budget')
-    await expect(page.getByRole('group', { name: 'Chart style' })).toHaveCount(0)
     await page.goto('/calendar?month=2027-04')
     await main.getByRole('link', { name: 'Household', exact: true }).click()
     await expect(page).toHaveURL(/month=2027-04/)

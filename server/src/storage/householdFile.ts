@@ -6,7 +6,7 @@ import type { HouseholdContents, RestoreChange, RestorePreview } from '../../../
 import type { DataPoint, Database } from '../models/index.js'
 import { validateRentSource } from '../models/planning.js'
 import { duplicateKeys, pointSchema, validateDatabase, validatePoints } from '../models/validation.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
+import { currentMonth } from '../calc/utils.js'
 import { validationException } from '../util/validationException.js'
 import { encodeDataPoints, MAX_CSV_BYTES } from './csv.js'
 import { upgradeHousehold } from './upgradeBudget.js'
@@ -31,7 +31,7 @@ export interface Household {
 
 export function checkedHousehold(database: unknown, recorded: DataPoint[]): Household {
   try {
-    const { db: upgraded, points } = upgradeHousehold(database, recorded, deriveMonthBounds([]).currentMonth)
+    const { db: upgraded, points } = upgradeHousehold(database, recorded, currentMonth())
     const db = validateDatabase(upgraded)
     if (db.planning) validateRentSource(db.planning, db)
     validatePoints(points, db)

@@ -1,19 +1,15 @@
+import { create, monthFromNow } from './budget-household'
 import { expect, test } from './household-fixture'
 
 test('home links to missing entries for the current month', async ({ page, request }) => {
   const suffix = Date.now()
   const now = new Date()
-  const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-  const create = async (path: string, data: unknown) => {
-    const response = await request.post(`/api/v1/${path}`, { data })
-    expect(response.ok()).toBeTruthy()
-    return response.json()
-  }
-  const person = await create('persons', { name: `Missing person ${suffix}` })
-  const category = await create('categories', { name: `Missing category ${suffix}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
-  const saved = await create('assets', { name: `Saved ${suffix}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null })
-  const missing = await create('assets', { name: `Missing ${suffix}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null })
-  await create('data-points', { asset_id: saved.id, year_month: current, value: 0 })
+  const current = monthFromNow(0)
+  const person = await create(request, 'persons', { name: `Missing person ${suffix}` })
+  const category = await create(request, 'categories', { name: `Missing category ${suffix}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
+  const saved = await create(request, 'assets', { name: `Saved ${suffix}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null })
+  const missing = await create(request, 'assets', { name: `Missing ${suffix}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null })
+  await create(request, 'data-points', { asset_id: saved.id, year_month: current, value: 0 })
   await page.route('**/api/v1/summary?*', async route => {
     const response = await route.fetch()
     const json = await response.json()
@@ -29,23 +25,6 @@ test('home links to missing entries for the current month', async ({ page, reque
   await expect(page.getByRole('button', { name: `Month: ${new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(now)}`, exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: missing.name + ' amount', exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: saved.name + ' amount', exact: true })).toHaveCount(0)
-})
-
-test('projection rate sensitivity labels explain assumptions and retain API scenarios', async ({ page }) => {
-  const comparison = page.waitForResponse(result => result.url().includes('/projections?') && result.url().includes('scenario=all'))
-  await page.goto('/projections')
-  const data = await (await comparison).json()
-  await page.getByText('How this works', { exact: true }).click()
-  await expect(page.getByText(/Budget allocations don’t automatically increase balances/)).toBeVisible()
-  await expect(page.getByText(/Annual growth rates compound monthly/)).toBeVisible()
-  for (const [label, scenario] of [['0.5×', 'conservative'], ['1×', 'base'], ['1.5×', 'aggressive']] as const) {
-    const rate = page.getByRole('group', { name: 'Growth rates' }).getByRole('button', { name: label, exact: true })
-    await rate.click()
-    await expect(rate).toHaveAttribute('aria-pressed', 'true')
-    const result = scenario === 'base' ? data.projection : data.alternatives[scenario]
-    expect(result.months).toEqual(data.projection.months)
-    expect(result.series).toBeDefined()
-  }
 })
 
 test('tablet navigation and page layouts fit in both themes', async ({ page }) => {

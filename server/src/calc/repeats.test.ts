@@ -529,6 +529,14 @@ test('income that is not recorded yet is recorded in its due month', () => {
   assert.deepEqual([show(copied, '2027-06').income[0].day, show(copied, '2027-06').costs.length], [20, 1])
 })
 
+test('income that comes just once ignores a first month', () => {
+  for (const first of ['2026-10', '2027-01']) {
+    const plan = household({ repeats: { costs: [], income: [{ asset_id: 'bonus', every: 0, first }] } }, [point('bonus', '2027-01', 500)])
+    const { income: [row], later } = show(plan, '2027-01')
+    assert.deepEqual([row.amount_cents, row.earlier, later.income], [50000, undefined, []])
+  }
+})
+
 test('a source that closes gets no amount after its last month', () => {
   const plan = household({ months: filled(['2027-01', '2027-03', '2027-05']) })
   plan.db.assets = plan.db.assets.map(asset => asset.id === 'bonus' ? { ...asset, closed_at: '2027-03' } : asset)

@@ -1,13 +1,7 @@
-import { monthFromNow } from './budget-household'
+import { create, monthFromNow } from './budget-household'
 import { choose } from './choose'
-import type { APIRequestContext } from '@playwright/test'
 import { expect, test } from './household-fixture'
 
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post(`/api/v1/${path}`, { data })
-  expect(response.ok()).toBeTruthy()
-  return response.json()
-}
 test('the Overview counts entered and carried balances, leaves income out, and Home says how many are missing', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Label person ${suffix}` })

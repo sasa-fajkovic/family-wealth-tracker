@@ -4,15 +4,14 @@ import type {
 } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 import { emptyBudget, type Budget, type Pocket } from '../models/budget.js'
-import { acceptsMonthlyEntry } from '../shared/household.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
-import { toSlug } from '../util/slug.js'
+import { acceptsMonthlyEntry, isActiveInMonth } from '../shared/household.js'
+import { toSlug } from '../shared/slug.js'
 import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
-import { filledMonths, plannedMonths } from './budgetState.js'
+import { dropEmptyMonths, filledMonths } from './budgetState.js'
 import { findOrAddCategory, uniqueId } from './categories.js'
 import { pocketBalances } from './pockets.js'
 import { carriedMonth, hasBegun, isAwaited, isDue } from './repeats.js'
-import { adjacentMonth } from './utils.js'
+import { adjacentMonth, currentMonth } from './utils.js'
 
 export interface Household {
   db: Database
@@ -31,7 +30,7 @@ interface Draft extends Household {
 export function withBudget(db: Database, change: (budget: Budget) => Partial<Budget>): Database {
   const budget = db.budget ?? emptyBudget()
   const { repeats, ...rest } = { ...budget, ...change(budget) }
-  const next: Budget = { ...rest, months: filledMonths(rest.months), ...(repeats && (repeats.costs.length || repeats.income.length) && { repeats }) }
+  const next: Budget = { ...rest, months: dropEmptyMonths(rest.months), ...(repeats && (repeats.costs.length || repeats.income.length) && { repeats }) }
   const balances = pocketBalances(next)
   const locked = next.pockets.find(pocket => pocket.archived && balances.get(pocket.id))
   if (locked) throw new RangeError(`Restore the pocket "${locked.name}" before changing its money.`)
@@ -50,13 +49,13 @@ function checkWealth(db: Database, id: string, month: string) {
 }
 
 function checkOpen(asset: Asset, month: string) {
-  if (asset.closed_at && month > asset.closed_at) {
+  if (!isActiveInMonth(asset, month)) {
     throw new RangeError(`"${asset.name}" was closed in ${asset.closed_at}. Reopen it before adding later amounts.`)
   }
 }
 
 export function newPocket(pockets: Pocket[], fields: Omit<Pocket, 'id'>): Pocket {
-  return { id: uniqueId(toSlug(fields.name).replace(/^-+/, '') || 'pocket', new Set(pockets.map(p => p.id))), ...fields }
+  return { id: uniqueId(toSlug(fields.name) || 'pocket', new Set(pockets.map(p => p.id))), ...fields }
 }
 
 function findOrAddPocket(pockets: Pocket[], id?: string, name?: string) {
@@ -271,18 +270,18 @@ function addDueItems(draft: Draft, data: BudgetData, edit: Required<Pick<MonthEd
 
 export function patchMonth(
   { db, points }: Household, month: string, { income = [], costs = [], pockets = [], wealth = [] }: MonthEdit,
-  current = deriveMonthBounds([]).currentMonth,
+  current = currentMonth(),
 ): Household {
   const { repeats = { costs: [], income: [] }, ...saved } = structuredClone(db.budget ?? emptyBudget())
   const budget: Budget = { ...saved, repeats }
-  const filled = plannedMonths(budget.months)
+  const filled = filledMonths(budget.months)
   const draft: Draft = { db: { ...db, categories: [...db.categories] }, points, budget, repeats, month, filled, later: filled.filter(key => key > month), current }
   for (const edit of income) editIncome(draft, edit)
   const ids = costs.map(edit => editCost(draft, edit))
   for (const edit of pockets) editPocket(draft, edit)
   for (const [i, { share_cents }] of costs.entries()) if (share_cents) addShare(draft, ids[i], share_cents)
   for (const edit of wealth) editWealth(draft, edit)
-  if (isAwaited(draft, month) && plannedMonths(budget.months).includes(month)) addDueItems(draft, readBudget(db, points, current), { income, costs })
+  if (isAwaited(draft, month) && filledMonths(budget.months).includes(month)) addDueItems(draft, readBudget(db, points, current), { income, costs })
   for (const [i, { note }] of costs.entries()) {
     const line = budget.months[month]?.costs.find(row => row.id === ids[i])
     if (line) change(line, { note })

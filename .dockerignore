@@ -24,11 +24,6 @@ web/*
 !web/vite.config.ts
 !web/tsconfig*.json
 !web/public/
-web/public/*
-!web/public/app-icon-192.png
-!web/public/app-icon-512.png
-!web/public/favicon.svg
-!web/public/manifest.webmanifest
 !web/src/
 web/src/**
 !web/src/**/*.ts
@@ -39,3 +34,4 @@ web/src/**
 **/.env*
 **/*.pem
 **/*.key
+**/.DS_Store

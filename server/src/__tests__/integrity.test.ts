@@ -1,6 +1,6 @@
 import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stringify, parse } from 'yaml'
@@ -13,21 +13,10 @@ const csvPath = join(root, 'datapoints.csv')
 process.env.DATA_FILE = yamlPath
 process.env.DATA_POINTS_FILE = csvPath
 process.env.LOGS_DIR = join(root, 'logs')
-const { Hono } = await import('hono')
-const { HTTPException } = await import('hono/http-exception')
 const { encodeDataPoints, decodeDataPoints } = await import('../storage/csv.js')
 const { readDbAndDataPoints } = await import('../storage/index.js')
 const { bootstrapDatabase } = await import('../bootstrap.js')
-const app = new Hono()
-app.onError((error, c) => {
-  if (error instanceof RangeError) return c.json({ error: error.message }, 400)
-  if (error instanceof HTTPException) return error.res ? error.getResponse() : c.json({ error: error.message }, error.status)
-  return c.json({ error: error.message }, 500)
-})
-for (const route of ['assets', 'categories', 'persons', 'summary', 'projections', 'import']) {
-  app.route(`/api/v1/${route}`, (await import(`../routes/${route}.js`)).default)
-}
-app.route('/api/v1/data-points', (await import('../routes/dataPoints.js')).default)
+const { api: app } = await import('../api.js')
 const stamp = '2024-01-01T00:00:00Z'
 const current = new Date()
 const month = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}`
@@ -94,6 +83,30 @@ test('point PUT preserves omitted notes and rejects destination collisions', asy
   assert.equal((await readDbAndDataPoints()).dataPoints[0].notes, 'keep this note')
   const before = await bytes()
   assert.equal((await json('data-points/p1', { year_month: '2024-02', value: 5 }, 'PUT')).status, 409)
+  assert.deepEqual(await bytes(), before)
+})
+
+test('a new record is logged and refused under the id that is saved', async () => {
+  const account = await json('assets', { name: 'Account', category_id: 'stock', person_id: 'bob', projected_yearly_growth: null })
+  const cost = { name: 'Stock', type: 'expense', projected_yearly_growth: 0, color: '#123456' }
+  const category = await json('categories', cost)
+  const ids = [account, category].map(async response => (await response.json() as { id: string }).id)
+  const log = await readFile(join(root, 'logs', `${month}.log`), 'utf8')
+  assert.deepEqual(log.trim().split('\n').map(line => (JSON.parse(line) as { id: string }).id), await Promise.all(ids))
+  const again = await json('categories', cost)
+  assert.equal(again.status, 409)
+  assert.deepEqual(await again.json(), { error: "Category with id 'expense-stock' already exists" })
+})
+
+test('deleting an item with a linked debt is refused with the message the web app translates', async () => {
+  const db = seed()
+  db.assets[1].property_id = 'account'
+  await reset(db, [])
+  const before = await bytes()
+  const response = await app.request('/api/v1/assets/account', { method: 'DELETE' })
+  assert.equal(response.status, 400)
+  const { error } = await response.json() as { error: string }
+  assert.equal(error, 'Invalid state: property_id: Only an asset can have linked debts, income and costs. Remove its links before deleting or changing it.')
   assert.deepEqual(await bytes(), before)
 })
 
@@ -292,6 +305,26 @@ test('startup rejects malformed YAML/CSV without replacing existing bytes', asyn
   const before = await bytes()
   await assert.rejects(bootstrapDatabase)
   assert.deepEqual(await bytes(), before)
+})
+
+test('a balances file can replace a damaged one', async () => {
+  await writeFile(csvPath, 'id,asset_id,year_month,value,notes,created_at,updated_at\ninvalid,row\n')
+  const send = (query = '') => app.request('/api/v1/import/datapoints' + query, { method: 'POST', body: encodeDataPoints([point()]) })
+  const { changes } = await (await send('?preview=true')).json() as { changes: unknown }
+  assert.deepEqual(changes, { data_points: { added: 1, replaced: 0, removed: 0 } })
+  assert.equal((await send()).status, 200)
+  assert.deepEqual(decodeDataPoints(await readFile(csvPath, 'utf8')), [point()])
+})
+
+test('startup explains how to fix files it may not read', async t => {
+  t.mock.method(process, 'exit', () => { throw new Error('exit') })
+  const log = t.mock.method(console, 'error', () => {})
+  for (const path of [root, yamlPath]) {
+    await chmod(path, 0)
+    try { await assert.rejects(bootstrapDatabase, /^Error: exit$/) } finally { await chmod(path, 0o700) }
+    assert.match(String(log.mock.calls.at(-1)?.arguments[0]), /chown -R 1000:1000/)
+  }
+  assert.equal(log.mock.callCount(), 2)
 })
 
 test('startup compatibility reports duplicates and orphans without rewriting data', async () => {

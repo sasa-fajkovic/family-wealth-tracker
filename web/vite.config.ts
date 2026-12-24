@@ -1,16 +1,19 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+const server = { target: 'http://localhost:3000', changeOrigin: false }
+
 export default defineConfig({
   plugins: [vue()],
   server: {
     port: 5173,
     fs: { allow: ['.', '../server/src/shared'] },
     proxy: {
-      '/api': 'http://localhost:3000',
-      '/login': 'http://localhost:3000',
-      '/logout': 'http://localhost:3000',
-      '/mcp': 'http://localhost:3000',
+      '/api': server,
+      '/login': server,
+      '/logout': server,
+      '/setup': server,
+      '/mcp': server,
     },
   },
   build: {

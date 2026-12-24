@@ -1,5 +1,5 @@
 import type { Category } from '../models/index.js'
-import { toSlug } from '../util/slug.js'
+import { toSlug } from '../shared/slug.js'
 
 const expenseColors = ['#387adc', '#07846c', '#825bce', '#be8119', '#dc5d57', '#c7498d', '#2594b6', '#76a944', '#bd6e56', '#7583df']
 
@@ -10,7 +10,7 @@ export function uniqueId(base: string, taken: ReadonlySet<string>) {
 }
 
 export function categoryId(categories: Category[], type: Category['type'], name: string) {
-  const preferred = toSlug(name).replace(/^-+/, '') || type
+  const preferred = toSlug(name) || type
   const existing = categories.find(c => c.id === preferred)
   if (!existing || existing.type === type) return preferred
   return type + '-' + preferred

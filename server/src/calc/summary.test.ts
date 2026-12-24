@@ -376,6 +376,15 @@ describe('period baselines', () => {
     assert.equal(result.asset_breakdown[0].period_delta_available, false)
   })
 
+  test('the monthly change is unknown while the month before is', () => {
+    const points = [makeDP('a1', '2024-03', 150, '2024-03-01T00:00:00Z')]
+    for (const range of [months, ['2024-03']]) {
+      const result = aggregateSummary(assets, categories, points, range)
+      assert.equal(result.monthly_delta_abs, null)
+      assert.equal(result.asset_breakdown[0].monthly_delta_abs, null)
+    }
+  })
+
   test('an explicitly observed zero baseline permits absolute change but no percentage', () => {
     const result = summarize([
       makeDP('a1', '2024-02', 0, '2024-02-01T00:00:00Z'),

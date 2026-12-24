@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { balanceTrace } from '../src/design/trace.ts'
-import { owed, settled } from '../src/utils/debts.ts'
+import { owed } from '../src/utils/debts.ts'
 
 const months = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12']
 
@@ -10,13 +10,6 @@ test('a debt is the amount owed, without a minus even at zero', () => {
   assert.ok(Object.is(owed(-0), 0))
   assert.ok(Object.is(owed(0), 0))
   assert.equal(owed(null), null)
-})
-
-test('an item is settled from the month after it was closed', () => {
-  assert.equal(settled({ closed_at: '2026-11' }, '2026-11'), false)
-  assert.equal(settled({ closed_at: '2026-11' }, '2026-12'), true)
-  assert.equal(settled({ closed_at: null }, '2026-12'), false)
-  assert.equal(settled({}, '2026-12'), false)
 })
 
 test('a trace starts at the first entry and carries the last value to now', () => {

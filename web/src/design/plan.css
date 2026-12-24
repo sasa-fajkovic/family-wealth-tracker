@@ -44,7 +44,7 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .months button:disabled { opacity: .45; }
 .budget-tools { display: flex; align-items: center; gap: .4rem; }
 .budget-tools .to-this-month { display: none; }
-.budget-tools .p-button { gap: .5rem; white-space: nowrap; }
+.budget-tools .p-button { white-space: nowrap; }
 @media (min-width: 768px) {
   .budget-page .wt-page-inner { padding-bottom: var(--budget-gap); }
   .budget-tools { justify-content: flex-end; min-width: 19.5rem; }
@@ -95,7 +95,7 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 }
 @media (max-width: 767px) {
   .plan-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
-  .plan-tile { border-radius: .95rem; padding: .55rem .8rem; }
+  .plan-tile { padding: .55rem .8rem; }
   .plan-tile strong { font-size: 1.18rem; }
   .plan-tile.left strong { font-size: 1.5rem; }
 }
@@ -109,9 +109,7 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 .plan-section header strong { font-size: .98rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .plan-section header a { display: inline-flex; align-items: center; gap: .34rem; color: var(--wt-accent); font-size: .83rem; font-weight: 600; padding-block: .35rem; }
 .plan-section header a:hover { text-decoration: underline; }
-.plan-section header a svg { width: 1rem; height: 1rem; }
 .plan-add { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.1rem; padding: .25rem .7rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; color: var(--wt-accent); font-size: .82rem; font-weight: 600; white-space: nowrap; }
-.plan-add svg { width: .95rem; height: .95rem; }
 .plan-add:hover { background: var(--wt-action); color: var(--wt-on-action); }
 .plan-section > p { padding-block: .4rem; color: var(--wt-text-muted); font-size: .86rem; }
 .cost-tools { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; margin-block: .2rem .3rem; }
@@ -131,7 +129,6 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 .group-head span { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
 .group-head small { margin-left: .2rem; color: var(--wt-text-muted); font-size: .8rem; font-weight: 480; font-variant-numeric: tabular-nums; }
 .group-head b { font-weight: 640; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.group-head svg { width: 1rem; height: 1rem; }
 .group-head h3 svg { color: var(--wt-text-muted); transition: transform .15s; }
 .group-head h3 [aria-expanded=true] svg { transform: rotate(90deg); }
 .group-head h3 button:hover { color: var(--wt-accent); }
@@ -142,7 +139,6 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 .plan-row { scroll-margin-block: calc(var(--nav-height) + 1rem) calc(max(var(--wt-bottom-bar), var(--keyboard, 0px)) + 5rem); }
 .plan-row > .line-menu { margin-left: -.25rem; }
 .plan-row .house-glyph, .pocket-row .house-glyph { width: 2.1rem; height: 2.1rem; }
-.plan-row .house-glyph svg, .pocket-row .house-glyph svg { width: 1.05rem; height: 1.05rem; }
 .plan-name { display: grid; justify-items: start; min-width: 0; line-height: 1.3; }
 .plan-name a { text-align: left; font-size: .91rem; font-weight: 570; overflow-wrap: anywhere; border-radius: .3rem; }
 .plan-name a:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .18em; }
@@ -151,7 +147,7 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 .plan-name .changed { color: var(--wt-accent); font-weight: 570; }
 .month-moves li { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding-block: .4rem; font-size: .88rem; }
 .month-moves li + li { border-top: 1px solid var(--wt-surface-border); }
-.month-moves svg { display: inline; width: .9rem; height: .9rem; vertical-align: -.1em; color: var(--wt-text-muted); }
+.month-moves svg { display: inline; vertical-align: -.1em; color: var(--wt-text-muted); }
 .month-moves small { display: block; color: var(--wt-text-muted); font-size: .77rem; }
 .month-moves b { font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (min-width: 900px) {
@@ -186,7 +182,7 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
   font-size: .88rem;
 }
 .bar-left { display: flex; align-items: center; gap: .5rem; }
-.bar-left svg { width: 1.1rem; height: 1.1rem; color: var(--state); }
+.bar-left svg { color: var(--state); }
 .bar-left small { display: block; color: var(--wt-text-muted); font-size: .72rem; line-height: 1.2; }
 .bar-left strong { font-size: 1.12rem; font-weight: 680; letter-spacing: -.02em; color: var(--state); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bar-status { flex: 1; min-width: 0; text-align: right; color: var(--wt-text-muted); font-size: .82rem; line-height: 1.25; overflow-wrap: anywhere; }
@@ -211,12 +207,11 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 .empty-month h2 { font-size: 1.5rem; font-weight: var(--display-weight); letter-spacing: -.03em; line-height: 1.25; }
 .empty-month p { max-width: 30rem; color: var(--wt-text-muted); font-size: .92rem; }
 .empty-month > div { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .4rem; }
-.empty-month .p-button { gap: .5rem; min-height: 2.75rem; padding-inline: 1.1rem; }
+.empty-month .p-button { min-height: 2.75rem; padding-inline: 1.1rem; }
 
 .copy-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem var(--panel-pad); font-size: .9rem; }
 .copy-note p { flex: 1 1 16rem; }
 .copy-note p[role=alert] { flex-basis: 100%; color: var(--wt-danger); }
-.copy-note .p-button { gap: .5rem; }
 
 html[data-design] .calendar-day .day-heading { padding-inline: 0; min-width: 0; flex: 1; }
 html[data-design] .calendar-day .day-header { gap: .3rem; }
@@ -227,13 +222,10 @@ html[data-design] .calendar-day .day-header { gap: .3rem; }
 html[data-design] .calendar-add:hover { background: var(--wt-selected); color: var(--wt-accent); }
 html[data-design] .calendar-add:is(:hover,:focus-visible) svg { opacity: 1; }
 html[data-design] .calendar-add:focus-visible { outline-offset: -2px; }
-html[data-design] .calendar-payment { border-radius: .4rem; }
-html[data-design] .calendar-payment:hover { color: var(--wt-accent); background: var(--wt-selected); }
 @media (min-width: 768px) {
   html[data-design] .calendar-day:nth-child(7n), html[data-design] .calendar-day:nth-child(7n - 1) { background: color-mix(in srgb, var(--wt-bg) 57%, var(--wt-surface)); }
   html[data-design] .calendar-day.is-today { background: var(--wt-selected); }
   html[data-design] .is-today .calendar-add time { background: var(--wt-action); color: var(--wt-on-action); }
-  html[data-design] .calendar-day .calendar-payment:hover { background: var(--wt-selected); }
   html[data-design] .day-header:has(.expand-day) .calendar-add svg { display: none; }
 }
 @media (hover: hover) and (min-width: 768px) {
@@ -241,7 +233,7 @@ html[data-design] .calendar-payment:hover { color: var(--wt-accent); background:
 }
 @media (max-width: 767px) {
   html[data-design] .calendar-day:not(.empty-day) { padding: .5rem; border-radius: var(--card-radius); }
-  .calendar-add { min-height: 2.45rem; padding-inline: .5rem; }
+  .calendar-add { min-height: 2.45rem; }
   .calendar-add time { border-radius: 0; }
 }
 
@@ -249,8 +241,6 @@ html[data-design=willow] .calendar-payment {
   color: color-mix(in srgb,var(--tint) 20%,var(--wt-text));
   background: color-mix(in srgb,var(--tint) 16%,var(--wt-surface));
   margin-bottom: 2px;
-  padding-inline: .43rem;
-  font-weight: 600;
   gap: .38rem;
 }
 html[data-design=willow] .calendar-payment.expected {

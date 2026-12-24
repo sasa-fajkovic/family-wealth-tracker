@@ -3,15 +3,17 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import type { ApiKeyGroup } from '../auth/credentials.js'
 import { monthTotals } from '../calc/budget.js'
 import { readBudget } from '../calc/budgetData.js'
+import { currentMonth } from '../calc/utils.js'
 import { movementInput, type Budget } from '../models/budget.js'
-import { idSchema, monthSchema } from '../models/fields.js'
+import { categoryTypeSchema, colorSchema, growthSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
 import type { Asset, Category, Database, DataPoint, Person } from '../models/index.js'
 import { planningSchema } from '../models/planning.js'
 import { changeSchema, type Source } from '../models/review.js'
 import { monthCopy, monthEdit, pocketInput, pocketPatch } from '../routes/budget.js'
 import { summarize } from '../routes/summary.js'
+import { isActiveInMonth } from '../shared/household.js'
+import { scenarioRates } from '../shared/scenarios.js'
 import { readDb, readDbAndDataPoints } from '../storage/index.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
 import { ApiCallError, callApi, query } from './call.js'
 import { balanceChecklist, describeCategory, listAssets, listBalances } from './data.js'
 
@@ -24,10 +26,10 @@ export class ToolError extends Error {}
 const month = monthSchema.describe('Month as YYYY-MM')
 const id = idSchema
 const pointId = z.string().min(1).describe('Balance id from list_balances, get_balance_checklist or record_balances')
-const revision = z.string().regex(/^[0-9a-f]{64}$/)
-const categoryType = z.enum(['asset', 'cash-inflow', 'liability', 'expense'])
-const growth = z.number().finite().min(-1).describe('Yearly growth as a decimal, e.g. 0.05 for 5%')
-const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('Hex color for charts, e.g. #6366f1')
+const revision = revisionSchema
+const categoryType = categoryTypeSchema
+const growth = growthSchema.describe('Yearly growth as a decimal, e.g. 0.05 for 5%')
+const color = colorSchema.describe('Hex color for charts, e.g. #6366f1')
 const noInput = z.object({})
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
@@ -76,10 +78,6 @@ export function instructions(groups: readonly ApiKeyGroup[]): string {
   if (revisioned.length === 1) lines.push(`${revisioned[0]} needs the revision from the matching get tool. If it reports that the data changed, read it again and reapply the change.`)
   if (revisioned.length > 1) lines.push(`${list(revisioned)} need the revision from the matching get tool. If one reports that the data changed, read it again and reapply the change.`)
   return [...GUIDE, ...lines].join('\n')
-}
-
-function currentMonth(): string {
-  return deriveMonthBounds([]).currentMonth
 }
 
 function result(data: Json): ToolResult {
@@ -188,14 +186,14 @@ type Has = (name: ApiKeyGroup) => boolean
 function registerReadTools(tool: Tool, has: Has) {
   tool('get_overview', {
     title: 'Household overview',
-    description: 'People, categories, asset counts, current net worth with its change since last month and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and budget totals. Call this first.',
+    description: 'People, categories, asset counts, current net worth with its change since last month (null when last month has no balance) and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and budget totals. Call this first.',
     inputSchema: noInput,
     annotations: READ,
   }, async () => {
     const { db, dataPoints } = await readDbAndDataPoints()
     const now = currentMonth()
     const summary = summarize(db, dataPoints, { range: '1y' })
-    const closed = db.assets.filter(asset => asset.closed_at && asset.closed_at < now).length
+    const closed = db.assets.filter(asset => !isActiveInMonth(asset, now)).length
     return result({
       current_month: now,
       persons: db.persons.map(person => ({ id: person.id, name: person.name })),
@@ -274,7 +272,7 @@ function registerReadTools(tool: Tool, has: Has) {
 
   tool('get_financial_history', {
     title: 'Net worth or income history',
-    description: 'Monthly totals over a period. view "wealth" covers assets and liabilities included in net worth, with the current total and its change since last month and since period_start_month. view "income" sums income sources per month, with period_total for the whole range. detail adds per-category or per-asset series.',
+    description: 'Monthly totals over a period. view "wealth" covers assets and liabilities included in net worth, with the current total and its change since last month (null when last month has no balance or is before the range, as in January with ytd) and since period_start_month. view "income" sums income sources per month, with period_total for the whole range. detail adds per-category or per-asset series.',
     inputSchema: z.object({
       range: z.enum(['ytd', '6m', '1y', '2y', '3y', '5y', '10y', 'max']).default('1y'),
       person_id: id.optional(),
@@ -318,7 +316,7 @@ function registerReadTools(tool: Tool, has: Has) {
 
   tool('get_projection', {
     title: 'Net worth projection',
-    description: 'Compound-growth projection of net worth from the latest balances, using planned future balances where recorded; a debt with an expected end falls in a straight line to zero in that month. Scenarios scale every growth rate: conservative 0.5x, base 1x, aggressive 1.5x. baseline is this month\'s net worth with each balance carried forward from its last recorded month. A null value means no forecast is available for that month.',
+    description: `Compound-growth projection of net worth from the latest balances, using planned future balances where recorded; a debt with an expected end falls in a straight line to zero in that month. Scenarios scale every growth rate: conservative ${scenarioRates.conservative}x, base ${scenarioRates.base}x, aggressive ${scenarioRates.aggressive}x. baseline is this month's net worth with each balance carried forward from its last recorded month. A null value means no forecast is available for that month.`,
     inputSchema: z.object({
       years: z.int().min(1).max(30).default(10),
       scenario: z.enum(['conservative', 'base', 'aggressive']).default('base'),

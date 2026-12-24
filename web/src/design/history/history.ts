@@ -5,6 +5,7 @@ import { currentMonth, monthIndex, shiftMonth } from '../../utils/budget.ts'
 import { owed } from '../../utils/debts.ts'
 import { formatEur, formatMonth, formatSignedEur } from '../../utils/format.ts'
 import { pctFmt } from '../../utils/formatters.ts'
+import { isActiveInMonth, resolveInclusion } from '../../utils/household.ts'
 import type { Figure } from './Figures.vue'
 
 export interface HistoryItem {
@@ -66,7 +67,7 @@ export function historyItems(assets: Asset[], categories: Category[], people: Pi
       name: asset.name,
       person: names.get(asset.person_id) ?? '',
       debt: category?.type === 'liability',
-      counted: asset.include_in_current_wealth ?? category?.include_in_current_wealth ?? true,
+      counted: resolveInclusion(asset, category).effective_include_in_current_wealth,
     }
   })
 }
@@ -98,7 +99,7 @@ export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today
     let point: DataPoint | undefined
     let before: number | undefined
     months.forEach((month, i) => {
-      const ended = !!item.asset.closed_at && month > item.asset.closed_at
+      const ended = !isActiveInMonth(item.asset, month)
       const entry = ended ? undefined : own.get(month)
       point = entry ?? point
       if (!point || (ended && !before)) return

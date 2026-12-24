@@ -4,6 +4,7 @@ import { tr } from '../../i18n'
 import { formatEur, formatMonth } from '../../utils/format'
 import { formatWholeEur } from '../../utils/formatters'
 import { chartEdge } from '../plot'
+import { useSize } from '../size'
 import { monthLabels, wideChart, yearLabels } from './wide'
 
 const props = defineProps<{
@@ -20,13 +21,7 @@ const year = defineModel<string>('year')
 const gradient = 'wide-' + useId()
 const focus = ref<number>()
 const plot = ref<HTMLElement>()
-const size = ref({ width: 0, height: 0 })
-watch(plot, (node, _, cleanup) => {
-  if (!node) return
-  const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => { size.value = { width, height } })
-  observer.observe(node)
-  cleanup(() => observer.disconnect())
-})
+const size = useSize(plot)
 const chart = computed(() => wideChart({ ...props, joined: props.joined !== false, ...size.value, edge: chartEdge(size.value.width) }))
 const byYear = computed(() => !!props.years || props.months.length > 48)
 const labels = computed(() => !chart.value ? [] : byYear.value ? yearLabels(chart.value, props.months, year.value) : monthLabels(chart.value, props.today))
@@ -106,7 +101,7 @@ watch(() => [props.months, props.values], () => { focus.value = undefined })
       </template>
     </div>
     <div class="wide-axis" :class="{ picks: years }" :role="years ? 'group' : undefined" :aria-label="years ? $t('pickAYear') : undefined">
-      <template v-for="mark in labels" :key="mark.label">
+      <template v-for="mark in labels" :key="'month' in mark ? mark.month : mark.year">
         <button v-if="'year' in mark && pickable(mark)" type="button" :aria-pressed="mark.year === year" :aria-label="mark.year" :style="{ left: mark.x + 'px', '--room': Math.max(25, mark.wide) + 'px' }" @click="year = mark.year"><b>{{ mark.label }}</b></button>
         <span v-else :style="{ left: ('year' in mark ? mark.x : Math.min(mark.x, chart!.width - mark.label.length * 3.9)) + 'px' }">{{ mark.label }}</span>
       </template>

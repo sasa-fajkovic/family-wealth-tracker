@@ -3,31 +3,30 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { plannedMonths } from '../calc/budgetState.js'
+import { filledMonths } from '../calc/budgetState.js'
 import { simulate } from '../calc/planning.js'
-import { resolveInclusion } from '../calc/inclusion.js'
-import { isActiveItem } from '../shared/household.js'
+import { currentMonth } from '../calc/utils.js'
+import { isActiveItem, resolveInclusion } from '../shared/household.js'
 import { defaultPlanning, planningSchema, validatePlanningOwners, validateRentSource } from '../models/planning.js'
-import { idSchema } from '../models/fields.js'
+import { idSchema, revisionSchema } from '../models/fields.js'
 import type { Database } from '../models/index.js'
 import type { Planning } from '../models/planning.js'
 import { mutateDb, readDb, readDbAndDataPoints } from '../storage/index.js'
 import { digest } from '../util/digest.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 const preview = z.object({ plan: planningSchema, owner_id: idSchema.nullable().optional() }).strict()
-const save = z.object({ revision: z.string().regex(/^[0-9a-f]{64}$/), plan: planningSchema }).strict()
+const save = z.object({ revision: revisionSchema, plan: planningSchema }).strict()
 function check(plan: Planning, db: Database) {
   validatePlanningOwners(plan, db)
   validateRentSource(plan, db)
-  if (plan.as_of > deriveMonthBounds([]).currentMonth) throw new RangeError('Opening month must be current or earlier')
+  if (plan.as_of > currentMonth()) throw new RangeError('Opening month must be current or earlier')
 }
 
 function budgetSources(db: Database, plan: Planning): PlanState['sources'] {
   const months = Object.entries(db.budget?.months ?? {}).sort(([a], [b]) => a.localeCompare(b))
-  const base = plannedMonths(db.budget?.months ?? {}).filter(month => month <= plan.as_of).at(-1) ?? ''
+  const base = filledMonths(db.budget?.months ?? {}).filter(month => month <= plan.as_of).at(-1) ?? ''
   const kinds = new Map(db.categories.map(category => [category.id, category.type]))
   const sources = new Map<string, PlanState['sources'][number] & { current: boolean }>()
   for (const item of db.assets) {
@@ -48,7 +47,7 @@ function budgetSources(db: Database, plan: Planning): PlanState['sources'] {
 
 router.get('/', async c => {
   const db = await readDb()
-  const current_month = deriveMonthBounds([]).currentMonth
+  const current_month = currentMonth()
   const plan = db.planning ?? defaultPlanning(current_month)
   return c.json({ revision: digest(db.planning ?? null), plan, current_month,
     persons: db.persons.map(({ id, name }) => ({ id, name })),
@@ -67,12 +66,10 @@ router.post('/preview', zValidator('json', preview, hook), async c => {
 })
 router.put('/', zValidator('json', save, hook), async c => {
   const { plan, revision } = c.req.valid('json')
-  const { db, dataPoints } = await readDbAndDataPoints()
-  check(plan, db)
-  simulate(db, dataPoints, plan)
   const next = digest(plan)
-  await mutateDb(current => {
+  await mutateDb((current, points) => {
     check(plan, current)
+    simulate(current, points, plan)
     const previous = digest(current.planning ?? null)
     if (previous === next) return
     if (previous !== revision) throw new HTTPException(409, { message: 'Scenario changed. Reload before saving.' })

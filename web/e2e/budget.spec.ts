@@ -748,6 +748,30 @@ test('income is added from a known or a new source, edited and removed', async (
   await expect(amount(page, 'Weekend market')).toHaveValue('150,00')
 })
 
+test('an income source with the name New can be planned', async ({ page, request }) => {
+  const { wages, aster } = await willowHousehold(request)
+  await expect(await request.post('/api/v1/assets', { data: { name: 'New', category_id: wages, person_id: aster, projected_yearly_growth: null } })).toBeOK()
+  await page.goto('/budget?month=2031-01&add=income')
+  const form = dialog(page, 'Add income')
+  await choose(form.getByRole('combobox', { name: 'Income source' }), 'New · Aster Willow')
+  await form.getByLabel('Amount (€)', { exact: true }).fill('75')
+  await save(form)
+  expect((await getMonth(request, '2031-01')).income).toMatchObject([{ asset_id: 'new', amount_cents: 7500 }])
+})
+
+test('the first income source can be saved again after it was refused', async ({ page, request }) => {
+  await page.route('**/api/v1/assets', route => route.fulfill({ status: 503, json: { error: 'Not saved' } }), { times: 1 })
+  await page.goto('/budget?month=2031-01&add=income')
+  const form = dialog(page, 'Add income')
+  await form.getByLabel('Name', { exact: true }).fill('Lantern Works')
+  await form.getByLabel('Category', { exact: true }).fill('Wages')
+  await form.getByLabel('Amount (€)', { exact: true }).fill('75')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(form.getByRole('alert')).toHaveText('Not saved')
+  await save(form)
+  expect((await getMonth(request, '2031-01')).income).toMatchObject([{ asset_id: 'lantern-works', amount_cents: 7500 }])
+})
+
 test('investments and debt payments are planned without changing recorded balances', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   await editMonth(request, '2031-01', { income: [{ asset_id: ids.salary, amount_cents: 100000 }], costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 1000 }] })
@@ -973,6 +997,34 @@ test('money moves between pockets and is spent from one, with a history that add
 
   const january = await getMonth(request, '2031-01')
   expect(january.totals).toMatchObject({ left_cents: 40000, spent_cents: 179000, kept_cents: 121000 })
+})
+
+test('a move shows balances only from the month of its date', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays', starting: { date: '2031-01-01', amount_cents: 20000 } })
+  await editMonth(request, '2031-02', willowMonth(ids, holidays.id))
+  await page.goto('/pockets?month=2031-01')
+  await page.getByRole('button', { name: 'Spent from Holidays' }).click()
+  const move = dialog(page, 'Spent from Holidays')
+  const from = move.getByRole('combobox', { name: 'From', exact: true })
+  const all = move.getByRole('button', { name: /^Use all/ })
+  const balance = move.locator('.move-preview p')
+  await move.getByLabel('Amount (€)', { exact: true }).fill('50')
+  await expect(all).toHaveText(/200,00/)
+  await expect(balance).toHaveText(/200,00.*150,00/)
+  const february = await hold(page, '**/api/v1/budget/months/2031-02')
+  await move.getByLabel('Date', { exact: true }).fill('2031-02-05')
+  await february.requested
+  await expect(from).toHaveText('Holidays')
+  await expect(all).toHaveCount(0)
+  await expect(balance).toHaveCount(0)
+  february.release()
+  await expect(from).toHaveText('Holidays · 600,00 €')
+  await expect(all).toHaveText(/600,00/)
+  await page.route('**/api/v1/budget/months/2031-03', route => route.abort())
+  await move.getByLabel('Date', { exact: true }).fill('2031-03-05')
+  await expect(all).toHaveCount(0)
+  await expect(from).toHaveText('Holidays')
 })
 
 test('money taken back from a pocket shows in the plan as a move', async ({ page, request }) => {
@@ -1260,7 +1312,7 @@ for (const [language, messages] of Object.entries({ en, de, hr })) {
     }
     for (const [query, title] of [
       ['add=income', messages.addIncome], ['add=cost', messages.addCost], ['add=pocket', messages.newPocket],
-      ['add=wealth', messages.investOrPayOff], [`add=move&from=pocket:${holidays.id}`, messages.moveMoney],
+      ['add=wealth', messages.investingAndLoans], [`add=move&from=pocket:${holidays.id}`, messages.moveMoney],
     ]) {
       await page.goto('/budget?month=2031-01&' + query)
       const form = dialog(page, title)

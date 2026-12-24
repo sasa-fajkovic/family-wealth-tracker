@@ -1,19 +1,13 @@
 import { language, locale } from '../i18n.ts'
 import { formatMonth } from './format.ts'
-import { euroFormat } from './formatters.ts'
+import { eurFmt } from './formatters.ts'
 
 export function amountInput(cents: number) {
-  const magnitude = BigInt(Math.abs(cents))
-  return `${cents < 0 ? '-' : ''}${magnitude / 100n}.${String(magnitude % 100n).padStart(2, '0')}`
+  return (cents / 100).toFixed(2).replace('.', ',')
 }
 
 export function budgetMoney(cents: number) {
-  const magnitude = BigInt(Math.abs(cents))
-  const euros = magnitude / 100n
-  const whole = cents < 0 ? (euros === 0n ? -0 : -euros) : euros
-  return euroFormat.formatToParts(whole).map(part =>
-    part.type === 'fraction' ? String(magnitude % 100n).padStart(2, '0') : part.type === 'minusSign' ? '−' : part.value,
-  ).join('')
+  return eurFmt.format((cents || 0) / 100)
 }
 
 export function signedMoney(cents: number) {
@@ -31,6 +25,13 @@ export function today() {
 
 export function isMonth(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
+}
+
+export const minMonth = '1900-01'
+export const maxMonth = '2100-12'
+
+export function isSupportedMonth(value: unknown): value is string {
+  return isMonth(value) && value >= minMonth && value <= maxMonth
 }
 
 export function monthIndex(month: string) {

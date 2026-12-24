@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { editBudgetMonth } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
-import { changeBudgetMonth } from '../../composables/useBudgetMonth'
+import { editMonth } from '../../composables/useBudgetMonth'
 import { useRemoval } from '../../composables/useRemoval'
 import { tr } from '../../i18n'
 import type { HouseholdMonth, IconId } from '../../types'
-import type { BudgetMonth, CostEdit } from '../../types/budget'
+import type { BudgetMonth } from '../../types/budget'
 import { amountInput, budgetMoney, monthName } from '../../utils/budget'
-import { inputCents, lineKey, typedCents } from '../../utils/budgetAmounts'
+import { inputCents, lineKey, removalEdit, typedCents } from '../../utils/budgetAmounts'
 import { assetsIn } from '../../utils/household'
 import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
 import ChoiceField from '../ui/ChoiceField.vue'
@@ -34,7 +33,7 @@ const assets = assetsIn(props.household.categories, props.household.assets)
 
 const name = ref(row?.name ?? '')
 const category = ref(row?.category ?? categories.find(({ id, name }) => id === props.action.category || name === props.action.category)?.name ?? '')
-const amount = ref(props.action.amount ?? (row ? amountInput(row.amount_cents).replace('.', ',') : ''))
+const amount = ref(props.action.amount ?? (row ? amountInput(row.amount_cents) : ''))
 const day = ref(String(row?.day ?? props.action.day ?? ''))
 const note = ref(listed?.note ?? '')
 const icon = ref<IconId | undefined>(row?.icon)
@@ -64,15 +63,14 @@ const noted = computed(() => {
 const setAside = computed(() => pocket.value?.amount_cents ?? 0)
 const laterFilled = props.data.filled_months.some(key => key > month)
 
-const send = (cost: CostEdit) => changeBudgetMonth(month, revision => editBudgetMonth(month, { revision, costs: [cost] }))
 async function save() {
   const from = pocket.value ? { pocket_id: pocket.value.id } : pocketName.value ? { pocket: pocketName.value } : undefined
-  const { costs, later } = await send({
+  const { costs, later } = await editMonth(month, { costs: [{
     id: row?.id, name: name.value.trim(), amount_cents: inputCents(amount.value), day: Number(day.value) || null,
     icon: icon.value ?? null, property_id: owner.value || null, repeat: repeatEdit(schedule.value, before), ...(from ?? { pocket_id: null }),
     ...(group.value ? { category_id: group.value.id } : { category: category.value.trim() }),
     ...(share.value && saving.value && { share_cents: share.value }), ...(noted.value && { note: note.value.trim() }),
-  })
+  }] })
   const id = row?.id ?? [...costs, ...later.costs].find(cost => !known.has(cost.id))?.id
   return { key: id ? lineKey('cost', id) : undefined }
 }
@@ -82,7 +80,7 @@ async function remove() {
   const removed = await removal({ name, month: next, listed: !!listed, every, earlier: listed?.earlier, pocket })
   if (!removed) return false
   const { note, ...scope } = removed
-  await send({ id, amount_cents: scope.repeat ? amount_cents : null, ...scope })
+  await editMonth(month, removalEdit(lineKey('cost', id), amount_cents, scope))
   return { note }
 }
 function selectDefault({ target }: Event) {

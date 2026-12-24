@@ -11,7 +11,7 @@ import { auditLog } from '../audit/index.js'
 import { encodeDataPoints, decodeDataPoints } from './csv.js'
 import { validateDatabase, validatePoints } from '../models/validation.js'
 import { withRecordedDays } from '../calc/budgetState.js'
-import { deriveMonthBounds } from '../util/monthBounds.js'
+import { currentMonth } from '../calc/utils.js'
 import { upgradeHousehold } from './upgradeBudget.js'
 
 // STOR-04: configurable via DATA_FILE env var, default is /data/database.yaml
@@ -38,7 +38,7 @@ async function _snapshotPriorState(filePath: string): Promise<void> {
   try {
     const snapDir = join(dirname(filePath), 'snapshots')
     await mkdir(snapDir, { recursive: true })
-    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 23)
     const hash = createHash('sha256').update(raw).digest('hex').slice(0, 8)
     const file = basename(filePath)
     await writeFile(join(snapDir, `${ts}_${hash}_${file}`), raw)
@@ -65,8 +65,9 @@ async function _pruneSnapshots(dir: string, suffix: string): Promise<void> {
 // ── Private helpers (always called inside dbMutex.runExclusive) ────────────────
 
 let lastParsed: { raw: string; db: Database } | undefined
+let lastPoints: { raw: string; points: DataPoint[] } | undefined
 
-function parseDatabase(raw: string): Database {
+export function parseDatabase(raw: string): Database {
   if (lastParsed?.raw !== raw) lastParsed = { raw, db: parse(raw) }
   return structuredClone(lastParsed.db)
 }
@@ -85,23 +86,23 @@ async function _readYaml(): Promise<Database> {
   }
 }
 
-async function _writeYaml(db: Database): Promise<void> {
+function encodeAndCache(db: Database): string {
   const raw = encodeDatabase(db)
+  lastParsed = { raw, db: JSON.parse(JSON.stringify(db)) }
+  return raw
+}
+
+async function _writeYaml(db: Database): Promise<void> {
+  const raw = encodeAndCache(db)
   await _snapshotPriorState(DB_PATH)
   await writeFileAtomic(DB_PATH, raw)
-  lastParsed = { raw, db: JSON.parse(JSON.stringify(db)) }
 }
 
 async function _readCsv(): Promise<DataPoint[]> {
-  let raw: string
+  const raw = (await readOptional(CSV_PATH)) ?? ''
   try {
-    raw = await readFile(CSV_PATH, 'utf8')
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw err
-  }
-  try {
-    return decodeDataPoints(raw)
+    if (lastPoints?.raw !== raw) lastPoints = { raw, points: decodeDataPoints(raw) }
+    return lastPoints.points.map(point => ({ ...point }))
   } catch (err) {
     throw new Error(`Failed to parse data points at ${CSV_PATH}: ${(err as Error).message}`, { cause: err })
   }
@@ -118,19 +119,21 @@ async function _writeCsv(points: DataPoint[]): Promise<void> {
 // Read YAML config under the mutex.
 // If the file cannot be parsed (corrupt YAML), crash with a clear error (Decision D-01).
 export async function readDb(): Promise<Database> {
-  return dbMutex.runExclusive(async () => { await recoverPendingTransaction(); return _readYaml() })
+  return dbMutex.runExclusive(async () => { await applyPendingTransaction(); return _readYaml() })
 }
 
 // Read both YAML config and CSV data points under a single mutex acquisition.
 // Callers that need a consistent snapshot of both (summary, projections) should use this.
 export async function readDbAndDataPoints(): Promise<{ db: Database; dataPoints: DataPoint[] }> {
   return dbMutex.runExclusive(async () => {
-    await recoverPendingTransaction()
+    await applyPendingTransaction()
     const db = await _readYaml()
     const dataPoints = await _readCsv()
     return { db, dataPoints }
   })
 }
+
+type Audit = { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) }
 
 // Apply a pure mutation to the YAML config under the mutex.
 // fn receives the current Database, returns the updated Database.
@@ -138,10 +141,10 @@ export async function readDbAndDataPoints(): Promise<{ db: Database; dataPoints:
 // runExclusive serialises all concurrent callers so reads never race with writes — STOR-02.
 export async function mutateDb(
   fn: (db: Database, points: readonly DataPoint[]) => Database | undefined,
-  audit?: { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) },
+  audit?: Audit,
 ): Promise<void> {
   await dbMutex.runExclusive(async () => {
-    await recoverPendingTransaction()
+    await applyPendingTransaction()
     const db = await _readYaml()
     const points = await _readCsv()
     const updated = fn(db, points)
@@ -157,7 +160,7 @@ export async function mutateDb(
 
 // Read data points from CSV under the mutex.
 export async function readDataPoints(): Promise<DataPoint[]> {
-  return dbMutex.runExclusive(async () => { await recoverPendingTransaction(); return _readCsv() })
+  return dbMutex.runExclusive(async () => { await applyPendingTransaction(); return _readCsv() })
 }
 
 export async function saveDataPoints(db: Database, points: DataPoint[], previous?: DataPoint[]): Promise<void> {
@@ -169,10 +172,10 @@ export async function saveDataPoints(db: Database, points: DataPoint[], previous
 // Apply a pure mutation to the CSV data points under the mutex.
 export async function mutateDataPoints(
   fn: (points: DataPoint[], db: Database) => DataPoint[],
-  audit?: { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) },
+  audit?: Audit,
 ): Promise<void> {
   await dbMutex.runExclusive(async () => {
-    await recoverPendingTransaction()
+    await applyPendingTransaction()
     const points = await _readCsv()
     const db = await _readYaml()
     const updated = fn(points, db)
@@ -187,20 +190,23 @@ export async function mutateDataPoints(
 // Required for operations that change both files (e.g. asset cascade delete).
 export async function mutateDbAndDataPoints(
   fn: (db: Database, points: DataPoint[]) => { db: Database; points: DataPoint[] },
-  audit?: { action: string; meta?: Record<string, unknown> | (() => Record<string, unknown>) },
+  audit?: Audit,
   beforeWrite?: (db: Database, points: DataPoint[]) => Promise<void>,
-): Promise<void> {
-  await dbMutex.runExclusive(async () => {
-    await recoverPendingTransaction()
+): Promise<{ db: Database; points: DataPoint[] }> {
+  return dbMutex.runExclusive(async () => {
+    await applyPendingTransaction()
     const db = await _readYaml()
     const points = await _readCsv()
     const result = fn(db, points)
-    validateDatabase(result.db)
-    validatePoints(result.points, result.db, true)
+    try {
+      validateDatabase(result.db)
+      validatePoints(result.points, result.db, true)
+    } catch (error) { throw validationException(error, 'Invalid state') }
     if (beforeWrite) await beforeWrite(db, points)
     if (result.points === points) await _writeYaml(result.db)
     else await _writePair(result.db, result.points)
     if (audit) await auditLog(audit.action, typeof audit.meta === 'function' ? audit.meta() : audit.meta)
+    return result
   })
 }
 
@@ -219,7 +225,7 @@ async function syncDirectory(path: string): Promise<void> {
   try { await handle.sync() } finally { await handle.close() }
 }
 
-async function readOptional(path: string): Promise<string | null> {
+export async function readOptional(path: string): Promise<string | null> {
   try { return await readFile(path, 'utf8') } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw error
@@ -230,7 +236,7 @@ function transactionHash(payload: TransactionPayload): string {
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
 }
 
-export async function recoverPendingTransaction(): Promise<void> {
+export async function applyPendingTransaction(): Promise<void> {
   const raw = await readOptional(TRANSACTION_PATH)
   if (raw === null) return
   const transaction = JSON.parse(raw) as TransactionPayload & { hash: string }
@@ -241,7 +247,7 @@ export async function recoverPendingTransaction(): Promise<void> {
     !(payload.before?.csv === null || typeof payload.before?.csv === 'string') || transactionHash(payload) !== hash) {
     throw new Error('Invalid pending database transaction; manual recovery required')
   }
-  const pending = upgradeHousehold(parseDatabase(payload.after.yaml), decodeDataPoints(payload.after.csv), deriveMonthBounds([]).currentMonth)
+  const pending = upgradeHousehold(parseDatabase(payload.after.yaml), decodeDataPoints(payload.after.csv), currentMonth())
   validatePoints(pending.points, validateDatabase(pending.db), true)
   const currentYaml = await readOptional(DB_PATH)
   const currentCsv = await readOptional(CSV_PATH)
@@ -258,7 +264,7 @@ export async function recoverPendingTransaction(): Promise<void> {
 }
 
 async function _writePair(db: Database, points: DataPoint[]): Promise<void> {
-  const yaml = encodeDatabase(db)
+  const yaml = encodeAndCache(db)
   await _snapshotPriorState(DB_PATH)
   await _snapshotPriorState(CSV_PATH)
   const payload: TransactionPayload = {
@@ -270,5 +276,5 @@ async function _writePair(db: Database, points: DataPoint[]): Promise<void> {
   await mkdir(dirname(DB_PATH), { recursive: true })
   await writeFileAtomic(TRANSACTION_PATH, JSON.stringify({ ...payload, hash: transactionHash(payload) }), { fsync: true, mode: 0o600 })
   await syncDirectory(TRANSACTION_PATH)
-  await recoverPendingTransaction()
+  await applyPendingTransaction()
 }

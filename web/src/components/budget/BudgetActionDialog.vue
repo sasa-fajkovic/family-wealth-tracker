@@ -37,11 +37,10 @@ function missing(data: BudgetMonth) {
 async function load() {
   error.value = ''
   try {
-    const shown = await openBudgetMonth(month)
+    const [shown, household] = await Promise.all([openBudgetMonth(month), getHouseholdMonth(month)])
     if (missing(shown)) throw new Error(tr('thisItemIsNoLongerInTheBudget'))
     const target = planned(shown)?.change_in ?? month
-    const [data, household] = await Promise.all([target === month ? shown : openBudgetMonth(target), getHouseholdMonth(target)])
-    ready.value = { data, household }
+    ready.value = { data: target === month ? shown : await openBudgetMonth(target), household }
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')
   }

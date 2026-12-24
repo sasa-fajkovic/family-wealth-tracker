@@ -125,6 +125,11 @@ describe('buildProjection', () => {
     assert.ok(allZero, 'zero seed * any growth rate = 0 for all months')
   })
 
+  test('an overdrawn account stays overdrawn', () => {
+    const result = buildProjection([makeAsset('giro', 'cat1', 0)], [makeCategory('cat1', 0)], [makeDP('giro', '2024-01', -500)], 1)
+    assert.deepEqual(result.totals, Array(12).fill(-500))
+  })
+
   test('seed upsert: among same year_month DPs, latest updated_at wins', () => {
     const cat = makeCategory('cat1', 0.0)
     const asset = makeAsset('a1', 'cat1', 0)  // explicit 0% override

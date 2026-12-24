@@ -1,5 +1,6 @@
 import { tr, translateApiError } from '../i18n.ts'
-import type { RestorePreview, RestoreResult } from '../../../contracts/backup'
+import type { ApiKeyGroup, ApiKeySummary } from '../../../contracts/account'
+import type { ImportSummary, OrphanReport, RestorePreview, RestoreResult } from '../../../contracts/backup'
 // web/src/api/client.ts
 import type {
   BudgetMonth, BudgetOverview, BudgetState, MonthCopy, MonthEdit, Movement, MovementInput, Pocket, PocketHistory, PocketInput, PocketPatch,
@@ -47,7 +48,7 @@ function redirectToLogin(method = 'GET'): Promise<never> {
 
 async function send(url: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(url, init).catch(cause => {
-    throw cause instanceof TypeError ? new Error(tr('noConnection')) : cause
+    throw cause instanceof TypeError ? new ApiError(0, tr('noConnection')) : cause
   })
   return res.status === 401 ? redirectToLogin(init?.method) : res
 }
@@ -68,21 +69,31 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   return res.json() as Promise<T>
 }
 
-// apiFetchRaw returns the parsed body even for non-ok responses (used by safe deletes)
-async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
+// apiFetchRaw returns the parsed body even for non-ok responses
+async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: boolean; status: number; statusText: string; data: T & { error?: string } }> {
   const res = await send(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   })
   const data = await res.json().catch(() => ({} as T))
-  return { ok: res.ok, status: res.status, data }
+  return { ok: res.ok, status: res.status, statusText: res.statusText, data }
+}
+
+function fileUpload(file: File): RequestInit {
+  const body = new FormData()
+  body.append('file', file)
+  return { method: 'POST', headers: {}, body }
+}
+
+async function deleteLinked(path: string, expectedCount: number, extra: Record<string, string>): Promise<boolean> {
+  const params = new URLSearchParams({ expected_count: String(expectedCount), ...extra })
+  const res = await apiFetchRaw<{ needs_reassign?: boolean; needs_confirm?: boolean }>(`${path}?${params}`, { method: 'DELETE' })
+  if (res.ok) return true
+  if (res.status === 409 && (res.data.needs_reassign || res.data.needs_confirm)) return false
+  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
 }
 
 // ── Categories ─────────────────────────────────────────────────────────────────
-
-export function getCategories(): Promise<Category[]> {
-  return apiFetch('/categories')
-}
 
 export function createCategory(data: CreateCategoryPayload): Promise<Category> {
   return apiFetch('/categories', { method: 'POST', body: JSON.stringify(data) })
@@ -92,26 +103,11 @@ export function updateCategory(id: string, data: UpdateCategoryPayload): Promise
   return apiFetch(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
-export type DeleteCategoryResult =
-  | { ok: true }
-  | { ok: false; needs_reassign: true; assets: Asset[] }
-
-export async function deleteCategory(id: string, expectedCount: number, reassignTo?: string): Promise<DeleteCategoryResult> {
-  const params = new URLSearchParams({ expected_count: String(expectedCount) })
-  if (reassignTo) params.set('reassign_to', reassignTo)
-  const res = await apiFetchRaw<{ needs_reassign?: boolean; assets?: Asset[] }>(`/categories/${id}?${params}`, { method: 'DELETE' })
-  if (res.ok) return { ok: true }
-  if (res.status === 409 && res.data.needs_reassign) {
-    return { ok: false, needs_reassign: true, assets: res.data.assets ?? [] }
-  }
-  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
+export function deleteCategory(id: string, expectedCount: number, reassignTo?: string): Promise<boolean> {
+  return deleteLinked(`/categories/${id}`, expectedCount, reassignTo ? { reassign_to: reassignTo } : {})
 }
 
 // ── Assets ─────────────────────────────────────────────────────────────────────
-
-export function getAssets(): Promise<Asset[]> {
-  return apiFetch('/assets')
-}
 
 export function createAsset(data: CreateAssetPayload): Promise<Asset> {
   return apiFetch('/assets', { method: 'POST', body: JSON.stringify(data) })
@@ -125,19 +121,8 @@ export function setIncomeArchived(id: string, archived: boolean): Promise<Asset>
   return apiFetch(`/assets/${id}`, { method: 'PATCH', body: JSON.stringify({ archived }) })
 }
 
-export type DeleteAssetResult =
-  | { ok: true }
-  | { ok: false; needs_confirm: true; data_point_count: number }
-
-export async function deleteAsset(id: string, expectedCount: number): Promise<DeleteAssetResult> {
-  const params = new URLSearchParams({ expected_count: String(expectedCount) })
-  if (expectedCount > 0) params.set('force', 'true')
-  const res = await apiFetchRaw<{ needs_confirm?: boolean; data_point_count?: number }>(`/assets/${id}?${params}`, { method: 'DELETE' })
-  if (res.ok) return { ok: true }
-  if (res.status === 409 && res.data.needs_confirm) {
-    return { ok: false, needs_confirm: true, data_point_count: res.data.data_point_count ?? 0 }
-  }
-  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
+export function deleteAsset(id: string, expectedCount: number): Promise<boolean> {
+  return deleteLinked(`/assets/${id}`, expectedCount, expectedCount > 0 ? { force: 'true' } : {})
 }
 
 // ── Data Points ────────────────────────────────────────────────────────────────
@@ -182,7 +167,7 @@ export function batchUpsertDataPoints(data: { items: BatchUpsertItem[] }): Promi
 }
 
 export function deleteDataPoint(id: string): Promise<void> {
-  return apiFetch(`/data-points/${id}`, { method: 'DELETE' })
+  return apiFetch(`/data-points/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 // ── Summary ────────────────────────────────────────────────────────────────────
@@ -220,37 +205,13 @@ export function updatePerson(id: string, data: UpdatePersonPayload): Promise<Per
   return apiFetch(`/persons/${id}`, { method: 'PUT', body: JSON.stringify(data) })
 }
 
-export type DeletePersonResult =
-  | { ok: true }
-  | { ok: false; needs_reassign: true; assets: Asset[] }
-
-export async function deletePerson(id: string, expectedCount: number, reassignTo?: string): Promise<DeletePersonResult> {
-  const params = new URLSearchParams({ expected_count: String(expectedCount) })
-  if (reassignTo) params.set('reassign_to', reassignTo)
-  const res = await apiFetchRaw<{ needs_reassign?: boolean; assets?: Asset[] }>(`/persons/${id}?${params}`, { method: 'DELETE' })
-  if (res.ok) return { ok: true }
-  if (res.status === 409 && res.data.needs_reassign) {
-    return { ok: false, needs_reassign: true, assets: res.data.assets ?? [] }
-  }
-  throw new ApiError(res.status, res.data.error ?? tr('couldNotRemoveThisItem'))
+export function deletePerson(id: string, expectedCount: number, reassignTo?: string): Promise<boolean> {
+  return deleteLinked(`/persons/${id}`, expectedCount, reassignTo ? { reassign_to: reassignTo } : {})
 }
 
 // ── Import ─────────────────────────────────────────────────────────────────────
 
-export interface ImportSuccess {
-  ok: true
-  backup: string
-  bytes: number
-  hash: string
-  counts: Record<string, number>
-}
-
-export interface ImportConflict {
-  ok: false
-  needs_force: true
-  message: string
-  orphans: { kind: string; ids: string[] }[]
-}
+export type ImportConflict = OrphanReport & { ok: false }
 
 export type ImportTarget = 'database' | 'datapoints'
 
@@ -283,28 +244,16 @@ export interface ImportPreview {
   orphans: { kind: string; ids: string[] }[]
   needs_force: boolean
 }
-export async function previewImport(target: ImportTarget, file: File): Promise<ImportPreview> {
-  const fd = new FormData()
-  fd.append('file', file)
-  const res = await send(`${BASE}/import/${target}?preview=true`, { method: 'POST', body: fd })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? res.statusText)
-  return data as ImportPreview
+export function previewImport(target: ImportTarget, file: File): Promise<ImportPreview> {
+  return apiFetch(`/import/${target}?preview=true`, fileUpload(file))
 }
 
-export async function importFile(target: ImportTarget, file: File, force = false): Promise<ImportSuccess | ImportConflict> {
-  const fd = new FormData()
-  fd.append('file', file)
-  const res = await send(`${BASE}/import/${target}${force ? '?force=true' : ''}`, {
-    method: 'POST',
-    body: fd,
-  })
-  const data = await res.json().catch(() => ({} as Record<string, unknown>))
-  if (res.ok) return { ok: true, ...(data as Omit<ImportSuccess, 'ok'>) }
-  if (res.status === 409 && (data as { needs_force?: boolean }).needs_force) {
-    return { ok: false, needs_force: true, message: (data as { message: string }).message, orphans: (data as { orphans: { kind: string; ids: string[] }[] }).orphans }
-  }
-  throw new ApiError(res.status, (data as { error?: string }).error ?? res.statusText)
+export async function importFile(target: ImportTarget, file: File, force = false): Promise<ImportSummary | ImportConflict> {
+  const { ok, status, statusText, data } = await apiFetchRaw<ImportSummary | OrphanReport>(
+    `/import/${target}${force ? '?force=true' : ''}`, fileUpload(file))
+  if ('needs_force' in data) return { ok: false, ...data }
+  if (ok) return { ...data, ok: true }
+  throw new ApiError(status, data.error ?? statusText)
 }
 
 const budgetPath = (month: string) => `/budget/months/${encodeURIComponent(month)}`
@@ -341,6 +290,10 @@ export function deleteMovement(id: string): Promise<void> {
   return apiFetch('/budget/movements/' + id, { method: 'DELETE' })
 }
 
+export function getPockets(): Promise<Pocket[]> {
+  return apiFetch('/budget/pockets')
+}
+
 export function createPocket(pocket: PocketInput): Promise<Pocket> {
   return apiFetch('/budget/pockets', { method: 'POST', body: JSON.stringify(pocket) })
 }
@@ -357,21 +310,7 @@ export function getPocketHistory(id: string): Promise<PocketHistory> {
   return apiFetch(`/budget/pockets/${id}/history`)
 }
 
-export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const
-export type ApiKeyGroup = typeof API_KEY_GROUPS[number]
-export type ApiKeyAccess = 'read' | 'full' | 'custom'
 export type ApiKeyRequest = { scope: 'read' | 'write' } | { groups: ApiKeyGroup[] }
-
-export interface ApiKeySummary {
-  id: string
-  name: string
-  scope: 'read' | 'write'
-  access: ApiKeyAccess
-  groups: ApiKeyGroup[]
-  prefix: string
-  created_at: string
-  last_used_at: string | null
-}
 
 export function getAccount(): Promise<{ username: string }> {
   return apiFetch('/account')
