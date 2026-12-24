@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { createHash, randomBytes } from 'node:crypto'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { E2E_CREDENTIALS } from '../e2e-target.mjs'
 
 async function openAccount(page: Page) {
@@ -30,6 +31,13 @@ async function createKey(page: Page, name: string, access: 'Read only' | 'Full a
   return key
 }
 
+function askForTools(client: APIRequestContext, token: string) {
+  return client.post('/mcp', {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+  })
+}
+
 test('API keys give scripts read, custom or full access until revoked', async ({ page, playwright, baseURL }) => {
   await openAccount(page)
   await page.getByRole('button', { name: 'Manage keys' }).click()
@@ -55,10 +63,7 @@ test('API keys give scripts read, custom or full access until revoked', async ({
   expect(everyBoxImport.status()).toBe(403)
   expect(await everyBoxImport.json()).toEqual({ error: 'This request needs an API key with full access', required: ['full'] })
   const listTools = async (key: string) => {
-    const res = await client.post('/mcp', {
-      headers: { ...as(key).headers, Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' },
-      data: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
-    })
+    const res = await askForTools(client, key)
     expect(res.status()).toBe(200)
     return res.text()
   }
@@ -86,6 +91,51 @@ test('API keys give scripts read, custom or full access until revoked', async ({
     await page.getByRole('button', { name: 'Revoke key', exact: true }).click()
     await expect(table.getByRole('row', { name: new RegExp(name) })).toHaveCount(0)
   }
+  await client.dispose()
+})
+
+test('an AI app gets the access the owner allows until it is disconnected', async ({ page, playwright, baseURL }) => {
+  const client = await playwright.request.newContext({ baseURL })
+  const redirect_uri = `${baseURL}/back`
+  const { client_id } = await (await client.post('/oauth/register', { data: { client_name: 'E2E helper', redirect_uris: [redirect_uri] } })).json()
+  const ask = async (choose: () => Promise<void>, answer: 'Allow' | 'Cancel') => {
+    const verifier = randomBytes(32).toString('base64url')
+    await page.goto('/oauth/authorize?' + new URLSearchParams({
+      response_type: 'code', client_id, redirect_uri, scope: 'read write',
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
+    }))
+    await expect(page.getByText('It calls itself “E2E helper”')).toBeVisible()
+    await expect(page.getByRole('radio', { name: /^Read only/ })).toBeChecked()
+    await choose()
+    const [back] = await Promise.all([page.waitForRequest(request => request.url().startsWith(redirect_uri)), page.getByRole('button', { name: answer }).click()])
+    const params = new URL(back.url()).searchParams
+    if (!params.has('code')) return params.get('error')!
+    const tokens = await client.post('/oauth/token', { form: { grant_type: 'authorization_code', code: params.get('code')!, client_id, redirect_uri, code_verifier: verifier } })
+    return (await tokens.json()).access_token as string
+  }
+
+  expect(await ask(async () => {}, 'Cancel')).toBe('access_denied')
+  const reader = await ask(async () => {}, 'Allow')
+  const writer = await ask(() => page.getByRole('radio', { name: /^Read and change/ }).check(), 'Allow')
+  expect(await (await askForTools(client, reader)).text()).not.toContain('"record_balances"')
+  expect(await (await askForTools(client, writer)).text()).toContain('"record_balances"')
+
+  await openAccount(page)
+  await page.getByRole('button', { name: 'Connect an app' }).click()
+  await expect(page.getByLabel('Address for the app')).toHaveValue(`${new URL(page.url()).origin}/mcp`)
+  const table = page.getByRole('table', { name: 'Connected apps' })
+  await expect(table.getByRole('row', { name: /E2E helper App on a computer Read and change/ })).toBeVisible()
+  const row = table.getByRole('row', { name: /E2E helper App on a computer Read only/ })
+  await row.getByRole('button', { name: 'Disconnect E2E helper' }).click()
+  await page.getByRole('dialog', { name: 'Disconnect “E2E helper”?' }).getByRole('button', { name: 'Disconnect' }).click()
+  await expect(row).toHaveCount(0)
+  expect((await askForTools(client, reader)).status()).toBe(401)
+  expect((await askForTools(client, writer)).status()).toBe(200)
+
+  await client.post('/oauth/revoke', { form: { token: writer } })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'AI apps' })).toBeVisible()
+  await expect(table).toHaveCount(0)
   await client.dispose()
 })
 

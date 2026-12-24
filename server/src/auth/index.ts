@@ -29,15 +29,19 @@ import {
 import { loginPage } from './loginPage.js'
 import { missing, refusal, requiredAccess } from './permissions.js'
 import { withAuditActor } from '../audit/index.js'
+import type { Account } from '../../../contracts/account.js'
+import { isHttps, signInOrigin } from '../oauth/address.js'
+import { connectionGroups, disconnect, findConnection, noteConnectionUse, summarizeConnection } from '../oauth/connections.js'
 
 declare module 'hono' {
   interface ContextVariableMap {
-    apiKey: ApiKey
+    holder: Pick<ApiKey, 'id' | 'groups'>
   }
 }
 
 export const SESSION_COOKIE = 'wealthtrack_session'
-const PUBLIC_PATHS = new Set(['/api/v1/health', '/login', '/setup', '/logout', '/manifest.webmanifest', '/app-icon-192.png', '/app-icon-512.png'])
+const CLIENT_PATHS = ['/oauth/register', '/oauth/token', '/oauth/revoke']
+const PUBLIC_PATHS = new Set([...CLIENT_PATHS, '/api/v1/health', '/login', '/setup', '/logout', '/manifest.webmanifest', '/app-icon-192.png', '/app-icon-512.png'])
 const ACCOUNT_API = '/api/v1/account'
 export const MCP_PATH = '/mcp'
 const DISCOVERY_PATHS = ['/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration']
@@ -64,10 +68,6 @@ export function safeNext(value: unknown): string {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/login')) return '/'
   if (value.includes('\\') || [...value].some(ch => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f)) return '/'
   return value
-}
-
-function isHttps(c: Context): boolean {
-  return new URL(c.req.url).protocol === 'https:' || c.req.header('x-forwarded-proto') === 'https'
 }
 
 async function hasSession(c: Context): Promise<boolean> {
@@ -98,20 +98,21 @@ function mcpOriginAllowed(origin: string): boolean {
 
 const mcpCors = cors({
   origin: origin => mcpOriginAllowed(origin) ? origin : null,
-  allowMethods: ['POST'],
+  allowMethods: ['GET', 'POST'],
   exposeHeaders: ['Mcp-Session-Id', 'MCP-Protocol-Version', 'WWW-Authenticate'],
   maxAge: 600,
 })
 
 export const sameOrigin: MiddlewareHandler = async (c, next) => {
-  if (c.req.path === MCP_PATH) {
-    const origin = c.req.header('origin')
-    if (origin === undefined) return next()
-    return mcpOriginAllowed(origin) ? mcpCors(c, next) : c.json({ error: 'Origin not allowed' }, 403)
-  }
-  if (SAFE_METHODS.has(c.req.method)) return next()
+  const { path, method } = c.req
   const origin = c.req.header('origin')
   if (origin === undefined) return next()
+  const discovery = isDiscoveryPath(path)
+  if (discovery || path === MCP_PATH || CLIENT_PATHS.includes(path)) {
+    if (mcpOriginAllowed(origin)) return mcpCors(c, next)
+    return discovery ? next() : c.json({ error: 'Origin not allowed' }, 403)
+  }
+  if (SAFE_METHODS.has(method)) return next()
   let originHost: string | undefined
   try {
     originHost = new URL(origin).host
@@ -133,7 +134,12 @@ function isAccountPath(path: string): boolean {
 }
 
 function challenge(c: Context, error: string, invalidToken = false): Response {
-  c.header('WWW-Authenticate', invalidToken ? 'Bearer realm="WealthTrack", error="invalid_token"' : 'Bearer realm="WealthTrack"')
+  const origin = c.req.path === MCP_PATH ? signInOrigin(c) : undefined
+  c.header('WWW-Authenticate', [
+    'Bearer realm="WealthTrack"',
+    ...invalidToken ? ['error="invalid_token"'] : [],
+    ...origin ? [`resource_metadata="${origin}/.well-known/oauth-protected-resource${MCP_PATH}"`, 'scope="read write"'] : [],
+  ].join(', '))
   return c.json({ error }, 401)
 }
 
@@ -141,18 +147,24 @@ export const requireAccess: MiddlewareHandler = async (c, next) => {
   if (PUBLIC_PATHS.has(c.req.path) || isDiscoveryPath(c.req.path)) return next()
   const mcp = c.req.path === MCP_PATH
   const token = mcp || c.req.path.startsWith('/api/') ? bearerToken(c) : undefined
-  if (mcp && !token) return challenge(c, 'Send an API key as a Bearer token', token !== undefined)
+  if (mcp && !token) return challenge(c, 'Sign in, or send an API key as a Bearer token', token !== undefined)
   if (token !== undefined) {
     const credentials = await loadCredentials()
+    const connection = mcp && credentials ? findConnection(credentials, token) : undefined
+    if (connection) {
+      noteConnectionUse(connection).catch(error => console.error(`Could not record the use of a connection: ${(error as Error).message}`))
+      c.set('holder', { id: connection.id, groups: connectionGroups(connection) })
+      return withAuditActor({ via: 'mcp', connection_id: connection.id, connection_name: connection.name }, next)
+    }
     const apiKey = credentials && token ? findApiKey(credentials, token) : undefined
-    if (!apiKey) return challenge(c, 'Invalid API key', true)
+    if (!apiKey) return challenge(c, mcp ? 'Invalid or expired token' : 'Invalid API key', true)
     if (isAccountPath(c.req.path)) return c.json({ error: 'API keys cannot manage the account' }, 403)
     if (!mcp) {
       const lacking = missing(apiKey, requiredAccess(c.req.method, c.req.path, new URL(c.req.url).searchParams))
       if (lacking.length) return c.json(refusal(apiKey, lacking), 403)
     }
     noteApiKeyUse(apiKey).catch(error => console.error(`Could not record API key use: ${(error as Error).message}`))
-    c.set('apiKey', apiKey)
+    c.set('holder', apiKey)
     return withAuditActor({ via: mcp ? 'mcp' : 'api', api_key_id: apiKey.id, api_key_name: apiKey.name }, next)
   }
   if (await hasSession(c)) return next()
@@ -163,7 +175,7 @@ export const requireAccess: MiddlewareHandler = async (c, next) => {
   return challenge(c, 'Authentication required')
 }
 
-function noStore(c: Context): void {
+export function noStore(c: Context): void {
   c.header('Cache-Control', 'no-store')
 }
 
@@ -181,9 +193,9 @@ function lockedMinutes(now: number): number {
   return Math.max(0, Math.ceil((throttle.lockedUntil - now) / 60_000))
 }
 
-const formLimit = bodyLimit({ maxSize: 16 * 1024, onError: c => c.text('Request too large', 413) })
+export const formLimit = bodyLimit({ maxSize: 16 * 1024, onError: c => c.text('Request too large', 413) })
 
-function field(body: Record<string, unknown>, name: string): string {
+export function field(body: Record<string, unknown>, name: string): string {
   return typeof body[name] === 'string' ? body[name] as string : ''
 }
 
@@ -259,7 +271,8 @@ const SIGN_IN_REQUIRED = { error: 'Sign in with the account password to manage t
 authRoutes.get(ACCOUNT_API, async c => {
   const credentials = await accountCredentials(c)
   if (!credentials) return c.json(SIGN_IN_REQUIRED, 403)
-  return c.json({ username: credentials.username })
+  const origin = signInOrigin(c)
+  return c.json({ username: credentials.username, mcp_address: origin ? origin + MCP_PATH : null } satisfies Account)
 })
 
 authRoutes.put(`${ACCOUNT_API}/password`, bodyLimit({ maxSize: 16 * 1024 }), async c => {
@@ -302,4 +315,16 @@ authRoutes.post(`${ACCOUNT_API}/api-keys`, bodyLimit({ maxSize: 16 * 1024 }), as
 authRoutes.delete(`${ACCOUNT_API}/api-keys/:id`, async c => {
   if (!await accountCredentials(c)) return c.json(SIGN_IN_REQUIRED, 403)
   return await revokeApiKey(c.req.param('id')) ? c.body(null, 204) : c.json({ error: 'API key not found' }, 404)
+})
+
+authRoutes.get(`${ACCOUNT_API}/connections`, async c => {
+  const credentials = await accountCredentials(c)
+  if (!credentials) return c.json(SIGN_IN_REQUIRED, 403)
+  return c.json(credentials.connections.map(summarizeConnection))
+})
+
+authRoutes.delete(`${ACCOUNT_API}/connections/:id`, async c => {
+  if (!await accountCredentials(c)) return c.json(SIGN_IN_REQUIRED, 403)
+  const id = c.req.param('id')
+  return await disconnect(connection => connection.id === id) ? c.body(null, 204) : c.json({ error: 'Connection not found' }, 404)
 })

@@ -4,11 +4,9 @@ import { resolve } from 'node:path'
 
 export const LOGS_DIR = process.env.LOGS_DIR ?? '/data/logs'
 
-export interface AuditActor {
-  via: 'api' | 'mcp'
-  api_key_id: string
-  api_key_name: string
-}
+export type AuditActor =
+  | { via: 'api' | 'mcp'; api_key_id: string; api_key_name: string }
+  | { via: 'mcp'; connection_id: string; connection_name: string }
 
 const actorStore = new AsyncLocalStorage<AuditActor>()
 

@@ -5,7 +5,7 @@ import { monthTotals } from '../calc/budget.js'
 import { readBudget } from '../calc/budgetData.js'
 import { currentMonth } from '../calc/utils.js'
 import { movementInput, type Budget } from '../models/budget.js'
-import { categoryTypeSchema, colorSchema, growthSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
+import { balanceValue, categoryTypeSchema, colorSchema, growthSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
 import type { Asset, Category, Database, DataPoint, Person } from '../models/index.js'
 import { planningSchema } from '../models/planning.js'
 import { changeSchema, type Source } from '../models/review.js'
@@ -67,11 +67,11 @@ function list(items: string[]): string {
 
 export function instructions(groups: readonly ApiKeyGroup[]): string {
   const writable = (Object.keys(AREAS) as WriteGroup[]).filter(group => groups.includes(group))
-  if (!writable.length) return [...GUIDE, 'This API key is read-only: no tool here changes data. Ask the owner for a key with write access to make changes.'].join('\n')
+  if (!writable.length) return [...GUIDE, 'This connection is read-only: no tool here changes data. To make changes, the owner has to connect again and allow them, or give you an API key that can.'].join('\n')
   const lines: string[] = []
   const missing = (Object.keys(AREAS) as WriteGroup[]).filter(group => !groups.includes(group))
   if (missing.length) {
-    lines.push(`This API key can change ${list(writable.map(group => AREAS[group]))} only. Ask the owner for a key with more access to change ${list(missing.map(group => AREAS[group]))}.`)
+    lines.push(`This connection can change ${list(writable.map(group => AREAS[group]))} only. Ask the owner for more access to change ${list(missing.map(group => AREAS[group]))}.`)
   }
   if (groups.includes('balances')) lines.push('To update balances, call get_balance_checklist for the month, then record_balances.')
   const revisioned = REVISIONED.filter(([, group]) => groups.includes(group)).map(([name]) => name)
@@ -400,9 +400,10 @@ function registerReadTools(tool: Tool, has: Has) {
       account_id: id.optional(),
       decision: z.enum(['unreviewed', 'excluded', 'occurrence', 'manual_item', 'income', 'expense', 'split', 'transfer', 'refund']).optional(),
       limit: z.int().min(1).max(100).default(20),
+      offset: z.int().min(0).default(0).describe('Skip this many matches to read the next ones'),
     }),
     annotations: READ,
-  }, async ({ from, to, text, amount_cents, account_id, decision, limit }) => {
+  }, async ({ from, to, text, amount_cents, account_id, decision, limit, offset }) => {
     const { ledger } = await callApi<{ ledger: { sources: Source[] } }>('GET', '/api/v1/review')
     const needle = text?.toLowerCase()
     const matches = ledger.sources.filter(row => {
@@ -415,7 +416,7 @@ function registerReadTools(tool: Tool, has: Has) {
       if (amount_cents !== undefined && Math.abs(row.amount_cents ?? NaN) !== Math.abs(amount_cents)) return false
       return !needle || [row.label, row.counterparty, row.reference].some(value => value.toLowerCase().includes(needle))
     }).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
-    return result({ total: matches.length, items: matches.slice(0, limit).map(source) })
+    return result({ total: matches.length, items: matches.slice(offset, offset + limit).map(source) })
   })
 
   tool('get_planning_scenario', {
@@ -479,7 +480,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
       items: z.array(z.object({
         asset_id: id,
         month,
-        value: z.number().finite().describe('EUR; liabilities must be zero or negative'),
+        value: balanceValue.describe('EUR; liabilities must be zero or negative'),
         notes: z.string().optional(),
       })).min(1).max(500),
     }),
@@ -513,7 +514,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
   balances('update_balance', {
     title: 'Update a balance',
     description: 'Change the month, value or notes of one recorded balance by id. Omitted fields stay unchanged; an empty string clears the notes.',
-    inputSchema: z.object({ id: pointId, month: month.optional(), value: z.number().finite().optional(), notes: z.string().optional() }),
+    inputSchema: z.object({ id: pointId, month: month.optional(), value: balanceValue.optional(), notes: z.string().optional() }),
     annotations: CHANGE,
   }, async ({ id: balanceId, month: newMonth, value, notes }) => {
     const updated = await onMissingBalance(balanceId, path => callApi<DataPoint>('PATCH', path, defined({ year_month: newMonth, value, notes })))

@@ -517,6 +517,7 @@
   }
   .wt-admin-table tbody tr:last-child { border-bottom: 0; }
   .wt-admin-table td { min-width: 0; max-width: 100%; padding: 0; border: 0; color: var(--wt-text-muted); font-size: .8125rem; }
+  .wt-admin-table td[data-label]::before { content: attr(data-label) ': '; }
   .wt-admin-table .wt-cell-main { flex: 1 1 calc(100% - 6.5rem); order: -2; color: var(--wt-text); font-size: .875rem; }
   .wt-admin-table .wt-cell-actions { flex: none; order: -1; margin-left: auto; }
   .wt-cell-actions .p-button { width: 44px; min-height: 44px; }

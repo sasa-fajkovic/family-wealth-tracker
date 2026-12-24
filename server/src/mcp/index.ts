@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { Hono } from 'hono'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { isApiKeyGroup, normalizeGroups } from '../auth/credentials.js'
-import { isDiscoveryPath, MCP_PATH } from '../auth/index.js'
+import { MCP_PATH } from '../auth/index.js'
 import { instructions, registerTools, type RateLimiter } from './tools.js'
 
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string }
@@ -38,9 +38,8 @@ export function mcpRoutes(limit: RateLimiter = createRateLimiter(callsPerMinute(
 
   const routes = new Hono()
   routes.all(MCP_PATH, c => {
-    const apiKey = c.get('apiKey')
-    return handler.fetch(c.req.raw, { authInfo: { token: apiKey.id, clientId: apiKey.id, scopes: apiKey.groups } })
+    const { id, groups } = c.get('holder')
+    return handler.fetch(c.req.raw, { authInfo: { token: id, clientId: id, scopes: groups } })
   })
-  routes.all('/.well-known/*', (c, next) => isDiscoveryPath(c.req.path) ? c.json({ error: 'Not found' }, 404) : next())
   return routes
 }

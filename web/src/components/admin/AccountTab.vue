@@ -11,10 +11,11 @@ import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
-import { ApiError, changePassword, createApiKey, getAccount, getApiKeys, revokeApiKey, type ApiKeyRequest } from '../../api/client'
-import type { ApiKeyAccess, ApiKeyGroup, ApiKeySummary } from '../../../../contracts/account'
+import { ApiError, changePassword, createApiKey, getAccount, getApiKeys, getConnections, revokeApiKey, type ApiKeyRequest } from '../../api/client'
+import type { ApiKeyAccess, ApiKeyGroup, ApiKeySummary, AppConnection } from '../../../../contracts/account'
 import { formatDateTime } from '../../utils/format'
 import EmptyState from '../ui/EmptyState.vue'
+import ConnectedApps from './ConnectedApps.vue'
 
 const confirmDanger = useDangerConfirm()
 const accessOptions: { label: string; value: ApiKeyAccess }[] = [
@@ -39,6 +40,8 @@ const groupOptions: { value: ApiKeyGroup; description: string }[] = [
 ]
 
 const username = ref('')
+const mcpAddress = ref<string | null>(null)
+const connections = ref<AppConnection[]>([])
 const keys = ref<ApiKeySummary[]>([])
 const loading = ref(true)
 const loadError = ref<string | null>(null)
@@ -102,7 +105,11 @@ async function load() {
   loadError.value = null
   try {
     await Promise.all([
-      getAccount().show(account => { username.value = account.username }),
+      getAccount().show(account => {
+        username.value = account.username
+        mcpAddress.value = account.mcp_address
+      }),
+      getConnections().show(list => { connections.value = list }),
       getApiKeys().show(list => {
         keys.value = list
         loading.value = false
@@ -239,6 +246,8 @@ void load()
       </form>
     </section>
 
+    <ConnectedApps v-model="connections" :address="mcpAddress" :ready="!!username" />
+
     <section aria-labelledby="api-keys-heading" class="wt-card">
       <div class="flex flex-wrap items-center gap-3 mb-1">
         <h2 id="api-keys-heading" class="text-base font-semibold"><KeyRound />{{ $t('apiKeys') }}</h2>
@@ -247,7 +256,7 @@ void load()
       </div>
       <p class="text-sm">
         <template v-if="!loading && !loadError">{{ $t('keysCount', keys.length) }}.</template>
-        {{ $t('grantAppsAccessToYourHouseholdData') }}
+        {{ $t('forScriptsAndAppsThatCannotSignIn') }}
       </p>
       <template v-if="managingKeys">
         <Button :label="$t('createAPIKey')" icon="pi pi-plus" size="small" class="mt-4" @click="openCreate" />
@@ -279,8 +288,8 @@ void load()
                   <p class="wt-admin-meta">{{ row.prefix }}…</p>
                 </td>
                 <td>{{ accessLabel(row) }}</td>
-                <td>{{ formatDateTime(row.created_at) }}</td>
-                <td>{{ row.last_used_at ? formatDateTime(row.last_used_at) : $t('never') }}</td>
+                <td :data-label="$t('created')">{{ formatDateTime(row.created_at) }}</td>
+                <td :data-label="$t('lastUsed')">{{ row.last_used_at ? formatDateTime(row.last_used_at) : $t('never') }}</td>
                 <td class="wt-cell-actions">
                   <div class="wt-admin-actions">
                     <Button icon="pi pi-trash" text size="small" severity="danger" :aria-label="tr('revokeKeyNamed', { name: row.name })" @click="revoking = row; revokeError = null" />

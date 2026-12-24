@@ -55,6 +55,7 @@ const credentials = await import('../auth/credentials.js')
 const auth = await import('../auth/index.js')
 const { api, handleError } = await import('../api.js')
 const { mcpRoutes, createRateLimiter } = await import('../mcp/index.js')
+const { oauthRoutes } = await import('../oauth/routes.js')
 const storage = await import('../storage/index.js')
 const shiftMonth = (month: string, by: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 + by, 1)).toISOString().slice(0, 7)
 
@@ -65,6 +66,7 @@ function buildApp(limit = createRateLimiter(10_000)) {
   app.use('*', auth.requireAccess)
   app.route('/', auth.authRoutes)
   app.route('/', api)
+  app.route('/', oauthRoutes())
   app.route('/', mcpRoutes(limit))
   app.get('*', c => c.html('<title>WealthTrack</title>'))
   return app
@@ -259,7 +261,7 @@ describe('MCP endpoint access', () => {
       const client = await connect(key.key)
       assert.deepEqual((await client.listTools()).tools.map(tool => tool.name).sort(), [...READ_TOOLS, ...tools].sort(), group)
       const text = client.getInstructions() ?? ''
-      assert.match(text, /^This API key can change .+ only\. Ask the owner for a key with more access to change /m, group)
+      assert.match(text, /^This connection can change .+ only\. Ask the owner for more access to change /m, group)
       const listed = (await client.listTools()).tools
       for (const other of WRITE_TOOLS.filter(name => !tools.includes(name))) {
         assert.doesNotMatch(text, new RegExp(`\\b${other}\\b`), `${group}: ${other}`)
@@ -283,7 +285,7 @@ describe('MCP endpoint access', () => {
   test('a read and balances key records balances but cannot change the budget', async () => {
     const client = await connect(balancesKey.key)
     assert.deepEqual((await client.listTools()).tools.map(tool => tool.name).sort(), [...READ_TOOLS, ...GROUP_TOOLS.balances].sort())
-    assert.match(client.getInstructions() ?? '', /This API key can change balances only\./)
+    assert.match(client.getInstructions() ?? '', /This connection can change balances only\./)
     assert.match(client.getInstructions() ?? '', /then record_balances/)
     const before = await readFile(DATA_FILE, 'utf8')
     assert.ok(await refused(call(client, 'update_budget_month', { month: '2026-11', costs: [{ id: 'rent', amount_cents: 1 }] })))

@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { tr, translateApiError } from '../i18n.ts'
-import type { ApiKeyGroup, ApiKeySummary } from '../../../contracts/account'
+import type { Account, ApiKeyGroup, ApiKeySummary, AppConnection } from '../../../contracts/account'
 import type { ImportSummary, OrphanReport, RestorePreview, RestoreResult } from '../../../contracts/backup'
 // web/src/api/client.ts
 import type {
@@ -373,7 +373,7 @@ export function getPocketHistory(id: string): Promise<PocketHistory> {
 
 export type ApiKeyRequest = { scope: 'read' | 'write' } | { groups: ApiKeyGroup[] }
 
-export function getAccount(): Answer<{ username: string }> {
+export function getAccount(): Answer<Account> {
   return answerTo('/account')
 }
 
@@ -391,4 +391,12 @@ export function createApiKey(name: string, access: ApiKeyRequest): Promise<{ key
 
 export function revokeApiKey(id: string): Promise<void> {
   return apiFetch(`/account/api-keys/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export function getConnections(): Answer<AppConnection[]> {
+  return answerTo('/account/connections')
+}
+
+export function disconnectApp(id: string): Promise<void> {
+  return apiFetch(`/account/connections/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
