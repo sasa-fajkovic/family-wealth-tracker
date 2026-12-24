@@ -439,6 +439,7 @@ test('the keyboard comes back to where a repeating item was opened', async ({ pa
 
   await copy(page, '2031-02')
   await menu(page, 'Broadcast fee', 'Edit')
+  await expect(form.getByLabel('Name', { exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(form).toBeHidden()
   await expect(line(page, 'Broadcast fee').getByRole('button', { name: 'More options for Broadcast fee' })).toBeFocused()
