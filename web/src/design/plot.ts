@@ -30,7 +30,7 @@ export function areaPaint(color: string, opacity: string) {
 }
 
 export function chartEdge(width: number) {
-  return Math.min(96, Math.max(20, Math.min(44, width * .0245), (width - 1280) / 2))
+  return Math.min(160, Math.max(20, Math.min(44, width * .0245), (width - 1280) / 2))
 }
 
 export interface HorizonOptions {
