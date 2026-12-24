@@ -61,7 +61,7 @@ export function incomeMonths({ income }: BudgetData, id: string) {
 }
 
 function nextDue({ every, first }: Schedule, month: string, taken: string[]) {
-  let due = first
+  let due = every ? first : undefined
   if (due && due < month) due = adjacentMonth(due, Math.ceil((monthIndex(month) - monthIndex(due)) / every) * every)
   while (due && taken.includes(due)) due = adjacentMonth(due, every)
   return due
