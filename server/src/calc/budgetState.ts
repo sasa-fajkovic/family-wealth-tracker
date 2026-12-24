@@ -28,7 +28,7 @@ export function withRecordedDays(budget: Budget, points: readonly DataPoint[], p
   for (const { month, field, id, value } of stale) {
     delete months[month][field]![id]
     const old = previous.find(p => p.asset_id === id && p.year_month === month)
-    const moved = points.find(p => p.id === old?.id)?.year_month
+    const moved = points.find(p => p.id === old?.id && p.asset_id === id)?.year_month
     if (moved) months[moved] = { ...months[moved] ?? { costs: [], pockets: [], wealth: [] }, [field]: { ...months[moved]?.[field], [id]: value } }
   }
   return { ...budget, months: dropEmptyMonths(months) }

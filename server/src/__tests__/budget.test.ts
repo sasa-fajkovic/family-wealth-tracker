@@ -543,6 +543,11 @@ test('a balances file that moves an income amount keeps its payment day and note
   const csv = encodeDataPoints((await readPoints()).map(p => p.year_month === '2028-05' ? { ...p, year_month: '2028-06' } : p))
   await ok(app.request('/api/v1/import/datapoints', { method: 'POST', body: csv }))
   assert.deepEqual((await month('2028-06')).income.map(row => [row.amount_cents, row.day, row.note]), [[100000, 25, 'With bonus']])
+
+  const other = encodeDataPoints((await readPoints()).map(p => p.year_month === '2028-06' ? { ...p, asset_id: 'studio' } : p))
+  await ok(app.request('/api/v1/import/datapoints', { method: 'POST', body: other }))
+  const { income } = await edited('2028-06', { income: [{ asset_id: 'lantern', amount_cents: 30000 }] })
+  assert.deepEqual(income.map(row => [row.asset_id, row.day, row.note]).sort(), [['lantern', undefined, undefined], ['studio', undefined, undefined]])
 })
 
 test('an income source used as rent leaves the scenario when it is deleted or becomes an asset', async () => {
