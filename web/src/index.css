@@ -165,14 +165,9 @@
   min-width: 0;
   background: var(--wt-surface);
   border: 1px solid var(--wt-surface-border);
-  border-radius: var(--wt-radius);
 }
 
-.wt-chart-card { padding: clamp(.85rem, 1.4vw, 1.25rem); }
-.wt-chart-plot { height: 280px; min-width: 0; position: relative; }
-@media (min-width: 640px) {
-  .income-chart-plot { height: 420px; }
-}
+.wt-chart-plot { min-width: 0; position: relative; }
 
 .p-button, .wt-link-button {
   display: inline-flex;
@@ -185,10 +180,9 @@
   background: var(--wt-action);
   color: var(--wt-on-action);
   font-size: .875rem;
-  font-weight: 600;
   box-shadow: none;
 }
-.wt-link-button { gap: .5rem; line-height: 1.25rem; }
+.wt-link-button { line-height: 1.25rem; }
 :is(.p-button, .wt-link-button):not(:disabled):hover { background: var(--wt-action-hover); }
 .p-button-secondary, .p-button-outlined, .wt-link-button-secondary {
   background: var(--wt-surface);
@@ -242,8 +236,6 @@
 }
 .wt-soft-select .p-togglebutton-content {
   padding: .3rem .65rem;
-  border-block: 2px solid transparent;
-  border-radius: var(--wt-radius);
   background: transparent;
   box-shadow: none;
   white-space: nowrap;
@@ -278,7 +270,6 @@
 }
 .wt-period-group > :first-child { border-right: 0; border-radius: var(--wt-radius) 0 0 var(--wt-radius); }
 .wt-period-group > :last-child { border-left: 0; border-radius: 0 var(--wt-radius) var(--wt-radius) 0; }
-.wt-period-group > button:focus-visible { outline-offset: -3px; }
 :is(.wt-period-arrow, .wt-period-current, .wt-month-trigger):enabled:hover { background: var(--wt-hover); }
 .wt-period-current { padding-inline: .75rem; font-size: .875rem; font-weight: 500; }
 .wt-period-current:disabled { color: var(--wt-text-muted); border-color: var(--wt-surface-border); background: transparent; }
@@ -308,34 +299,14 @@
 .wt-month-panel-grid button.is-today { box-shadow: inset 0 0 0 1px var(--wt-field-border); }
 .wt-month-panel-grid button[aria-current="true"] { background: var(--wt-action); color: var(--wt-on-action); font-weight: 700; }
 .wt-month-panel-grid button:disabled { opacity: .4; }
-.wt-section-tabs {
-  display: flex;
-  gap: clamp(.85rem, 2vw, 1.75rem);
-  border: 0;
-  border-bottom: 1px solid var(--wt-surface-border);
-  background: transparent;
-}
+.wt-section-tabs { display: flex; }
 .wt-section-tabs a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: .5rem .35rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
   margin-bottom: -1px;
-  color: var(--wt-control-text);
   background: transparent;
-  font-size: .875rem;
-  font-weight: 500;
-}
-.wt-section-tabs a:hover { color: var(--wt-text); }
-.wt-section-tabs a:focus-visible { outline-offset: -2px; }
-.wt-section-tabs [aria-current="page"] {
-  border-color: var(--wt-accent);
-  color: var(--wt-text);
 }
 .wt-section-tabs {
-  margin: -.5rem 0 1.25rem;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -343,12 +314,6 @@
 .wt-section-tabs a { flex: none; white-space: nowrap; }
 
 /* ── Page shell ──────────────────────────────────────────────────────────── */
-
-/* Root page wrapper. Uses 100svh (small viewport height — stable on mobile as
-   browser chrome hides/shows) and honours iOS notch / Android safe areas. */
-.wt-page {
-  min-height: 100svh;
-}
 
 /* Content column capped at --wt-page-max with responsive padding and safe-area awareness. */
 .wt-page-inner {
@@ -358,17 +323,10 @@
   padding: clamp(1rem, 2vw, 2rem) max(var(--wt-gutter), env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom)) max(var(--wt-gutter), env(safe-area-inset-left));
 }
 
-@media (max-width: 767px) {
-  .wt-page-inner { padding-bottom: calc(1.5rem + var(--wt-bottom-bar)); }
-}
-
 .wt-page-title {
   margin: 0;
   color: var(--wt-text);
-  font-size: 1.5rem;
-  font-weight: 700;
   line-height: 2.75rem;
-  letter-spacing: -0.025em;
 }
 
 /* ── Touch targets ───────────────────────────────────────────────────────── */
@@ -387,7 +345,6 @@
   .p-button, .wt-link-button, .p-togglebutton, .wt-touch-row { min-height: 44px; }
   .p-button-icon-only { width: 44px; }
   .p-select, .p-inputtext { min-height: 44px; }
-  .p-select-label { padding-block: 9px; }
   summary { min-height: 44px; padding-block: .625rem; }
   .wt-section-tabs a { min-width: 44px; justify-content: center; }
   .wt-chart-title { display: flex; flex-direction: column; justify-content: center; min-height: 44px; }
@@ -430,7 +387,6 @@
 }
 .wt-visibility:hover:not(:disabled) { color: var(--wt-text); text-decoration: underline; text-underline-offset: .2em; }
 .wt-visibility:disabled { opacity: .5; }
-.wt-visibility svg { width: 1rem; height: 1rem; }
 
 /* ── Empty / error state ─────────────────────────────────────────────────── */
 
@@ -457,12 +413,12 @@
 
 /* ── Dialog mobile sheet ─────────────────────────────────────────────────── */
 
-/* Full-screen sheet layout for PrimeVue Dialog on mobile.
+/* Bottom sheet layout for PrimeVue Dialog on mobile.
  *
  * Usage on a Dialog component:
  *   :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
  *
- * On mobile (≤640 px) the dialog fills the viewport like a native editing
+ * On mobile (≤640 px) the dialog fills the viewport width like a native editing
  * sheet; on desktop it stays as a centred modal.
  */
 @media (max-width: 640px) {
@@ -471,18 +427,13 @@
     align-items: flex-end !important;
   }
 
-  /* Make the dialog panel full-screen so page controls never peek through */
+  /* Make the dialog panel as wide as the viewport */
   .wt-sheet {
     width: 100% !important;
-    height: 100dvh !important;
     max-width: 100% !important;
-    max-height: 100dvh !important;
     margin: 0 !important;
-    border-radius: 0 !important;
     display: flex !important;
     flex-direction: column !important;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .wt-sheet .p-dialog-header {
@@ -508,13 +459,7 @@
   }
 }
 
-.p-dialog { max-width: calc(100vw - 2rem); }
 .p-dialog-content { scroll-padding-block: 3rem; }
-.p-dialog-footer { flex-wrap: wrap; }
-.wt-sheet .p-dialog-footer {
-  border-top: 1px solid var(--wt-surface-border);
-  padding-top: .75rem;
-}
 
 /* ── Form controls inside dialogs ────────────────────────────────────────── */
 
@@ -627,11 +572,8 @@
 }
 .p-select-overlay, .p-autocomplete-overlay {
   max-width: calc(100vw - 1.5rem);
-  background: var(--wt-surface);
-  color: var(--wt-text);
   border: 1px solid var(--wt-field-border);
   border-radius: 6px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / .18);
 }
 .p-select-option, .p-autocomplete-option {
   min-height: 2.5rem;
