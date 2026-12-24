@@ -231,3 +231,24 @@ test('the Overview starts with a recorded zero debt and leaves unrecorded assets
   expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([formatMonth(monthFromNow(0)) + ' 0,00 €'])
   await expect(page.locator('.own-row')).toHaveCount(0)
 })
+
+test('the income chart in full screen fills the window without growing past it', async ({ page, request }) => {
+  const { source } = await incomeSource(request, 'Wide')
+  await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(0), value: 100 })
+  await page.goto('/income')
+  const plot = page.locator('.income-chart-plot')
+  const height = () => plot.evaluate(async node => {
+    for (let frame = 0; frame < 40; frame++) await new Promise(requestAnimationFrame)
+    return node.getBoundingClientRect().height
+  })
+  for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 700 }]) {
+    await page.setViewportSize(size)
+    const small = await height()
+    await page.getByRole('button', { name: 'Monthly income' }).click()
+    const large = await height()
+    expect(large).toBeGreaterThan(small)
+    expect((await plot.boundingBox())!.y + large).toBeLessThanOrEqual(size.height)
+    await page.keyboard.press('Escape')
+    expect(await height()).toBe(small)
+  }
+})

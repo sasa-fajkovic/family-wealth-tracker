@@ -117,9 +117,5 @@ onBeforeUnmount(() => {
 .wt-chart-card :deep(canvas) {
   max-width: 100%;
 }
-
-/* When expanded, force inner fixed-height chart wrappers to fill the screen. */
-.fixed :deep(.wt-chart-plot),.fixed :deep([class*="h-["]) {
-  height: 100% !important;
-}
+.wt-chart-fullscreen :deep(.wt-chart-plot) { flex: 1; min-height: 13rem; }
 </style>
