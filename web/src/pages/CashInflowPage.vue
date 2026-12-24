@@ -28,7 +28,7 @@ const monthLink = useMonthLink()
 const route = useRoute()
 const router = useRouter()
 const groupNames = { person: tr('person'), type: tr('category'), source: tr('source') }
-const grouping = ref<IncomeGrouping>('person')
+const grouping = ref<IncomeGrouping>(person.value ? 'source' : 'person')
 const groupOptions = computed<IncomeGrouping[]>(() => person.value ? ['type', 'source'] : ['person', 'type', 'source'])
 watch(person, value => {
   if (grouping.value !== 'type') grouping.value = value ? 'source' : 'person'

@@ -52,6 +52,15 @@ async function incomeSource(request: APIRequestContext, prefix: string) {
   return { person, source }
 }
 
+test('Income opens with the sources of the remembered person', async ({ page, request }) => {
+  const { person, source } = await incomeSource(request, 'Remembered')
+  await create(request, 'data-points', { asset_id: source.id, year_month: month(0), value: 100 })
+  await page.addInitScript(id => localStorage.setItem('wealthtrack-person', id), person.id)
+  await page.goto('/income')
+  await expect(page.getByRole('button', { name: 'Source', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: startsWith(source.name) })).toBeVisible()
+})
+
 test('income types combine employers and can be filtered separately from freelance work', async ({ page, request }) => {
   const { person, source } = await incomeSource(request, 'Salary')
   const second = await create(request, 'assets', { name: 'Another employer', category_id: source.category_id, person_id: person.id, projected_yearly_growth: null })
