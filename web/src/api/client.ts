@@ -80,10 +80,6 @@ async function apiFetchRaw<T>(path: string, init?: RequestInit): Promise<{ ok: b
 
 // ── Categories ─────────────────────────────────────────────────────────────────
 
-export function getCategories(): Promise<Category[]> {
-  return apiFetch('/categories')
-}
-
 export function createCategory(data: CreateCategoryPayload): Promise<Category> {
   return apiFetch('/categories', { method: 'POST', body: JSON.stringify(data) })
 }
@@ -108,10 +104,6 @@ export async function deleteCategory(id: string, expectedCount: number, reassign
 }
 
 // ── Assets ─────────────────────────────────────────────────────────────────────
-
-export function getAssets(): Promise<Asset[]> {
-  return apiFetch('/assets')
-}
 
 export function createAsset(data: CreateAssetPayload): Promise<Asset> {
   return apiFetch('/assets', { method: 'POST', body: JSON.stringify(data) })
