@@ -161,7 +161,7 @@ export function createCategory(data: CreateCategoryPayload): Promise<Category> {
 }
 
 export function updateCategory(id: string, data: UpdateCategoryPayload): Promise<Category> {
-  return apiFetch(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  return apiFetch(`/categories/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
 }
 
 export function deleteCategory(id: string, expectedCount: number, reassignTo?: string): Promise<boolean> {
@@ -175,7 +175,7 @@ export function createAsset(data: CreateAssetPayload): Promise<Asset> {
 }
 
 export function updateAsset(id: string, data: UpdateAssetPayload): Promise<Asset> {
-  return apiFetch(`/assets/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  return apiFetch(`/assets/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
 }
 
 export function setIncomeArchived(id: string, archived: boolean): Promise<Asset> {
@@ -235,7 +235,7 @@ export function deleteDataPoint(id: string): Promise<void> {
 
 export function getSummary({ range, person, tracking, planned, asOf }: SummaryOptions): Answer<SummaryResponse> {
   const params = new URLSearchParams({ range })
-  if (person) params.set('person', person)
+  if (person) params.set('person_id', person)
   if (tracking) params.set('tracking', 'true')
   if (planned) params.set('planned', 'true')
   if (asOf) params.set('as_of', asOf)
@@ -263,7 +263,7 @@ export function createPerson(data: CreatePersonPayload): Promise<Person> {
 }
 
 export function updatePerson(id: string, data: UpdatePersonPayload): Promise<Person> {
-  return apiFetch(`/persons/${id}`, { method: 'PUT', body: JSON.stringify(data) })
+  return apiFetch(`/persons/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
 }
 
 export function deletePerson(id: string, expectedCount: number, reassignTo?: string): Promise<boolean> {

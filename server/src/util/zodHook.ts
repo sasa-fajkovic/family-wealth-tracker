@@ -1,11 +1,24 @@
-// Default zValidator hook returns { success: false, error: ZodIssue[] } which
-// does NOT match the required {"error":"..."} API contract (API-01).
-// This shared hook converts the first issue's message into the canonical shape.
-// Signature uses `any` for `c` because Hono's Hook generic is route-specific
-// and cannot be satisfied with a single concrete type (see hono-zod-validator).
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function zodErrorHook(result: { success: boolean; error?: { issues: readonly { message: string }[] } }, c: any) {
-  if (!result.success && result.error) {
-    return c.json({ error: result.error.issues[0]?.message ?? 'Invalid request' }, 400 as const)
-  }
+import type { Context } from 'hono'
+import { HTTPException } from 'hono/http-exception'
+import { zValidator } from '@hono/zod-validator'
+import { z } from 'zod'
+
+interface Issues { issues: readonly Pick<z.core.$ZodIssue, 'path' | 'message'>[] }
+
+function invalid({ issues }: Issues) {
+  return { error: issues[0]?.message ?? 'Invalid request', issues: issues.map(({ path, message }) => ({ field: path.join('.'), message })) }
 }
+
+export function zodErrorHook(result: { success: boolean; error?: Issues }, c: Context) {
+  if (result.error) return c.json(invalid(result.error), 400)
+}
+
+export function invalidRequest(error: Issues): HTTPException {
+  return new HTTPException(400, { res: Response.json(invalid(error), { status: 400 }) })
+}
+
+export function invalidField(field: string, message: string): HTTPException {
+  return invalidRequest({ issues: [{ path: [field], message }] })
+}
+
+export const noQuery = zValidator('query', z.strictObject({}), zodErrorHook)

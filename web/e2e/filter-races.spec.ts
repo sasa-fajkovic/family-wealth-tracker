@@ -76,7 +76,7 @@ test('latest person wins on the Overview, whose filters stay in place meanwhile'
   await expect(amount).toHaveText('350,00 €')
   let release: (() => void) | undefined
   const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route(url => url.searchParams.get('person') === people[0], async route => {
+  await page.route(url => url.searchParams.get('person_id') === people[0], async route => {
     const response = await route.fetch()
     await gate
     await route.fulfill({ response })
@@ -87,7 +87,7 @@ test('latest person wins on the Overview, whose filters stay in place meanwhile'
   await expect(filter).toBeFocused()
   await choose(filter, 'Sam')
   await expect(amount).toHaveText('250,00 €')
-  const earlier = page.waitForResponse(response => response.url().includes('person=' + people[0]))
+  const earlier = page.waitForResponse(response => response.url().includes('person_id=' + people[0]))
   release?.()
   await earlier
   await page.waitForLoadState('networkidle')

@@ -52,7 +52,7 @@ const send = (method: string, url: string, body: unknown) => app.request(url, { 
 const post = (url: string, body: unknown) => send('POST', url, body)
 const state = async () => await (await app.request('/r')).json() as { revision: string; ledger: Ledger }
 const report = async () => await (await app.request('/r/months/' + month)).json() as ReturnType<typeof monthReview>
-const edit = async (change: Change, revision?: string) => post('/r/edit', { revision: revision ?? (await state()).revision, change })
+const edit = async (change: Change, revision?: string) => send('PATCH', '/r', { revision: revision ?? (await state()).revision, change })
 async function preview(input: Upload) {
   const res = await post('/r/statements/preview', input)
   assert.equal(res.status, 200, await res.clone().text())

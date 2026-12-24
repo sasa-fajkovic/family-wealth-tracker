@@ -35,7 +35,7 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   await expect(row.getByText(`Closed ${formatMonth(monthFromNow(-1), 'short')}`)).toBeVisible()
   const stored = (await (await request.get('/api/v1/assets')).json()).find((item: { id: string }) => item.id === asset.id)
   expect(stored.closed_at).toBe(monthFromNow(-1))
-  const summary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
+  const summary = await (await request.get(`/api/v1/summary?range=1y&person_id=${person.id}`)).json()
   expect(summary.asset_breakdown.some((item: { asset_id: string }) => item.asset_id === asset.id)).toBe(false)
   const projection = await (await request.get('/api/v1/projections?years=5&scenario=base')).json()
   expect(projection.projection.asset_metadata.some((item: { asset_id: string }) => item.asset_id === asset.id)).toBe(false)
@@ -68,7 +68,7 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   expect(reopened.notes).toBe('Retain synthetic note')
   await page.goto(`/monthly-update?month=${monthFromNow(0)}&person=${person.id}`)
   await expect(page.getByRole('textbox', { name: `${asset.name} amount`, exact: true }).last()).toBeVisible()
-  const reopenedSummary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
+  const reopenedSummary = await (await request.get(`/api/v1/summary?range=1y&person_id=${person.id}`)).json()
   expect(reopenedSummary.total_liabilities).toBe(0)
 })
 
@@ -125,11 +125,11 @@ test('a closed-only portfolio keeps its payoff change and its past amounts on th
     { asset_id: asset.id, year_month: monthFromNow(-2), value: -500 },
     { asset_id: asset.id, year_month: monthFromNow(-1), value: 0 },
   ] })
-  expect((await request.put(`/api/v1/assets/${asset.id}`, { data: {
+  expect((await request.patch(`/api/v1/assets/${asset.id}`, { data: {
     name: asset.name, category_id: category.id, person_id: person.id,
     projected_yearly_growth: null, closed_at: monthFromNow(-1),
   } })).ok()).toBeTruthy()
-  const summary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
+  const summary = await (await request.get(`/api/v1/summary?range=1y&person_id=${person.id}`)).json()
   expect(summary.current_total).toBe(0)
   expect(summary.period_delta_available).toBe(true)
   expect(summary.period_delta_abs).toBe(500)

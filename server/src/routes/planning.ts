@@ -13,7 +13,7 @@ import type { Database } from '../models/index.js'
 import type { Planning } from '../models/planning.js'
 import { mutateDb, readDb, readDbAndDataPoints } from '../storage/index.js'
 import { digest } from '../util/digest.js'
-import { zodErrorHook as hook } from '../util/zodHook.js'
+import { noQuery, zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 const preview = z.object({ plan: planningSchema, owner_id: idSchema.nullable().optional() }).strict()
@@ -45,7 +45,7 @@ function budgetSources(db: Database, plan: Planning): PlanState['sources'] {
   return [...sources.values()].flatMap(({ current, ...source }) => current || chosen.has(source.key) ? [source] : [])
 }
 
-router.get('/', async c => {
+router.get('/', noQuery, async c => {
   const db = await readDb()
   const current_month = currentMonth()
   const plan = db.planning ?? defaultPlanning(current_month)

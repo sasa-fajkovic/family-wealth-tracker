@@ -95,7 +95,7 @@ test('future income is optional on the timeline and never counted as recorded', 
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   const response = page.waitForResponse(result => {
     const url = new URL(result.url())
-    return url.pathname.endsWith('/summary') && url.searchParams.get('tracking') === 'true' && url.searchParams.get('planned') === 'true' && url.searchParams.get('person') === person.id
+    return url.pathname.endsWith('/summary') && url.searchParams.get('tracking') === 'true' && url.searchParams.get('planned') === 'true' && url.searchParams.get('person_id') === person.id
   })
   await toggle.click()
   await response

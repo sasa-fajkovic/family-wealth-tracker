@@ -7,7 +7,8 @@ import { balanceMonth, householdMonth } from '../calc/balanceMonth.js'
 import { randomUUID } from 'node:crypto'
 import type { DataPoint } from '../models/index.js'
 import { readDataPoints, readDbAndDataPoints, mutateDataPoints } from '../storage/index.js'
-import { zodErrorHook as hook } from '../util/zodHook.js'
+import { created } from '../util/responses.js'
+import { invalidField, noQuery, zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 const archivedMessage = 'Restore this archived income source before adding entries.'
@@ -23,7 +24,7 @@ const listQuerySchema = z.object({
   year_month: yearMonth.optional(),
   sort: z.enum(['year_month', 'asset_id', 'value', 'created_at', 'updated_at']).optional(),
   order: z.enum(['asc', 'desc']).optional(),
-})
+}).strict()
 
 const createSchema = z.object({
   asset_id: z.string().min(1, 'asset_id is required'),
@@ -33,13 +34,7 @@ const createSchema = z.object({
   notes: z.string().optional(),
 }).strict()
 
-const updateSchema = z.object({
-  id: z.string().optional(),       // included only to detect and reject id change attempts
-  asset_id: z.string().optional(), // included only to detect and reject asset_id change attempts
-  year_month: yearMonth,
-  value: balanceValue,
-  notes: z.string().optional(),
-}).strict()
+const patchSchema = createSchema.omit({ asset_id: true }).partial()
 
 // DP-01: GET data points with optional pagination and filtering.
 // Without limit: returns a plain DataPoint[] (backward-compatible).
@@ -108,7 +103,7 @@ router.get('/', zValidator('query', listQuerySchema, hook), async (c) => {
 
 router.get('/months/:month',
   zValidator('param', z.object({ month: createSchema.shape.year_month }), hook),
-  zValidator('query', z.object({ include: z.literal('household').optional() }), hook),
+  zValidator('query', z.object({ include: z.literal('household').optional() }).strict(), hook),
   async c => {
     const { db, dataPoints } = await readDbAndDataPoints()
     const { month } = c.req.valid('param')
@@ -117,6 +112,12 @@ router.get('/months/:month',
       : c.json(balanceMonth(db, dataPoints, month))
   },
 )
+
+router.get('/:id', noQuery, async c => {
+  const point = (await readDataPoints()).find(p => p.id === c.req.param('id'))
+  if (!point) throw new HTTPException(404, { message: 'Data point not found' })
+  return c.json(point)
+})
 
 // DP-02: POST — validate asset_id exists, generate UUID id, set both timestamps
 router.post('/', zValidator('json', createSchema, hook), async (c) => {
@@ -133,13 +134,13 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
     (points, db) => {
       const asset = db.assets.find((a) => a.id === body.asset_id)
       if (!asset) {
-        throw new HTTPException(404, { message: 'Asset not found' })
+        throw invalidField('asset_id', 'Asset not found')
       }
 
       if (asset.archived) throw new HTTPException(409, { message: archivedMessage })
       const category = db.categories.find((cat) => cat.id === asset.category_id)
       if (category?.type === 'liability' && body.value > 0) {
-        throw new HTTPException(400, { message: 'Liability values must be zero or negative' })
+        throw invalidField('value', 'Liability values must be zero or negative')
       }
 
         if (points.some(p => p.asset_id === body.asset_id && p.year_month === body.year_month)) throw new HTTPException(409, { message: 'A data point already exists for this asset and month' })
@@ -147,7 +148,7 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
     },
     { action: 'datapoint.create', meta: { id: point.id, asset_id: point.asset_id, year_month: point.year_month } },
   )
-  return c.json(point, 201)
+  return created(c, point.id, point)
 })
 
 // DP-BATCH: POST /batch — upsert multiple data points atomically.
@@ -197,30 +198,21 @@ router.post('/batch', zValidator('json', batchUpsertSchema, hook), async (c) => 
   return c.json({ created, updated, skipped: 0, failed: errors.length, errors, saved })
 })
 
-// DP-03: PUT — update year_month/value/notes; refresh updated_at; block id and asset_id changes
-router.put('/:id', zValidator('json', updateSchema, hook), async (c) => {
-  const paramId = c.req.param('id')
-  const body = c.req.valid('json')
-
-  if (body.id !== undefined && body.id !== paramId) {
-    throw new HTTPException(400, { message: 'id cannot be changed' })
-  }
-
+router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
+  const id = c.req.param('id')
   let updated!: DataPoint
   await mutateDataPoints((points, db) => {
-    const existing = points.find(p => p.id === paramId)
+    const existing = points.find(p => p.id === id)
     if (!existing) throw new HTTPException(404, { message: 'Data point not found' })
-    if (body.asset_id !== undefined && body.asset_id !== existing.asset_id) throw new HTTPException(400, { message: 'asset_id cannot be changed' })
+    updated = { ...existing, ...c.req.valid('json'), updated_at: new Date().toISOString() }
     const asset = db.assets.find(a => a.id === existing.asset_id)
-    if (!asset) throw new HTTPException(404, { message: 'Asset not found' })
-    if (asset.archived && body.year_month !== existing.year_month) throw new HTTPException(409, { message: archivedMessage })
+    if (!asset) throw new HTTPException(409, { message: 'Asset not found' })
+    if (asset.archived && updated.year_month !== existing.year_month) throw new HTTPException(409, { message: archivedMessage })
     const category = db.categories.find(cat => cat.id === asset.category_id)
-    if (category?.type === 'liability' && body.value > 0) throw new HTTPException(400, { message: 'Liability values must be zero or negative' })
-    if (points.some(p => p.id !== paramId && p.asset_id === existing.asset_id && p.year_month === body.year_month)) throw new HTTPException(409, { message: 'A data point already exists for this asset and month' })
-    updated = { ...existing, year_month: body.year_month, value: body.value,
-      ...(body.notes !== undefined ? { notes: body.notes } : {}), updated_at: new Date().toISOString() }
-    return points.map(p => p.id === paramId ? updated : p)
-  }, { action: 'datapoint.update', meta: () => ({ id: paramId, asset_id: updated.asset_id, year_month: updated.year_month }) })
+    if (category?.type === 'liability' && updated.value > 0) throw invalidField('value', 'Liability values must be zero or negative')
+    if (points.some(p => p.id !== id && p.asset_id === existing.asset_id && p.year_month === updated.year_month)) throw new HTTPException(409, { message: 'A data point already exists for this asset and month' })
+    return points.map(p => p.id === id ? updated : p)
+  }, { action: 'datapoint.update', meta: () => ({ id, asset_id: updated.asset_id, year_month: updated.year_month }) })
   return c.json(updated)
 })
 
@@ -232,7 +224,7 @@ router.delete('/:id', async (c) => {
     if (!points.some(p => p.id === id)) throw new HTTPException(404, { message: 'Data point not found' })
     return points.filter(p => p.id !== id)
   }, { action: 'datapoint.delete', meta: { id } })
-  return c.json({ success: true })
+  return c.body(null, 204)
 })
 
 export default router

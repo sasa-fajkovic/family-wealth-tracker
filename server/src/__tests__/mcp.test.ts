@@ -293,7 +293,7 @@ describe('MCP endpoint access', () => {
     assert.equal(budget.status, 403)
     assert.deepEqual(await budget.json(), { error: 'This API key does not have the Budget permission', required: ['budget'] })
     assert.equal(await readFile(DATA_FILE, 'utf8'), before)
-    const balance = await app.request(`${BASE}/api/v1/data-points/p-1`, { method: 'PUT', headers, body: JSON.stringify({ year_month: '2026-10', value: 1000 }) })
+    const balance = await app.request(`${BASE}/api/v1/data-points/p-1`, { method: 'PATCH', headers, body: JSON.stringify({ year_month: '2026-10', value: 1000 }) })
     assert.equal(balance.status, 200)
     assert.equal((await balance.json() as { value: number }).value, 1000)
     const person = await app.request(`${BASE}/api/v1/persons`, { method: 'POST', headers, body: JSON.stringify({ name: 'Carol' }) })
@@ -315,7 +315,7 @@ describe('MCP endpoint access', () => {
     assert.deepEqual(await forced.json(), { error: 'This API key does not have the Balances permission', required: ['balances'] })
     for (const search of ['?x=1&force=true', '?%66orce=true', '?force=%74rue', '?force=false&force=true', '?force=true&force=false', '?a#&force=true']) {
       const res = await app.request(`${BASE}/api/v1/assets/index-fund${search}`, { method: 'DELETE', headers: { Authorization: `Bearer ${key.key}` } })
-      assert.ok(res.status === 403 || res.status === 409, `${search}: ${res.status}`)
+      assert.ok([400, 403, 409].includes(res.status), `${search}: ${res.status}`)
     }
     assert.deepEqual([await readFile(DATA_FILE, 'utf8'), await readFile(DATA_POINTS_FILE, 'utf8')], before)
     const both = await connect((await credentials.createApiKey('agent-setup-balances-delete', ['setup', 'balances']))!.key)

@@ -175,7 +175,7 @@ async function submit(force = false) {
 
       <div v-if="conflict" class="border border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40 rounded-md p-3 text-xs space-y-2">
         <p class="font-medium text-amber-800 dark:text-amber-200">{{ $t('confirmDestructiveImport') }}</p>
-        <p class="text-amber-700 dark:text-amber-300">{{ conflict.message }}</p>
+        <p class="text-amber-700 dark:text-amber-300">{{ conflict.error }}</p>
         <details class="text-amber-700 dark:text-amber-300">
           <summary class="cursor-pointer">{{ $t('showAffectedIds') }}{{ conflict.orphans[0]?.ids.length ?? 0 }})</summary>
           <ul class="mt-1 list-disc list-inside font-mono">

@@ -14,7 +14,7 @@ export const GROUP_LABELS: Record<ApiKeyGroup, string> = {
 export const WRITE_ROUTES: Record<string, Requirement> = {
   'POST /api/v1/projection-plan/preview': 'read',
   'PUT /api/v1/projection-plan': 'planning',
-  'POST /api/v1/review/edit': 'review',
+  'PATCH /api/v1/review': 'review',
   'POST /api/v1/review/statements/preview': 'review',
   'POST /api/v1/review/statements/apply': 'review',
   'PATCH /api/v1/budget/months/:month': 'budget',
@@ -27,19 +27,17 @@ export const WRITE_ROUTES: Record<string, Requirement> = {
   'PATCH /api/v1/budget/pockets/:id': 'budget',
   'DELETE /api/v1/budget/pockets/:id': 'budget',
   'POST /api/v1/categories': 'setup',
-  'PUT /api/v1/categories/:id': 'setup',
   'PATCH /api/v1/categories/:id': 'setup',
   'DELETE /api/v1/categories/:id': 'setup',
   'POST /api/v1/assets': 'setup',
-  'PUT /api/v1/assets/:id': 'setup',
   'PATCH /api/v1/assets/:id': 'setup',
   'DELETE /api/v1/assets/:id': 'setup',
   'POST /api/v1/persons': 'setup',
-  'PUT /api/v1/persons/:id': 'setup',
+  'PATCH /api/v1/persons/:id': 'setup',
   'DELETE /api/v1/persons/:id': 'setup',
   'POST /api/v1/data-points': 'balances',
   'POST /api/v1/data-points/batch': 'balances',
-  'PUT /api/v1/data-points/:id': 'balances',
+  'PATCH /api/v1/data-points/:id': 'balances',
   'DELETE /api/v1/data-points/:id': 'balances',
   'POST /api/v1/import/household': 'full',
   'POST /api/v1/import/database': 'full',
@@ -50,10 +48,13 @@ function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+export function pathPattern(path: string): RegExp {
+  return new RegExp(`^${path.split('/').map(segment => segment.startsWith(':') ? '[^/]+' : escape(segment)).join('/')}$`)
+}
+
 const COMPILED = Object.entries(WRITE_ROUTES).map(([route, requirement]) => {
   const [method, path] = route.split(' ')
-  const pattern = path.split('/').map(segment => segment.startsWith(':') ? '[^/]+' : escape(segment)).join('/')
-  return { method, pattern: new RegExp(`^${pattern}$`), requirement }
+  return { method, pattern: pathPattern(path), requirement }
 })
 
 const ASSET = /^\/api\/v1\/assets\/[^/]+$/

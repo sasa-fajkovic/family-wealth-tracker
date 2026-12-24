@@ -13,7 +13,7 @@ import { plannedRows } from '../calc/plannedRows.js'
 import { applyStatement, choicesHash, previewStatement } from '../calc/statementReview.js'
 import { digest } from '../util/digest.js'
 import { mutateDb, readDbAndDataPoints } from '../storage/index.js'
-import { zodErrorHook as hook } from '../util/zodHook.js'
+import { noQuery, zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 const edit = z.object({ revision: hash, change: changeSchema }).strict()
@@ -25,17 +25,17 @@ function state(db: Database, points: readonly DataPoint[]) {
   return { revision, ledger }
 }
 
-router.get('/', async c => {
+router.get('/', noQuery, async c => {
   const { db, dataPoints } = await readDbAndDataPoints()
   return c.json(state(db, dataPoints))
 })
-router.get('/months/:month', zValidator('param', z.object({ month: monthSchema }), hook), async c => {
+router.get('/months/:month', zValidator('param', z.object({ month: monthSchema }), hook), noQuery, async c => {
   const { db, dataPoints } = await readDbAndDataPoints()
   const { revision, ledger } = state(db, dataPoints)
   return c.json({ revision, ...monthReview(plannedRows(db, dataPoints), ledger, c.req.valid('param').month) })
 })
 
-router.post('/edit', zValidator('json', edit, hook), async c => {
+router.patch('/', zValidator('json', edit, hook), async c => {
   const { revision, change } = c.req.valid('json')
   let result!: ReturnType<typeof state>
   await mutateDb((db, points) => {

@@ -102,7 +102,7 @@ test('explicit asset false overrides enabled category and null restores inherita
   assert.equal((await summary()).current_total, 0)
   assert.ok((await projections()).projection.totals.every(value => value === 0))
   const body = { name: 'Account', category_id: 'stock', person_id: 'alice', projected_yearly_growth: null, include_in_current_wealth: null, include_in_projections: null }
-  assert.equal((await json('assets/account', body, 'PUT')).status, 200)
+  assert.equal((await json('assets/account', body, 'PATCH')).status, 200)
   assert.equal((await summary()).current_total, 100)
   assert.deepEqual((await projections()).projection.totals.slice(0, 3), [300, 500, 700])
 })
@@ -118,13 +118,13 @@ test('new category defaults enabled and new assets default to explicit null inhe
   assert.deepEqual([asset.include_in_current_wealth, asset.include_in_projections], [null, null])
 })
 
-test('PUT omission preserves category settings and explicit asset overrides', async () => {
+test('PATCH omission preserves category settings and explicit asset overrides', async () => {
   const db = seed()
   Object.assign(db.categories[0], { include_in_current_wealth: false, include_in_projections: true })
   Object.assign(db.assets[0], { include_in_current_wealth: true, include_in_projections: false })
   await reset(db)
-  assert.equal((await json('categories/stock', { name: 'Stock', type: 'asset', projected_yearly_growth: 0, color: '#123456' }, 'PUT')).status, 200)
-  assert.equal((await json('assets/account', { name: 'Account', category_id: 'stock', person_id: 'alice', projected_yearly_growth: null }, 'PUT')).status, 200)
+  assert.equal((await json('categories/stock', { name: 'Stock', type: 'asset', projected_yearly_growth: 0, color: '#123456' }, 'PATCH')).status, 200)
+  assert.equal((await json('assets/account', { name: 'Account', category_id: 'stock', person_id: 'alice', projected_yearly_growth: null }, 'PATCH')).status, 200)
   const stored = parse(await readFile(yamlPath, 'utf8')) as Database
   assert.deepEqual([stored.categories[0].include_in_current_wealth, stored.categories[0].include_in_projections], [false, true])
   assert.deepEqual([stored.assets[0].include_in_current_wealth, stored.assets[0].include_in_projections], [true, false])
@@ -147,10 +147,10 @@ test('current exclusion applies to historical wealth and planned summary without
   db.assets[0].include_in_current_wealth = false
   db.assets[1].include_in_current_wealth = true
   await reset(db, [...points(), point('old', 'account', month(-12), 50)])
-  const hidden = await get<SummaryResponse>('summary?range=10y&person=alice&planned=true')
+  const hidden = await get<SummaryResponse>('summary?range=10y&person_id=alice&planned=true')
   assert.ok(hidden.totals.every(value => value === 0))
   assert.ok(!hidden.asset_series.some(asset => asset.asset_id === 'account'))
-  const debt = await get<SummaryResponse>('summary?range=10y&person=bob')
+  const debt = await get<SummaryResponse>('summary?range=10y&person_id=bob')
   assert.equal(debt.current_total, -50)
   assert.equal(debt.total_liabilities, -50)
   assert.equal((await get<unknown[]>('data-points?person_id=alice')).length, 4)
@@ -195,7 +195,7 @@ test('flagged YAML roundtrip preserves independent flags/nullable overrides and 
 for (const invalid of ['false', 0, null]) {
   test(`category flag rejects ${JSON.stringify(invalid)} in CRUD/import/startup without touching files`, async () => {
     const before = await readFile(yamlPath, 'utf8')
-    const response = await json('categories/stock', { name: 'Stock', type: 'asset', projected_yearly_growth: 0, color: '#123456', include_in_current_wealth: invalid }, 'PUT')
+    const response = await json('categories/stock', { name: 'Stock', type: 'asset', projected_yearly_growth: 0, color: '#123456', include_in_current_wealth: invalid }, 'PATCH')
     assert.equal(response.status, 400)
     const db = { ...seed(), categories: [{ ...seed().categories[0], include_in_current_wealth: invalid }, ...seed().categories.slice(1)] }
     assert.equal((await app.request('/api/v1/import/database', { method: 'POST', body: stringify(db) })).status, 400)
@@ -210,7 +210,7 @@ for (const invalid of ['false', 0, null]) {
 test('asset flag rejects nonboolean nonnull values in CRUD/import and preview remains side-effect free', async () => {
   const before = await readFile(yamlPath, 'utf8')
   const body = { name: 'Account', category_id: 'stock', person_id: 'alice', projected_yearly_growth: null, include_in_projections: 'false' }
-  assert.equal((await json('assets/account', body, 'PUT')).status, 400)
+  assert.equal((await json('assets/account', body, 'PATCH')).status, 400)
   const db = seed()
   db.categories[0].include_in_current_wealth = false
   const beforeFiles = (await readdir(root)).sort()

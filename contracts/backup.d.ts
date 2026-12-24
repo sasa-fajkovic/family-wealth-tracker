@@ -43,6 +43,6 @@ export interface ImportSummary {
 
 export interface OrphanReport {
   needs_force: true
-  message: string
+  error: string
   orphans: { kind: string; ids: string[] }[]
 }

@@ -21,7 +21,7 @@ test('debts show what is still owed, and a paid off loan leaves no gap before th
     { asset_id: account.id, year_month: monthFromNow(-8), value: 100 },
   ] })
   const { id, created_at: _created, ...fields } = boat
-  await expect(await request.put('/api/v1/assets/' + id, { data: { ...fields, closed_at: monthFromNow(-6) } })).toBeOK()
+  await expect(await request.patch('/api/v1/assets/' + id, { data: { ...fields, closed_at: monthFromNow(-6) } })).toBeOK()
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
 
@@ -45,7 +45,7 @@ test('a loan paid off in the period stays in the list with what was paid back', 
     { asset_id: boat.id, year_month: monthFromNow(-3), value: 0 },
   ] })
   const { id, created_at: _created, ...fields } = boat
-  await expect(await request.put('/api/v1/assets/' + id, { data: { ...fields, closed_at: monthFromNow(-3) } })).toBeOK()
+  await expect(await request.patch('/api/v1/assets/' + id, { data: { ...fields, closed_at: monthFromNow(-3) } })).toBeOK()
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await expect(page.locator('.wealth-head')).toContainText('+600 € since ' + formatMonth(monthFromNow(-11)))

@@ -11,7 +11,7 @@ import { aggregateSummary, observationCoverage } from '../calc/summary.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 import type { SummaryOptions } from '../../../contracts/insights.js'
-import { monthSchema } from '../models/fields.js'
+import { flagSchema, monthSchema } from '../models/fields.js'
 import type { Database, DataPoint } from '../models/index.js'
 
 const router = new Hono()
@@ -20,11 +20,11 @@ const router = new Hono()
 const rangeValues = ['ytd', '6m', '1y', '2y', '3y', '5y', '10y', 'max'] as const
 const querySchema = z.object({
   range: z.enum(rangeValues).default('1y'),
-  person: z.string().optional(),
+  person_id: z.string().optional(),
   as_of: monthSchema.optional(),
-  tracking: z.string().optional(),  // 'true' = cash-inflow view (cash-inflow categories only)
-  planned: z.string().optional(),   // 'true' = extend timelines past today to the last planned data point
-})
+  tracking: flagSchema,  // true = cash-inflow view (cash-inflow categories only)
+  planned: flagSchema,   // true = extend timelines past today to the last planned data point
+}).strict()
 
 export function summarize(db: Database, dataPoints: DataPoint[], { range, person, tracking, planned, asOf }: SummaryOptions) {
   const trackingMode = tracking === true
@@ -56,9 +56,9 @@ export function summarize(db: Database, dataPoints: DataPoint[], { range, person
 }
 
 router.get('/', zValidator('query', querySchema, hook), async (c) => {
-  const { range, person, tracking, planned, as_of } = c.req.valid('query')
+  const { range, person_id, tracking, planned, as_of } = c.req.valid('query')
   const { db, dataPoints } = await readDbAndDataPoints()
-  return c.json(summarize(db, dataPoints, { range, person, asOf: as_of, tracking: tracking === 'true', planned: planned === 'true' }))
+  return c.json(summarize(db, dataPoints, { range, person: person_id, asOf: as_of, tracking, planned }))
 })
 
 export default router

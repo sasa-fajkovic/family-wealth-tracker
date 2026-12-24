@@ -49,7 +49,7 @@ test('API keys give scripts read, custom or full access until revoked', async ({
   expect((await client.post('/api/v1/persons', { ...as(readKey), data: { name: 'Read key person' } })).status()).toBe(403)
   expect((await client.post('/api/v1/persons', { ...as(writeKey), data: { name: 'Write key person' } })).status()).toBe(201)
   expect((await client.post('/api/v1/persons', { ...as(balancesKey), data: { name: 'Balances key person' } })).status()).toBe(403)
-  expect((await client.put('/api/v1/data-points/e2e-missing', { ...as(balancesKey), data: { year_month: '2026-01', value: 1 } })).status()).toBe(404)
+  expect((await client.patch('/api/v1/data-points/e2e-missing', { ...as(balancesKey), data: { value: 1 } })).status()).toBe(404)
   expect((await client.get('/api/v1/account/api-keys', as(writeKey))).status()).toBe(403)
   const everyBoxImport = await client.post('/api/v1/import/database', { ...as(everyBoxKey), data: {} })
   expect(everyBoxImport.status()).toBe(403)

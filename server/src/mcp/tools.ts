@@ -121,7 +121,7 @@ async function onMissingBalance<T>(balanceId: string, request: (path: string) =>
   try {
     return await request(`/api/v1/data-points/${encodeURIComponent(balanceId)}`)
   } catch (error) {
-    if (error instanceof ApiCallError && error.status === 404 && error.message === 'Data point not found') {
+    if (error instanceof ApiCallError && error.status === 404) {
       throw new ToolError(MISSING_BALANCE)
     }
     throw error
@@ -512,11 +512,11 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   balances('update_balance', {
     title: 'Update a balance',
-    description: 'Set the month and value of one recorded balance by id, and optionally its notes. Omitted notes stay unchanged; an empty string clears them.',
-    inputSchema: z.object({ id: pointId, month, value: z.number().finite(), notes: z.string().optional() }),
+    description: 'Change the month, value or notes of one recorded balance by id. Omitted fields stay unchanged; an empty string clears the notes.',
+    inputSchema: z.object({ id: pointId, month: month.optional(), value: z.number().finite().optional(), notes: z.string().optional() }),
     annotations: CHANGE,
   }, async ({ id: balanceId, month: newMonth, value, notes }) => {
-    const updated = await onMissingBalance(balanceId, path => callApi<DataPoint>('PUT', path, defined({ year_month: newMonth, value, notes })))
+    const updated = await onMissingBalance(balanceId, path => callApi<DataPoint>('PATCH', path, defined({ year_month: newMonth, value, notes })))
     return result({ balance: updated })
   })
 
@@ -542,7 +542,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
     description: 'Change a person\'s display name. The id stays the same.',
     inputSchema: z.object({ id, name: z.string().trim().min(1) }),
     annotations: CHANGE,
-  }, async ({ id: personId, name }) => result({ person: await callApi<Person>('PUT', `/api/v1/persons/${personId}`, { name }) }))
+  }, async ({ id: personId, name }) => result({ person: await callApi<Person>('PATCH', `/api/v1/persons/${personId}`, { name }) }))
 
   setup('delete_person', {
     title: 'Delete a person',
@@ -708,7 +708,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
     inputSchema: z.object({ revision, change: changeSchema }),
     annotations: CHANGE,
   }, async body => {
-    const saved = await onConflict(callApi<{ revision: string }>('POST', '/api/v1/review/edit', body),
+    const saved = await onConflict(callApi<{ revision: string }>('PATCH', '/api/v1/review', body),
       () => 'The budget or the review changed since you read it. Call get_month_review again and reapply the change.')
     return result({ revision: saved.revision, applied: body.change })
   })

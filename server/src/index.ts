@@ -8,7 +8,7 @@ import { dirname, resolve } from 'node:path'
 import { bootstrapDatabase } from './bootstrap.js'
 import { pruneAuditLogs } from './audit/index.js'
 import { authRoutes, requireAccess, sameOrigin } from './auth/index.js'
-import { api, handleError } from './api.js'
+import { api, handleError, unknownRoute } from './api.js'
 import { mcpRoutes } from './mcp/index.js'
 
 // import.meta.url gives reliable absolute path regardless of CWD (RESEARCH.md Section 5)
@@ -32,7 +32,7 @@ app.get('/api/v1/health', (c) => c.json({ status: 'ok' }))
 app.route('/', authRoutes)
 app.route('/', api)
 app.route('/', mcpRoutes())
-app.all('/api/*', c => c.json({ error: 'Not found' }, 404))
+app.all('/api/*', unknownRoute(app))
 
 // STEP 3: Static file serving — after API routes, before SPA catch-all
 // serveStatic calls next() when file not found — falls through to SPA catch-all, except under /assets

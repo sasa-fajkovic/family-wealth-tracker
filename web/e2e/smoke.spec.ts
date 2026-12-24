@@ -809,7 +809,7 @@ test('home balances card counts household balances without income and links to m
   const salary = await create(request, 'assets', { name: uniqueName('Coverage income'), category_id: income.id, projected_yearly_growth: null, person_id: person.id })
   const future = await create(request, 'assets', { name: uniqueName('Coverage future'), category_id: category.id, projected_yearly_growth: null, person_id: person.id, show_from: monthFromNow(1) })
   await create(request, 'data-points', { asset_id: asset.id, year_month: monthFromNow(0), value: 100 })
-  const personal = (await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()).monthly_coverage
+  const personal = (await (await request.get(`/api/v1/summary?range=1y&person_id=${person.id}`)).json()).monthly_coverage
   expect(personal).toMatchObject({ observed: 1, total: 2 })
   const household = (await (await request.get('/api/v1/summary?range=1y')).json()).monthly_coverage
   await page.goto('/')

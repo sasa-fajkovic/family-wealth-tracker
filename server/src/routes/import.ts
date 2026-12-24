@@ -18,7 +18,11 @@
 
 import type { ImportSummary, OrphanReport } from '../../../contracts/backup.js'
 import { validateRentSource } from '../models/planning.js'
+import { flagSchema } from '../models/fields.js'
 import { validationException } from '../util/validationException.js'
+import { zodErrorHook as hook } from '../util/zodHook.js'
+import { zValidator } from '@hono/zod-validator'
+import { z } from 'zod'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -39,6 +43,7 @@ import { validateDatabase as validateDatabaseShape, validatePoints, duplicateKey
 import type { Database, DataPoint } from '../models/index.js'
 
 const router = new Hono()
+const flags = zValidator('query', z.object({ force: flagSchema, preview: flagSchema }).strict(), hook)
 
 function tooLarge(maxBytes: number): never {
   throw new HTTPException(413, { message: `File exceeds ${maxBytes} bytes` })
@@ -145,9 +150,8 @@ function findOrphanedDataPoints(db: Database, points: DataPoint[]): string[] {
   return [...orphans].sort()
 }
 
-router.post('/database', uploadLimit(MAX_YAML_BYTES), async (c) => {
-  const force = c.req.query('force') === 'true'
-  const preview = c.req.query('preview') === 'true'
+router.post('/database', uploadLimit(MAX_YAML_BYTES), flags, async (c) => {
+  const { force, preview } = c.req.valid('query')
   const { buf, filename } = await readUpload(c, MAX_YAML_BYTES)
   checkExtension(filename, ['.yaml', '.yml'])
 
@@ -177,7 +181,7 @@ router.post('/database', uploadLimit(MAX_YAML_BYTES), async (c) => {
     if (orphans.length > 0 && !force) {
       const report: OrphanReport = {
         needs_force: true,
-        message: `Importing this database would orphan data points referencing ${orphans.length} asset(s) no longer in the file. Pass ?force=true to proceed (existing data points will be kept but won't show up in the UI until matching assets are restored).`,
+        error: `Importing this database would orphan data points referencing ${orphans.length} asset(s) no longer in the file. Pass ?force=true to proceed (existing data points will be kept but won't show up in the UI until matching assets are restored).`,
         orphans: [{ kind: 'asset_id', ids: orphans }],
       }
       return c.json(report, 409)
@@ -211,9 +215,8 @@ function readablePoints(text: string): DataPoint[] {
   }
 }
 
-router.post('/datapoints', uploadLimit(MAX_CSV_BYTES), async (c) => {
-  const force = c.req.query('force') === 'true'
-  const preview = c.req.query('preview') === 'true'
+router.post('/datapoints', uploadLimit(MAX_CSV_BYTES), flags, async (c) => {
+  const { force, preview } = c.req.valid('query')
   const { buf, filename } = await readUpload(c, MAX_CSV_BYTES)
   checkExtension(filename, ['.csv'])
 
@@ -248,7 +251,7 @@ router.post('/datapoints', uploadLimit(MAX_CSV_BYTES), async (c) => {
     if (unknownIds.length > 0 && !force) {
       const report: OrphanReport = {
         needs_force: true,
-        message: `CSV references ${unknownIds.length} asset_id(s) not present in the current database.yaml. Either import a matching database.yaml first, or pass ?force=true.`,
+        error: `CSV references ${unknownIds.length} asset_id(s) not present in the current database.yaml. Either import a matching database.yaml first, or pass ?force=true.`,
         orphans,
       }
       return c.json(report, 409)
