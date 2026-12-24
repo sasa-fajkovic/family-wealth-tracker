@@ -166,7 +166,7 @@ export function batchUpsertDataPoints(data: { items: BatchUpsertItem[] }): Promi
 }
 
 export function deleteDataPoint(id: string): Promise<void> {
-  return apiFetch(`/data-points/${id}`, { method: 'DELETE' })
+  return apiFetch(`/data-points/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 // ── Summary ────────────────────────────────────────────────────────────────────

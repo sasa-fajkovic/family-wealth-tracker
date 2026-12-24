@@ -128,6 +128,26 @@ test('a month opens to its changes first, and a click on an amount edits or dele
   await expect(page).toHaveURL('/data-points?asset=' + plan)
 })
 
+test('deleting an imported entry leaves the one with a similar id alone', async ({ page, request }) => {
+  const person = await create(request, 'persons', { name: 'Alex' })
+  const group = await create(request, 'categories', { name: 'Cash', type: 'asset', color: '#11845b', projected_yearly_growth: 0 })
+  const account = await create(request, 'assets', { name: 'Harbour account', category_id: group.id, person_id: person.id, projected_yearly_growth: null })
+  const stamp = '2026-01-01T00:00:00.000Z'
+  const csv = ['id,asset_id,year_month,value,notes,created_at,updated_at',
+    `p,${account.id},${monthFromNow(-1)},400,,${stamp},${stamp}`, `p?x,${account.id},${monthFromNow(0)},500,,${stamp},${stamp}`].join('\n')
+  await expect(await request.post('/api/v1/import/datapoints', { headers: { 'Content-Type': 'text/csv' }, data: csv })).toBeOK()
+
+  await page.goto(`/data-points?asset=${account.id}`)
+  await line(page, 0).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete entry' }).click()
+  const confirm = page.locator('.danger-confirm')
+  await confirm.getByRole('button', { name: 'Continue' }).click()
+  await confirm.getByRole('button', { name: 'Delete permanently' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const left = await (await request.get('/api/v1/data-points')).json()
+  expect(left.map((point: { id: string }) => point.id)).toEqual(['p'])
+})
+
 test('filters follow the person and category, and a click on the chart picks that year', async ({ page, request }) => {
   const { pension } = await ledger(request)
   await page.setViewportSize({ width: 1280, height: 720 })
