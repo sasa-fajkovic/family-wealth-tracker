@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { tr } from '../i18n'
+import { tr, translateApiError } from '../i18n'
 import { householdMonth } from '../design/month'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
@@ -283,7 +283,7 @@ async function saveAll(): Promise<void> {
 
     for (const err of result.errors) {
       const row = rows.value.find(r => r.assetId === err.asset_id && err.year_month === selectedMonth.value)
-      if (row) row.rowError = err.error
+      if (row) row.rowError = translateApiError(err.error)
     }
 
     saveSummary.value = {

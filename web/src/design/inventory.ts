@@ -1,4 +1,4 @@
-import { tr } from '../i18n'
+import { tr, translateApiError } from '../i18n'
 import { budgetVersion } from '../composables/useBudgetMonth'
 import { computed, provide, shallowRef, ref, watch, type InjectionKey, type Ref } from 'vue'
 import { ApiError, batchUpsertDataPoints, getHouseholdMonth } from '../api/client'
@@ -46,6 +46,6 @@ export function provideInventory(month: Readonly<Ref<string>>) {
 
 export async function saveAmount(assetId: string, month: string, value: number) {
   const result = await batchUpsertDataPoints({ items: [{ asset_id: assetId, year_month: month, value }] })
-  if (result.failed) throw new Error(result.errors[0]?.error || tr('couldNotSaveThisAmount'))
+  if (result.failed) throw new Error(translateApiError(result.errors[0]?.error ?? '') || tr('couldNotSaveThisAmount'))
   useDataRefresh().notifyDataPointsChanged()
 }

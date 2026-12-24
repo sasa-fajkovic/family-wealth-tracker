@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { tr } from '../../i18n'
+import { tr, translateApiError } from '../../i18n'
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '../../../../server/src/shared/password'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { computed, ref } from 'vue'
@@ -117,7 +117,8 @@ async function load() {
 
 async function submitPassword() {
   passwordChanged.value = false
-  passwordError.value = passwordProblem(newPassword.value) ?? null
+  const problem = passwordProblem(newPassword.value)
+  passwordError.value = problem ? translateApiError(problem) : null
   if (passwordError.value) return
   if (newPassword.value !== repeatPassword.value) {
     passwordError.value = tr('theNewPasswordsDoNotMatch')
@@ -253,8 +254,7 @@ void load()
         <details class="text-sm text-gray-500 dark:text-zinc-400 mb-4 max-w-2xl">
           <summary>{{ $t('howKeysAndPermissionsWork') }}</summary>
           {{ $t('scriptsAndAutomationsSendAKeyInThe') }} <code>Authorization: Bearer &lt;key&gt;</code> {{ $t('headerToCall') }} <code>/api/v1</code>.
-          Read-only keys can only read. Custom keys can also change the areas you choose, and full-access keys can change everything, including database imports.
-          Keys cannot open pages, change the password or manage keys.
+          {{ $t('readOnlyKeysCanOnlyRead') }}
         </details>
 
         <Skeleton v-if="loading" height="6rem" border-radius="8px" />
