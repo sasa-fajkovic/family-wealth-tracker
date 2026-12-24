@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqua
 import { link, readFile, stat, unlink } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import writeFileAtomic from 'write-file-atomic'
+import { z } from 'zod'
 import type { ApiKeyAccess, ApiKeyGroup, ApiKeySummary } from '../../../contracts/account.js'
 import { dbMutex } from '../storage/mutex.js'
 
@@ -19,6 +20,7 @@ export interface Credentials {
   password_hash: string
   session_secret: string
   api_keys: ApiKey[]
+  connections: Connection[]
 }
 
 function deriveKey(password: string, salt: Buffer, N: number, r: number, p: number): Promise<Buffer> {
@@ -55,7 +57,7 @@ export function validUsername(username: string): boolean {
 
 const API_KEY_PREFIX = 'wt_'
 const MAX_API_KEYS = 50
-const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000
+export const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000
 const API_KEY_SCOPES = ['read', 'write'] as const
 export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const satisfies readonly ApiKeyGroup[]
 
@@ -116,6 +118,29 @@ function parseApiKey(value: Partial<ApiKey>, index: number): ApiKey {
   }
 }
 
+const digest = z.string().regex(/^[0-9a-f]{64}$/)
+const tokenPair = z.object({ refresh_hash: digest, access_hash: digest, access_expires: z.number() })
+const connectionSchema = z.object({
+  id: z.string().min(1),
+  client_id: z.string().min(1),
+  name: z.string().min(1),
+  host: z.string().nullable(),
+  access: z.enum(API_KEY_SCOPES),
+  created_at: z.string(),
+  last_used_at: z.string().nullable(),
+  seed: z.string().min(43),
+  current: tokenPair,
+  previous: tokenPair.optional(),
+})
+
+export type Connection = z.infer<typeof connectionSchema>
+
+function parseConnections(value: unknown): Connection[] {
+  const { data, error } = z.array(connectionSchema).default([]).safeParse(value)
+  if (error) throw new Error(`${['connections', ...error.issues[0].path].join('.')} is missing or invalid`)
+  return data
+}
+
 function parseCredentials(raw: string): Credentials {
   const value = JSON.parse(raw) as Partial<Credentials>
   if (typeof value.username !== 'string' || !validUsername(value.username)) throw new Error('username is missing or invalid')
@@ -127,6 +152,7 @@ function parseCredentials(raw: string): Credentials {
     password_hash: value.password_hash,
     session_secret: value.session_secret,
     api_keys: (value.api_keys ?? []).map(parseApiKey),
+    connections: parseConnections(value.connections),
   }
 }
 
@@ -155,19 +181,15 @@ function newSessionSecret(): string {
 export async function saveCredentials(username: string, password: string): Promise<Credentials> {
   const password_hash = await hashPassword(password)
   return dbMutex.runExclusive(async () => {
-    const credentials: Credentials = {
-      username,
-      password_hash,
-      session_secret: newSessionSecret(),
-      api_keys: (await loadCredentials())?.api_keys ?? [],
-    }
+    const { api_keys = [], connections = [] } = await loadCredentials() ?? {}
+    const credentials: Credentials = { username, password_hash, session_secret: newSessionSecret(), api_keys, connections }
     await writeFileAtomic(AUTH_PATH, serialize(credentials), { mode: 0o600 })
     return credentials
   })
 }
 
 export async function createCredentials(username: string, password: string): Promise<Credentials | null> {
-  const credentials: Credentials = { username, password_hash: await hashPassword(password), session_secret: newSessionSecret(), api_keys: [] }
+  const credentials: Credentials = { username, password_hash: await hashPassword(password), session_secret: newSessionSecret(), api_keys: [], connections: [] }
   const pending = `${AUTH_PATH}.${randomBytes(6).toString('hex')}.pending`
   await writeFileAtomic(pending, serialize(credentials), { mode: 0o600 })
   try {
@@ -181,7 +203,7 @@ export async function createCredentials(username: string, password: string): Pro
   }
 }
 
-async function updateCredentials<T>(change: (current: Credentials) => { next: Credentials; result: T }): Promise<T> {
+export async function updateCredentials<T>(change: (current: Credentials) => { next: Credentials; result: T }): Promise<T> {
   return dbMutex.runExclusive(async () => {
     const current = await loadCredentials()
     if (!current) throw new Error('No account is configured')

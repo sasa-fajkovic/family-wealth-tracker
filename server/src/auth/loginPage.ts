@@ -1,9 +1,5 @@
-import { loginMark, loginStyle } from './loginDesign.js'
+import { escapeHtml, pageLanguage, signInPage } from './loginDesign.js'
 import { MIN_PASSWORD_LENGTH } from './credentials.js'
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] as string)
-}
 
 const labels = {
   en: {
@@ -49,7 +45,7 @@ type LoginProblem = 'unsaved' | 'incorrect' | 'invalidName' | 'mismatch' | 'weak
 export function loginPage({ mode, next, username = '', message, language }: {
   mode: 'setup' | 'sign-in'; next: string; username?: string; message?: LoginProblem; language?: string
 }): string {
-  const lang = language === 'de' || language === 'hr' ? language : 'en'
+  const lang = pageLanguage(language)
   const t = labels[lang]
   const setup = mode === 'setup'
   const title = setup ? t.setup : t.login
@@ -60,32 +56,12 @@ export function loginPage({ mode, next, username = '', message, language }: {
 <label>${t.repeat}<input name="confirm" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" required></label>
 <p class="hint">${t.minimum}</p>`
     : `<label>${t.password}<input name="password" type="password" autocomplete="current-password" required></label>`
-  return `<!doctype html>
-<html lang="${lang}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<meta name="theme-color" content="#f5f6ef" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#15161a" media="(prefers-color-scheme: dark)">
-<title>${title} · WealthTrack</title>
-<link rel="apple-touch-icon" href="/app-icon-192.png">
-<link rel="manifest" href="/manifest.webmanifest">
-<style>${loginStyle}</style>
-</head>
-<body>
-<main>
-${loginMark}<h1>${title}</h1>
-${setup ? `<p class="intro">${t.intro}</p>` : ''}
+  return signInPage(lang, title, `${setup ? `<p class="intro">${t.intro}</p>` : ''}
 ${alert}
 <form method="post" action="${setup ? '/setup' : '/login'}">
 <input type="hidden" name="next" value="${escapeHtml(next)}">
 <label>${t.username}<input name="username" autocomplete="username" required autofocus value="${escapeHtml(username)}"></label>
 ${passwordFields}
 <button type="submit">${setup ? t.create : t.login}</button>
-</form>
-</main>
-</body>
-</html>
-`
+</form>`)
 }

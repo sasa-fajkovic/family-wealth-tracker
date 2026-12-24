@@ -10,6 +10,7 @@ import { pruneAuditLogs } from './audit/index.js'
 import { authRoutes, requireAccess, sameOrigin } from './auth/index.js'
 import { api, handleError, unknownRoute } from './api.js'
 import { mcpRoutes } from './mcp/index.js'
+import { oauthRoutes } from './oauth/routes.js'
 
 // import.meta.url gives reliable absolute path regardless of CWD (RESEARCH.md Section 5)
 // In src/: resolves to server/src/ → ../../web/dist = web/dist
@@ -31,8 +32,9 @@ app.use('*', requireAccess)
 app.get('/api/v1/health', (c) => c.json({ status: 'ok' }))
 app.route('/', authRoutes)
 app.route('/', api)
+app.route('/', oauthRoutes())
 app.route('/', mcpRoutes())
-app.all('/api/*', unknownRoute(app))
+for (const path of ['/api/*', '/oauth/*']) app.all(path, unknownRoute(app))
 
 // STEP 3: Static file serving — after API routes, before SPA catch-all
 // serveStatic calls next() when file not found — falls through to SPA catch-all, except under /assets

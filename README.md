@@ -31,6 +31,7 @@ These six screens show the fictional household in the [local demo walkthrough](#
 - 🔁 Move money between pockets, with a ledger and a payment calendar for every month
 - 🧾 [Statement API](docs/review-contract.md) for importing N26 and Trade Republic CSV files and matching payments
 - 🏠 Owner-specific planning scenarios for property, loans and contingent income
+- 🤖 [Connects to Claude, ChatGPT and other AI apps](#ai-apps-mcp) over MCP, to read or also to change your data
 - 📱 Installs as an app on a phone or laptop, with its own icon and window. On a phone, a swipe goes from Home to Budget, Wealth and Household
 - 🌙 Dark / light theme
 - 🗃️ Data stored in plain YAML + CSV files — easy to back up and edit
@@ -91,7 +92,7 @@ The first visit asks you to create the account: a username and a password of at 
 
 Sessions last 30 days. After five failed attempts, sign-in is locked for one minute, doubling with each further failure up to 16 minutes. Restarting the container clears the lock.
 
-Change the password in **Household › Settings**. It needs the current password and signs out your other devices. If you forget it, run `wealthtrack-set-password` inside the container (`docker exec -it wealthtrack wealthtrack-set-password`). It sets a new username and password and signs out every session. API keys are kept in both cases.
+Change the password in **Household › Settings**. It needs the current password and signs out your other devices. If you forget it, run `wealthtrack-set-password` inside the container (`docker exec -it wealthtrack wealthtrack-set-password`). It sets a new username and password and signs out every session. API keys and connected AI apps keep their access in both cases; stop them one by one in **Household › Settings**.
 
 ### REST API
 
@@ -143,9 +144,31 @@ Each key gets one of three kinds of access:
 - No key can open pages, change the password or manage keys. An unknown or revoked key gets `401`. A request outside its access gets `403` with `{ "error": …, "required": [<group>, …] }`, listing the missing groups, or `full` for full-access routes.
 - **Household › Settings** shows when each key was last used, to the hour. Revoking a key takes effect immediately.
 
-### Agents (MCP)
+### AI apps (MCP)
 
-AI agents connect to the [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp` with an API key as the bearer token. It speaks Streamable HTTP, stateless, for protocol versions 2024-10-07 through 2026-07-28. Keep it on your LAN or tailnet; WealthTrack does not offer OAuth sign-in.
+AI apps connect to the [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. The app opens a page of your WealthTrack, you sign in there and choose **Read only** or **Read and change**, and the app never sees your password. **Household › Settings › AI apps** shows the address and these commands, lists the connected apps and disconnects them.
+
+```bash
+claude mcp add --scope user --transport http wealthtrack https://wealth.example.com/mcp
+claude mcp login wealthtrack
+codex mcp add wealthtrack --url https://wealth.example.com/mcp
+```
+
+Which apps can connect depends on where they reach WealthTrack. That part is up to you:
+
+| WealthTrack is reachable | Works with |
+|---|---|
+| At `http://localhost:8080` | Apps on the same computer |
+| Over HTTPS in your home network or VPN, for example with Tailscale | Apps on your computers, such as Claude Code and Codex |
+| Over HTTPS from the internet | Also Claude and ChatGPT on the web and phone: add the address as a custom connector in their settings |
+| Over plain HTTP from another computer | API keys only |
+
+- A reverse proxy must pass on the `Host` and `X-Forwarded-Proto` headers. WealthTrack builds its address from them.
+- Before you open WealthTrack to the internet, choose a long, unique password. The apps need only `/mcp`, `/oauth/*` and `/.well-known/oauth-*`; your browser also needs `/login` on that address to answer them.
+- A connection lasts until you or the app ends it. The app's access tokens last 8 hours and it renews them itself. `auth.json` stores only what is needed to check them; a version from before AI apps drops the connections when it saves that file.
+- WealthTrack supports OAuth 2.1 with PKCE, client ID metadata documents and dynamic client registration. The endpoint speaks Streamable HTTP, stateless, for protocol versions 2024-10-07 through 2026-07-28.
+
+An app that cannot sign in can send an [API key](#api-keys) as the bearer token. A key can also limit changes to some areas:
 
 ```bash
 export WEALTHTRACK_API_KEY=wt_…
@@ -155,12 +178,12 @@ codex mcp add wealthtrack --url http://localhost:8080/mcp --bearer-token-env-var
 
 `claude mcp add` stores the expanded key in its config; Codex reads the variable at start-up.
 
-- An agent sees only the tools its key's groups allow, listed in the table under [API keys](#api-keys): 12 for a read-only key and 34 for a full-access key. The server instructions name what the key can and cannot change, so the agent can ask for more access instead of calling a tool it lacks.
+- An app sees only the tools its access allows, listed in the table under [API keys](#api-keys): 12 when it may only read and 34 when it may also change everything. The server instructions name what it can and cannot change, so it can ask for more access instead of calling a tool it lacks.
 - Some REST routes have no MCP tool: statement import (Review group), pocket history and CSV export (any key), and full export and import (full access).
-- Writes go through the same validation, snapshots and audit log as the app. Audit entries name the key and whether it came through MCP or the REST API.
-- Revisioned tools (`copy_budget_month`, `clear_budget_month`, `edit_review`, `save_planning_scenario`) refuse a stale revision, and so does `update_budget_month` when it gets one. The agent rereads and retries.
-- Each key may make 120 tool calls a minute; set `MCP_TOOL_CALLS_PER_MINUTE` to change that.
-- The endpoint refuses requests from web pages: any request with an `Origin` header gets `403` unless that exact origin is listed in `MCP_ALLOWED_ORIGINS`. Listed origins also get CORS headers, so a browser client such as the MCP Inspector can connect. Command-line agents send no `Origin`.
+- Writes go through the same validation, snapshots and audit log as WealthTrack's own pages. Audit entries name the connection or key and whether it came through MCP or the REST API.
+- Revisioned tools (`copy_budget_month`, `clear_budget_month`, `edit_review`, `save_planning_scenario`) refuse a stale revision, and so does `update_budget_month` when it gets one. The app rereads and retries.
+- Each connection or key may make 120 tool calls a minute; set `MCP_TOOL_CALLS_PER_MINUTE` to change that.
+- The endpoint refuses requests from web pages: any request with an `Origin` header gets `403` unless that exact origin is listed in `MCP_ALLOWED_ORIGINS`. Listed origins also get CORS headers, so a browser client such as the MCP Inspector can connect. Command-line apps send no `Origin`.
 
 Data is persisted in `./data/` on the host (created automatically on first run).
 
@@ -315,7 +338,7 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 |---|---|
 | `database.yaml` | People, assets, categories, monthly budgets, pockets, money moves, review ledger and planning scenarios |
 | `datapoints.csv` | Granular data point entries |
-| `auth.json` | Sign-in username, password hash, session key and API key hashes (mode 600) |
+| `auth.json` | Sign-in username, password hash, session key and hashes of API keys and AI app connections (mode 600) |
 | `logs/` | Audit log of mutations |
 | `snapshots/` | Prior file versions retained before writes |
 | `database.yaml.transaction.json` | Temporary durable journal for paired YAML/CSV updates; recovered before serving requests |
@@ -337,8 +360,8 @@ A budget from an earlier version is [converted at startup](docs/budget-contract.
 | `SNAPSHOT_RETENTION` | `1000` | Number of copies to keep per file |
 | `WEB_DIST` | `/app/web/dist` | Path to built web assets |
 | `AUDIT_LOG_RETENTION_MONTHS` | `24` | Number of monthly audit log files to retain. `0` disables pruning. |
-| `MCP_TOOL_CALLS_PER_MINUTE` | `120` | MCP tool calls each API key may make per minute |
-| `MCP_ALLOWED_ORIGINS` | None | Comma-separated browser origins, such as `http://localhost:6274`, allowed to call `/mcp` |
+| `MCP_TOOL_CALLS_PER_MINUTE` | `120` | MCP tool calls each connected app or API key may make per minute |
+| `MCP_ALLOWED_ORIGINS` | None | Comma-separated browser origins, such as `http://localhost:6274`, allowed to call `/mcp` and to sign in to it |
 
 ## Schema
 
