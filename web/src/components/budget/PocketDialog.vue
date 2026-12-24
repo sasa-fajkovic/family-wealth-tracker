@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { ApiError, createPocket, deletePocket, editBudgetMonth, getPocketHistory, updatePocket } from '../../api/client'
+import { ApiError, createPocket, deletePocket, getPocketHistory, updatePocket } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
-import { changeBudgetMonth, openBudgetMonth } from '../../composables/useBudgetMonth'
+import { editMonth, openBudgetMonth } from '../../composables/useBudgetMonth'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { tr } from '../../i18n'
 import type { IconId } from '../../types'
@@ -43,7 +43,7 @@ async function saveLine(row: PocketRow) {
   const changes = changed(line, row)
   if (!Object.keys(changes).length) return
   const edit = { pocket_id: row.id, ...(!row.amount_cents && { amount_cents: line.amount_cents }), ...changes }
-  await changeBudgetMonth(month, revision => editBudgetMonth(month, { revision, pockets: [edit] }))
+  await editMonth(month, { pockets: [edit] })
 }
 const saved = ({ id }: Pick<Pocket, 'id'>) => ({ key: lineKey('pocket', id) })
 async function save() {

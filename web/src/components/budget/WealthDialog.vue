@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { isActiveItem } from '../../../../server/src/shared/household'
-import { editBudgetMonth } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
-import { changeBudgetMonth } from '../../composables/useBudgetMonth'
+import { editMonth } from '../../composables/useBudgetMonth'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, WealthEdit } from '../../types/budget'
@@ -34,7 +33,7 @@ const day = ref(String(row?.day ?? props.action.day ?? ''))
 const note = ref(row?.note ?? '')
 const name = computed(() => row?.name ?? options.find(({ value }) => value === item.value)?.label)
 
-const send = (line: WealthEdit) => changeBudgetMonth(month, revision => editBudgetMonth(month, { revision, wealth: [line] }))
+const send = (line: WealthEdit) => editMonth(month, { wealth: [line] })
 async function save() {
   const asset_id = row?.asset_id ?? item.value
   await send({ asset_id, amount_cents: inputCents(amount.value), day: Number(day.value) || null, note: note.value.trim() })

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { isActiveItem } from '../../../../server/src/shared/household'
-import { createAsset, createCategory, createPerson, editBudgetMonth } from '../../api/client'
+import { createAsset, createCategory, createPerson } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
-import { changeBudgetMonth } from '../../composables/useBudgetMonth'
+import { editMonth } from '../../composables/useBudgetMonth'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { useRemoval } from '../../composables/useRemoval'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
-import type { BudgetMonth, IncomeEdit } from '../../types/budget'
+import type { BudgetMonth, MonthEdit } from '../../types/budget'
 import { amountInput, monthName } from '../../utils/budget'
-import { inputCents, lineKey } from '../../utils/budgetAmounts'
+import { inputCents, lineKey, removalEdit } from '../../utils/budgetAmounts'
 import { palette } from '../../utils/palette'
 import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
 import ChoiceField from '../ui/ChoiceField.vue'
@@ -62,8 +62,8 @@ const sourceOptions = computed(() => [
   { value: fresh, label: tr('newIncomeSource') },
 ])
 
-async function send(income: IncomeEdit) {
-  await changeBudgetMonth(month, revision => editBudgetMonth(month, { revision, income: [income] }))
+async function send(edit: MonthEdit) {
+  await editMonth(month, edit)
   notifyDataPointsChanged()
 }
 
@@ -91,9 +91,9 @@ async function save() {
   const amount_cents = inputCents(amount.value)
   if (!row && source.value === fresh && !created.value) await createSource()
   const asset_id = row?.id ?? (created.value || source.value)
-  await send({
+  await send({ income: [{
     asset_id, amount_cents, day: Number(day.value) || null, repeat: repeatEdit(schedule.value, before.value), ...(noted.value && { note: note.value.trim() }),
-  })
+  }] })
   return { key: lineKey('income', asset_id) }
 }
 
@@ -103,7 +103,7 @@ async function remove() {
   const removed = await removal({ name, month: next, listed: !!listed, income: true, every, earlier: listed?.earlier })
   if (!removed) return false
   const { note, ...scope } = removed
-  await send({ asset_id: id, amount_cents: scope.repeat ? amount_cents : null, ...scope })
+  await send(removalEdit(lineKey('income', id), amount_cents, scope))
   return { note }
 }
 </script>

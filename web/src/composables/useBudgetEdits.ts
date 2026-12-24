@@ -5,7 +5,7 @@ import { householdMonth } from '../design/month'
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import { amountInput } from '../utils/budget'
-import { lineAmount, lineEdit, linesEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
+import { lineAmount, linesEdit, removalEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
 import type { PlanLine } from '../design/plan'
 import type { Removed } from './useRemoval'
 import { changeBudgetMonth, monthCopies, startedMonths } from './useBudgetMonth'
@@ -98,7 +98,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     cancel(key)
     undo.value = undefined
     problem.value = undefined
-    const reason = await send(lineEdit(key, scope.repeat ? cents : null, scope))
+    const reason = await send(removalEdit(key, cents, scope))
     if (reason) problem.value = { text: reason, again: () => remove(line, removed) }
     else {
       note.value = done
