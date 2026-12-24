@@ -116,7 +116,7 @@ export function useBudgetMonth() {
     invalidate(() => load.abort())
     error.value = ''
     const answer = getBudgetMonth(requested)
-    if (loaded.value?.month !== requested && answer.known) loaded.value = answer.known
+    if (answer.known) loaded.value = answer.known
     try {
       await inBudgetQueue(async () => {
         if (load.signal.aborted) return
