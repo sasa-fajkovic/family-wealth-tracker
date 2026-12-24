@@ -1,6 +1,6 @@
 # Planning scenario
 
-**Analytics › Projections → Planning scenario** combines recorded opening balances with explicit assumptions. Preview edits before saving. Choose the household, one recorded owner, or the unassigned household pool. The ordinary Asset projections view keeps its existing method and planned balance anchors.
+**Wealth › Projections › How this works › What if?** combines recorded opening balances with explicit assumptions. Preview edits before saving. Choose the household, one recorded owner, or the unassigned household pool. The Projections page keeps its existing method and planned balance anchors.
 
 ## Opening balance and cash flow
 
@@ -21,4 +21,4 @@ For each projected month, net worth is the sum of cash, investments, other recor
 
 ## Local API and backup
 
-`GET /api/v1/projection-plan` returns the current assumption set, revision and selectable entities. `POST /api/v1/projection-plan/preview` accepts `{plan,owner_id?}`. Omit the owner for the household, use null for the pool, or supply a person ID. `PUT /api/v1/projection-plan` accepts `{revision,plan}`. Exact retries are idempotent and stale divergent edits return 409. Admin YAML exports, previews and backups include the optional `planning` section. Legacy metadata opens with the default form and stays byte-identical until a mutation.
+`GET /api/v1/projection-plan` returns the current assumption set, revision and selectable entities. `POST /api/v1/projection-plan/preview` accepts `{plan,owner_id?}`. Omit the owner for the household, use null for the pool, or supply a person ID. `PUT /api/v1/projection-plan` accepts `{revision,plan}`. Exact retries are idempotent and stale divergent edits return 409. Household YAML exports, previews and backups include the optional `planning` section. Legacy metadata opens with the default form and stays byte-identical until a mutation.
