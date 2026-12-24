@@ -129,7 +129,7 @@ test('VSOP is contingent, negative cash stays visible, interest and principal re
   assert.equal(JSON.stringify([points, db]), snapshots)
 })
 
-test('a debt payment lowers cash and the debt until it is paid, unless later balances are recorded', () => {
+test('a debt payment lowers cash until the debt is paid, and the debt unless later balances are recorded', () => {
   const kinds = ['open', 'scheduled', 'excluded']
   const debts: Database = { ...db, budget: budget({ '2024-02': { wealth: [{ asset_id: 'debt-open', amount_cents: 20000 }, { asset_id: 'debt-scheduled', amount_cents: 10000 }] } }),
     assets: [...db.assets, ...kinds.map(id => ({ id: 'debt-' + id, person_id: 'a', category_id: 'loan', name: 'Debt ' + id,
@@ -143,9 +143,18 @@ test('a debt payment lowers cash and the debt until it is paid, unless later bal
   const result = simulate(debts, recordedDebts, p)
   assert.equal(result.opening.recorded_debt_cents, -95000)
   assert.deepEqual(result.months.slice(0, 5).map(m => [m.recorded_debt_cents, m.cash_cents]),
-    [[-55000, 70000], [-15000, 40000], [-5000, 20000], [-5000, 10000], [-5000, 0]])
+    [[-55000, 70000], [-15000, 40000], [-5000, 30000], [-5000, 30000], [-5000, 30000]])
   assert.equal(result.ignored_future_points, 2)
   assert.equal(simulate(debts, recordedDebts, p, 'b').months[1].recorded_debt_cents, 0)
+})
+
+test('a debt left out of projections is paid down by the budget even with later balances recorded', () => {
+  const loan = { ...rent, id: 'car', name: 'Car loan', category_id: 'loan', include_in_projections: false }
+  const household: Database = { ...db, assets: [...db.assets, loan], budget: budget({ '2024-02': { wealth: [{ asset_id: 'car', amount_cents: 5000 }] } }) }
+  const p = defaultPlanning(anchor)
+  p.cash_asset_ids = ['asset-a']
+  const { months } = simulate(household, [...points, received(anchor, -100, 'car'), received('2024-12', -80, 'car')], p)
+  assert.deepEqual(months.slice(0, 3).map(m => [m.recorded_debt_cents, m.cash_cents]), [[-5000, 95000], [0, 90000], [0, 90000]])
 })
 
 test('a payment already booked in the review is left out and investment growth starts after new contributions', () => {
