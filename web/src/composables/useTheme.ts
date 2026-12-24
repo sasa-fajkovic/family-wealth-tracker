@@ -18,6 +18,7 @@ function applyTheme(theme: Theme) {
     document.documentElement.classList.remove('p-dark')
     document.documentElement.style.colorScheme = 'light'
   }
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--wt-bg').trim())
 }
 
 const theme = ref<Theme>(getInitial())

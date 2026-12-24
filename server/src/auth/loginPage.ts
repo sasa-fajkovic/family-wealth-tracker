@@ -66,7 +66,11 @@ export function loginPage({ mode, next, username = '', message, language }: {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#f5f6ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15161a" media="(prefers-color-scheme: dark)">
 <title>${title} · WealthTrack</title>
+<link rel="apple-touch-icon" href="/app-icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <style>${loginStyle}</style>
 </head>
 <body>

@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   height: var(--nav-height);
-  padding-inline: max(var(--wt-gutter), (100% - var(--wt-page-max)) / 2);
+  padding-inline: var(--page-inset);
   background: var(--wt-surface);
   border-bottom: 1px solid var(--wt-surface-border);
   gap: clamp(.55rem,1.4vw,1.65rem);

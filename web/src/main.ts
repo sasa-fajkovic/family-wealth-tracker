@@ -11,6 +11,7 @@ import router from './router'
 import { vActiveScroll } from './directives/activeScroll'
 import { vReturnFocus } from './directives/returnFocus'
 
+if (matchMedia('(display-mode: standalone)').matches) document.querySelector<HTMLMetaElement>('meta[name=viewport]')!.content += ', viewport-fit=cover'
 installNumericFields(document)
 document.documentElement.lang = language
 const app = createApp(App)

@@ -40,6 +40,20 @@ test('signed-out visitors get no data from the app or API', async ({ request }) 
   expect((await request.get('/api/v1/account')).status()).toBe(401)
 })
 
+test('a phone or laptop can install the app from the sign-in page', async ({ page, request }) => {
+  await page.goto('/login')
+  const manifest = await request.get(await page.locator('link[rel=manifest]').getAttribute('href') ?? '', { maxRedirects: 0 })
+  expect(manifest.headers()['content-type']).toContain('application/manifest+json')
+  const { name, start_url, display, icons } = await manifest.json() as { name: string; start_url: string; display: string; icons: { src: string; sizes: string }[] }
+  expect({ name, start_url, display }).toEqual({ name: 'WealthTrack', start_url: '/', display: 'standalone' })
+  expect(icons.map(icon => icon.sizes)).toEqual(['192x192', '512x512', '512x512'])
+  for (const { src, sizes } of icons) {
+    const size = await page.evaluate(async src => { const image = new Image(); image.src = src; await image.decode(); return `${image.naturalWidth}x${image.naturalHeight}` }, src)
+    expect(size, src).toBe(sizes)
+  }
+  expect(icons.map(icon => icon.src)).toContain(await page.locator('link[rel=apple-touch-icon]').getAttribute('href'))
+})
+
 test('signs in to the requested page and signs out', async ({ page }) => {
   await page.goto('/budget?month=2026-12')
   await expect(page).toHaveURL(/\/login\?next=%2Fbudget%3Fmonth%3D2026-12$/)
