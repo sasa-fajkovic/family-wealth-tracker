@@ -30,9 +30,6 @@ const amount = computed(() => budgetMoney(props.line.cents))
   min-width: 0;
   min-height: 44px;
   padding: .125rem .25rem;
-  gap: .375rem;
-  border-radius: 4px;
-  color: var(--wt-text);
   font-size: .875rem;
   line-height: 1.25;
   text-align: left;
@@ -44,13 +41,8 @@ const amount = computed(() => budgetMoney(props.line.cents))
 .calendar-payment::before {
   content: '';
   flex: none;
-  width: .4375rem;
-  height: .4375rem;
   border-radius: 50%;
-  background: var(--wt-danger);
 }
-.calendar-income::before { background: var(--wt-positive); }
-.calendar-payment:hover { background: var(--wt-hover); }
 .calendar-payment:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: -2px; }
 @media (max-width: 767px) {
   .calendar-payment b { display: block; }
