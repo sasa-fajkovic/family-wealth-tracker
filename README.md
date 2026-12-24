@@ -460,7 +460,7 @@ For scripts, download `GET /api/v1/export/household`. To restore, send the origi
 Stop the container and back up the entire mounted data directory, including
 `database.yaml`, `datapoints.csv` and any transaction journal.
 Restore that directory to a new location while the app is stopped and mount it
-when starting the restored instance. Admin YAML and CSV exports contain metadata
+when starting the restored instance. Household YAML and CSV exports contain metadata
 and observations. An interrupted paired write
 is recovered from its transaction journal before requests are served; a damaged
 journal or unexpected file edits stop recovery for manual inspection. Preserve
