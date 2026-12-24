@@ -141,27 +141,18 @@ function parseCredentials(raw: string): Credentials {
   }
 }
 
-let cache: { key: string; value: Credentials | null } | undefined
+let cache: { key: string; value: Credentials } | undefined
 
 export async function loadCredentials(): Promise<Credentials | null> {
-  let key: string
   try {
     const info = await stat(AUTH_PATH)
-    key = `${info.ino}:${info.mtimeMs}:${info.size}`
+    const key = `${info.ino}:${info.mtimeMs}:${info.size}`
+    if (cache?.key !== key) cache = { key, value: parseCredentials(await readFile(AUTH_PATH, 'utf8')) }
+    return cache.value
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    console.error(`Sign-in is unavailable: cannot read ${AUTH_PATH} (${(error as Error).message})`)
-    return null
+    throw new Error(`Sign-in is unavailable: cannot use ${AUTH_PATH} (${(error as Error).message}). Repair or delete this file.`, { cause: error })
   }
-  if (cache?.key === key) return cache.value
-  let value: Credentials | null = null
-  try {
-    value = parseCredentials(await readFile(AUTH_PATH, 'utf8'))
-  } catch (error) {
-    console.error(`Sign-in is unavailable: ${AUTH_PATH} is invalid (${(error as Error).message})`)
-  }
-  cache = { key, value }
-  return value
 }
 
 function serialize(credentials: Credentials): string {

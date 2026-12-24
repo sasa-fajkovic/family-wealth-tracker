@@ -490,15 +490,17 @@ describe('API key storage', () => {
   test('refuses a malformed group list', async () => {
     for (const groups of ['setup', null]) {
       await store([legacy('broken', 'read', { groups })])
-      const errors: unknown[] = []
-      const original = console.error
-      console.error = (...args: unknown[]) => { errors.push(args) }
-      try {
-        assert.equal(await credentials.loadCredentials(), null)
-      } finally {
-        console.error = original
-      }
-      assert.match(String(errors[0]), /api_keys\.0\.groups is missing or invalid/)
+      await assert.rejects(credentials.loadCredentials(), /api_keys\.0\.groups is missing or invalid/)
     }
+  })
+
+  test('a damaged sign-in file neither offers a new account nor is overwritten', async t => {
+    await writeFile(credentials.AUTH_PATH, '{"username":')
+    const log = t.mock.method(console, 'error', () => {})
+    const page = await app.request(`${BASE}/login`)
+    assert.equal(page.status, 500)
+    assert.match(String(log.mock.calls[0].arguments[0]), /auth\.json .* Repair or delete this file\./)
+    await assert.rejects(credentials.saveCredentials(USER, PASSWORD), /Sign-in is unavailable/)
+    assert.equal(await readFile(credentials.AUTH_PATH, 'utf8'), '{"username":')
   })
 })
