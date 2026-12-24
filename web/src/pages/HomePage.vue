@@ -73,7 +73,6 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
     <section class="worth">
       <header>
         <h2>{{ $t('netWorthLabel') }}</h2>
-        <RouterLink :to="target('/analytics')">{{ $t('wealth') }}<ArrowRight /></RouterLink>
         <strong class="worth-amount" data-testid="home-net-worth">{{ wealth == null ? '—' : formatEur(wealth) }}</strong>
         <div class="worth-change">
           <span v-if="change === 0">{{ $t('noChange') }}</span>

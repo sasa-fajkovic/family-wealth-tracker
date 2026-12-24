@@ -60,10 +60,6 @@
 @media (max-width: 770px) {
   [data-design=willow] .entry-group-label { grid-column: 1/-1; justify-content: space-between; }
   .entry-book { gap: .68rem; }
-  .entry-book .house-title .wt-month-picker { flex: 1 1 18rem; }
-  .entry-book .house-title :is(.wt-period-group,.wt-month-trigger) { flex: 1; }
-  .entry-book .house-title .wt-month-trigger { min-width: 0; }
-  .entry-book .house-title .wt-period-current { flex: none; }
   .entry-progress, .entry-progress > div { gap: .5rem; }
   .entry-progress .p-button { font-size: .84rem; padding-inline: .6rem; }
 }

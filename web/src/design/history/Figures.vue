@@ -13,21 +13,15 @@ defineProps<{ items: Figure[] }>()
 </template>
 
 <style scoped>
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .55rem; margin-bottom: 1rem; }
-.figures > div { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: .28rem; min-width: 0; padding: .8rem 1rem; border-radius: var(--wt-radius); background: var(--wt-hover); }
-.figures > div:first-child { background: var(--garden); }
-dt { font-size: .82rem; font-weight: 500; line-height: 1.4; color: var(--wt-text-muted); }
-dd { font: var(--display-weight) clamp(1.2rem, 1.9vw, 1.6rem)/1.2 var(--type); font-variant-numeric: tabular-nums; letter-spacing: -.03em; overflow-wrap: anywhere; }
-dd small { font-size: .9rem; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
-dd:not(.up, .down) small { font-weight: 500; color: var(--wt-text-muted); }
+.figures { display: flex; flex-wrap: wrap; gap: .1rem 1.4rem; margin: 0 var(--page-inset) .75rem; color: var(--wt-text-muted); font-size: .88rem; line-height: 1.5; }
+.figures > :first-child { flex: 1 0 100%; color: var(--wt-text); }
+.figures > :not(:first-child) { display: flex; flex-wrap: wrap; column-gap: .4rem; }
+dd { font-weight: 640; font-variant-numeric: tabular-nums; }
+dd:not(.up, .down) { color: var(--wt-text); }
+dd small { font-size: inherit; font-weight: 500; white-space: nowrap; }
+dd:not(.up, .down) small { color: var(--wt-text-muted); }
+:first-child > dt { font-size: clamp(1.05rem, 1.35vw, 1.22rem); font-weight: 660; line-height: 1.35; letter-spacing: -.025em; }
+:first-child > dd { font-size: clamp(2rem, 3.6vw, 3.1rem); font-weight: 690; letter-spacing: -.055em; line-height: 1.12; overflow-wrap: anywhere; }
 .up { color: var(--wt-positive); }
 .down { color: var(--wt-danger); }
-@media (max-width: 640px) {
-  .figures { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
-  .figures > div { padding: .7rem; }
-  .figures > :last-child:nth-child(odd) { grid-column: 1/-1; }
-  dt { font-size: .78rem; }
-  dd { font-size: 1.12rem; }
-  dd small { display: block; font-size: .82rem; white-space: normal; }
-}
 </style>

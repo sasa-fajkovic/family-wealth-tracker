@@ -2,17 +2,20 @@
 @import './inventory.css';
 @import './balances.css';
 @import './insights.css';
-@media (max-width: 420px) {
-  html[data-design] .wt-month-picker { gap: .25rem; }
-  html[data-design] .wt-period-group .wt-month-trigger { min-width: 8.3rem; padding-inline: .35rem; gap: .3rem; font-size: .83rem; }
-  html[data-design] .wt-period-current { font-size: .78rem; padding-inline: .45rem; }
+@media (max-width: 767px) {
+  .wt-month-picker { margin-right: -.8rem; }
+  .wt-period-current { justify-content: center; min-width: 44px; padding: 0; }
+  .wt-period-current svg { display: block; }
+  .wt-period-current span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wt-month-trigger { min-width: 8.9rem; padding-inline: .1rem; font-size: .92rem; }
+  .entry-book .wt-month-trigger { min-width: 6rem; }
+  .entry-book .wt-month-short { display: inline; }
+  .entry-book .wt-month-full { display: none; }
 }
-@media (max-width: 370px) {
-  html[data-design] .wt-month-picker { width: 100%; }
-  html[data-design] .wt-month-picker .wt-period-group { flex: 1 1 auto; }
-  html[data-design] .wt-period-group .wt-month-trigger { flex: 1 1 auto; min-width: 5.8rem; }
-  html[data-design] .wt-month-trigger .wt-month-short { display: inline; }
-  html[data-design] .wt-month-trigger .wt-month-full { display: none; }
+@media (max-width: 385px) {
+  .wt-month-trigger { min-width: 6rem; }
+  .wt-month-trigger .wt-month-short { display: inline; }
+  .wt-month-trigger .wt-month-full { display: none; }
 }
 
 .wide-page > .wt-page-inner { display: flex; flex-direction: column; max-width: none; min-height: inherit; padding-inline: 0; padding-bottom: 0; }

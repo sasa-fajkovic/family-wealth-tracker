@@ -76,22 +76,67 @@ test('a category names its rate only when all its items share it, and what is cl
 })
 
 const long = Array.from({ length: 48 }, (_, i) => `${2027 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`)
+const from = line => Number(line.match(/^M([\d.]+)/)[1]).toFixed(2)
 const draw = (values, more) => wideChart({ months: long, values, today: 23, width: 1000, height: 300, edge: 50, ...more })
 
 test('the wide line is solid until today, dashed after it and reaches both edges', () => {
   const chart = draw(long.map((_, i) => 1000 + i * 10))
   assert.deepEqual(chart.parts.map(({ next }) => next), [false, true])
   assert.match(chart.parts[0].line, /^M0,/)
-  assert.match(chart.parts[1].line, / 1000,[\d.]+$/)
-  assert.ok(chart.parts[1].line.startsWith(`M${chart.points[23].x},`))
+  assert.match(chart.parts[1].line, /,1000,[\d.]+$/)
+  assert.equal(from(chart.parts[1].line), chart.points[23].x.toFixed(2))
   const apart = draw(long.map(() => 1000), { joined: false })
-  assert.ok(apart.parts[1].line.startsWith(`M${apart.points[24].x},`))
+  assert.equal(from(apart.parts[1].line), apart.points[24].x.toFixed(2))
   assert.ok(chart.points.every((point, i) => !i || point.y < chart.points[i - 1].y))
 })
 
 test('missing months split the line and nothing recorded draws nothing', () => {
   assert.equal(draw(long.map(() => null)), null)
   assert.equal(draw(long.map((_, i) => i > 9 && i < 13 ? null : 500), { today: 47 }).parts.length, 2)
+})
+
+test('a bridged line runs through the recorded months only', () => {
+  const chart = draw(long.map((_, i) => i % 12 ? null : i * 10), { bridged: true, today: 47 })
+  assert.equal(chart.parts.length, 1)
+  assert.equal(from(chart.parts[0].line), '0.00')
+  assert.ok(chart.points[36].y < chart.points[24].y && chart.points[24].y < chart.points[12].y)
+  assert.equal(chart.parts[0].line.split(',').at(-2), '1000')
+})
+
+test('a bridged line is dashed from the last recorded month to the planned ones', () => {
+  const chart = draw(long.map((_, i) => i % 9 ? null : 500), { bridged: true })
+  assert.deepEqual(chart.parts.map(({ next }) => next), [false, true])
+  assert.equal(chart.parts[0].line.split(',').at(-2), String(Math.round(chart.points[18].x * 100) / 100))
+  assert.equal(from(chart.parts[1].line), chart.points[18].x.toFixed(2))
+  assert.equal(chart.parts[1].line.split(',').at(-2), '1000')
+  const once = draw(long.map((_, i) => i && i !== 40 ? null : 500), { bridged: true })
+  assert.deepEqual(once.parts.map(({ line }) => from(line)), ['0.00', once.points[0].x.toFixed(2)])
+})
+
+test('a line from zero keeps small changes small', () => {
+  const values = long.map((_, i) => i < 24 ? 1000 : 1050)
+  const rise = chart => chart.points[0].y - chart.points[47].y
+  assert.ok(rise(draw(values)) > 100)
+  assert.ok(rise(draw(values, { fromZero: true })) < 20)
+})
+
+test('amounts that change once a year climb without an edge and the dots stay on the line', () => {
+  const chart = draw(long.map((_, i) => 1000 + Math.floor(i / 12) * 500), { today: 47 })
+  const rises = chart.points.slice(1).map(({ y }, i) => chart.points[i].y - y)
+  assert.ok(rises.every(rise => rise >= -1e-9))
+  assert.ok(rises.filter(rise => rise > .01).length > 6)
+  assert.ok(Math.max(...rises) < 45, 'largest step ' + Math.max(...rises))
+})
+
+test('the first and last amounts are met exactly beside the edges', () => {
+  const values = long.map((_, i) => 1000 + i * 10)
+  const { points, parts, ticks } = draw(values, { today: 47 })
+  const height = value => (value - 1000) / 470 * (points[47].y - points[0].y) + points[0].y
+  assert.ok(points.every(({ y }, i) => Math.abs(y - height(values[i])) < 1e-6))
+  assert.ok(ticks.length > 2)
+  assert.deepEqual([from(parts[0].line), parts[0].line.split(',').at(-2)], ['0.00', '1000'])
+  const ahead = draw(values, { today: 0 })
+  assert.deepEqual(ahead.parts.map(({ line }) => from(line)), ['0.00', ahead.left.toFixed(2)])
 })
 
 test('years keep their months, always name the chosen one and thin out on small screens', () => {

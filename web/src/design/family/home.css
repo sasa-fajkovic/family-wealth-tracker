@@ -169,10 +169,8 @@ html[data-family] .family-home :is(header a, .worth-change, .family-text-link) s
     grid-template-areas: "plan" "due" "cost" "pocket";
   }
   .family-home .family-grid.no-plan { grid-template-areas: "plan" "due" "pocket"; }
-  .family-welcome { flex-wrap: wrap; gap: .6rem; }
-  .family-welcome .wt-month-picker { margin-left: 0; width: 100%; }
-  .family-welcome .wt-period-group, .family-welcome .wt-month-trigger { flex: 1; min-width: 0; }
-  .family-welcome > svg { width: 6rem; }
+  .family-welcome { gap: .3rem; }
+  .family-welcome > svg { flex: 0 1 6rem; min-width: 0; }
   [data-family=willow] .scheduled-rows { grid-template-columns: 1fr; }
   .worth { --plot-h: 11rem; }
   .family-panel .money-lines a { min-height: 2.45rem; }

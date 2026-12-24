@@ -1,18 +1,20 @@
 import { formatAxisValue } from '../../utils/formatters.ts'
 import { formatMonth, monthLabel } from '../../utils/format.ts'
-import { curve } from '../spark.ts'
+import { smooth } from '../spark.ts'
 
 interface Input {
   months: string[]
   values: (number | null)[]
   today: number
   joined?: boolean
+  bridged?: boolean
+  fromZero?: boolean
   stopAtZero?: boolean
   width: number
   height: number
   edge: number
 }
-interface Spot { x: number; y: number }
+interface Spot { index: number; x: number; y: number }
 
 export function yearSpans(months: string[]) {
   const spans: { year: string; from: number; to: number }[] = []
@@ -43,34 +45,40 @@ function scaleOf(values: number[], height: number, stopAtZero: boolean) {
   return { y, ticks }
 }
 
-function trace(shore: Spot[], height: number) {
-  const [start, end] = [shore[0], shore[shore.length - 1]]
-  const line = `M${start.x},${start.y}` + curve(shore).map(({ from, to, y1, y2 }) => {
-    const third = (to.x - from.x) / 3
-    return ` C${from.x + third},${y1} ${to.x - third},${y2} ${to.x},${to.y}`
-  }).join('')
-  return { line, land: `${line} V${height} H${start.x} Z`, end }
+function trace(shore: Spot[], from: number, to: number, width: number, height: number) {
+  const { path: line, at } = smooth(shore, Math.max(11, width * .03), from, to)
+  const heights = shore.map(({ x }) => at(x))
+  shore.forEach((spot, i) => { spot.y = heights[i] })
+  return { line, land: `${line} V${height} H${from} Z` }
 }
 
-export function wideChart({ months, values, today, joined = true, stopAtZero = true, width, height, edge }: Input) {
+export function wideChart({ months, values, today, joined = true, bridged, fromZero, stopAtZero = true, width, height, edge }: Input) {
   const known = values.filter(value => value !== null)
   if (!known.length || !width) return null
-  const { y, ticks } = scaleOf(known, height, stopAtZero)
+  const { y, ticks } = scaleOf(fromZero ? [0, ...known] : known, height, stopAtZero)
   const left = Math.max(edge, Math.max(...ticks.map(tick => tick.value.length)) * 7 + 20)
   const last = months.length - 1
   const spacing = last ? (width - left - edge) / last : 0
   const points = months.map((month, index) => ({ month, index, value: values[index], x: last ? left + index * spacing : width / 2, y: y(values[index] ?? 0) }))
+  const end = bridged ? values.lastIndexOf(known[known.length - 1]) : last
   const parts: (ReturnType<typeof trace> & { next: boolean })[] = []
   let shore: Spot[] = []
   function finish(next: boolean) {
-    if (shore.length > 1) parts.push({ ...trace(shore, height), next })
+    if (!shore.length) return
+    const [start, stop] = [shore[0], shore[shore.length - 1]]
+    const from = start.index || (next && today >= 0) ? start.x : 0
+    const to = stop.index === end ? width : stop.x
+    if (to > from) parts.push({ ...trace(shore, from, to, width, height), next })
     shore = []
   }
   points.forEach((point, i) => {
-    if (point.value === null) return finish(i > today)
-    if (!i) shore.push({ x: 0, y: point.y })
+    if (point.value === null) return bridged || finish(i > today)
+    const before = shore[shore.length - 1]
+    if (before?.index < today && i > today) {
+      finish(false)
+      shore.push(before)
+    }
     shore.push(point)
-    if (i === last) shore.push({ x: width, y: point.y })
     if (i === today && i < last) {
       finish(false)
       if (joined) shore.push(point)

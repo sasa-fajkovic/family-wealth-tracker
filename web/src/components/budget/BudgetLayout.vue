@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { CalendarCheck } from '@lucide/vue'
 import { tr } from '../../i18n'
 import type { BudgetMonth } from '../../types/budget'
 import { budgetMoney, currentMonth, isSupportedMonth, shiftMonth } from '../../utils/budget'
@@ -41,7 +42,9 @@ const months = computed(() => Array.from({ length: 7 }, (_, index) => {
         </button>
       </nav>
       <div class="budget-tools" :inert="switching">
-        <button type="button" class="wt-period-current to-this-month" :disabled="month === currentMonth()" @click="$emit('select', currentMonth())">{{ $t('thisMonth') }}</button>
+        <button type="button" class="wt-period-current to-this-month" :disabled="month === currentMonth()" @click="$emit('select', currentMonth())">
+          <CalendarCheck aria-hidden="true" /><span>{{ $t('thisMonth') }}</span>
+        </button>
         <slot name="tools" />
       </div>
     </div>

@@ -2,7 +2,6 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { formatMonth } from '../src/utils/format'
 import { create, editMonth, monthFromNow } from './budget-household'
 import { choose } from './choose'
-import { chartSeries } from './drawn-charts'
 import { expect, test } from './household-fixture'
 import { wideValues } from './wide-chart'
 
@@ -38,6 +37,8 @@ const line = (page: Page, offset: number) => month(page, offset).locator('.month
 const items = (page: Page, offset: number) => month(page, offset).locator('.item-line')
 const short = (offset: number) => formatMonth(monthFromNow(offset), 'short')
 const figures = (page: Page) => page.locator('.figures > div')
+const plain = (text: string) => text.replace(/\s/g, ' ')
+const said = ([offset, value]: (number | string)[]) => formatMonth(monthFromNow(Number(offset))) + ' ' + value
 const amount = (page: Page) => page.locator('.wealth-amount')
 const year = (offset: number) => monthFromNow(offset).slice(0, 4)
 const pickYear = (page: Page, offset: number) => page.getByRole('group', { name: 'Pick a year' }).getByRole('button', { name: year(offset) }).click()
@@ -122,22 +123,6 @@ test('a month opens to its changes first, and a click on an amount edits or dele
   await expect(page).toHaveURL('/data-points?asset=' + plan)
 })
 
-test('an item opens with its amounts when the chart cannot be loaded', async ({ page, request }) => {
-  const person = await create(request, 'persons', { name: 'Alex' })
-  const group = await create(request, 'categories', { name: 'Cash', type: 'asset', color: '#11845b', projected_yearly_growth: 0 })
-  const account = await create(request, 'assets', { name: 'Harbour account', category_id: group.id, person_id: person.id, projected_yearly_growth: null })
-  await create(request, 'data-points', { asset_id: account.id, year_month: monthFromNow(0), value: 500 })
-  await page.route('**/assets/charts-*.js', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
-  await page.goto('/data-points?asset=' + account.id)
-  await expect(page.getByRole('heading', { name: 'Harbour account', level: 1 })).toBeVisible()
-  await expect(line(page, 0)).toContainText('500,00 €')
-  const retry = page.getByRole('link', { name: 'Reload and try again' })
-  await expect(retry).toHaveAttribute('href', '/data-points?asset=' + account.id)
-  await page.unrouteAll()
-  await retry.click()
-  await expect(page.getByRole('img', { name: 'Recorded balances for Harbour account' })).toBeVisible()
-})
-
 test('deleting an imported entry leaves the one with a similar id alone', async ({ page, request }) => {
   const person = await create(request, 'persons', { name: 'Alex' })
   const group = await create(request, 'categories', { name: 'Cash', type: 'asset', color: '#11845b', projected_yearly_growth: 0 })
@@ -200,8 +185,9 @@ test('the page of an asset shows its whole history, its notes and saves an edit 
   await expect(page).toHaveURL('/data-points?asset=' + holdings)
   await expect(page.getByRole('main')).toContainText('Investments · Alex')
   await expect(figures(page)).toHaveText([/^Amount · .*1\.800,00/, /^Since .*\+800,00.*\+80/])
-  const chart = await chartSeries(page, 'Recorded balances for Aster Holdings')
-  expect([chart.months[0], chart.months[chart.months.length - 1]]).toEqual([monthFromNow(-14), monthFromNow(0)])
+  await expect(page.getByRole('slider', { name: 'Recorded balances for Aster Holdings' })).toHaveAttribute('aria-valuemax', '15')
+  const values = await wideValues(page)
+  expect(values.slice(0, 3).map(plain)).toEqual([[-14, '1.000,00 €'], [-2, '1.500,00 €'], [0, '1.800,00 €']].map(said))
   await expect(page.locator('.notes .note-text')).toHaveText('Bought with the first bonus.\nKeep for ten years.', { useInnerText: true })
   await expect(line(page, 0)).toContainText('+300,00')
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
@@ -294,9 +280,9 @@ test('a debt keeps its start and expected end from the form to its card and page
 
   await page.getByRole('link', { name: 'Violin loan', exact: true }).click()
   await expect(figures(page)).toHaveText([/^Amount owed · .*600,00/, /^Paid off since .*300,00.*33,3/, new RegExp('^Expected end ?' + formatMonth(monthFromNow(3)))])
-  const chart = await chartSeries(page, 'Recorded balances for Violin loan')
-  expect(chart.months).toEqual([-3, -2, -1, 0, 1, 2, 3].map(monthFromNow))
-  expect(chart.series[0].data).toEqual([900, null, null, 600, 400, 200, 0])
+  await expect(page.getByRole('slider', { name: 'Recorded balances for Violin loan' })).toHaveAttribute('aria-valuemax', '7')
+  const values = await wideValues(page)
+  expect(values.slice(0, 5).map(plain)).toEqual([[-3, '900,00 €'], [0, '600,00 €'], [1, '400 €'], [2, '200 €'], [3, '0 €']].map(said))
   await expect(line(page, 0)).toContainText('−300,00')
   await expect(line(page, 0)).toContainText('600,00')
 })
@@ -307,8 +293,7 @@ test('closed, uncounted and income items have a page that says so', async ({ pag
   await page.goto('/data-points?asset=' + scooter)
   await expect(main).toContainText('Closed ' + short(-5))
   await expect(figures(page)).toHaveText([/^Amount · .*0,00/, /^Since .*−300,00.*−100/])
-  const chart = await chartSeries(page, 'Recorded balances for Old scooter')
-  expect(chart.months[chart.months.length - 1]).toBe(monthFromNow(-5))
+  await expect(page.getByRole('slider', { name: 'Recorded balances for Old scooter' })).toHaveAttribute('aria-valuetext', new RegExp('^' + formatMonth(monthFromNow(-5)) + ' 0,00'))
   await expect(page.locator('[data-month]')).toHaveCount(3)
   await page.getByRole('button', { name: 'Add value' }).click()
   const dialog = page.getByRole('dialog')

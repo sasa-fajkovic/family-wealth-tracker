@@ -25,19 +25,11 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
 @media (max-width: 1279px) {
   .house-manage a { padding: .77rem .55rem; gap: .35rem; }
 }
-@media (max-width: 1120px) {
-  .house-manage { grid-template-columns: repeat(3,minmax(0,1fr)); }
-}
-@media (max-width: 760px) {
-  .house-manage a { justify-content: center; font-size: .82rem; }
-  .house-manage b { display: none; }
-}
 @media (max-width: 460px) {
   .house-admin .house-title { column-gap: .5rem; }
   .house-admin .house-title > .p-button { font-size: .825rem; padding-inline: .68rem; }
 }
 @media (max-width: 560px) {
-  .house-manage svg { display: none; }
   .member-card header { gap: .12rem; }
   .member-face { width: 2.5rem; height: 2.5rem; }
 }
@@ -107,14 +99,26 @@ html[data-family=willow] .house-categories header > div { min-width: 0; overflow
 [data-family] .house-manage a:not(.chosen):hover { background: var(--wt-hover); }
 [data-family] .house-manage a.chosen { color: var(--wt-accent); background: var(--wt-selected); }
 [data-family] .house-manage b { background: var(--paper); }
+@media (max-width: 1120px) {
+  [data-family] .house-manage { display: flex; gap: 0; margin-inline: -.35rem; padding: 0; border: 0; background: none; }
+  [data-family] .house-manage a, [data-family] .house-manage a.chosen { flex: 1 1 auto; flex-direction: column; gap: .3rem; padding: 0; background: none; font-size: .69rem; line-height: 1rem; }
+  html[data-design] .house-manage svg { width: 2.875rem; height: 2.875rem; padding: .8rem; border-radius: 50%; background: var(--wt-surface); box-shadow: 0 3px 12px #1c1a1412; }
+  [data-family] .house-manage a.chosen { color: var(--wt-action); font-weight: 680; }
+  .house-manage a.chosen svg { background: var(--wt-selected); }
+  .house-manage b { display: none; }
+}
+@media (max-width: 385px) {
+  [data-family] .house-manage a, [data-family] .house-manage a.chosen { font-size: .64rem; }
+}
+@media (max-width: 349px) {
+  [data-family] .house-manage { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6rem 0; }
+}
 [data-family] .inventory-item .inventory-value .inventory-add { align-items: center; color: var(--wt-accent); font-size: .92rem; letter-spacing: -.012em; }
 [data-family] .inventory-actions button, [data-family] .member-card header button { width: 2.5rem; height: 2.5rem; }
 [data-family] .member-card header button.remove:hover { background: var(--wt-danger-bg); color: var(--wt-danger); }
 @media (max-width: 700px) {
   [data-family] .house-admin .house-title p { display: none; }
-  [data-family] .house-manage a { padding-inline: .2rem; }
 }
 @media (max-width: 369px) {
-  [data-family] .house-manage a { font-size: .76rem; }
   [data-family] .house-admin .house-title > .p-button { font-size: .78rem; padding-inline: .5rem; }
 }

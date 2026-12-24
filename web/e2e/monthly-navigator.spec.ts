@@ -45,7 +45,7 @@ test('nothing in the header moves while the month changes', async ({ page }) => 
     await expect(current).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     const start = await places()
-    if (!phoneBudget) expect(start[0]!.x + start[0]!.width).toBeLessThan(start.at(-1)!.x)
+    if (!phoneBudget) expect(start[0]!.x + start[0]!.width).toBeLessThanOrEqual(start.at(-1)!.x)
     for (const month of ['02', '05', '09', '11']) {
       await page.goto(`${path}?month=2026-${month}`)
       await expect(page.locator('[data-month-trigger]')).toContainText(formatMonth(`2026-${month}`))
@@ -53,37 +53,9 @@ test('nothing in the header moves while the month changes', async ({ page }) => 
       expect(await places()).toEqual(start)
     }
     await current.click()
-    await expect(current).toBeDisabled()
-    expect(await places()).toEqual(start)
-  }
-})
-
-test('hovering each part of the month picker preserves its top and bottom borders in both themes', async ({ page }) => {
-  await page.goto('/budget?month=2027-01')
-  const group = page.locator('.wt-period-group')
-  await expect(group).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  for (const theme of ['light', 'dark']) {
-    const toggle = page.getByRole('button', { name: `Switch to ${theme} mode` })
-    if (await toggle.isVisible()) await toggle.click()
-    await page.mouse.move(0, 0)
-    const bounds = (await group.boundingBox())!
-    const cornerInset = await group.getByRole('button').first().evaluate(button =>
-      Math.ceil(parseFloat(getComputedStyle(button).borderTopLeftRadius)),
-    )
-    const edge = (y: number) => page.screenshot({
-      animations: 'disabled',
-      clip: { x: Math.round(bounds.x) + cornerInset, y: Math.round(y), width: Math.round(bounds.width) - 2 * cornerInset, height: 1 },
-    })
-    const top = bounds.y
-    const bottom = bounds.y + bounds.height - 1
-    const topEdge = await edge(top)
-    const bottomEdge = await edge(bottom)
-    for (const name of ['Previous month', 'Budget month: January 2027', 'Next month']) {
-      await group.getByRole('button', { name, exact: true }).hover()
-      expect.soft((await edge(top)).equals(topEdge), `${theme} ${name} top border`).toBe(true)
-      expect.soft((await edge(bottom)).equals(bottomEdge), `${theme} ${name} bottom border`).toBe(true)
-    }
+    await expect(current).toHaveCount(0)
+    parts.shift()
+    expect(await places()).toEqual(start.slice(1))
   }
 })
 

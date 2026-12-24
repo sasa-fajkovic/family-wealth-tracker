@@ -11,9 +11,9 @@ import { useActionDialog } from '../composables/useActionDialog'
 import { budgetVersion } from '../composables/useBudgetMonth'
 import Glyph from '../design/Glyph.vue'
 import Figures, { type Figure } from '../design/history/Figures.vue'
-import HistoryChart from '../design/history/HistoryChart.vue'
 import ItemFrame from '../design/history/ItemFrame.vue'
 import MonthList from '../design/history/MonthList.vue'
+import WideChart from '../design/wealth/WideChart.vue'
 import { costRows, costTrace, lastYear, rowNear, type MonthRow } from '../design/history/history'
 import { provideInventory } from '../composables/useInventory'
 import { chosenMonth } from '../composables/chosenMonth'
@@ -70,7 +70,12 @@ const last = computed(() => {
   const { rows = [], next } = cost.value ?? {}
   return next || rows.some(row => row.month >= today) ? today : rows[rows.length - 1]?.month
 })
-const trace = computed(() => cost.value?.rows.length ? costTrace(cost.value.rows, last.value!) : undefined)
+const trace = computed(() => {
+  const { rows, shown } = cost.value ?? {}
+  if (!rows?.length) return
+  const { months, values, now } = costTrace(rows, last.value!)
+  return { months, values, today: now, marked: months.indexOf(shown!.month) }
+})
 const figures = computed((): Figure[] => {
   const shown = cost.value?.shown
   if (!shown) return []
@@ -99,19 +104,19 @@ function edit(event: Event) {
 </script>
 
 <template>
-  <PageShell class="insights">
-    <div v-if="error" class="mb-4">
+  <PageShell class="insights wide-page">
+    <div v-if="error" class="mb-4 wide-top">
       <Message severity="error" class="w-full">{{ error }}</Message>
       <Button class="mt-2" :label="$t('retry')" text size="small" @click="retry++" />
     </div>
-    <Skeleton v-if="!cost && !error" height="24rem" border-radius="18px" />
+    <div v-if="!cost && !error" class="wide-top"><Skeleton height="24rem" border-radius="18px" /></div>
     <template v-else-if="cost?.shown && line">
       <ItemFrame :name="line.name" :back="back">
         <template #glyph><Glyph :name="line.name" :icon="line.icon ?? line.category_icon" type="costs" :color="line.color" /></template>
         <template #facts>{{ line.category }}</template>
         <template #actions><Button severity="secondary" outlined @click="edit"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button></template>
         <Figures :items="figures" />
-        <HistoryChart v-if="trace" :label="$t('costs') + ' ' + line.name" v-bind="trace" :color="line.color" zero />
+        <WideChart v-if="trace" :label="$t('costs') + ' ' + line.name" v-bind="trace" joined bridged from-zero />
         <template #side>
           <section class="wt-card cost-facts">
             <h2>{{ formatMonth(cost.shown.month) }}</h2>
@@ -122,10 +127,10 @@ function edit(event: Event) {
             <template v-if="line.note"><h3>{{ $t('note') }}</h3><p class="note-text">{{ line.note }}</p></template>
           </section>
         </template>
+        <template #list><MonthList :rows="cost.rows" single :line="lineKey('cost', id)" /></template>
       </ItemFrame>
-      <MonthList :rows="cost.rows" single :line="lineKey('cost', id)" />
     </template>
-    <div v-else-if="cost" class="wt-card gone">
+    <div v-else-if="cost" class="wt-card gone wide-top">
       <p>{{ $t('thisItemIsNoLongerInTheBudget') }}</p>
       <RouterLink :to="{ path: '/budget', query: { month } }">{{ $t('budget') }}</RouterLink>
     </div>
