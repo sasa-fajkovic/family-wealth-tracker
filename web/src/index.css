@@ -8,57 +8,95 @@
 
 :root {
   --type: 'Inter Variable', Inter, system-ui, -apple-system, sans-serif;
-  --display-weight: 650;
+  --display-weight: 675;
   color-scheme: light;
-  --wt-bg: #f7f8f8;
-  --wt-surface: #fff;
-  --wt-surface-border: #d7dddc;
-  --wt-field-border: #788780;
-  --wt-hover: #edf1f0;
-  --wt-selected: #e2ece9;
-  --wt-text: #172321;
-  --wt-text-muted: #52615e;
-  --wt-control-text: #3a4744;
-  --wt-accent: #186550;
-  --wt-action: #194f42;
-  --wt-action-hover: #103f34;
+  --wt-bg: #f5f6ef;
+  --wt-surface: #fffffc;
+  --wt-surface-border: color-mix(in srgb, var(--wt-text) 10%, var(--wt-surface));
+  --wt-field-border: color-mix(in srgb, var(--wt-text-muted) 50%, var(--wt-surface));
+  --wt-hover: color-mix(in srgb, var(--wt-text) 6%, var(--wt-surface));
+  --wt-selected: color-mix(in srgb, var(--wt-action) 10%, var(--wt-surface));
+  --wt-text: #1c332d;
+  --wt-text-muted: #5c6e65;
+  --wt-control-text: color-mix(in srgb, var(--wt-text) 75%, var(--wt-surface));
+  --wt-accent: #1c332d;
+  --wt-action: #c4331d;
+  --wt-action-hover: #a32614;
   --wt-on-action: #fff;
-  --wt-danger: #a92c46;
-  --wt-danger-bg: #fcebf0;
-  --wt-positive: #17703f;
-  --wt-asset: #6366f1;
-  --wt-inflow: #22c55e;
-  --wt-liability: #f43f5e;
-  --wt-total-line: #111827;
-  --wt-radius: 3px;
-  --wt-gutter: clamp(1rem, 2.2vw, 2rem);
-  --wt-page-max: 92rem;
+  --wt-danger: #a1264f;
+  --wt-danger-bg: color-mix(in srgb, var(--wt-danger) 9%, var(--wt-surface));
+  --wt-positive: #126d4e;
+  --paper: color-mix(in srgb, var(--wt-bg) 80%, var(--wt-surface));
+  --garden: color-mix(in srgb, var(--chart-in) 12%, var(--wt-surface));
+  --field: #dfe9dc;
+  --field-top: #c6dccb;
+  --chart-main: #208364;
+  --chart-in: #289568;
+  --chart-out: #ea8955;
+  --chart-fund: #8678cc;
+  --chart-gold: #e3aa3d;
+  --chart-blue: #548ec6;
+  --chart-pink: #ce6983;
+  --chart-rest: #65b496;
+  --shadow: 0 2px 3px #3c301105, 0 5px 16px #33302003;
+  --wt-radius: .8rem;
+  --card-radius: 1.35rem;
+  --panel-pad: clamp(1.05rem, 1.65vw, 1.45rem);
+  --panel-gap: clamp(.85rem, 1.35vw, 1.35rem);
+  --wt-gutter: clamp(1rem, 2.45vw, 2.75rem);
+  --wt-page-max: 80rem;
+  --page-inset: max(var(--wt-gutter), (100% - var(--wt-page-max)) / 2, env(safe-area-inset-left), env(safe-area-inset-right));
+  --nav-height: 4.1rem;
   --wt-bottom-bar: 0px;
+  --p-primary-color: var(--wt-accent);
+  --p-primary-contrast-color: var(--wt-on-action);
+  --p-highlight-background: var(--wt-selected);
+  --p-highlight-color: var(--wt-accent);
+  --p-form-field-focus-border-color: var(--wt-accent);
+  --p-content-background: var(--wt-surface);
+  --p-content-color: var(--wt-text);
+  --p-overlay-modal-background: var(--wt-surface);
+  --p-overlay-modal-color: var(--wt-text);
+  --p-text-color: var(--wt-text);
+  --p-text-muted-color: var(--wt-text-muted);
 }
 
+@media (max-width: 949px) {
+  :root { --nav-height: 3.8rem; }
+}
 @media (max-width: 767px) {
-  :root { --wt-bottom-bar: calc(56px + env(safe-area-inset-bottom)); }
+  :root { --wt-bottom-bar: calc(60px + env(safe-area-inset-bottom)); }
 }
 
 .p-dark {
   color-scheme: dark;
-  --wt-bg: #131617;
-  --wt-surface: #191d1e;
-  --wt-surface-border: #343c3c;
-  --wt-field-border: #657270;
-  --wt-hover: #252c2c;
-  --wt-selected: #293d37;
-  --wt-text: #f0f3f2;
-  --wt-text-muted: #a7b3b0;
-  --wt-control-text: #c5cfcc;
-  --wt-accent: #9bd6bd;
-  --wt-action: #b7ddcd;
-  --wt-action-hover: #cceadd;
-  --wt-on-action: #152c24;
-  --wt-danger: #ffabb8;
-  --wt-danger-bg: #42252c;
-  --wt-positive: #86dfa8;
-  --wt-total-line: #f4f4f5;
+  --wt-bg: #15161a;
+  --wt-surface: #212329;
+  --wt-surface-border: color-mix(in srgb, var(--wt-text) 12%, var(--wt-surface));
+  --wt-field-border: color-mix(in srgb, var(--wt-text-muted) 57%, var(--wt-surface));
+  --wt-text: #f5f5f8;
+  --wt-text-muted: #b2b7c5;
+  --wt-accent: #f2c230;
+  --wt-action: var(--wt-accent);
+  --wt-action-hover: #ffd75c;
+  --wt-on-action: #211a02;
+  --wt-danger: #ffa698;
+  --wt-positive: #8ed4ff;
+  --field: #1a1f2d;
+  --field-top: #2a3352;
+  --chart-main: #97afff;
+  --chart-in: #80d3fc;
+  --chart-out: #ffa174;
+  --chart-fund: #c3a7ff;
+  --chart-gold: #f8c56d;
+  --chart-blue: #68aaf3;
+  --chart-pink: #f18eae;
+  --chart-rest: #7899f7;
+  --shadow: none;
+  --p-primary-hover-color: var(--wt-action-hover);
+  --p-primary-active-color: var(--chart-main);
+  --p-highlight-focus-background: var(--wt-selected);
+  --p-highlight-focus-color: var(--wt-text);
 }
 
 @layer wt-base {
