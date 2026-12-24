@@ -54,7 +54,7 @@ test('the page beside follows the finger in both directions and leaves when the 
   await page.goto('/budget?month=2031-03')
   await expect(page.locator('.wt-page-title')).toHaveText('Budget')
   const finger = await page.context().newCDPSession(page)
-  const touch = (type: string, x?: number) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 780 }] : [] })
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 780 }] : [] })
   const beside = page.locator('.page-beside')
   const places = () => page.evaluate(() => ['.page-here', '.page-beside'].map(place => document.querySelector(place + ' > main')!.getBoundingClientRect().x))
   await touch('touchStart', 200)
