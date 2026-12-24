@@ -87,6 +87,7 @@ html[data-design] .inline-new svg { height: .9rem; width: .9rem; }
 @media (max-width: 780px) {
   .house-tools { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem; }
   .house-tools .p-select { min-width: 0; max-width: 100%; }
+  .house-search input { font-size: 1rem; }
   .inventory-list .inventory-head { display: none; }
   .inventory-item { grid-template-areas: "name name" "owner cat" "value actions"; grid-template-columns: minmax(0,1fr) auto; padding: .85rem; }
   .inventory-name { grid-area: name; }

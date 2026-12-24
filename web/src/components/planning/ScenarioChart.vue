@@ -70,6 +70,9 @@ h3 { font-weight: 600; }
 .outcomes, .landmarks { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; }
 button { min-width: 0; text-align: left; overflow-wrap: anywhere; border-radius: .75rem; }
 button:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .simulation { --forecast-height: 11rem; }
+}
 .outcomes { margin-bottom: .5rem; }
 .outcomes button { padding: .7rem .85rem; background: color-mix(in srgb, var(--wt-text-muted) 6%, transparent); border: 1px solid transparent; }
 .outcomes button[aria-pressed=true], .outcomes button:hover { background: color-mix(in srgb, var(--series) 10%, transparent); }

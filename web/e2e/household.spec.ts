@@ -833,6 +833,26 @@ test.describe('Willow', () => {
     await page.reload()
     await expect(nav.locator('[aria-current]')).toHaveText('Budget')
     await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 360)
+    const bar = (await nav.boundingBox())!
+    expect(bar.x).toBeGreaterThan(8)
+    expect(bar.x + bar.width).toBeLessThan(352)
+    expect(bar.y + bar.height).toBeLessThan(792)
+    const icon = nav.locator('[aria-current] svg')
+    await expect(icon).toHaveCSS('background-color', 'rgb(196, 51, 29)')
+    expect((await icon.boundingBox())!.y).toBeLessThan(bar.y)
+  })
+
+  test('quick taps do not zoom the page on a phone and the page stops at its ends', async ({ page }) => {
+    await page.setViewportSize({ width: 402, height: 760 })
+    for (const path of ['/pockets', '/admin?view=categories', '/monthly-update']) {
+      await page.goto(path)
+      await expect(page.locator('h1').first()).toBeAttached()
+      await expect(page.locator('html')).toHaveCSS('touch-action', 'manipulation')
+      await expect(page.locator('html')).toHaveCSS('overscroll-behavior-y', 'none')
+      const sizes = await page.locator('input:visible:not([type=checkbox], [type=radio], [type=range]), textarea:visible, select:visible')
+        .evaluateAll(fields => fields.map(field => parseFloat(getComputedStyle(field).fontSize)))
+      expect(Math.min(16, ...sizes)).toBe(16)
+    }
   })
 
   test('Home follows past balances and keeps future budgets apart from recorded net worth', async ({ page, request }) => {
