@@ -98,7 +98,6 @@ watch(() => props.months, () => { focus.value = undefined })
 .forecast-plot { height: var(--forecast-height, clamp(12rem, 27dvh, 18rem)); margin: 0 .45rem 0 4.65rem; position: relative; font-size: .73rem; font-variant-numeric: tabular-nums; color: var(--wt-text-muted); cursor: crosshair; }
 .forecast-plot svg { width: 100%; height: 100%; overflow: visible; }
 .forecast-plot:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: .4rem; }
-.forecast-plot:focus .house-trace { animation: none; }
 .fc-tick, .fc-date, .fc-cursor, .fc-tooltip { position: absolute; pointer-events: none; white-space: nowrap; }
 .fc-tick { transform: translateY(-50%); right: calc(100% + .68rem); }
 .fc-date { top: calc(100% + .62rem); }

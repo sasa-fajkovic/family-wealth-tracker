@@ -165,7 +165,6 @@ html[data-design] .wt-section-tabs [aria-current=page] { background: var(--wt-se
   .house-trace { animation: trace-series .85s cubic-bezier(.28,.14,.22,1); }
   .house-bars { transform-origin: bottom; animation: draw-bars .68s cubic-bezier(.23,.48,.21,1); }
   .home-meter > i, .money-bar { transform-origin: left; animation: draw-meter .73s cubic-bezier(.28,.14,.22,1); }
-  .trend-plot:focus .house-trace { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-design] *,html[data-design] *::before,html[data-design] *::after { transition: none !important; animation: none !important; }
