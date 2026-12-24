@@ -38,3 +38,14 @@ test('the Overview keeps recorded zero history independently of the current valu
   await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
   expect(await wideValues(page)).toEqual([-500, 0, 0].map((amount, i) => `${formatMonth(month(i - 2))} ${formatEur(amount)}`))
 })
+
+test('a range picked on Income leaves Home at its last twelve months', async ({ page, request }) => {
+  const person = await create(request, 'persons', { name: 'Aster Willow' })
+  const category = await create(request, 'categories', { name: 'Savings', type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
+  const asset = await create(request, 'assets', { name: 'Index fund', category_id: category.id, person_id: person.id, projected_yearly_growth: null })
+  await create(request, 'data-points', { asset_id: asset.id, year_month: month(-20), value: 500 })
+  await page.goto('/income')
+  await page.getByRole('button', { name: '6M', exact: true }).click()
+  await page.goto('/')
+  await expect(page.getByRole('slider', { name: 'Monthly net worth' })).toHaveAttribute('aria-valuemax', '12')
+})
