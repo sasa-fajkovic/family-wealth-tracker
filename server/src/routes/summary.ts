@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { readDbAndDataPoints } from '../storage/index.js'
 import { resolveInclusion } from '../calc/inclusion.js'
 import { monthRange } from '../calc/utils.js'
-import { getRangeBounds } from '../calc/ranges.js'
+import { rangeStart } from '../calc/ranges.js'
 import { ObservationIndex } from '../calc/observations.js'
 import { aggregateSummary, observationCoverage } from '../calc/summary.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
@@ -46,14 +46,14 @@ export function summarize(db: Database, dataPoints: DataPoint[], { range, person
   const { latestMonth, earliestMonth, currentMonth: today } = deriveMonthBounds(relevantDPs)
   const currentMonth = asOf && asOf < today ? asOf : today
 
-  const { startYM, endYM } = getRangeBounds(range, latestMonth, earliestMonth, currentMonth)
-  const months = monthRange(startYM, !asOf && planned && latestMonth > endYM ? latestMonth : endYM)
+  const start = rangeStart(range, earliestMonth, currentMonth)
+  const months = monthRange(start, !asOf && planned && latestMonth > currentMonth ? latestMonth : currentMonth)
   const observations = new ObservationIndex(dataPoints)
   const monthlyAssets = db.assets.filter(asset => (!person || asset.person_id === person)
     && (!asset.show_from || asset.show_from <= currentMonth) && (!asset.show_until || asset.show_until >= currentMonth))
   const monthly_coverage = observationCoverage(monthlyAssets, db.categories, observations, currentMonth)
-  const summary = aggregateSummary(filteredAssets, relevantCategories, observations, months, trackingMode ? 'flow' : 'stock', endYM)
-  return { monthly_coverage, ...summary, current_month: endYM }
+  const summary = aggregateSummary(filteredAssets, relevantCategories, observations, months, trackingMode ? 'flow' : 'stock', currentMonth)
+  return { monthly_coverage, ...summary, current_month: currentMonth }
 }
 
 router.get('/', zValidator('query', querySchema, hook), async (c) => {
