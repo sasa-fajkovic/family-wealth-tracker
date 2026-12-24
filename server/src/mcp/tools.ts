@@ -5,7 +5,7 @@ import { monthTotals } from '../calc/budget.js'
 import { readBudget } from '../calc/budgetData.js'
 import { currentMonth } from '../calc/utils.js'
 import { movementInput, type Budget } from '../models/budget.js'
-import { idSchema, monthSchema } from '../models/fields.js'
+import { categoryTypeSchema, colorSchema, growthSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
 import type { Asset, Category, Database, DataPoint, Person } from '../models/index.js'
 import { planningSchema } from '../models/planning.js'
 import { changeSchema, type Source } from '../models/review.js'
@@ -26,10 +26,10 @@ export class ToolError extends Error {}
 const month = monthSchema.describe('Month as YYYY-MM')
 const id = idSchema
 const pointId = z.string().min(1).describe('Balance id from list_balances, get_balance_checklist or record_balances')
-const revision = z.string().regex(/^[0-9a-f]{64}$/)
-const categoryType = z.enum(['asset', 'cash-inflow', 'liability', 'expense'])
-const growth = z.number().finite().min(-1).describe('Yearly growth as a decimal, e.g. 0.05 for 5%')
-const color = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('Hex color for charts, e.g. #6366f1')
+const revision = revisionSchema
+const categoryType = categoryTypeSchema
+const growth = growthSchema.describe('Yearly growth as a decimal, e.g. 0.05 for 5%')
+const color = colorSchema.describe('Hex color for charts, e.g. #6366f1')
 const noInput = z.object({})
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 const CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }

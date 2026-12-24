@@ -7,7 +7,7 @@ import { categoryId } from '../calc/categories.js'
 import { itemRoles } from '../shared/itemRoles.js'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Category, Database } from '../models/index.js'
-import { colorSchema, iconSchema } from '../models/fields.js'
+import { categoryTypeSchema, colorSchema, iconSchema } from '../models/fields.js'
 import { toSlug } from '../shared/slug.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 
@@ -19,7 +19,7 @@ const baseSchema = z.object({
   name: displayName.refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
   projected_yearly_growth: growthSchema,
   color: colorSchema,
-  type: z.enum(['asset', 'cash-inflow', 'liability', 'expense']),
+  type: categoryTypeSchema,
   include_in_current_wealth: z.boolean().optional(),
   include_in_projections: z.boolean().optional(),
 }).strict()

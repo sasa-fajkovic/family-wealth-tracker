@@ -11,6 +11,7 @@ import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 const archivedMessage = 'Restore this archived income source before adding entries.'
+const yearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'year_month must be YYYY-MM')
 
 // Optional query params for listing — all params are additive and optional (backward-compat)
 const listQuerySchema = z.object({
@@ -19,7 +20,7 @@ const listQuerySchema = z.object({
   person_id: z.string().optional(),
   asset_id: z.string().optional(),
   category_id: z.string().optional(),
-  year_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'year_month must be YYYY-MM').optional(),
+  year_month: yearMonth.optional(),
   sort: z.enum(['year_month', 'asset_id', 'value', 'created_at', 'updated_at']).optional(),
   order: z.enum(['asc', 'desc']).optional(),
 })
@@ -27,7 +28,7 @@ const listQuerySchema = z.object({
 const createSchema = z.object({
   asset_id: z.string().min(1, 'asset_id is required'),
   // D-02/D-03: year_month is always provided by the client — validated format only, never server-computed
-  year_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'year_month must be YYYY-MM'),
+  year_month: yearMonth,
   value: balanceValue,
   notes: z.string().optional(),
 }).strict()
@@ -35,7 +36,7 @@ const createSchema = z.object({
 const updateSchema = z.object({
   id: z.string().optional(),       // included only to detect and reject id change attempts
   asset_id: z.string().optional(), // included only to detect and reject asset_id change attempts
-  year_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'year_month must be YYYY-MM'),
+  year_month: yearMonth,
   value: balanceValue,
   notes: z.string().optional(),
 }).strict()
@@ -153,12 +154,7 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
 // Creates missing data points and updates existing ones for the given (asset_id, year_month) pairs.
 // Returns per-item error details alongside aggregate counts.
 const batchUpsertSchema = z.object({
-  items: z.array(z.object({
-    asset_id: z.string().min(1, 'asset_id is required'),
-    year_month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'year_month must be YYYY-MM'),
-    value: balanceValue,
-    notes: z.string().optional(),
-  }).strict()).min(1, 'items must not be empty').max(500, 'too many items (max 500)'),
+  items: z.array(createSchema).min(1, 'items must not be empty').max(500, 'too many items (max 500)'),
 }).strict()
 
 router.post('/batch', zValidator('json', batchUpsertSchema, hook), async (c) => {

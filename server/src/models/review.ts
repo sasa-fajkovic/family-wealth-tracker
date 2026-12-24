@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import { daysInMonth } from './budget.js'
-import { idSchema, monthSchema } from './fields.js'
+import { idSchema, monthSchema, revisionSchema } from './fields.js'
 
 export const nonempty = z.string().trim().min(1)
-export const hash = z.string().regex(/^[0-9a-f]{64}$/)
+export const hash = revisionSchema
 export const date = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
   .refine(value => Number(value.slice(8)) <= daysInMonth(value.slice(0, 7)), 'Invalid civil date')
 const cents = z.int().nonnegative()

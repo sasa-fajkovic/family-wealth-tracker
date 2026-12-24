@@ -8,7 +8,7 @@ import { simulate } from '../calc/planning.js'
 import { currentMonth } from '../calc/utils.js'
 import { isActiveItem, resolveInclusion } from '../shared/household.js'
 import { defaultPlanning, planningSchema, validatePlanningOwners, validateRentSource } from '../models/planning.js'
-import { idSchema } from '../models/fields.js'
+import { idSchema, revisionSchema } from '../models/fields.js'
 import type { Database } from '../models/index.js'
 import type { Planning } from '../models/planning.js'
 import { mutateDb, readDb, readDbAndDataPoints } from '../storage/index.js'
@@ -17,7 +17,7 @@ import { zodErrorHook as hook } from '../util/zodHook.js'
 
 const router = new Hono()
 const preview = z.object({ plan: planningSchema, owner_id: idSchema.nullable().optional() }).strict()
-const save = z.object({ revision: z.string().regex(/^[0-9a-f]{64}$/), plan: planningSchema }).strict()
+const save = z.object({ revision: revisionSchema, plan: planningSchema }).strict()
 function check(plan: Planning, db: Database) {
   validatePlanningOwners(plan, db)
   validateRentSource(plan, db)

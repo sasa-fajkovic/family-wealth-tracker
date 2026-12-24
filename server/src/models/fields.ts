@@ -6,6 +6,8 @@ export const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'color must be 
 
 export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 export const idSchema = z.string().regex(/^[a-z0-9][a-z0-9-]*$/)
+export const revisionSchema = z.string().regex(/^[0-9a-f]{64}$/)
+export const categoryTypeSchema = z.enum(['asset', 'cash-inflow', 'liability', 'expense'])
 
 export const growthSchema = z.number().finite().min(-1).max(1)
 export const displayName = z.string().trim().min(1).max(240).regex(/^[^\p{Cc}\p{Cf}]+$/u, 'Use visible characters only.')

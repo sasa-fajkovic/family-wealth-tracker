@@ -5,7 +5,7 @@ import { ObservationIndex } from '../calc/observations.js'
 import { hasRecordedClosingZero } from '../calc/closure.js'
 import type { CostLine } from '../../../contracts/budget.js'
 import type { Database, DataPoint } from './index.js'
-import { balanceValue, colorSchema, displayName, growthSchema, iconSchema, monthSchema, idSchema as id } from './fields.js'
+import { balanceValue, categoryTypeSchema, colorSchema, displayName, growthSchema, iconSchema, monthSchema, idSchema as id } from './fields.js'
 import { validateReviewVariances } from '../calc/monthReview.js'
 import { validateLedger } from '../calc/ledger.js'
 import { planningSchema, validatePlanningOwners } from './planning.js'
@@ -31,7 +31,7 @@ export const categorySchema = z.object({
   icon: iconSchema.nullable().optional(),
   include_in_current_wealth: z.boolean().optional(),
   include_in_projections: z.boolean().optional(),
-  color: colorSchema, type: z.enum(['asset', 'cash-inflow', 'liability', 'expense']),
+  color: colorSchema, type: categoryTypeSchema,
 }).strict().refine(c => c.type !== 'liability' || c.projected_yearly_growth <= 0, {
   message: 'Liability growth must be zero or negative', path: ['projected_yearly_growth'],
 })
