@@ -6,7 +6,7 @@ defineProps<{ name: string; back: { to: RouteLocationRaw; label: string } }>()
 </script>
 
 <template>
-  <header class="item-head">
+  <header class="item-head wide-top">
     <RouterLink class="back" :to="back.to"><ArrowLeft aria-hidden="true" />{{ back.label }}</RouterLink>
     <slot name="glyph" />
     <div>
@@ -15,14 +15,17 @@ defineProps<{ name: string; back: { to: RouteLocationRaw; label: string } }>()
     </div>
     <div class="item-actions"><slot name="actions" /></div>
   </header>
-  <div class="item-top">
-    <section class="wt-card item-card"><slot /></section>
-    <div class="item-side"><slot name="side" /></div>
+  <slot />
+  <div class="wide-field">
+    <div class="item-rows">
+      <div class="item-side"><slot name="side" /></div>
+      <slot name="list" />
+    </div>
   </div>
 </template>
 
 <style scoped>
-.item-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem .9rem; align-items: center; margin-bottom: var(--panel-gap); }
+.item-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem .9rem; align-items: center; margin-bottom: 1.2rem; }
 .item-head .back { grid-column: 1/-1; display: flex; align-items: center; gap: .4rem; width: fit-content; padding-block: .3rem; font-size: .86rem; font-weight: 600; color: var(--wt-accent); }
 .back:hover { text-decoration: underline; }
 .item-head :deep(.house-glyph) { width: 3rem; height: 3rem; }
@@ -35,11 +38,11 @@ defineProps<{ name: string; back: { to: RouteLocationRaw; label: string } }>()
   .item-actions:has(> :nth-child(2)) { grid-column: 1/-1; margin-top: .35rem; }
   .item-actions:has(> :nth-child(2)) > :deep(*) { flex: 1; }
 }
-.item-top { display: grid; gap: var(--panel-gap); grid-template-columns: minmax(0, 1fr); align-items: start; margin-bottom: var(--panel-gap); }
+.item-rows { display: grid; gap: var(--panel-gap); grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 1024px) {
-  .item-top:not(:has(.item-side:empty)) { grid-template-columns: minmax(0, 1.85fr) minmax(18rem, 1fr); }
+  .item-rows:not(:has(.item-side:empty)) { grid-template-columns: minmax(0, 1.85fr) minmax(18rem, 1fr); }
+  .item-side { grid-area: 1/2; }
 }
-.item-card { padding: var(--panel-pad); min-width: 0; }
 .item-side { display: grid; gap: var(--panel-gap); min-width: 0; }
 .item-side:empty { display: none; }
 </style>

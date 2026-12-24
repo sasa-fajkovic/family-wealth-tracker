@@ -13,6 +13,8 @@ const props = defineProps<{
   values: (number | null)[]
   today: number
   joined?: boolean
+  bridged?: boolean
+  fromZero?: boolean
   marked?: number
   tint?: [number, number]
   years?: string[]
@@ -29,7 +31,7 @@ const pickable = (label: { year?: string }) => !!label.year && !!props.years?.in
 const dot = computed(() => chart.value?.points[focus.value ?? props.marked ?? props.today])
 const selected = computed(() => focus.value === undefined ? undefined : chart.value?.points[focus.value])
 const alone = computed(() => chart.value?.points.filter(({ index, value }) =>
-  value !== null && index > 0 && index < props.months.length - 1 && props.values[index - 1] === null && props.values[index + 1] === null) ?? [])
+  value !== null && (props.bridged || (index > 0 && index < props.months.length - 1)) && (props.values[index - 1] ?? props.values[index + 1] ?? null) === null) ?? [])
 const border = computed(() => props.today < props.months.length - 1 ? chart.value?.points[props.today] : undefined)
 const band = computed(() => {
   if (!chart.value || !props.tint) return
@@ -41,7 +43,8 @@ const amount = (index: number) => {
   const value = props.values[index] ?? null
   return value === null ? tr('noData') : index > props.today ? formatWholeEur(value) : formatEur(value)
 }
-const told = computed(() => focus.value ?? props.marked ?? props.today)
+const told = computed(() => focus.value ?? props.marked ?? Math.max(0, props.today))
+const stops = computed(() => props.months.map((_, i) => i).filter(i => !props.bridged || props.values[i] !== null))
 
 let pressed = 0
 function drag(event: PointerEvent) {
@@ -50,14 +53,14 @@ function drag(event: PointerEvent) {
 function near(event: MouseEvent) {
   if (!chart.value) return
   const x = event.clientX - plot.value!.getBoundingClientRect().left
-  const { left, spacing } = chart.value
-  focus.value = Math.max(0, Math.min(props.months.length - 1, spacing ? Math.round((x - left) / spacing) : 0))
+  const { points } = chart.value
+  focus.value = stops.value.reduce((best, i) => Math.abs(points[i].x - x) < Math.abs(points[best].x - x) ? i : best)
 }
 function leave(event: PointerEvent) {
   if (event.pointerType !== 'touch') focus.value = undefined
 }
 function move(step: number) {
-  focus.value = Math.max(0, Math.min(props.months.length - 1, told.value + step))
+  focus.value = (step > 0 ? stops.value.find(i => i > told.value) : stops.value.filter(i => i < told.value).pop()) ?? told.value
 }
 function choose() {
   const chosen = props.months[told.value].slice(0, 4)
@@ -72,7 +75,7 @@ watch(() => [props.months, props.values], () => { focus.value = undefined })
       :aria-valuetext="formatMonth(months[told]) + ' ' + amount(told)"
       @pointerdown="pressed = $event.clientX" @pointermove="drag" @pointerleave="leave" @pointercancel="focus = undefined" @blur="focus = undefined" @click="near($event); choose()"
       @keydown.left.prevent="move(-1)" @keydown.right.prevent="move(1)" @keydown.up.prevent="move(1)" @keydown.down.prevent="move(-1)"
-      @keydown.home.prevent="focus = 0" @keydown.end.prevent="focus = months.length - 1" @keydown.esc="focus = undefined" @keydown.enter="choose">
+      @keydown.home.prevent="focus = stops[0]" @keydown.end.prevent="focus = stops[stops.length - 1]" @keydown.esc="focus = undefined" @keydown.enter="choose">
       <template v-if="chart">
         <svg class="house-trace" :viewBox="`0 0 ${chart.width} ${chart.height}`" aria-hidden="true">
           <defs>

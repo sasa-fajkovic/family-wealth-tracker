@@ -82,7 +82,6 @@ html[data-family=willow] .balance-amount { font-size: 1.17rem; }
   html[data-family] .entry-tools .filter-extra .p-select { min-width: 0; }
 }
 @media (max-width: 975px) {
-  html[data-family] .entry-book .wt-month-picker { order: 4; }
   .balance-kinds { justify-content: space-between; }
   .balance-kinds button { flex: 1; padding-inline: .5rem; }
 }
@@ -130,6 +129,11 @@ html[data-family=willow] .balance-group .entry-cell input.wt-field { font-size: 
 html[data-family] .wealth-title .wt-section-tabs { margin: 0; }
 @media (max-width: 959px) {
   :is(.entry-book .house-title, .wealth-title) .wt-page-title { flex-basis: 100%; }
+}
+.entry-book .house-title .wt-month-picker { margin-left: auto; }
+@media (min-width: 386px) and (max-width: 959px) {
+  .entry-book .house-title { position: relative; }
+  .entry-book .house-title .wt-month-picker { position: absolute; top: 0; right: 0; }
 }
 @media (max-width: 375px) {
   :is(.entry-book .house-title, .wealth-title) .wt-page-title { padding-block: .375rem; }

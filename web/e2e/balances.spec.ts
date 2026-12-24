@@ -97,7 +97,7 @@ test('a debt is entered, copied and drawn as the amount owed over its whole peri
   await loan.fill('200')
   await expect(page.locator('.balance-group').filter({ has: page.getByRole('heading', { name: 'Debts' }) }).locator('.balance-total')).toHaveText('Total 200,00 €')
   await page.getByRole('button', { name: 'Save all (1)' }).click()
-  await expect(loan).toHaveValue('200')
+  await expect(page.getByText('1 saved for April 2026')).toBeVisible()
   await page.reload()
   await expect(loan).toHaveValue('200')
 })

@@ -163,7 +163,7 @@ test.describe('Monthly Update page', () => {
     await expect(page).toHaveTitle('Wealth · Update balances — WealthTrack')
     await expect(page.getByRole('heading', { name: 'Wealth', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Month: / })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'This month', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'This month', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Wealth', exact: true })).toHaveAttribute('aria-current', 'page')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     const tabs = page.getByRole('navigation', { name: 'Wealth views' })

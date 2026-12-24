@@ -53,7 +53,7 @@ watch(() => route.query.asset, () => window.scrollTo({ top: 0 }), { flush: 'post
 </script>
 
 <template>
-  <PageShell class="insights history-page" :class="{ 'wide-page wealth-page': list }">
+  <PageShell class="insights history-page wide-page wealth-page">
     <WealthTitle v-if="list" />
     <div v-if="error" class="mb-4 wealth-wait">
       <Message severity="error" class="w-full">{{ $t('couldNotLoadData') }} {{ error }}</Message>

@@ -63,9 +63,9 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
   .budget-toolbar .wt-month-picker { display: none; }
   .budget-months { flex-wrap: wrap; }
   .months { flex-basis: 100%; gap: .1rem; }
-  .budget-tools { flex: 1; flex-wrap: wrap; justify-content: space-between; }
+  .budget-tools { flex: 1; flex-wrap: wrap; justify-content: flex-end; }
   .budget-tools .p-button { padding-inline: .6rem; }
-  .budget-tools .to-this-month { display: inline-flex; }
+  .budget-tools .to-this-month { display: inline-flex; margin-right: auto; }
   .plan-name a { min-height: 2.75rem; align-content: center; }
   .plan-name a:has(+ small) { padding-block: .35rem 1.25rem; }
   .plan-name a + small { margin-top: -1.25rem; pointer-events: none; }

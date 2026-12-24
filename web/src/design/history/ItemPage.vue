@@ -10,14 +10,13 @@ import { currentMonth } from '../../utils/budget'
 import { lineKey } from '../../utils/budgetAmounts'
 import { formatEur, formatMonth, formatMonthRange } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
-import { itemColor } from '../../utils/itemColor'
 import Glyph from '../Glyph.vue'
+import WideChart from '../wealth/WideChart.vue'
 import { inventoryKey } from '../../composables/useInventory'
 import { chosenMonth } from '../../composables/chosenMonth'
 import { balanceTrace } from '../trace'
 import AmountDialog from './AmountDialog.vue'
 import Figures, { type Figure } from './Figures.vue'
-import HistoryChart from './HistoryChart.vue'
 import ItemFrame from './ItemFrame.vue'
 import LinkedMoney from './LinkedMoney.vue'
 import MonthList from './MonthList.vue'
@@ -52,7 +51,8 @@ const trace = computed(() => {
   const amounts = new Map(recorded.value.map(row => [row.month, row.amount]))
   const last = active.value ? today : latest.value.month
   const months = history.value?.months.filter(month => month <= last) ?? monthsBetween(recorded.value[0].month, last)
-  return balanceTrace({ months, values: months.map(month => amounts.get(month) ?? null), debt: props.item.debt, income: income.value, end: end.value, planned: planned.value })
+  const shown = balanceTrace({ months, values: months.map(month => amounts.get(month) ?? null), debt: props.item.debt, income: income.value, end: end.value, planned: planned.value })
+  return shown && { months: shown.months, values: shown.values, today: shown.now, marked: income.value ? shown.months.indexOf(latest.value.month) : shown.now }
 })
 
 const figures = computed((): Figure[] => {
@@ -103,7 +103,7 @@ watch(() => props.points, () => {
     </template>
     <template v-if="trace">
       <Figures :items="figures" />
-      <HistoryChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" :color="itemColor(asset, item.category)" :join="!income" :zero="income || item.debt" />
+      <WideChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" joined bridged :from-zero="income || item.debt" />
     </template>
     <p v-else class="none">{{ $t(planned.length ? 'onlyPlannedYet' : 'noEntriesYet') }}</p>
     <template #side>
@@ -113,8 +113,10 @@ watch(() => props.points, () => {
         <p class="note-text">{{ asset.notes }}</p>
       </section>
     </template>
+    <template #list>
+      <MonthList ref="list" :rows="rows" single :debt="item.debt" :line="income ? line : undefined" @edit="(line, month) => entry = { line, month }" />
+    </template>
   </ItemFrame>
-  <MonthList ref="list" :rows="rows" single :debt="item.debt" :line="income ? line : undefined" @edit="(line, month) => entry = { line, month }" />
   <EditItemDialog v-if="editing" :item="asset" @close="editing = false" />
   <AmountDialog v-if="adding" :item="item" :month="active ? today : asset.closed_at ?? today" :debt="item.debt" :points="own" :until="asset.closed_at" @saved="added = $event" @close="adding = false" />
   <AmountDialog v-if="entry" :item="item" :month="entry.month" :debt="item.debt" :value="entry.line.amount" :entry="entry.line.entry?.id" @close="entry = undefined" />
