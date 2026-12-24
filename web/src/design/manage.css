@@ -1,7 +1,7 @@
 .house-manage { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); }
 .house-manage a { padding: .86rem; display: flex; gap: .52rem; align-items: center; border: 1px solid var(--wt-surface-border); border-radius: var(--wt-radius); font-size: .85rem; font-weight: 600; color: var(--wt-control-text); }
 .house-manage a:hover { color: var(--wt-text); }
-.house-manage a[aria-current] b { background: color-mix(in srgb, currentColor 5%, transparent); }
+.house-manage a.chosen b { background: color-mix(in srgb, currentColor 5%, transparent); }
 .house-manage b { margin-left: auto; font-size: .74rem; border-radius: 20px; font-weight: 650; min-width: 1.4rem; text-align: center; line-height: 1.35rem; }
 html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); font-weight: var(--display-weight); font-size: 1.24rem; letter-spacing: -.032em; line-height: 1.3; overflow-wrap: anywhere; }
 .house-members { display: grid; gap: var(--panel-gap); }
@@ -104,8 +104,8 @@ html[data-family=willow] .house-categories header > div { min-width: 0; overflow
 
 [data-family] .house-manage { background: var(--wt-surface); border: 1px solid var(--wt-surface-border); gap: .16rem; padding: .3rem; border-radius: calc(var(--wt-radius) + .3rem); }
 [data-family] .house-manage a { padding-block: .62rem; border-color: transparent; background: transparent; }
-[data-family] .house-manage a:not([aria-current]):hover { background: var(--wt-hover); }
-[data-family] .house-manage a[aria-current] { color: var(--wt-accent); background: var(--wt-selected); }
+[data-family] .house-manage a:not(.chosen):hover { background: var(--wt-hover); }
+[data-family] .house-manage a.chosen { color: var(--wt-accent); background: var(--wt-selected); }
 [data-family] .house-manage b { background: var(--paper); }
 [data-family] .inventory-item .inventory-value .inventory-add { align-items: center; color: var(--wt-accent); font-size: .92rem; letter-spacing: -.012em; }
 [data-family] .inventory-actions button, [data-family] .member-card header button { width: 2.5rem; height: 2.5rem; }

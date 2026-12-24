@@ -9,6 +9,7 @@
 html[data-design] :where(a,button):focus-visible { outline: 2px solid var(--wt-accent); outline-offset: 2px; }
 html[data-design] :where(a,button) { -webkit-tap-highlight-color: transparent; }
 html[data-design] :is(button:enabled,a) { transition: color .14s, background-color .14s, border-color .14s, box-shadow .14s; }
+html[data-design] a.chosen { transition: none; }
 html[data-design] :where(a,button) > svg { flex: none; }
 html[data-design] .lucide { height: 1.15rem; width: 1.15rem; stroke-width: 1.85; }
 html[data-design] .wt-page { min-height: calc(100svh - var(--nav-height)); }
@@ -28,8 +29,8 @@ html[data-design] :is(.p-button-outlined, .p-button-secondary, .wt-link-button-s
 html[data-design] :is(.p-inputtext,.p-select,.p-textarea, .wt-field) { border-radius: var(--wt-radius); }
 html[data-design] .wt-section-tabs { font-variant-numeric: normal; width: fit-content; max-width: 100%; padding: 3px; border: 1px solid var(--wt-surface-border); background: var(--wt-surface); border-radius: calc(var(--wt-radius) + 3px); gap: .1rem; }
 html[data-design] .wt-section-tabs a { border: 0; border-radius: var(--wt-radius); padding: .45rem .95rem; min-height: 2.15rem; color: var(--wt-text-muted); font-size: .84rem; font-weight: 600; }
-html[data-design] .wt-section-tabs a:hover { color: var(--wt-text); background: var(--wt-hover); }
-html[data-design] .wt-section-tabs [aria-current=page] { background: var(--wt-selected); color: var(--wt-accent); }
+html[data-design] .wt-section-tabs a:not(.chosen):hover { color: var(--wt-text); background: var(--wt-hover); }
+html[data-design] .wt-section-tabs .chosen { background: var(--wt-selected); color: var(--wt-accent); }
 @media (max-width: 767px) {
   html[data-design] .wt-page-title { line-height: 3rem; }
   html[data-design] .wt-section-tabs { width: 100%; }

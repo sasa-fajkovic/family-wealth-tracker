@@ -1,11 +1,12 @@
 import { defineAsyncComponent, shallowRef, type Component } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { rememberMonth } from '../composables/chosenMonth'
+import { behind, followPages } from './pages'
 import { pageTitle } from './sections'
 
 const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior: (to, from, saved) => saved ?? (to.path !== from.path ? { top: 0 } : false),
+  scrollBehavior: (to, from, saved) => saved ?? (to.path !== from.path && !behind.value ? { top: 0 } : false),
   routes: [
     { path: '/',              component: () => import('../pages/HomePage.vue') },
     { path: '/budget',       component: () => import('../pages/BudgetPage.vue') },
@@ -22,6 +23,8 @@ const router = createRouter({
     { path: '/admin',        component: () => import('../pages/AdminPage.vue') },
   ],
 })
+
+followPages(router)
 
 const preloadErrors = new WeakSet<Error>()
 window.addEventListener('vite:preloadError', event => preloadErrors.add(event.payload))

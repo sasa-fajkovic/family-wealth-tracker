@@ -6,6 +6,8 @@ import { provideDangerConfirm } from './composables/useDangerConfirm'
 import { usePreload } from './composables/usePreload'
 import HouseholdNav from './design/HouseholdNav.vue'
 import { failedPage, lazyPart } from './router'
+import { pages } from './router/pages'
+import RoutePage from './router/RoutePage.vue'
 
 const { action, close } = provideActionDialog()
 const BudgetActionDialog = lazyPart(() => import('./components/budget/BudgetActionDialog.vue'), close)
@@ -20,7 +22,7 @@ usePreload()
     <p v-if="failedPage" role="alert" class="wt-card mx-auto my-3 max-w-lg p-4 text-center">
       {{ $t('couldnTLoadThatPage') }} <a :href="failedPage" class="font-medium underline">{{ $t('reloadAndTryAgain') }}</a>
     </p>
-    <RouterView />
+    <RoutePage v-for="page in pages" :key="page.route.path" v-bind="page" />
     <SavedNote />
     <BudgetActionDialog v-if="action?.kind === 'budget'" :action="action" @close="close" />
     <CreateItemDialog v-else-if="action" :action="action" @close="close" />

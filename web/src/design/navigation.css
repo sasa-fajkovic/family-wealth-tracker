@@ -1,4 +1,8 @@
-.house-shell { min-width: 0; }
+.house-shell { min-width: 0; overflow-x: clip; }
+.page-here { display: contents; }
+.page-beside { position: fixed; inset: var(--nav-height) 0 0; overflow: hidden; visibility: hidden; }
+html[data-swipe] main { will-change: translate; }
+html[data-swipe] .page-beside { visibility: visible; }
 .house-nav {
   position: sticky;
   top: 0;
@@ -24,8 +28,8 @@
   border-radius: var(--wt-radius);
 }
 .house-nav nav a { padding-inline: clamp(.62rem, 1.2vw, 1.25rem); }
-.house-nav nav a:hover:not([aria-current]), .house-nav-tools button:hover { background: var(--wt-hover); color: var(--wt-text); }
-.house-nav nav a[aria-current] { background: var(--wt-selected); color: var(--wt-accent); font-weight: 650; }
+.house-nav nav a:hover:not(.chosen), .house-nav-tools button:hover { background: var(--wt-hover); color: var(--wt-text); }
+.house-nav nav a.chosen { background: var(--wt-selected); color: var(--wt-accent); font-weight: 650; }
 .house-nav-tools { display: flex; align-items: center; justify-content: center; gap: .2rem; order: 4; }
 .house-nav-tools button { width: 2.55rem; }
 .house-dock { display: none; }
@@ -37,10 +41,6 @@ html[data-design] .house-add svg { stroke-width: 2.2; }
 }
 @media (max-width: 949px) {
   html:not([data-zoomed]) { touch-action: pan-y pinch-zoom; }
-  html[data-swipe] .house-shell { overflow-x: clip; }
-  html[data-swipe] main { will-change: translate; }
-  html[data-swipe] .house-nav { view-transition-name: house-nav; }
-  html[data-swipe] .house-dock { view-transition-name: house-dock; }
   html[data-design] .house-shell { --nav-height: 3.8rem; --dock-gap: max(.65rem, env(safe-area-inset-bottom) - .5rem); --wt-bottom-bar: calc(4.6rem + var(--dock-gap)); }
   .house-nav { gap: .34rem; }
   .house-nav .house-brand { font-size: 1.46rem; margin-right: auto; gap: .25rem; }
@@ -63,9 +63,10 @@ html[data-design] .house-add svg { stroke-width: 2.2; }
     box-shadow: 0 6px 24px #1c1a1426;
   }
   .house-dock a { flex-direction: column; justify-content: flex-end; gap: 0; height: calc(3.75rem - 2px); padding-bottom: .5rem; border-radius: 1.4rem; font-size: .69rem; line-height: 1rem; }
-  html[data-design] .house-dock svg { width: 2.25rem; height: 2.25rem; padding: .5rem; border-radius: 50%; transition: all .22s cubic-bezier(.3,1.3,.5,1); }
-  .house-dock a[aria-current] { color: var(--wt-action); font-weight: 680; }
-  .house-dock a[aria-current] svg { width: 3rem; height: 3rem; padding: .8rem; color: var(--wt-on-action); background: var(--wt-action); box-shadow: 0 5px 14px color-mix(in srgb, var(--wt-action) 38%, transparent); }
+  html[data-design] .house-dock svg { width: 2.25rem; height: 2.25rem; padding: .5rem; border-radius: 50%; }
+  .house-dock a.chosen { color: var(--wt-action); font-weight: 680; }
+  .house-dock a.chosen svg { width: 3rem; height: 3rem; padding: .8rem; color: var(--wt-on-action); background: var(--wt-action); box-shadow: 0 5px 14px color-mix(in srgb, var(--wt-action) 38%, transparent); animation: rise .2s cubic-bezier(.3,1.5,.5,1); }
+  @keyframes rise { from { transform: scale(.78); } }
   .house-shell .wt-page-inner { padding-bottom: calc(var(--wt-bottom-bar) + 1.5rem); }
 }
 @media (max-width: 490px) {
@@ -98,14 +99,8 @@ html[data-design] .house-action-grid button:focus-visible { outline-offset: -2px
   [data-design=willow] .house-nav .house-brand { font-size: 1.65rem; }
   [data-design=willow] .house-nav nav { margin-inline: auto; }
   [data-design=willow] .house-nav nav a { padding-inline: clamp(.52rem,1vw,1.1rem); }
-  [data-design=willow] .house-nav nav a[aria-current] svg { stroke-width: 2.2; }
+  [data-design=willow] .house-nav nav a.chosen svg { stroke-width: 2.2; }
 }
 @media (min-width: 950px) and (max-width: 1240px) {
   [data-design=willow] .house-nav nav a { padding-inline: .55rem; }
 }
-html[data-swipe]::view-transition { pointer-events: none; }
-html[data-swipe]::view-transition-image-pair(root) { isolation: auto; }
-html[data-swipe]::view-transition-old(root), html[data-swipe]::view-transition-new(root) { animation: page-leaves .2s cubic-bezier(.2,.8,.3,1) both; mix-blend-mode: normal; }
-html[data-swipe]::view-transition-new(root) { animation-name: page-arrives; }
-@keyframes page-leaves { to { translate: calc(var(--swipe) * -1); } }
-@keyframes page-arrives { from { translate: var(--swipe); } }

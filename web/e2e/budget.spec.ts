@@ -1128,6 +1128,7 @@ test('a pocket is archived only when it is empty and keeps its history', async (
 })
 
 test('the calendar puts day 31 on the last day of February and lists lines without a day', async ({ page, request }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
   await editMonth(request, '2032-02', willowMonth(ids, holidays.id))
@@ -1240,6 +1241,7 @@ test('a month can be planned with the keyboard alone', async ({ page, request })
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(form.getByLabel('Category', { exact: true })).toHaveValue('Food')
+  await expect(page.getByRole('option')).toHaveCount(0)
   await form.getByLabel('Amount (€)', { exact: true }).focus()
   await page.keyboard.type('25')
   await page.keyboard.press('Enter')
@@ -1376,6 +1378,7 @@ test('selected month stays legible on hover in both themes', async ({ page }) =>
 })
 
 test('the budget tabs keep their place and the selected month', async ({ page, request }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const { housing } = await willowHousehold(request)
   for (const month of ['2027-01', '2027-02']) await editMonth(request, month, { costs: [{ name: 'Rent', category_id: housing, amount_cents: 1000, day: 1 }] })
   const positions = () => page.locator('.budget-toolbar a, .budget-toolbar [data-month-trigger], .months [aria-current]').evaluateAll(

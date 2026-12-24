@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { useMonthLink } from '../../composables/chosenMonth'
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { aimed } from '../../router/pages'
 import { sectionOf } from '../../router/sections'
+import PageLink from './PageLink.vue'
 
 const monthLink = useMonthLink()
 const route = useRoute()
 const section = computed(() => sectionOf(route.path))
+const chosen = computed(() => section.value?.tabs.find(tab => tab.path === aimed.value?.path)?.path ?? route.path)
 const bar = ref<HTMLElement>()
 
 onMounted(() => {
@@ -19,8 +22,6 @@ onMounted(() => {
 
 <template>
   <nav v-if="section?.tabs.length" ref="bar" class="wt-section-tabs" :aria-label="$t('sectionViews', {name: section.label})">
-    <RouterLink v-for="tab in section.tabs" :key="tab.path" :to="tab.anyMonth ? tab.path : monthLink(tab.path)" custom v-slot="{ href, navigate }">
-      <a :href="href" :aria-current="route.path === tab.path ? 'page' : undefined" @click="navigate">{{ tab.label }}</a>
-    </RouterLink>
+    <PageLink v-for="tab in section.tabs" :key="tab.path" :to="tab.anyMonth ? tab.path : monthLink(tab.path)" :current="route.path === tab.path" :chosen="chosen === tab.path">{{ tab.label }}</PageLink>
   </nav>
 </template>
