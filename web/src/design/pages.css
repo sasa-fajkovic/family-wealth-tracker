@@ -28,7 +28,6 @@
 .house-title p { color: var(--wt-text-muted); margin: .2rem 0 0; font-size: .88rem; }
 .house-callout { padding: .8rem 1rem; margin-top: 1rem; border-radius: var(--wt-radius); font-size: .86rem; background: var(--garden); }
 .house-callout a { display: inline-flex; align-items: center; gap: .34rem; font-weight: 600; color: var(--wt-accent); }
-.house-callout a svg { width: 1rem; height: 1rem; }
 .house-callout a:hover { text-decoration: underline; }
 html[data-design] .p-dialog :is(label:not(.inline-flex,.wt-choice), legend) { font-family: var(--type); font-size: .83rem; color: var(--wt-control-text); font-weight: 600; }
 html[data-design] .p-dialog .p-dialog-header { padding: 1.25rem 1.4rem; gap: .6rem; }
@@ -61,7 +60,6 @@ html[data-design] :where(input[type=checkbox], input[type=radio]) { accent-color
   html[data-design] .p-dialog .p-dialog-header { padding: 1rem; }
   html[data-design] .p-dialog .p-dialog-content { padding-inline: 1rem; }
   html[data-design] .p-dialog .p-dialog-footer { padding: .85rem 1rem; }
-  html[data-design] .p-dialog.wt-sheet { max-width: 100vw; }
   html[data-design] .p-dialog input { font-size: 1rem; }
   .house-title p { font-size: .8rem; }
 }
