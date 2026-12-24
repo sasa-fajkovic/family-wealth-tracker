@@ -14,7 +14,7 @@ const auth = await import('../auth/index.js')
 
 const app = new Hono()
 app.use('*', auth.sameOrigin)
-app.use('*', auth.requireSession)
+app.use('*', auth.requireAccess)
 app.get('/api/v1/health', c => c.json({ status: 'ok' }))
 app.route('/', auth.authRoutes)
 app.get('/api/v1/assets', c => c.json([]))

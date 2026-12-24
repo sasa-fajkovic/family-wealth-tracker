@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { bootstrapDatabase } from './bootstrap.js'
 import { pruneAuditLogs } from './audit/index.js'
-import { authRoutes, requireSession, sameOrigin } from './auth/index.js'
+import { authRoutes, requireAccess, sameOrigin } from './auth/index.js'
 import { api, handleError } from './api.js'
 import { mcpRoutes } from './mcp/index.js'
 
@@ -25,7 +25,7 @@ app.onError(handleError)
 
 app.use('*', compress())
 app.use('*', sameOrigin)
-app.use('*', requireSession)
+app.use('*', requireAccess)
 
 // STEP 2: API routes — must be registered before serveStatic so /api/v1/* never hits the filesystem
 app.get('/api/v1/health', (c) => c.json({ status: 'ok' }))

@@ -137,7 +137,7 @@ function mcpChallenge(c: Context, error: string, invalidToken: boolean): Respons
   return c.json({ error }, 401)
 }
 
-export const requireSession: MiddlewareHandler = async (c, next) => {
+export const requireAccess: MiddlewareHandler = async (c, next) => {
   if (PUBLIC_PATHS.has(c.req.path) || isDiscoveryPath(c.req.path)) return next()
   const mcp = c.req.path === MCP_PATH
   const token = mcp || c.req.path.startsWith('/api/') ? bearerToken(c) : undefined

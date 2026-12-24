@@ -62,7 +62,7 @@ function buildApp(limit = createRateLimiter(10_000)) {
   const app = new Hono()
   app.onError(handleError)
   app.use('*', auth.sameOrigin)
-  app.use('*', auth.requireSession)
+  app.use('*', auth.requireAccess)
   app.route('/', auth.authRoutes)
   app.route('/', api)
   app.route('/', mcpRoutes(limit))
