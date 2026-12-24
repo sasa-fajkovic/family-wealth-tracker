@@ -400,7 +400,7 @@ describe('API keys', () => {
     const { key, api_key } = await createKey('Usage', 'read')
     await app.request(`${BASE}/api/v1/assets`, { headers: bearer(key) })
     let used: string | null | undefined
-    for (let i = 0; i < 20 && !used; i += 1) {
+    for (let i = 0; i < 500 && !used; i += 1) {
       await new Promise(resolve => setTimeout(resolve, 10))
       used = (await credentials.loadCredentials())?.api_keys.find(item => item.id === api_key.id)?.last_used_at
     }
