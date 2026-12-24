@@ -47,7 +47,7 @@ function redirectToLogin(method = 'GET'): Promise<never> {
 
 async function send(url: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(url, init).catch(cause => {
-    throw cause instanceof TypeError ? new Error(tr('noConnection')) : cause
+    throw cause instanceof TypeError ? new ApiError(0, tr('noConnection')) : cause
   })
   return res.status === 401 ? redirectToLogin(init?.method) : res
 }

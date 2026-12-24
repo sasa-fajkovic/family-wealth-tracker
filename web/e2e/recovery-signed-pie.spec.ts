@@ -62,7 +62,7 @@ test('monthly retry preserves deep link and unsaved changes', async ({ page, req
   const targetMonth = month()
   const unblock = await block(page, `data-points/months/${targetMonth}`)
   await page.goto(`/monthly-update?month=${targetMonth}&person=${person.id}&category=${category.id}`)
-  await expect(page.getByText('Unexpected error loading month data', { exact: false })).toBeVisible()
+  await expect(page.getByText('No connection to WealthTrack. Check your internet.', { exact: false })).toBeVisible()
   unblock()
   await page.getByRole('button', { name: 'Retry', exact: true }).click()
   const input = page.getByRole('textbox', { name: `${asset.name} amount` })
