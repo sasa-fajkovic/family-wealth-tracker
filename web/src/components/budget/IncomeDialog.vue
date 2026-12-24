@@ -36,7 +36,7 @@ const used = new Set([...props.data.income.map(income => income.asset_id), ...el
 const sources = props.household.assets.filter(asset =>
   categories.value.some(category => category.id === asset.category_id) && !used.has(asset.id) && isActiveItem(asset, month))
 
-const fresh = 'new'
+const fresh = ':new'
 const source = ref(sources.some(asset => asset.id === props.action.id) ? props.action.id! : sources.length === 1 ? sources[0].id : sources.length ? '' : fresh)
 const name = ref('')
 const person = ref(people.length === 1 ? people[0].id : '')

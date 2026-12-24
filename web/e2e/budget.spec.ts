@@ -748,6 +748,17 @@ test('income is added from a known or a new source, edited and removed', async (
   await expect(amount(page, 'Weekend market')).toHaveValue('150,00')
 })
 
+test('an income source with the name New can be planned', async ({ page, request }) => {
+  const { wages, aster } = await willowHousehold(request)
+  await expect(await request.post('/api/v1/assets', { data: { name: 'New', category_id: wages, person_id: aster, projected_yearly_growth: null } })).toBeOK()
+  await page.goto('/budget?month=2031-01&add=income')
+  const form = dialog(page, 'Add income')
+  await choose(form.getByRole('combobox', { name: 'Income source' }), 'New · Aster Willow')
+  await form.getByLabel('Amount (€)', { exact: true }).fill('75')
+  await save(form)
+  expect((await getMonth(request, '2031-01')).income).toMatchObject([{ asset_id: 'new', amount_cents: 7500 }])
+})
+
 test('investments and debt payments are planned without changing recorded balances', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   await editMonth(request, '2031-01', { income: [{ asset_id: ids.salary, amount_cents: 100000 }], costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 1000 }] })
