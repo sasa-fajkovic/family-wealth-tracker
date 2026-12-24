@@ -137,20 +137,6 @@ export function buildProjection(
       const seed = opening?.value ?? 0
       const assetValues: (number | null)[] = Array(months.length).fill(null)
       const monthlyRate = compoundMonthlyRate(metadata.annual_growth)
-      // Safety clamps by category type:
-      //  - assets cannot be worth less than 0 (a depreciating car bottoms out at 0)
-      //  - liabilities cannot be worth more than 0 (a paid-off debt bottoms out at 0;
-      //    they're stored as negative numbers, so 0 is the "fully paid" ceiling)
-
-      const finite = (x: number) => {
-        if (!Number.isFinite(x)) throw new RangeError('Projection exceeds finite numeric range')
-        return x
-      }
-      const clamp = cat.type === 'liability'
-        ? (x: number) => (finite(x) < 0 ? x : 0)
-        : cat.type === 'asset'
-          ? (x: number) => (finite(x) > 0 ? x : 0)
-          : (x: number) => finite(x)
       // Keep every future anchor, including those beyond the displayed horizon.
       // The same projected month must use the same interpolation bounds at any horizon.
       const last = planned.at(-1) ?? opening
@@ -172,15 +158,13 @@ export function buildProjection(
         } else if (next && prevI !== null) {
           v = prevV + (next.value - prevV) * (i - prevI) / (next.index - prevI)
         } else {
-          v = clamp(v * (1 + monthlyRate))
+          v *= 1 + monthlyRate
         }
-        if (!Number.isFinite(v)) throw new RangeError('Projection exceeds finite numeric range')
         if (metadata.projection_start_month && months[i] >= metadata.projection_start_month) {
           available[i] = true
           assetValues[i] = Math.round(v * 100) / 100
         }
         values[i] += v
-        if (!Number.isFinite(values[i])) throw new RangeError('Projection exceeds finite numeric range')
       }
       if (metadata.projection_start_month) asset_series.push({ asset_id: asset.id, category_id: cat.id, values: assetValues })
     }
