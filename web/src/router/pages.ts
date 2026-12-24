@@ -2,7 +2,7 @@ import { computed, nextTick, shallowRef } from 'vue'
 import {
   loadRouteLocation, type RouteLocationNormalizedLoaded, type RouteLocationRaw, type RouteLocationResolved, type Router,
 } from 'vue-router'
-import { sections } from './sections'
+import { sectionOf, sections } from './sections'
 
 type Page = RouteLocationNormalizedLoaded
 
@@ -26,8 +26,12 @@ export const pages = computed(() => {
 export const pageHere = () => document.querySelector<HTMLElement>('.page-here > main')
 export const pageBeside = () => document.querySelector<HTMLElement>('.page-beside > main')
 
+const painted = () => new Promise(done => requestAnimationFrame(() => setTimeout(done)))
+
 export async function bringPage(to: RouteLocationRaw) {
   const mine = ++latest
+  await painted()
+  if (mine !== latest) return
   const page = await loadRouteLocation(router.resolve(to)).catch(() => undefined)
   if (mine !== latest) return
   ahead.value = page
@@ -47,15 +51,25 @@ export function aim(to: RouteLocationRaw, { button, metaKey, ctrlKey, shiftKey, 
   if (target.fullPath === fullPath) return
   clearTimeout(lifted)
   aimed.value = target
-  if (target.path === path) return
-  requestAnimationFrame(() => setTimeout(() => {
-    if (aimed.value === target) void bringPage(to)
-  }))
+  if (target.path !== path) void bringPage(to)
 }
 
-async function arrive(step: number) {
+function belowTabs(page: HTMLElement) {
+  const below: Element[] = []
+  for (let node = page.querySelector('.wt-section-tabs'); node && node !== page; node = node.parentElement) {
+    for (let next = node.nextElementSibling; next; next = next.nextElementSibling) below.push(next)
+  }
+  return below
+}
+
+async function arrive(to: Page, from: Page) {
   await nextTick()
-  pageHere()?.animate([{ translate: `${step * 1.75}rem`, opacity: .25 }, { translate: '0px', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2,.8,.3,1)' })
+  const page = pageHere()
+  if (!page) return
+  const step = Math.sign(order.indexOf(to.path) - order.indexOf(from.path))
+  for (const part of sectionOf(to.path) === sectionOf(from.path) ? belowTabs(page) : [page]) {
+    part.animate([{ translate: `${step * 1.75}rem`, opacity: .25 }, { translate: '0px', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2,.8,.3,1)' })
+  }
 }
 
 export function followPages(instance: Router) {
@@ -69,6 +83,6 @@ export function followPages(instance: Router) {
   router.afterEach((to, from, failure) => {
     const led = !failure && to.path !== from.path && aimed.value?.path === to.path
     if (!failure || aimed.value) dropPage()
-    if (led && !stillMotion.matches) void arrive(Math.sign(order.indexOf(to.path) - order.indexOf(from.path)))
+    if (led && !stillMotion.matches) void arrive(to, from)
   })
 }

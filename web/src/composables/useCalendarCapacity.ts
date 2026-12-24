@@ -23,7 +23,8 @@ export function useCalendarCapacity(grid: Ref<HTMLElement | undefined>, demand: 
       const gap = parseFloat(getComputedStyle(days).rowGap)
       const reserved = footer instanceof HTMLElement && footer.matches('.unscheduled') ? outsideHeight(footer) : 0
       const bottom = page ? parseFloat(getComputedStyle(page).paddingBottom) : 0
-      const available = window.innerHeight - (days.getBoundingClientRect().top + window.scrollY)
+      const scrolled = days.closest('.page-beside') ? 0 : window.scrollY
+      const available = window.innerHeight - (days.getBoundingClientRect().top + scrolled)
         - gap * (counts.length - 1) - reserved - bottom - 2
       const next = weekCapacities(counts, {
         available,

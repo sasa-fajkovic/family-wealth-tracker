@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import PrimeVue from 'primevue/config'
+import PrimeVueStyles from '@primevue/core/base'
 import Aura from '@primeuix/themes/aura'
 import 'primeicons/primeicons.css'
 import './index.css'
@@ -13,6 +14,7 @@ import { vReturnFocus } from './directives/returnFocus'
 
 if (matchMedia('(display-mode: standalone)').matches) document.querySelector<HTMLMetaElement>('meta[name=viewport]')!.content += ', viewport-fit=cover'
 installNumericFields(document)
+PrimeVueStyles.clearLoadedStyleNames = () => {}
 document.documentElement.lang = language
 const app = createApp(App)
 app.use(i18n)

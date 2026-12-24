@@ -24,6 +24,7 @@ const right = (page: Page) => swipe(page, [120, 780], [320, 790])
 const selected = (page: Page) => page.locator('.house-dock [aria-current=page]')
 async function atRest(page: Page) {
   await expect(page.locator('html')).not.toHaveAttribute('data-swipe')
+  await expect(page.locator('.page-beside')).toHaveCount(0)
   await expect(page.locator('main')).toHaveCSS('translate', /none|0px/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 }
@@ -48,6 +49,55 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     }
   })
 }
+
+test('the page beside follows the finger in both directions and leaves when the finger comes back', async ({ page }) => {
+  await page.goto('/budget?month=2031-03')
+  await expect(page.locator('.wt-page-title')).toHaveText('Budget')
+  const finger = await page.context().newCDPSession(page)
+  const touch = (type: string, x?: number) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 780 }] : [] })
+  const beside = page.locator('.page-beside')
+  const places = () => page.evaluate(() => ['.page-here', '.page-beside'].map(place => document.querySelector(place + ' > main')!.getBoundingClientRect().x))
+  await touch('touchStart', 200)
+  await touch('touchMove', 180)
+  await touch('touchMove', 140)
+  await expect(beside.locator('.wt-page-title')).toHaveText('Wealth')
+  await expect(beside).toBeVisible()
+  await expect.poll(places).toEqual([-40, 350])
+  await touch('touchMove', 260)
+  await expect(beside.locator('.family-welcome')).toBeVisible()
+  await expect.poll(places).toEqual([80, -310])
+  await expect(page).toHaveURL(/\/budget\?month=2031-03$/)
+  await touch('touchMove', 190)
+  await page.waitForTimeout(120)
+  await touch('touchEnd')
+  await atRest(page)
+  await expect(selected(page)).toHaveText('Budget')
+})
+
+test('a second swipe during the first one goes on from there', async ({ page }) => {
+  await page.goto('/?month=2031-03')
+  await left(page)
+  await expect(selected(page)).toHaveText('Budget')
+  await left(page)
+  await expect(selected(page)).toHaveText('Wealth')
+  await atRest(page)
+})
+
+test('a tap turns the page once and a finger that slides away does nothing', async ({ page }) => {
+  await page.goto('/analytics')
+  const steps = () => page.evaluate(() => history.length)
+  const before = await steps()
+  await page.locator('.wt-section-tabs').getByRole('link', { name: 'History' }).tap()
+  await expect(page).toHaveURL(/\/data-points/)
+  await atRest(page)
+  expect(await steps()).toBe(before + 1)
+  const { x, y } = (await page.locator('.house-dock').getByRole('link', { name: 'Budget' }).boundingBox())!
+  await swipe(page, [x + 20, y + 30], [x + 20, y - 200])
+  await expect(selected(page)).toHaveText('Wealth')
+  await expect(page.locator('.house-dock .chosen')).toHaveText('Wealth')
+  await atRest(page)
+  expect(await steps()).toBe(before + 1)
+})
 
 test('a swipe on a page inside Budget goes to the pages beside Budget', async ({ page }) => {
   await page.goto('/pockets?month=2031-03')

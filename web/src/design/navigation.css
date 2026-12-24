@@ -63,9 +63,10 @@ html[data-design] .house-add svg { stroke-width: 2.2; }
     box-shadow: 0 6px 24px #1c1a1426;
   }
   .house-dock a { flex-direction: column; justify-content: flex-end; gap: 0; height: calc(3.75rem - 2px); padding-bottom: .5rem; border-radius: 1.4rem; font-size: .69rem; line-height: 1rem; }
-  html[data-design] .house-dock svg { width: 2.25rem; height: 2.25rem; padding: .5rem; border-radius: 50%; transition: all .22s cubic-bezier(.3,1.3,.5,1); }
+  html[data-design] .house-dock svg { width: 2.25rem; height: 2.25rem; padding: .5rem; border-radius: 50%; }
   .house-dock a.chosen { color: var(--wt-action); font-weight: 680; }
-  .house-dock a.chosen svg { width: 3rem; height: 3rem; padding: .8rem; color: var(--wt-on-action); background: var(--wt-action); box-shadow: 0 5px 14px color-mix(in srgb, var(--wt-action) 38%, transparent); }
+  .house-dock a.chosen svg { width: 3rem; height: 3rem; padding: .8rem; color: var(--wt-on-action); background: var(--wt-action); box-shadow: 0 5px 14px color-mix(in srgb, var(--wt-action) 38%, transparent); animation: rise .2s cubic-bezier(.3,1.5,.5,1); }
+  @keyframes rise { from { transform: scale(.78); } }
   .house-shell .wt-page-inner { padding-bottom: calc(var(--wt-bottom-bar) + 1.5rem); }
 }
 @media (max-width: 490px) {

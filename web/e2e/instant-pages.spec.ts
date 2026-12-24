@@ -117,3 +117,78 @@ test('an amount typed or saved before the server has answered stays', async ({ p
   await page.getByRole('button', { name: 'Undo Index fund' }).click()
   await expect(amount(page)).toHaveValue('1800')
 })
+
+test('pressing a link marks it and prepares its page, letting go opens that same page', async ({ page, request }) => {
+  await household(request)
+  await openApp(page)
+  const chosen = page.locator('.house-nav nav .chosen')
+  const wealth = page.locator('.house-nav nav').getByRole('link', { name: 'Wealth', exact: true })
+  const prepared = page.locator('.page-beside > main')
+  await wealth.hover()
+  await page.mouse.down()
+  await expect(chosen).toHaveText('Wealth')
+  await expect(prepared.locator('.wealth-amount')).toBeHidden()
+  await expect(prepared.locator('.wealth-amount')).toHaveText('1.200,00 €')
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.locator('.house-nav nav [aria-current]')).toHaveText('Home')
+  await prepared.evaluate(element => element.setAttribute('data-prepared', ''))
+  await page.mouse.up()
+  await expect(page.locator('.page-here > main[data-prepared] .wealth-amount')).toBeVisible()
+  await expect(page).toHaveURL(/\/analytics/)
+  await expect(prepared).toHaveCount(0)
+
+  await page.locator('.house-nav nav').getByRole('link', { name: 'Budget', exact: true }).hover()
+  await page.mouse.down()
+  await expect(chosen).toHaveText('Budget')
+  await expect(prepared).toHaveCount(1)
+  await page.mouse.move(600, 500)
+  await page.mouse.up()
+  await expect(prepared).toHaveCount(0)
+  await expect(chosen).toHaveText('Wealth')
+  await expect(page).toHaveURL(/\/analytics/)
+})
+
+test('a calendar prepared from a scrolled page shows as many payments as one opened directly', async ({ page, request }) => {
+  const { housing } = await willowHousehold(request)
+  const costs = Array.from({ length: 28 }, (_, index) => ({ name: `Bill ${index + 1}`, category_id: housing, amount_cents: 1000, day: 3 + index % 4 * 7 }))
+  await editMonth(request, month, { costs })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const payments = page.locator('.calendar-days .calendar-payment').filter({ visible: true })
+  await openApp(page, '/calendar')
+  await expect(payments).not.toHaveCount(0)
+  const direct = await payments.count()
+  expect(direct).toBeLessThan(24)
+  await openApp(page, '/budget')
+  await page.addStyleTag({ content: 'body { min-height: 200vh }' })
+  await page.mouse.wheel(0, 40)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(40)
+  const link = (await page.locator('.wt-section-tabs').getByRole('link', { name: 'Calendar', exact: true }).boundingBox())!
+  await page.mouse.move(link.x + link.width / 2, link.y + link.height - 5)
+  await page.mouse.down()
+  await expect(page.locator('.page-beside .calendar-days')).toHaveCount(1)
+  await page.mouse.up()
+  await expect(page.locator('.page-beside')).toHaveCount(0)
+  await expect(payments).toHaveCount(direct)
+})
+
+test('a page seen before opens without touching the style sheets', async ({ page, request }) => {
+  await household(request)
+  await openApp(page)
+  const visit = async () => {
+    for (const name of ['Budget', 'Wealth', 'Household', 'Home']) {
+      await section(page, name)
+      await expect(page.locator('.house-nav nav [aria-current]')).toHaveText(name)
+      await page.waitForLoadState('networkidle')
+    }
+  }
+  await visit()
+  await page.evaluate(() => {
+    const changes: string[] = []
+    Object.assign(window, { changes })
+    new MutationObserver(records => {
+      for (const { target } of records) if (target.nodeName === 'STYLE' || target.nodeName === 'HEAD') changes.push(target.nodeName)
+    }).observe(document.head, { subtree: true, childList: true, characterData: true })
+  })
+  await visit()
+  expect(await page.evaluate(() => (window as unknown as { changes: string[] }).changes)).toEqual([])
+})

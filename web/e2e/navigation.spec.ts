@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('page headings and the picture on Home stay aligned across navigation', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const nav = page.getByRole('navigation', { name: 'Primary', exact: true })
   const title = page.locator('main h1')
   await page.goto('/admin?view=assets')
