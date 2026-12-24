@@ -28,7 +28,6 @@ const chartData = computed((): ChartData<'line'> => {
       borderColor: color,
       backgroundColor: areaPaint(color, '22'),
       fill: 'start',
-      tension: 0.2,
       borderWidth: 3,
       segment: plannedSegment(today.value),
       ...trendStyle(props.data.totals, color),
@@ -62,7 +61,6 @@ const chartOptions = computed((): ChartOptions<'line'> => {
     },
     interaction: { mode: 'index', intersect: false },
     plugins: {
-      legend: { display: false },
       tooltip: {
         ...buildTooltipDefaults(t),
         callbacks: {
@@ -73,17 +71,16 @@ const chartOptions = computed((): ChartOptions<'line'> => {
       },
       plannedMarker: { index: today.value, dark: theme.value === 'dark' },
     },
-    datasets: { line: { pointHoverRadius: 4 } },
     scales: {
       x: {
-        grid: { color: t.grid },
+        grid: { display: false },
         border: { display: false },
         ticks: { ...monthTicks, color: t.tick, font: { size: 12 }, maxTicksLimit: 12 },
       },
       y: {
         grid: { color: t.grid },
         border: { display: false },
-        ticks: { color: t.tick, font: { size: 12 }, callback: moneyTick },
+        ticks: { color: t.tick, font: { size: 12 }, maxTicksLimit: 6, callback: moneyTick },
       },
     },
   }

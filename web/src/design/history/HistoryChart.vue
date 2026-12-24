@@ -46,7 +46,6 @@ const options = computed((): ChartOptions<'line'> => {
       if (hits.length) emit('open', props.months[hits[0].index])
     },
     plugins: {
-      legend: { display: false },
       tooltip: {
         ...buildTooltipDefaults(tokens),
         callbacks: {
