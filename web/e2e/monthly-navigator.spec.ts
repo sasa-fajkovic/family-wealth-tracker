@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test'
 import { formatMonth } from '../src/utils/format'
+import { create } from './budget-household'
 import { expect, test } from './household-fixture'
 
 test('monthly period controls remain aligned and usable across viewport sizes and themes', async ({ page }) => {
@@ -88,14 +89,9 @@ test('hovering each part of the month picker preserves its top and bottom border
 
 test('monthly navigation works by keyboard and retains the year on stay', async ({ page, request }) => {
   const suffix = Date.now()
-  const create = async (path: string, data: unknown) => {
-    const response = await request.post(`/api/v1/${path}`, { data })
-    expect(response.ok()).toBeTruthy()
-    return response.json()
-  }
-  const person = await create('persons', { name: `Navigator person ${suffix}` })
-  const category = await create('categories', { name: `Navigator category ${suffix}`, type: 'asset', projected_yearly_growth: 0.05, color: '#6366f1' })
-  const asset = await create('assets', { name: `Navigator asset ${suffix}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null })
+  const person = await create(request, 'persons', { name: `Navigator person ${suffix}` })
+  const category = await create(request, 'categories', { name: `Navigator category ${suffix}`, type: 'asset', projected_yearly_growth: 0.05, color: '#6366f1' })
+  const asset = await create(request, 'assets', { name: `Navigator asset ${suffix}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null })
   let releaseInitial = () => {}
   let initialRequested = () => {}
   const initialGate = new Promise<void>(resolve => { releaseInitial = resolve })

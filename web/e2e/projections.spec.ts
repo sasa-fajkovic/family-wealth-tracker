@@ -1,19 +1,10 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { formatMonth } from '../src/utils/format'
+import { create, monthFromNow } from './budget-household'
 import { expect, test } from './household-fixture'
 import { wideValues } from './wide-chart'
 
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post(`/api/v1/${path}`, { data })
-  await expect(response).toBeOK()
-  return response.json()
-}
-function month(offset: number) {
-  const now = new Date()
-  const date = new Date(now.getFullYear(), now.getMonth() + offset, 1)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-}
-const short = (offset: number) => formatMonth(month(offset), 'short')
+const short = (offset: number) => formatMonth(monthFromNow(offset), 'short')
 
 interface Item { name: string; value: number; rate?: number; end?: string }
 interface Group { name: string; rate: number; items: Item[]; type?: 'asset' | 'liability'; outside?: boolean }
@@ -29,19 +20,19 @@ async function household(request: APIRequestContext, groups: Group[]) {
         ...(item.end ? { expected_end: item.end } : {}), ...(outside ? { include_in_current_wealth: false } : {}),
       })
       ids.set(item.name, asset.id)
-      await create(request, 'data-points', { asset_id: asset.id, year_month: month(outside ? 1 : 0), value: item.value })
+      await create(request, 'data-points', { asset_id: asset.id, year_month: monthFromNow(outside ? 1 : 0), value: item.value })
     }
   }
   return ids
 }
 
 const group = (page: Page, name: string) => page.locator('.own-group').filter({ has: page.locator('summary').filter({ hasText: name }) })
-const pick = (page: Page, offset: number) => page.getByRole('group', { name: 'Pick a year' }).getByRole('button', { name: month(offset).slice(0, 4) }).click()
+const pick = (page: Page, offset: number) => page.getByRole('group', { name: 'Pick a year' }).getByRole('button', { name: monthFromNow(offset).slice(0, 4) }).click()
 const monthsToDecember = (years: number) => 12 * years + 11 - new Date().getMonth()
 
 test('a debt with an expected end falls to zero and stays there', async ({ page, request }) => {
   const ids = await household(request, [
-    { name: 'Garden loans', rate: 0, type: 'liability', items: [{ name: 'Garden house loan', value: -1200, end: month(12) }] },
+    { name: 'Garden loans', rate: 0, type: 'liability', items: [{ name: 'Garden house loan', value: -1200, end: monthFromNow(12) }] },
     { name: 'Savings', rate: 0, items: [{ name: 'Rainy day account', value: 5000 }] },
   ])
   await page.goto('/projections')
@@ -53,8 +44,8 @@ test('a debt with an expected end falls to zero and stays there', async ({ page,
   await expect(item).toHaveText(new RegExp(`^Garden house loanuntil ${short(12)}−1\\.200\\s€0\\s€$`))
   await expect(item).toHaveAttribute('href', '/data-points?asset=' + ids.get('Garden house loan'))
   const values = (await wideValues(page)).map(text => text.replace(/\s/g, ' '))
-  const today = values.indexOf(`${formatMonth(month(0))} 3.800,00 €`)
-  expect(values[today + 6]).toBe(`${formatMonth(month(6))} 4.400 €`)
+  const today = values.indexOf(`${formatMonth(monthFromNow(0))} 3.800,00 €`)
+  expect(values[today + 6]).toBe(`${formatMonth(monthFromNow(6))} 4.400 €`)
   expect(new Set(values.slice(today + 12).map(text => text.split(' ').slice(-2).join(' ')))).toEqual(new Set(['5.000 €']))
 
   await page.getByText('How this works', { exact: true }).click()

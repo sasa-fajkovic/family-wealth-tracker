@@ -1,4 +1,6 @@
+import { create } from './budget-household'
 import { expect, test } from './household-fixture'
+import type { Asset } from '../src/types'
 import en from '../src/locales/en.json' with { type: 'json' }
 import de from '../src/locales/de.json' with { type: 'json' }
 import hr from '../src/locales/hr.json' with { type: 'json' }
@@ -35,20 +37,15 @@ test.describe('interface language', () => {
 })
 
 test('server messages and the key help follow the language', async ({ page, request }) => {
-  const create = async (path: string, data: object) => {
-    const response = await request.post('/api/v1/' + path, { data })
-    await expect(response).toBeOK()
-    return response.json()
-  }
-  const alex = await create('persons', { name: 'Alex' })
+  const alex = await create(request, 'persons', { name: 'Alex' })
   const item = async (type: string, name: string) => {
-    const group = await create('categories', { name: name + ' group', type, color: '#0b8f8f', projected_yearly_growth: 0 })
-    return create('assets', { name, category_id: group.id, person_id: alex.id, projected_yearly_growth: null })
+    const group = await create(request, 'categories', { name: name + ' group', type, color: '#0b8f8f', projected_yearly_growth: 0 })
+    return create<Asset>(request, 'assets', { name, category_id: group.id, person_id: alex.id, projected_yearly_growth: null })
   }
-  await create('categories', { name: 'Groceries', type: 'expense', color: '#0b8f8f', projected_yearly_growth: 0 })
+  await create(request, 'categories', { name: 'Groceries', type: 'expense', color: '#0b8f8f', projected_yearly_growth: 0 })
   const loan = await item('liability', 'Violin loan')
   const account = await item('asset', 'Harbour account')
-  await create('data-points/batch', { items: [
+  await create(request, 'data-points/batch', { items: [
     { asset_id: loan.id, year_month: '2026-03', value: 0 }, { asset_id: loan.id, year_month: '2026-05', value: -50 }] })
   await page.addInitScript(() => localStorage.setItem('willow-language', 'de'))
 

@@ -1,3 +1,4 @@
+import { monthFromNow } from './budget-household'
 import { expect, test } from './household-fixture'
 import { choose } from './choose'
 
@@ -11,8 +12,7 @@ test('required controls retain their selected option when clicked again', async 
   const assetResponse = await request.post('/api/v1/assets', { data: { name: `Selection asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })
   expect(assetResponse.ok()).toBeTruthy()
   const asset = await assetResponse.json()
-  const current = new Date()
-  const month = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}`
+  const month = monthFromNow(0)
   expect((await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: month, value: 100 } })).ok()).toBeTruthy()
   const invalid: string[] = []
   page.on('request', req => {

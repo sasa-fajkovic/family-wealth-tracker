@@ -1,25 +1,20 @@
 import { formatMonth } from '../src/utils/format'
-import { monthFromNow } from './budget-household'
+import { create, monthFromNow } from './budget-household'
 import { choose } from './choose'
 import { test, expect } from './household-fixture'
 
 test('a property connects balances and monthly expenses without counting the loan balance as spending', async ({ page, request }) => {
-  const post = async (path: string, data: unknown) => {
-    const response = await request.post('/api/v1/' + path, { data })
-    await expect(response).toBeOK()
-    return response.json()
-  }
   const month = monthFromNow(0)
-  const person = await post('persons', { name: 'Property owner' })
-  const type = (type: string, name: string) => post('categories', { name, type, color: '#678abc', projected_yearly_growth: 0 })
+  const person = await create(request, 'persons', { name: 'Property owner' })
+  const type = (type: string, name: string) => create(request, 'categories', { name, type, color: '#678abc', projected_yearly_growth: 0 })
   const realEstate = await type('asset', 'Real estate')
   const loans = await type('liability', 'Home loans')
   const rentals = await type('cash-inflow', 'Rental income')
   const common = { name: 'Garden apartment', person_id: person.id, projected_yearly_growth: null }
-  const home = await post('assets', { ...common, category_id: realEstate.id })
-  const loan = await post('assets', { ...common, category_id: loans.id, property_id: home.id })
-  const rent = await post('assets', { ...common, name: 'Garden rent', category_id: rentals.id, property_id: home.id })
-  await post('data-points/batch', { items: [{ asset_id: home.id, year_month: month, value: 250000 }, { asset_id: loan.id, year_month: month, value: -150000 }] })
+  const home = await create(request, 'assets', { ...common, category_id: realEstate.id })
+  const loan = await create(request, 'assets', { ...common, category_id: loans.id, property_id: home.id })
+  const rent = await create(request, 'assets', { ...common, name: 'Garden rent', category_id: rentals.id, property_id: home.id })
+  await create(request, 'data-points/batch', { items: [{ asset_id: home.id, year_month: month, value: 250000 }, { asset_id: loan.id, year_month: month, value: -150000 }] })
   await expect(await request.patch('/api/v1/budget/months/' + month, { data: {
     income: [{ asset_id: rent.id, amount_cents: 125000 }], wealth: [{ asset_id: loan.id, amount_cents: 85000 }],
   } })).toBeOK()
@@ -71,20 +66,15 @@ test('a property connects balances and monthly expenses without counting the loa
 })
 
 test('a loan, income and costs can belong to any asset, whose page then shows them', async ({ page, request }) => {
-  const post = async (path: string, data: unknown) => {
-    const response = await request.post('/api/v1/' + path, { data })
-    await expect(response).toBeOK()
-    return response.json()
-  }
   const month = monthFromNow(0)
-  const person = await post('persons', { name: 'Alex' })
-  const type = (type: string, name: string) => post('categories', { name, type, color: '#678abc', projected_yearly_growth: 0 })
+  const person = await create(request, 'persons', { name: 'Alex' })
+  const type = (type: string, name: string) => create(request, 'categories', { name, type, color: '#678abc', projected_yearly_growth: 0 })
   const vehicles = await type('asset', 'Vehicles')
   const loans = await type('liability', 'Loans')
   const common = { person_id: person.id, projected_yearly_growth: null }
-  const car = await post('assets', { ...common, name: 'Blue car', category_id: vehicles.id })
-  const loan = await post('assets', { ...common, name: 'Car loan', category_id: loans.id })
-  await post('data-points/batch', { items: [{ asset_id: car.id, year_month: month, value: 12000 }, { asset_id: loan.id, year_month: month, value: -7000 }] })
+  const car = await create(request, 'assets', { ...common, name: 'Blue car', category_id: vehicles.id })
+  const loan = await create(request, 'assets', { ...common, name: 'Car loan', category_id: loans.id })
+  await create(request, 'data-points/batch', { items: [{ asset_id: car.id, year_month: month, value: 12000 }, { asset_id: loan.id, year_month: month, value: -7000 }] })
   const dialog = page.getByRole('dialog')
   await page.goto('/admin?view=categories')
   await page.getByRole('button', { name: 'Edit category Vehicles' }).click()

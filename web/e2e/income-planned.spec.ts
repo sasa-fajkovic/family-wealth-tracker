@@ -1,23 +1,15 @@
+import { create, monthFromNow } from './budget-household'
 import { choose } from './choose'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { PointElement } from 'chart.js'
 import { chartValue, drawnCharts } from './drawn-charts'
 import { expect, test } from './household-fixture'
+import type { Asset } from '../src/types'
 import { formatMonth } from '../src/utils/format'
 import { wideValues } from './wide-chart'
 
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post(`/api/v1/${path}`, { data })
-  expect(response.ok()).toBeTruthy()
-  return response.json()
-}
-function month(offset: number) {
-  const now = new Date()
-  const date = new Date(now.getFullYear(), now.getMonth() + offset, 1)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-}
 function startsWith(text: string) { return new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }
-function monthLabel(offset: number) { return formatMonth(month(offset), 'short') }
+function monthLabel(offset: number) { return formatMonth(monthFromNow(offset), 'short') }
 async function plannedPoint(page: Page, targetMonth: string, currentMonth: string, value = 500) {
   const charts = await drawnCharts(page)
   return charts.evaluate((charts, { targetMonth, currentMonth, value }) => {
@@ -46,13 +38,13 @@ async function incomeSource(request: APIRequestContext, prefix: string) {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `${prefix} person ${suffix}` })
   const category = await create(request, 'categories', { name: `${prefix} category ${suffix}`, type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' })
-  const source = await create(request, 'assets', { name: `${prefix} source ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
+  const source = await create<Asset>(request, 'assets', { name: `${prefix} source ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   return { person, source }
 }
 
 test('Income opens with the sources of the remembered person', async ({ page, request }) => {
   const { person, source } = await incomeSource(request, 'Remembered')
-  await create(request, 'data-points', { asset_id: source.id, year_month: month(0), value: 100 })
+  await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(0), value: 100 })
   await page.addInitScript(id => localStorage.setItem('wealthtrack-person', id), person.id)
   await page.goto('/income')
   await expect(page.getByRole('button', { name: 'Source', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -65,9 +57,9 @@ test('income types combine employers and can be filtered separately from freelan
   const freelance = await create(request, 'categories', { name: 'Freelance work', type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' })
   const client = await create(request, 'assets', { name: 'Side client', category_id: freelance.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points/batch', { items: [
-    { asset_id: source.id, year_month: month(-1), value: 1000 },
-    { asset_id: second.id, year_month: month(0), value: 1300 },
-    { asset_id: client.id, year_month: month(0), value: 200 },
+    { asset_id: source.id, year_month: monthFromNow(-1), value: 1000 },
+    { asset_id: second.id, year_month: monthFromNow(0), value: 1300 },
+    { asset_id: client.id, year_month: monthFromNow(0), value: 200 },
   ] })
   await page.goto('/income')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
@@ -86,9 +78,9 @@ test('income types combine employers and can be filtered separately from freelan
 test('future income is optional on the timeline and never counted as recorded', async ({ page, request }) => {
   const { person, source } = await incomeSource(request, 'Planned income')
   await create(request, 'data-points/batch', { items: [
-    { asset_id: source.id, year_month: month(-1), value: 300 },
-    { asset_id: source.id, year_month: month(0), value: 1000 },
-    { asset_id: source.id, year_month: month(3), value: 500 },
+    { asset_id: source.id, year_month: monthFromNow(-1), value: 300 },
+    { asset_id: source.id, year_month: monthFromNow(0), value: 1000 },
+    { asset_id: source.id, year_month: monthFromNow(3), value: 500 },
   ] })
   await page.goto('/income')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
@@ -111,20 +103,20 @@ test('future income is optional on the timeline and never counted as recorded', 
   await expect(page.getByText('1 future month is shown only in the chart.')).toBeVisible()
   await expect(total).toContainText('1.300,00')
   await expect(average).toContainText('650,00')
-  await expect.poll(() => plannedPoint(page, month(3), month(0))).toMatchObject({ value: 500, missing: [null, null], skipped: [true, true], spanGaps: false })
-  const point = await plannedPoint(page, month(3), month(0))
+  await expect.poll(() => plannedPoint(page, monthFromNow(3), monthFromNow(0))).toMatchObject({ value: 500, missing: [null, null], skipped: [true, true], spanGaps: false })
+  const point = await plannedPoint(page, monthFromNow(3), monthFromNow(0))
   expect(point?.radius).toBeGreaterThan(0)
   expect(point?.marker).toBe(point?.currentIndex)
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await expect.poll(() => plannedPoint(page, month(3), month(0))).toBeNull()
+  await expect.poll(() => plannedPoint(page, monthFromNow(3), monthFromNow(0))).toBeNull()
   await expect(total).toContainText('1.300,00')
 })
 
 test('timeline reports when selected sources have no planned income', async ({ page, request }) => {
   const { person, source } = await incomeSource(request, 'No future income')
-  await create(request, 'data-points', { asset_id: source.id, year_month: month(0), value: 0 })
+  await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(0), value: 0 })
   await page.goto('/income')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await page.getByRole('button', { name: 'Show planned', exact: true }).click()
@@ -151,8 +143,8 @@ test('planned-only sources can be excluded and re-enabled without changing actua
   const category = await create(request, 'categories', { name: `Actual category ${Date.now()}`, type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' })
   const actual = await create(request, 'assets', { name: `Actual source ${Date.now()}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points/batch', { items: [
-    { asset_id: actual.id, year_month: month(0), value: 300 },
-    { asset_id: source.id, year_month: month(3), value: 500 },
+    { asset_id: actual.id, year_month: monthFromNow(0), value: 300 },
+    { asset_id: source.id, year_month: monthFromNow(3), value: 500 },
   ] })
   await page.goto('/income')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
@@ -166,7 +158,7 @@ test('planned-only sources can be excluded and re-enabled without changing actua
   await expect(sourceToggle).toContainText('Future only')
   await expect(sourceToggle).toContainText('—')
   await expect(sourceToggle).not.toContainText('0,00')
-  await expect.poll(() => plannedPoint(page, month(3), month(0))).not.toBeNull()
+  await expect.poll(() => plannedPoint(page, monthFromNow(3), monthFromNow(0))).not.toBeNull()
   await sourceToggle.click()
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: false })).toBeVisible()
   await expect(page.getByText('No planned income for the selected sources.')).toBeVisible()
@@ -175,22 +167,22 @@ test('planned-only sources can be excluded and re-enabled without changing actua
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: false })).toHaveCount(0)
   await toggle.click()
   await page.getByRole('button', { name: startsWith(source.name), pressed: false }).click()
-  await expect.poll(() => plannedPoint(page, month(3), month(0))).not.toBeNull()
+  await expect.poll(() => plannedPoint(page, monthFromNow(3), monthFromNow(0))).not.toBeNull()
   await expect(total).toContainText('300,00')
 })
 
 test('recorded zero stays visible in the household and personal income timelines', async ({ page, request }) => {
   const { person, source } = await incomeSource(request, 'Zero timeline')
   await create(request, 'data-points/batch', { items: [
-    { asset_id: source.id, year_month: month(0), value: 0 },
-    { asset_id: source.id, year_month: month(11), value: 0 },
+    { asset_id: source.id, year_month: monthFromNow(0), value: 0 },
+    { asset_id: source.id, year_month: monthFromNow(11), value: 0 },
   ] })
   await page.goto('/income')
   await page.getByRole('button', { name: 'Show planned', exact: true }).click()
   for (const grouping of ['All', person.name]) {
     await choose(page.getByRole('combobox', { name: 'Filter by person' }), grouping)
-    await expect.poll(() => plannedPoint(page, month(11), month(0), 0)).toMatchObject({ value: 0, missing: [null, null], skipped: [true, true], spanGaps: false })
-    expect((await plannedPoint(page, month(11), month(0), 0))?.radius).toBeGreaterThan(0)
+    await expect.poll(() => plannedPoint(page, monthFromNow(11), monthFromNow(0), 0)).toMatchObject({ value: 0, missing: [null, null], skipped: [true, true], spanGaps: false })
+    expect((await plannedPoint(page, monthFromNow(11), monthFromNow(0), 0))?.radius).toBeGreaterThan(0)
   }
 })
 
@@ -204,25 +196,25 @@ test('income grouping keeps missing values distinct when person and asset IDs co
   const second = await create(request, 'assets', { name: `Other source ${suffix}`, category_id: category.id, person_id: otherPerson.id, projected_yearly_growth: null })
   const third = await create(request, 'assets', { name: `Owner other source ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points/batch', { items: [
-    { asset_id: first.id, year_month: month(-1), value: 10 },
-    { asset_id: second.id, year_month: month(0), value: 20 },
-    { asset_id: third.id, year_month: month(0), value: 30 },
+    { asset_id: first.id, year_month: monthFromNow(-1), value: 10 },
+    { asset_id: second.id, year_month: monthFromNow(0), value: 20 },
+    { asset_id: third.id, year_month: monthFromNow(0), value: 30 },
   ] })
   await page.goto('/income')
   const income = 'Line chart of income by month'
   const source = (name: string) => page.getByRole('button', { name: startsWith(name) })
   await expect(source(otherPerson.name)).toContainText('20,00')
   await expect(source(person.name)).toContainText('40,00')
-  expect(await chartValue(page, income, month(-2))).toBeNull()
-  expect(await chartValue(page, income, month(-1))).toBe(10)
-  expect(await chartValue(page, income, month(0))).toBe(50)
+  expect(await chartValue(page, income, monthFromNow(-2))).toBeNull()
+  expect(await chartValue(page, income, monthFromNow(-1))).toBe(10)
+  expect(await chartValue(page, income, monthFromNow(0))).toBe(50)
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await expect(source(first.name)).toContainText('10,00')
   await expect(source(third.name)).toContainText('30,00')
-  await expect.poll(() => chartValue(page, income, month(0))).toBe(30)
+  await expect.poll(() => chartValue(page, income, monthFromNow(0))).toBe(30)
   await source(third.name).click()
-  await expect.poll(() => chartValue(page, income, month(0))).toBeNull()
-  expect(await chartValue(page, income, month(-1))).toBe(10)
+  await expect.poll(() => chartValue(page, income, monthFromNow(0))).toBeNull()
+  expect(await chartValue(page, income, monthFromNow(-1))).toBe(10)
 })
 
 test('the Overview starts with a recorded zero debt and leaves unrecorded assets out', async ({ page, request }) => {
@@ -232,10 +224,10 @@ test('the Overview starts with a recorded zero debt and leaves unrecorded assets
   await create(request, 'assets', { name: `Trend empty asset ${suffix}`, category_id: wealth.id, person_id: person.id, projected_yearly_growth: null })
   const debt = await create(request, 'categories', { name: `Trend zero debt ${suffix}`, type: 'liability', projected_yearly_growth: 0, color: '#f43f5e' })
   const loan = await create(request, 'assets', { name: `Trend zero loan ${suffix}`, category_id: debt.id, person_id: person.id, projected_yearly_growth: null })
-  await create(request, 'data-points', { asset_id: loan.id, year_month: month(0), value: 0 })
+  await create(request, 'data-points', { asset_id: loan.id, year_month: monthFromNow(0), value: 0 })
   await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
-  expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([formatMonth(month(0)) + ' 0,00 €'])
+  expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([formatMonth(monthFromNow(0)) + ' 0,00 €'])
   await expect(page.locator('.own-row')).toHaveCount(0)
 })

@@ -1,14 +1,8 @@
 import type { APIRequestContext } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { formatEur, formatMonth } from '../src/utils/format'
-import { addPocket, editMonth, getMonth, monthFromNow, openPlan, willowHousehold, willowMonth } from './budget-household'
+import { addPocket, create, editMonth, getMonth, monthFromNow, openPlan, willowHousehold, willowMonth } from './budget-household'
 import { expect, test } from './household-fixture'
-
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post('/api/v1/' + path, { data })
-  expect(response.ok()).toBe(true)
-  return response.json()
-}
 
 test.describe('Willow', () => {
   test.beforeEach(async ({ page }) => {

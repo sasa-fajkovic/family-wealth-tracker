@@ -1,26 +1,15 @@
-import type { APIRequestContext } from '@playwright/test'
+import { create, monthFromNow } from './budget-household'
 import { choose } from './choose'
 import { formatEur, formatMonth } from '../src/utils/format'
 import { wideValues } from './wide-chart'
 import { expect, test } from './household-fixture'
-
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post(`/api/v1/${path}`, { data })
-  expect(response.ok()).toBeTruthy()
-  return response.json()
-}
-function month(offset: number) {
-  const now = new Date()
-  const date = new Date(now.getFullYear(), now.getMonth() + offset, 1)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-}
 
 test('closing a liability requires an explicit zero, preserves history, and can be reopened', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Closure person ${suffix}` })
   const category = await create(request, 'categories', { name: `Closure debt ${suffix}`, type: 'liability', projected_yearly_growth: -0.05, color: '#f43f5e' })
   const asset = await create(request, 'assets', { name: `Closure liability ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: -0.01, include_in_current_wealth: true, include_in_projections: true, notes: 'Retain synthetic note' })
-  await create(request, 'data-points', { asset_id: asset.id, year_month: month(-2), value: -500 })
+  await create(request, 'data-points', { asset_id: asset.id, year_month: monthFromNow(-2), value: -500 })
   await page.goto('/admin')
   await page.getByRole('link', { name: /^Debts \d+/ }).click()
   await page.getByRole('button', { name: `Edit debt ${asset.name}` }).click()
@@ -29,44 +18,44 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   await expect(closed).not.toBeChecked()
   await closed.check()
   const closing = dialog.getByLabel('Closing month')
-  await expect(closing).toHaveValue(month(0))
+  await expect(closing).toHaveValue(monthFromNow(0))
   await expect(dialog.getByText(/Record a final zero value/)).toBeVisible()
   await closing.fill('')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog.getByRole('alert')).toContainText('Closing month is required')
-  await closing.fill(month(-1))
+  await closing.fill(monthFromNow(-1))
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog.getByRole('alert')).toContainText(/zero/i)
   const before = await (await request.get(`/api/v1/data-points?asset_id=${asset.id}`)).json()
-  expect(before.some((point: { year_month: string }) => point.year_month === month(-1))).toBe(false)
-  await create(request, 'data-points', { asset_id: asset.id, year_month: month(-1), value: 0 })
+  expect(before.some((point: { year_month: string }) => point.year_month === monthFromNow(-1))).toBe(false)
+  await create(request, 'data-points', { asset_id: asset.id, year_month: monthFromNow(-1), value: 0 })
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
   const row = page.getByRole('article').filter({ hasText: asset.name })
-  await expect(row.getByText(`Closed ${formatMonth(month(-1), 'short')}`)).toBeVisible()
+  await expect(row.getByText(`Closed ${formatMonth(monthFromNow(-1), 'short')}`)).toBeVisible()
   const stored = (await (await request.get('/api/v1/assets')).json()).find((item: { id: string }) => item.id === asset.id)
-  expect(stored.closed_at).toBe(month(-1))
+  expect(stored.closed_at).toBe(monthFromNow(-1))
   const summary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
   expect(summary.asset_breakdown.some((item: { asset_id: string }) => item.asset_id === asset.id)).toBe(false)
   const projection = await (await request.get('/api/v1/projections?years=5&scenario=base')).json()
   expect(projection.projection.asset_metadata.some((item: { asset_id: string }) => item.asset_id === asset.id)).toBe(false)
 
-  await page.goto(`/monthly-update?month=${month(-1)}&person=${person.id}`)
+  await page.goto(`/monthly-update?month=${monthFromNow(-1)}&person=${person.id}`)
   await expect(page.getByRole('textbox', { name: `${asset.name} amount`, exact: true }).last()).toHaveValue('0')
-  await page.goto(`/monthly-update?month=${month(0)}&person=${person.id}`)
+  await page.goto(`/monthly-update?month=${monthFromNow(0)}&person=${person.id}`)
   await expect(page.getByRole('textbox', { name: `${asset.name} amount`, exact: true })).toHaveCount(0)
   await page.goto('/projections')
   await expect(page.getByText('How this works', { exact: true })).toBeVisible()
   await expect(page.locator('.fc-assumptions').getByText(asset.name, { exact: true })).toHaveCount(0)
   await page.goto('/data-points?asset=' + asset.id)
   await expect(page.locator('[data-month]')).toHaveCount(2)
-  await expect(page.locator(`[data-month="${month(-2)}"]`)).toContainText('500,00')
+  await expect(page.locator(`[data-month="${monthFromNow(-2)}"]`)).toContainText('500,00')
 
   await page.goto('/admin')
   await page.getByRole('link', { name: /^Debts \d+/ }).click()
   await page.getByRole('button', { name: `Edit debt ${asset.name}` }).click()
   dialog = page.getByRole('dialog', { name: 'Edit debt' })
-  await expect(dialog.getByLabel('Closing month')).toHaveValue(month(-1))
+  await expect(dialog.getByLabel('Closing month')).toHaveValue(monthFromNow(-1))
   await dialog.getByRole('checkbox', { name: 'Closed', exact: true }).uncheck()
   await expect(dialog.getByLabel('Closing month')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Save' }).click()
@@ -77,7 +66,7 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   expect(reopened.include_in_current_wealth).toBe(true)
   expect(reopened.include_in_projections).toBe(true)
   expect(reopened.notes).toBe('Retain synthetic note')
-  await page.goto(`/monthly-update?month=${month(0)}&person=${person.id}`)
+  await page.goto(`/monthly-update?month=${monthFromNow(0)}&person=${person.id}`)
   await expect(page.getByRole('textbox', { name: `${asset.name} amount`, exact: true }).last()).toBeVisible()
   const reopenedSummary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
   expect(reopenedSummary.total_liabilities).toBe(0)
@@ -91,22 +80,22 @@ test('future closure remains active through its month and income may close with 
   const asset = await create(request, 'assets', { name: `Scheduled asset ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   const income = await create(request, 'assets', { name: `Closed income ${suffix}`, category_id: incomeCategory.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points/batch', { items: [
-    { asset_id: asset.id, year_month: month(0), value: 100 },
-    { asset_id: asset.id, year_month: month(1), value: 0 },
-    { asset_id: income.id, year_month: month(0), value: 200 },
+    { asset_id: asset.id, year_month: monthFromNow(0), value: 100 },
+    { asset_id: asset.id, year_month: monthFromNow(1), value: 0 },
+    { asset_id: income.id, year_month: monthFromNow(0), value: 200 },
   ] })
   await page.goto('/admin')
   await page.getByRole('link', { name: /^Assets \d+/ }).click()
   await page.getByRole('button', { name: `Edit asset ${asset.name}` }).click()
   let dialog = page.getByRole('dialog', { name: 'Edit Asset' })
   await dialog.getByRole('checkbox', { name: 'Closed', exact: true }).check()
-  await dialog.getByLabel('Closing month').fill(month(1))
+  await dialog.getByLabel('Closing month').fill(monthFromNow(1))
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
-  await expect(page.getByRole('article').filter({ hasText: asset.name }).getByText(`Closes after ${formatMonth(month(1), 'short')}`)).toBeVisible()
-  await page.goto(`/monthly-update?month=${month(1)}&person=${person.id}`)
+  await expect(page.getByRole('article').filter({ hasText: asset.name }).getByText(`Closes after ${formatMonth(monthFromNow(1), 'short')}`)).toBeVisible()
+  await page.goto(`/monthly-update?month=${monthFromNow(1)}&person=${person.id}`)
   await expect(page.getByRole('textbox', { name: `${asset.name} amount`, exact: true }).last()).toBeVisible()
-  await page.goto(`/monthly-update?month=${month(2)}&person=${person.id}`)
+  await page.goto(`/monthly-update?month=${monthFromNow(2)}&person=${person.id}`)
   await expect(page.getByRole('textbox', { name: `${asset.name} amount`, exact: true })).toHaveCount(0)
   await page.goto('/projections')
   await expect(page.getByText('How this works', { exact: true })).toBeVisible()
@@ -124,7 +113,7 @@ test('future closure remains active through its month and income may close with 
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
   const stored = (await (await request.get('/api/v1/assets')).json()).find((item: { id: string }) => item.id === income.id)
-  expect(stored.closed_at).toBe(month(0))
+  expect(stored.closed_at).toBe(monthFromNow(0))
 })
 
 test('a closed-only portfolio keeps its payoff change and its past amounts on the Overview, and its zero on Home', async ({ page, request }) => {
@@ -133,27 +122,27 @@ test('a closed-only portfolio keeps its payoff change and its past amounts on th
   const category = await create(request, 'categories', { name: `Paid debt ${suffix}`, type: 'liability', projected_yearly_growth: 0, color: '#f43f5e' })
   const asset = await create(request, 'assets', { name: `Paid loan ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points/batch', { items: [
-    { asset_id: asset.id, year_month: month(-2), value: -500 },
-    { asset_id: asset.id, year_month: month(-1), value: 0 },
+    { asset_id: asset.id, year_month: monthFromNow(-2), value: -500 },
+    { asset_id: asset.id, year_month: monthFromNow(-1), value: 0 },
   ] })
   expect((await request.put(`/api/v1/assets/${asset.id}`, { data: {
     name: asset.name, category_id: category.id, person_id: person.id,
-    projected_yearly_growth: null, closed_at: month(-1),
+    projected_yearly_growth: null, closed_at: monthFromNow(-1),
   } })).ok()).toBeTruthy()
   const summary = await (await request.get(`/api/v1/summary?range=1y&person=${person.id}`)).json()
   expect(summary.current_total).toBe(0)
   expect(summary.period_delta_available).toBe(true)
   expect(summary.period_delta_abs).toBe(500)
-  expect(summary.period_start_month).toBe(month(-2))
+  expect(summary.period_start_month).toBe(monthFromNow(-2))
   expect(summary.asset_breakdown).toHaveLength(0)
   expect(summary.monthly_coverage.total).toBe(0)
   await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
-  await expect(page.locator('.wealth-line')).toContainText('+500 € since ' + formatMonth(month(-2)))
+  await expect(page.locator('.wealth-line')).toContainText('+500 € since ' + formatMonth(monthFromNow(-2)))
   await expect(page.locator('.own-row')).toHaveText([new RegExp(category.name + 'owed−500\\s€0,00\\s€$')])
-  expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([[-2, '−500,00 €'], [-1, '0,00 €'], [0, '0,00 €']].map(([offset, amount]) => `${formatMonth(month(+offset))} ${amount}`))
+  expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([[-2, '−500,00 €'], [-1, '0,00 €'], [0, '0,00 €']].map(([offset, amount]) => `${formatMonth(monthFromNow(+offset))} ${amount}`))
   await page.goto('/')
   await expect(page.getByTestId('home-net-worth')).toHaveText('0,00 €')
   await expect(page.locator('.worth-change')).toContainText('No change')
@@ -173,7 +162,7 @@ test('closed and archived cards chart the months they were recorded in', async (
   const kiosk = await item('cash-inflow', 'Kiosk job', [['2016-03', 800], ['2016-05', 900]], { archived: true })
   const summer = await item('cash-inflow', 'Summer job', [['2013-07', 650]], { closed_at: '2013-07' })
   const unpaid = await item('cash-inflow', 'Unpaid job', [], { closed_at: '2013-07' })
-  const current = await item('cash-inflow', 'Current job', [[month(0), 2000]])
+  const current = await item('cash-inflow', 'Current job', [[monthFromNow(0), 2000]])
   const loan = await item('liability', 'Bike loan', [['2016-01', -500], ['2016-04', 0]], { closed_at: '2016-04' })
   const deposit = await item('asset', 'Fixed deposit', [['2017-02', 1000], ['2018-02', 0]], { closed_at: '2018-02' })
   const card = (name: string) => page.getByRole('article').filter({ hasText: name })
@@ -199,7 +188,7 @@ test('closed and archived cards chart the months they were recorded in', async (
   await expect(card(summer).locator('.house-spark circle')).toHaveCount(1)
   await expect(period(unpaid)).toHaveCount(0)
   await expect(card(unpaid).getByLabel('No entries yet')).toBeVisible()
-  await expect(period(current)).toHaveText(formatMonth(month(0), 'short'))
+  await expect(period(current)).toHaveText(formatMonth(monthFromNow(0), 'short'))
 
   await page.goto('/admin?view=debts')
   await expect(period(loan)).toHaveText('Jan 2016 – Apr 2016')
@@ -245,15 +234,15 @@ test('the chart of a debt falls from the first entry to zero in its expected end
   const person = await create(request, 'persons', { name: `Owing person ${suffix}` })
   const category = await create(request, 'categories', { name: `Owing group ${suffix}`, type: 'liability', projected_yearly_growth: 0, color: '#f43f5e' })
   const debt = await create(request, 'assets', { name: `Piano loan ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
-  for (const [offset, value] of [[-3, -900], [-1, -600]]) await create(request, 'data-points', { asset_id: debt.id, year_month: month(offset), value })
-  const short = (offset: number) => formatMonth(month(offset), 'short')
+  for (const [offset, value] of [[-3, -900], [-1, -600]]) await create(request, 'data-points', { asset_id: debt.id, year_month: monthFromNow(offset), value })
+  const short = (offset: number) => formatMonth(monthFromNow(offset), 'short')
   const card = page.getByRole('article').filter({ hasText: debt.name })
   const trace = page.getByRole('slider', { name: `Recorded balances for ${debt.name}` })
   await page.goto('/admin?view=debts')
   await expect(card.locator('.trace-period')).toHaveText(`${short(-3)} – ${short(0)}`)
   await expect(card.locator('.house-spark path[stroke]')).toHaveCount(1)
 
-  expect((await request.patch(`/api/v1/assets/${debt.id}`, { data: { expected_end: month(2) } })).ok()).toBeTruthy()
+  expect((await request.patch(`/api/v1/assets/${debt.id}`, { data: { expected_end: monthFromNow(2) } })).ok()).toBeTruthy()
   await page.reload()
   await expect(card.locator('.trace-period')).toHaveText(`${short(-3)} – ${short(2)}`)
   await expect(card.locator('.house-spark path[stroke]')).toHaveCount(2)

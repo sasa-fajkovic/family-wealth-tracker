@@ -1,18 +1,14 @@
+import { create } from './budget-household'
 import { expect, test } from './household-fixture'
 
 test('monthly mobile cards wrap long asset and metadata names without overflow', async ({ page, request }) => {
   const suffix = String(Date.now())
-  const create = async (path: string, data: unknown) => {
-    const response = await request.post(`/api/v1/${path}`, { data })
-    expect(response.ok()).toBeTruthy()
-    return response.json()
-  }
   const personName = `Person${suffix}ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`
   const categoryName = `Category${suffix}ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`
   const assetName = `Asset${suffix}ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ`
-  const person = await create('persons', { name: personName })
-  const category = await create('categories', { name: categoryName, type: 'asset', projected_yearly_growth: 0.05, color: '#6366f1' })
-  await create('assets', { name: assetName, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
+  const person = await create(request, 'persons', { name: personName })
+  const category = await create(request, 'categories', { name: categoryName, type: 'asset', projected_yearly_growth: 0.05, color: '#6366f1' })
+  await create(request, 'assets', { name: assetName, category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/monthly-update')
   const card = page.locator('.entry-row').filter({ hasText: assetName }).first()

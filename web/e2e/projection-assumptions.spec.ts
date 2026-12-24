@@ -1,11 +1,5 @@
-import type { APIRequestContext } from '@playwright/test'
+import { create, monthFromNow } from './budget-household'
 import { expect, test } from './household-fixture'
-
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post(`/api/v1/${path}`, { data })
-  expect(response.ok()).toBeTruthy()
-  return response.json()
-}
 
 test('projection assumptions list inherited and overridden asset rates including future-only assets', async ({ page, request }) => {
   const suffix = Date.now()
@@ -17,12 +11,10 @@ test('projection assumptions list inherited and overridden asset rates including
   const override = await create(request, 'assets', { name: `Zero override ${suffix}`, person_id: person.id, category_id: category.id, projected_yearly_growth: 0 })
   const custom = await create(request, 'assets', { name: `Positive override ${suffix}`, person_id: person.id, category_id: category.id, projected_yearly_growth: 0.02 })
   const income = await create(request, 'assets', { name: `Income excluded ${suffix}`, person_id: person.id, category_id: incomeCategory.id, projected_yearly_growth: null })
-  const now = new Date()
-  const month = (offset: number) => { const date = new Date(now.getFullYear(), now.getMonth() + offset, 1); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` }
   await create(request, 'data-points/batch', { items: [
-    { asset_id: inherited.id, year_month: month(0), value: 1000 },
-    { asset_id: future.id, year_month: month(1), value: 700 },
-    { asset_id: override.id, year_month: month(0), value: 50 },
+    { asset_id: inherited.id, year_month: monthFromNow(0), value: 1000 },
+    { asset_id: future.id, year_month: monthFromNow(1), value: 700 },
+    { asset_id: override.id, year_month: monthFromNow(0), value: 50 },
   ] })
   await page.goto('/projections')
   const panel = page.locator('.fc-assumptions')
@@ -44,7 +36,7 @@ test('projection assumptions list inherited and overridden asset rates including
   const response = await request.get('/api/v1/projections?years=10&scenario=base')
   expect(response.ok()).toBeTruthy()
   const projection = (await response.json()).projection
-  const next = projection.months.indexOf(month(1))
+  const next = projection.months.indexOf(monthFromNow(1))
   const categorySeries = projection.series.find((item: { category_id: string }) => item.category_id === category.id)
   expect(next).toBeGreaterThanOrEqual(0)
   expect(categorySeries.values[next]).toBeCloseTo(1000 * (1.05 ** (1 / 12)) + 700 + 50, 5)

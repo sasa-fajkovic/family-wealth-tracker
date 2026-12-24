@@ -1,27 +1,21 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import { formatMonth } from '../src/utils/format'
-import { editMonth, monthFromNow } from './budget-household'
+import { create, editMonth, monthFromNow } from './budget-household'
 import { choose } from './choose'
 import { chartSeries } from './drawn-charts'
 import { expect, test } from './household-fixture'
 import { wideValues } from './wide-chart'
 
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post('/api/v1/' + path, { data })
-  await expect(response).toBeOK()
-  return response.json()
-}
-
 async function ledger(request: APIRequestContext) {
   const alex = await create(request, 'persons', { name: 'Alex' })
   const sam = await create(request, 'persons', { name: 'Sam' })
   const group = async (name: string, type: string, color: string, fields = {}) =>
-    (await create(request, 'categories', { name, type, color, projected_yearly_growth: 0, ...fields })).id as string
+    (await create(request, 'categories', { name, type, color, projected_yearly_growth: 0, ...fields })).id
   const item = async (name: string, category_id: string, person_id: string, amounts: [number, number][], fields = {}, state?: object) => {
     const asset = await create(request, 'assets', { name, category_id, person_id, projected_yearly_growth: null, ...fields })
     await create(request, 'data-points/batch', { items: amounts.map(([month, value]) => ({ asset_id: asset.id, year_month: monthFromNow(month), value })) })
     if (state) await expect(await request.patch('/api/v1/assets/' + asset.id, { data: state })).toBeOK()
-    return asset.id as string
+    return asset.id
   }
   const cash = await group('Cash', 'asset', '#11845b')
   const investments = await group('Investments', 'asset', '#5b61d6')
@@ -29,7 +23,7 @@ async function ledger(request: APIRequestContext) {
   const pension = await group('Pension', 'asset', '#3565c8', { include_in_current_wealth: false })
   const wages = await group('Wages', 'cash-inflow', '#0b8f8f')
   return {
-    alex: alex.id as string, sam: sam.id as string, pension,
+    alex: alex.id, sam: sam.id, pension,
     holdings: await item('Aster Holdings', investments, alex.id, [[-14, 1000], [-2, 1500], [0, 1800], [2, 2500]], { notes: 'Bought with the first bonus.\nKeep for ten years.' }),
     account: await item('Harbour account', cash, sam.id, [[-14, 400.5]]),
     violin: await item('Violin loan', loans, sam.id, [[-3, -900], [-1, -600]], { expected_end: monthFromNow(2) }),
@@ -350,7 +344,7 @@ test('items with only planned, unchanged or uncounted amounts say what they are'
   const item = async (name: string, category_id: string, amounts: [number, number][]) => {
     const asset = await create(request, 'assets', { name, category_id, person_id: robin.id, projected_yearly_growth: null })
     for (const [offset, value] of amounts) await create(request, 'data-points', { asset_id: asset.id, year_month: monthFromNow(offset), value })
-    return asset.id as string
+    return asset.id
   }
   const group = (name: string) => categories.find(category => category.name === name)!.id
   await item('Later plan', pension, [[-2, 700], [0, 750]])

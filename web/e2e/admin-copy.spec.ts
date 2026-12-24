@@ -1,11 +1,5 @@
-import type { APIRequestContext } from '@playwright/test'
+import { create } from './budget-household'
 import { expect, test } from './household-fixture'
-
-async function create(request: APIRequestContext, path: string, data: unknown) {
-  const response = await request.post(`/api/v1/${path}`, { data })
-  expect(response.ok()).toBeTruthy()
-  return response.json()
-}
 
 test('monthly earlier recorded value can precede the previous calendar month and copying remains unsaved', async ({ page, request }) => {
   const suffix = Date.now()
