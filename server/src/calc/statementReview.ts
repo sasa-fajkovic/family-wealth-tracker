@@ -5,40 +5,42 @@ import { parseStatement } from './statements.js'
 import type { Database } from '../models/index.js'
 import type { Apply, Decision, Ledger, Source, Upload } from '../models/review.js'
 
-function suggestions(source: Source, ledger: Ledger, plan: Plan) {
-  const result: Decision[] = []
-  if (source.issue || source.amount_cents === null || !source.date) return result
-  if (source.activity === 'investment') return [{ kind: 'excluded' } satisfies Decision]
-  const amount = source.amount_cents
-  const days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000
-  for (const other of ledger.sources) {
-    if (other.issue || !other.date || !amount) continue
-    if (other.account_id !== source.account_id && other.amount_cents === -amount && other.decision.kind === 'unreviewed' && days(other.date, source.date) <= 7) {
-      result.push({ kind: 'transfer', counterpart_id: other.id })
-    }
-    if (amount > 0 && other.account_id === source.account_id && other.amount_cents! < 0 && other.date <= source.date &&
-      other.counterparty && other.counterparty === source.counterparty) {
-      parts(other, ledger).forEach((part, i) => {
-        const refunded = ledger.sources.reduce((sum, s) => s.decision.kind === 'refund' && s.decision.original_id === other.id &&
-          (s.decision.part ?? 0) === i ? sum + (s.amount_cents ?? 0) : sum, 0)
-        if (part.bucket !== 'income' && part.amount_cents - refunded >= amount) result.push({ kind: 'refund', original_id: other.id, part: i })
-      })
-    }
-  }
-  if (source.activity !== 'cash') return result
+function suggester(ledger: Ledger, plan: Plan) {
   const linkedItems = new Set(ledger.sources.flatMap(s => allocations(s).flatMap(p => p.target.kind === 'manual_item' ? [p.target.item_id] : [])))
-  for (const item of ledger.manual) {
-    if (!item.occurrence_id && !linkedItems.has(item.id) && item.amount_cents === Math.abs(amount) &&
-      (item.bucket === 'income') === (amount >= 0) && days(item.date, source.date) <= 7) result.push({ kind: 'manual_item', item_id: item.id })
-  }
-  const month = source.date.slice(0, 7)
   const claimed = new Set(ledger.sources.flatMap(s => s.matches.map(m => m.occurrence_id)))
-  for (const p of plan(month)) {
-    if (p.amount_cents === Math.abs(amount) && (p.bucket === 'income') === (amount >= 0) && !claimed.has(p.id)) {
-      result.push({ kind: 'occurrence', occurrence_id: p.id, plan_month: month })
+  return (source: Source) => {
+    const result: Decision[] = []
+    if (source.issue || source.amount_cents === null || !source.date) return result
+    if (source.activity === 'investment') return [{ kind: 'excluded' } satisfies Decision]
+    const amount = source.amount_cents
+    const days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000
+    for (const other of ledger.sources) {
+      if (other.issue || !other.date || !amount) continue
+      if (other.account_id !== source.account_id && other.amount_cents === -amount && other.decision.kind === 'unreviewed' && days(other.date, source.date) <= 7) {
+        result.push({ kind: 'transfer', counterpart_id: other.id })
+      }
+      if (amount > 0 && other.account_id === source.account_id && other.amount_cents! < 0 && other.date <= source.date &&
+        other.counterparty && other.counterparty === source.counterparty) {
+        parts(other, ledger).forEach((part, i) => {
+          const refunded = ledger.sources.reduce((sum, s) => s.decision.kind === 'refund' && s.decision.original_id === other.id &&
+            (s.decision.part ?? 0) === i ? sum + (s.amount_cents ?? 0) : sum, 0)
+          if (part.bucket !== 'income' && part.amount_cents - refunded >= amount) result.push({ kind: 'refund', original_id: other.id, part: i })
+        })
+      }
     }
+    if (source.activity !== 'cash') return result
+    for (const item of ledger.manual) {
+      if (!item.occurrence_id && !linkedItems.has(item.id) && item.amount_cents === Math.abs(amount) &&
+        (item.bucket === 'income') === (amount >= 0) && days(item.date, source.date) <= 7) result.push({ kind: 'manual_item', item_id: item.id })
+    }
+    const month = source.date.slice(0, 7)
+    for (const p of plan(month)) {
+      if (p.amount_cents === Math.abs(amount) && (p.bucket === 'income') === (amount >= 0) && !claimed.has(p.id)) {
+        result.push({ kind: 'occurrence', occurrence_id: p.id, plan_month: month })
+      }
+    }
+    return result
   }
-  return result
 }
 
 export function previewStatement(input: Upload, db: Database, ledger: Ledger, plan: Plan) {
@@ -51,6 +53,7 @@ export function previewStatement(input: Upload, db: Database, ledger: Ledger, pl
   const batch = ledger.imports.find(b => b.id === parsed.fingerprint)
   const previous = new Map(ledger.sources.map(s => [s.id, s]))
   const seen = new Map<string, Source>()
+  const suggest = suggester(ledger, plan)
   const savedRows = new Map(batch?.rows.map(r => [r.row, r.source_id]))
   const rows = parsed.rows.map(({ row, source }) => {
     const saved = previous.get(savedRows.get(row) ?? source.id)
@@ -61,7 +64,7 @@ export function previewStatement(input: Upload, db: Database, ledger: Ledger, pl
     else if (source.issue) status = 'unsupported'
     seen.set(source.id, source)
     return { ...source, row, id: savedRows.get(row) ?? source.id, status,
-      proposals: status === 'duplicate' || status === 'ambiguous' ? [] : suggestions(source, ledger, plan),
+      proposals: status === 'duplicate' || status === 'ambiguous' ? [] : suggest(source),
       existing: other ? { id: other.id, amount_cents: other.amount_cents, date: other.date, label: other.label, decision: other.decision } : null,
     }
   })
