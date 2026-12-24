@@ -49,8 +49,7 @@ export function summarize(db: Database, dataPoints: DataPoint[], { range, person
   const start = rangeStart(range, earliestMonth, currentMonth)
   const months = monthRange(start, !asOf && planned && latestMonth > currentMonth ? latestMonth : currentMonth)
   const observations = new ObservationIndex(dataPoints)
-  const monthlyAssets = db.assets.filter(asset => (!person || asset.person_id === person)
-    && (!asset.show_from || asset.show_from <= currentMonth) && (!asset.show_until || asset.show_until >= currentMonth))
+  const monthlyAssets = db.assets.filter(asset => !person || asset.person_id === person)
   const monthly_coverage = observationCoverage(monthlyAssets, db.categories, observations, currentMonth)
   const summary = aggregateSummary(filteredAssets, relevantCategories, observations, months, trackingMode ? 'flow' : 'stock', currentMonth)
   return { monthly_coverage, ...summary, current_month: currentMonth }

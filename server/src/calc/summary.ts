@@ -3,7 +3,7 @@ import type { ObservationStatus, PeriodChange, SummaryResponse } from '../../../
 export type { ObservationStatus, SummaryResponse } from '../../../contracts/insights.js'
 import type { DataPoint, Asset, Category } from '../models/index.js'
 import { indexObservations, type ObservationIndex } from './observations.js'
-import { isActiveItem } from '../shared/household.js'
+import { acceptsMonthlyEntry, isActiveItem } from '../shared/household.js'
 import { isActiveInMonth, hasRecordedClosingZero } from './closure.js'
 
 function addAmounts(left: number, right: number) {
@@ -220,7 +220,7 @@ export function observationCoverage(assets: Asset[], categories: Category[], poi
   const flows = new Set(categories.filter(category => category.type === 'cash-inflow').map(category => category.id))
   const coverage = { observed: 0, carried: 0, missing: 0, total: 0 }
   for (const asset of assets) {
-    if (flows.has(asset.category_id) || !isActiveItem(asset, month)) continue
+    if (flows.has(asset.category_id) || !acceptsMonthlyEntry(asset, month)) continue
     const last = observations.latest(asset.id, month)
     if (last?.year_month === month) coverage.observed++
     else if (last) coverage.carried++

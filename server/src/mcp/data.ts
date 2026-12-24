@@ -1,5 +1,6 @@
 import { acceptsMonthlyEntry, isActiveItem } from '../shared/household.js'
 import { resolveInclusion } from '../calc/inclusion.js'
+import { ObservationIndex } from '../calc/observations.js'
 import { resolveGrowthRate } from '../calc/projections.js'
 import type { Category, DataPoint, Database } from '../models/index.js'
 
@@ -7,47 +8,6 @@ type Observation = { id: string; month: string; value: number; notes: string | n
 
 function observation(point: DataPoint): Observation {
   return { id: point.id, month: point.year_month, value: point.value, notes: point.notes ?? null }
-}
-
-function newer(point: DataPoint, current: DataPoint | undefined): boolean {
-  if (!current) return true
-  if (point.year_month !== current.year_month) return point.year_month > current.year_month
-  return Date.parse(point.updated_at) >= Date.parse(current.updated_at)
-}
-
-function pointsByAsset(points: DataPoint[]): Map<string, DataPoint[]> {
-  const grouped = new Map<string, DataPoint[]>()
-  for (const point of points) {
-    const list = grouped.get(point.asset_id)
-    if (list) list.push(point)
-    else grouped.set(point.asset_id, [point])
-  }
-  return grouped
-}
-
-function latestOnOrBefore(points: DataPoint[], month: string): DataPoint | undefined {
-  let latest: DataPoint | undefined
-  for (const point of points) if (point.year_month <= month && newer(point, latest)) latest = point
-  return latest
-}
-
-function latestBefore(points: DataPoint[], month: string): DataPoint | undefined {
-  return latestOnOrBefore(points.filter(point => point.year_month < month), month)
-}
-
-function inMonth(points: DataPoint[], month: string): DataPoint | undefined {
-  let latest: DataPoint | undefined
-  for (const point of points) if (point.year_month === month && newer(point, latest)) latest = point
-  return latest
-}
-
-function firstAfter(points: DataPoint[], month: string): DataPoint | undefined {
-  let first: DataPoint | undefined
-  for (const point of points) {
-    if (point.year_month <= month) continue
-    if (!first || point.year_month < first.year_month || (point.year_month === first.year_month && newer(point, first))) first = point
-  }
-  return first
 }
 
 export function describeCategory(category: Category) {
@@ -69,7 +29,7 @@ export interface AssetFilter {
 }
 
 export function listAssets(db: Database, points: DataPoint[], currentMonth: string, filter: AssetFilter = {}) {
-  const grouped = pointsByAsset(points)
+  const observations = new ObservationIndex(points)
   const categories = new Map(db.categories.map(category => [category.id, category]))
   const persons = new Map(db.persons.map(person => [person.id, person]))
   return db.assets
@@ -79,9 +39,8 @@ export function listAssets(db: Database, points: DataPoint[], currentMonth: stri
     .filter(asset => filter.include_closed || isActiveItem(asset, currentMonth))
     .map(asset => {
       const category = categories.get(asset.category_id)
-      const assetPoints = grouped.get(asset.id) ?? []
-      const latest = latestOnOrBefore(assetPoints, currentMonth)
-      const planned = firstAfter(assetPoints, currentMonth)
+      const latest = observations.latest(asset.id, currentMonth)
+      const planned = observations.after(asset.id, currentMonth).at(0)
       const inclusion = resolveInclusion(asset, category)
       return {
         id: asset.id,
@@ -103,7 +62,7 @@ export function listAssets(db: Database, points: DataPoint[], currentMonth: stri
         show_until: asset.show_until ?? null,
         notes: asset.notes ?? null,
         created_at: asset.created_at,
-        balance_count: assetPoints.length,
+        balance_count: points.filter(point => point.asset_id === asset.id).length,
         latest_balance: latest ? observation(latest) : null,
         next_planned_balance: planned ? observation(planned) : null,
       }
@@ -112,7 +71,7 @@ export function listAssets(db: Database, points: DataPoint[], currentMonth: stri
 }
 
 export function balanceChecklist(db: Database, points: DataPoint[], month: string, filter: { person_id?: string; category_type?: 'asset' | 'liability' } = {}) {
-  const grouped = pointsByAsset(points)
+  const observations = new ObservationIndex(points)
   const categories = new Map(db.categories.filter(category => category.type === 'asset' || category.type === 'liability').map(category => [category.id, category]))
   const persons = new Map(db.persons.map(person => [person.id, person]))
   const rows = db.assets
@@ -121,9 +80,9 @@ export function balanceChecklist(db: Database, points: DataPoint[], month: strin
     .filter(asset => !filter.category_type || categories.get(asset.category_id)?.type === filter.category_type)
     .map(asset => {
       const category = categories.get(asset.category_id)
-      const assetPoints = grouped.get(asset.id) ?? []
-      const recorded = inMonth(assetPoints, month)
-      const previous = latestBefore(assetPoints, month)
+      const history = observations.history(asset.id)
+      const recorded = history.find(point => point.year_month === month)
+      const previous = history.filter(point => point.year_month < month).at(-1)
       const status = recorded ? 'recorded' : previous ? 'carried' : 'missing'
       return {
         asset_id: asset.id,
