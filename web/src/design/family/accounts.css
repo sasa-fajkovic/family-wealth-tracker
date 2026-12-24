@@ -37,15 +37,13 @@ html[data-family] .entry-progress { padding-block: .65rem; }
 .balance-group .entry-count { font-size: .78rem; }
 .balance-group .entry-row {
   min-width: 0;
-  background: var(--wt-surface);
   border: 1px solid var(--wt-surface-border);
   border-radius: var(--card-radius);
   box-shadow: var(--shadow);
 }
 .balance-group .entry-row:is(:hover, :focus-within) { border-color: color-mix(in srgb,var(--tint) 62%,var(--wt-surface-border)); }
 .balance-group .entry-row:focus-within { z-index: 1; }
-.balance-group .entry-row.changed { background: color-mix(in srgb,var(--garden) 42%,var(--wt-surface)); }
-.balance-group .entry-row .entry-cell input.wt-field { font-size: 1.04rem; letter-spacing: -.025em; font-weight: 625; }
+.balance-group .entry-row .entry-cell input.wt-field { letter-spacing: -.025em; font-weight: 625; }
 .balance-amount {
   pointer-events: none;
   position: absolute;
@@ -55,7 +53,6 @@ html[data-family] .entry-progress { padding-block: .65rem; }
   font-variant-numeric: tabular-nums;
   line-height: 2.6rem;
   white-space: nowrap;
-  font-size: clamp(.85rem, 8.5cqi, 1.06rem);
   font-weight: 640;
   letter-spacing: -.025em;
 }
@@ -68,8 +65,7 @@ html[data-family=willow] .balance-amount { font-size: 1.17rem; }
 .balance-group .entry-item p { line-height: 1.45; margin-top: .12rem; }
 .balance-group .entry-item .house-glyph { width: 2.65rem; height: 2.65rem; }
 .balance-group .entry-actions { gap: .2rem; }
-.balance-group .entry-actions > svg { width: 1rem; }
-.balance-group .entry-previous button { border-radius: .65rem; text-align: left; min-height: 2.7rem; }
+.balance-group .entry-previous button { border-radius: .65rem; min-height: 2.7rem; }
 .balance-group .entry-previous button small { font-size: .75rem; }
 .balance-group .entry-previous button:hover :is(svg,small) { color: var(--wt-accent); }
 .balance-group .entry-previous button svg { width: .98rem; }
