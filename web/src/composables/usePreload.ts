@@ -24,7 +24,7 @@ export function usePreload() {
   ])
   function load() {
     for (const { path } of router.getRoutes()) loadRouteLocation(router.resolve(path)).catch(() => {})
-    for (const answer of answers.value) if (answer.known === undefined) answer.load().catch(() => {})
+    for (const answer of answers.value) answer.prepare()
   }
   let timer = 0
   watch([answers, writes], () => {

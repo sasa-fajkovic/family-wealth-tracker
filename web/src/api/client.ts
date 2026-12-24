@@ -101,9 +101,11 @@ export interface Answer<T> {
   readonly known: T | undefined
   load: (signal?: AbortSignal) => Promise<T>
   show: (use: (data: T) => void) => Promise<void>
+  prepare: () => void
 }
 
 const answers = new Map<string, { text: string; data: unknown }>()
+const underWay = new Set<string>()
 export const writes = ref(0)
 
 function forgetAnswers() {
@@ -116,7 +118,8 @@ function answerTo<T>(path: string): Answer<T> {
     get known() { return answers.get(path)?.data as T | undefined },
     async load(signal) {
       const begun = writes.value
-      const text = await (await request(path, { signal })).text()
+      underWay.add(path)
+      const text = await request(path, { signal }).then(res => res.text()).finally(() => underWay.delete(path))
       if (begun !== writes.value) return answer.load(signal)
       const last = answers.get(path)
       if (last?.text === text) return last.data as T
@@ -129,6 +132,9 @@ function answerTo<T>(path: string): Answer<T> {
       if (known !== undefined) use(known)
       const fresh = await answer.load()
       if (fresh !== known) use(fresh)
+    },
+    prepare() {
+      if (!answers.has(path) && !underWay.has(path)) answer.load().catch(() => {})
     },
   }
   return answer
