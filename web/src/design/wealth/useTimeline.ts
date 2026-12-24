@@ -43,5 +43,5 @@ export function useWholeTimeline() {
   })
   const whole = computed(() => forecast.value && forecastTimeline(forecast.value, answer.value!))
   const timeline = computed(() => whole.value && filtered(whole.value, { person: person.value, category: category.value }))
-  return { answer, forecast, timeline, people, person, category, scenario, error, load }
+  return { answer, forecast, whole, timeline, people, person, category, scenario, error, load }
 }

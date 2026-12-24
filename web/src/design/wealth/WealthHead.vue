@@ -19,6 +19,7 @@ defineProps<{ label: string; amount: string }>()
 h2 { font-size: clamp(1.05rem, 1.35vw, 1.22rem); font-weight: 660; line-height: 1.35; letter-spacing: -.025em; }
 .wealth-amount { display: block; font-size: clamp(2rem, 3.6vw, 3.1rem); font-weight: 690; letter-spacing: -.055em; line-height: 1.12; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .wealth-line { min-height: 1.4rem; margin-top: .25rem; color: var(--wt-text-muted); font-size: .88rem; line-height: 1.4rem; }
+.wealth-line :deep(.chip) { margin-left: .6rem; }
 .wealth-tools { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
 .wealth-tools :deep(.wt-soft-select) { padding: 2px; border: 1px solid var(--wt-surface-border); border-radius: calc(var(--wt-radius) + 3px); background: var(--wt-surface); }
 .wealth-tools :deep(.wt-soft-select .p-togglebutton) { min-height: 2.5rem; }

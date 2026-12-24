@@ -20,7 +20,7 @@ import WideChart from './WideChart.vue'
 
 const props = defineProps<{ view: 'overview' | 'history' | 'projections' }>()
 const emit = defineEmits<{ pick: [month: string] }>()
-const { answer, forecast, timeline, people, person, category, scenario, error, load } = useWholeTimeline()
+const { answer, forecast, whole, timeline, people, person, category, scenario, error, load } = useWholeTimeline()
 const later = computed(() => props.view === 'projections')
 const shown = computed(() => {
   if (!timeline.value) return
@@ -44,6 +44,8 @@ const shown = computed(() => {
     rows: category.value ? itemsAt(timeline.value.holdings, end, from) : rowsAt(timeline.value, end, from),
   }
 })
+const categories = computed(() => answer.value?.categories.filter(({ id }) =>
+  props.view === 'history' || id === category.value || whole.value?.holdings.some(holding => holding.category === id)) ?? [])
 const chosen = computed(() => answer.value?.categories.find(({ id }) => id === category.value))
 const title = computed(() => chosen.value?.name ?? tr(shown.value?.debt ? 'amountOwed' : 'netWorthLabel'))
 const month = computed(() => timeline.value && shown.value ? timeline.value.months[shown.value.end] : '')
@@ -65,7 +67,7 @@ const to = (row: Row) => category.value ? { path: '/data-points', query: { asset
       </i18n-t>
       <template #tools>
         <PersonSelect v-model="person" :people="people" />
-        <CategorySelect v-model="category" :categories="answer.categories" />
+        <CategorySelect v-model="category" :categories="categories" />
         <RateTabs v-if="later" v-model="scenario" :alternatives="answer.alternatives" />
       </template>
     </WealthHead>

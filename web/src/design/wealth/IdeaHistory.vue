@@ -65,7 +65,7 @@ const reveal = (month: string) => list.value?.reveal(month)
 </script>
 
 <template>
-  <OneTimeline v-if="idea === 3" view="history" @pick="reveal">
+  <OneTimeline v-if="idea === 3 && !history?.outside" view="history" @pick="reveal">
     <MonthList v-if="history" ref="list" v-model:open="open" :rows="history.rows" :debt="history.debt" @edit="(line, month) => entry = { line, month }" />
     <p v-else class="wealth-none">{{ $t('noRecordedAmountsMatchTheFilters') }}</p>
   </OneTimeline>
@@ -86,7 +86,7 @@ const reveal = (month: string) => list.value?.reveal(month)
       </template>
     </WealthHead>
     <WideChart v-if="chart" :label="title" v-bind="chart" :years="idea === 2 ? spans.map(({ year }) => year) : undefined" :tint="span && [span.from, span.to]" :marked="span?.to"
-      :year="span?.year" @update:year="picked = $event ?? null" @pick="idea === 1 && reveal($event)" />
+      :year="span?.year" @update:year="picked = $event ?? null" @pick="idea !== 2 && reveal($event)" />
     <div class="wide-field">
       <EmptyState v-if="!history && !points.length" icon="pi pi-chart-line" :title="$t('noRecordedEntriesYet')" :message="$t('useBalancesUpdateToRecordValuesThenReview')" />
       <p v-else-if="!history" class="wealth-none">{{ $t('noRecordedAmountsMatchTheFilters') }}</p>

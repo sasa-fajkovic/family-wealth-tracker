@@ -177,6 +177,26 @@ test('One timeline shows the same months on every tab and filters in place', asy
   await expect(page.locator('[data-month]')).toHaveCount(3)
 })
 
+test('One timeline: a category outside net worth has its own history and is not offered elsewhere', async ({ page, request }) => {
+  await wealth(request)
+  const owner = (await create(request, 'persons', { name: 'Robin' })).id
+  const plans = (await create(request, 'categories', { name: 'Plans', type: 'asset', color: '#3565c8', projected_yearly_growth: 0, include_in_current_wealth: false, include_in_projections: false })).id
+  const plan = (await create(request, 'assets', { name: 'Company plan', category_id: plans, person_id: owner, projected_yearly_growth: null })).id
+  await create(request, 'data-points/batch', { items: [[-3, 700], [0, 900]].map(([month, value]) => ({ asset_id: plan, year_month: monthFromNow(month), value })) })
+  await start(page, 3)
+  await page.goto('/data-points')
+  await expect(head(page)).toContainText('6.000,00 €')
+  await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Plans')
+  await expect(head(page)).toContainText('900,00 €')
+  await expect(head(page)).toContainText('Not counted in net worth')
+  await expect(chart(page)).toBeVisible()
+  await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'All categories')
+  await expect(head(page)).toContainText('6.000,00 €')
+  await page.locator('.wt-section-tabs').getByRole('link', { name: 'Overview' }).click()
+  await page.getByRole('combobox', { name: 'Filter by category' }).click()
+  await expect(page.getByRole('option')).toHaveText(['All categories', 'Cash', 'Funds', 'Loans'])
+})
+
 test('an empty household sees a way to start in every design', async ({ page }) => {
   await page.goto('/analytics')
   for (const name of ['Design 1, Like Home', 'Design 2, Pick a year', 'Design 3, One timeline']) {
