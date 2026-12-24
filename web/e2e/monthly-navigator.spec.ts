@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test'
 import { formatMonth } from '../src/utils/format'
-import { create } from './budget-household'
+import { create, monthFromNow } from './budget-household'
 import { expect, test } from './household-fixture'
 
 test('monthly period controls remain aligned and usable across viewport sizes and themes', async ({ page }) => {
@@ -35,17 +35,16 @@ test('monthly period controls remain aligned and usable across viewport sizes an
 })
 
 test('nothing in the header moves while the month changes', async ({ page }) => {
-  for (const [path, width] of [['/', 1440], ['/', 390], ['/budget', 1440], ['/budget', 390]] as const) {
+  for (const [path, width] of [['/', 1440], ['/', 390], ['/budget', 1440]] as const) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(path + '?month=2026-01')
-    const phoneBudget = path === '/budget' && width === 390
     const current = page.getByRole('button', { name: 'This month', exact: true })
-    const parts = [current, ...path === '/' ? [page.locator('.family-welcome > svg')] : [], ...phoneBudget ? [] : [page.locator('.wt-period-group')]]
+    const parts = [current, ...path === '/' ? [page.locator('.family-welcome > svg')] : [], page.locator('.wt-period-group')]
     const places = () => Promise.all(parts.map(part => part.boundingBox()))
     await expect(current).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     const start = await places()
-    if (!phoneBudget) expect(start[0]!.x + start[0]!.width).toBeLessThanOrEqual(start.at(-1)!.x)
+    expect(start[0]!.x + start[0]!.width).toBeLessThanOrEqual(start.at(-1)!.x)
     for (const month of ['02', '05', '09', '11']) {
       await page.goto(`${path}?month=2026-${month}`)
       await expect(page.locator('[data-month-trigger]')).toContainText(formatMonth(`2026-${month}`))
@@ -99,4 +98,25 @@ test('monthly navigation works by keyboard and retains the year on stay', async 
   await page.getByRole('button', { name: 'Stay', exact: true }).click()
   await expect(trigger).toBeVisible()
   await expect(value).toHaveValue('25')
+})
+
+test('on a phone the row of months offers this month only when it is out of sight', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  const months = page.getByRole('navigation', { name: 'Budget months' })
+  const back = months.getByRole('button', { name: 'This month', exact: true })
+  for (const away of [-4, 4]) {
+    await page.goto('/budget?month=' + monthFromNow(away))
+    await expect(back).toBeVisible()
+    const [cell, row, chosen] = await Promise.all([back, months, months.locator('[aria-current]')].map(part => part.boundingBox()))
+    expect(cell!.width).toBeGreaterThanOrEqual(38)
+    expect(cell!.height).toBeGreaterThanOrEqual(44)
+    expect(Math.sign(cell!.x - chosen!.x)).toBe(-Math.sign(away))
+    await back.click()
+    await expect(page).toHaveURL('/budget?month=' + monthFromNow(0))
+    await expect(back).toHaveCount(0)
+    expect(await months.boundingBox()).toEqual(row)
+  }
+  await page.goto('/budget?month=' + monthFromNow(-3))
+  await expect(months).toBeVisible()
+  await expect(back).toHaveCount(0)
 })

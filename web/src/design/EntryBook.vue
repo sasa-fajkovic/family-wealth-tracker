@@ -3,7 +3,7 @@ import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
 import { useMonthLink } from '../composables/chosenMonth'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { Check, CheckCheck, Copy, History, Plus, Undo2, X } from '@lucide/vue'
+import { Check, CheckCheck, Copy, History, Undo2, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
@@ -118,7 +118,6 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
     <header class="house-title">
       <h1 class="wt-page-title">{{ $t('wealth') }}</h1>
       <SectionTabs />
-      <ActionLink class="wt-link-button wt-link-button-secondary" :to="addPath"><Plus />{{ $t('addItem') }}</ActionLink>
       <MonthPicker :month="month" :label="$t('month')" @select="emit('month',$event)" />
     </header>
     <p v-if="planned" class="entry-planned">{{ $t('futureAmountsArePlansTheyWonTChange') }}</p>

@@ -130,8 +130,8 @@ html[data-family] .family-home :is(header a, .worth-change, .family-text-link) s
 .fresh-month { display: grid; align-content: center; gap: .72rem; flex: 1; }
 .fresh-month h3 { font-weight: 660; font-size: 1.9rem; letter-spacing: -.04em; }
 .fresh-month > div { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
-.fresh-month .begin { padding: .65rem .95rem; background: var(--wt-action); color: var(--wt-on-action); }
-.fresh-month .begin:hover { background: var(--wt-action-hover); }
+.fresh-month .begin { padding: .65rem .95rem; background: var(--wt-selected); font-weight: 600; }
+.fresh-month .begin:hover { background: var(--wt-hover); }
 @media (min-width: 1080px) {
   .family-home .family-grid { grid-template-areas: "plan due" "cost pocket"; }
 }

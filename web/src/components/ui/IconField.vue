@@ -49,5 +49,5 @@ function choose(icon?: IconId) {
 .icon-field { display: grid; justify-items: center; gap: .35rem; font-size: .83rem; font-weight: 600; color: var(--wt-control-text); }
 .icon-field button { position: relative; display: grid; place-items: center; width: 2.65rem; height: 2.65rem; border-radius: 50%; }
 .icon-field button:is(:hover, :focus-visible) { outline: 2px solid var(--wt-accent); outline-offset: 1px; }
-.pencil { position: absolute; bottom: -.05rem; right: -.05rem; border-radius: 50%; padding: 2px; color: var(--wt-on-action); background: var(--wt-action); }
+.pencil { position: absolute; bottom: -.05rem; right: -.05rem; border-radius: 50%; padding: 2px; color: var(--wt-surface); background: var(--wt-text); }
 </style>

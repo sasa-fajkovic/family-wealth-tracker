@@ -35,7 +35,7 @@ const pages: Record<string, View> = {
   wealth: ['/analytics'],
   balances: ['/monthly-update'],
   history: ['/data-points'],
-  'history-month': ['/data-points?year=2023', inTurn(click('[data-month="2023-12"] .month-line'), click('[data-month="2023-12"] summary'))],
+  'history-month': ['/data-points?year=2023', click('[data-month="2023-12"] .month-line')],
   ...Object.fromEntries(['aster-holdings', 'briar-studio', 'briar-loan', 'lantern'].map((item): [string, View] => ['item-' + item, ['/data-points?asset=' + item]])),
   cost: ['/costs?item=studio-upkeep'],
   projections: ['/projections'],

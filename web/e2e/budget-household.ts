@@ -65,6 +65,11 @@ export function willowMonth(ids: WillowHousehold, holidays: string): MonthEdit {
   }
 }
 
+export async function quickAdd(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Quick add' }).click()
+  await page.getByRole('dialog', { name: 'Quick add' }).getByRole('button', { name, exact: true }).click()
+}
+
 export async function openCosts(page: Page) {
   const groups = page.locator('.group-head h3 button')
   await groups.first().waitFor()

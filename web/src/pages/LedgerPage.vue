@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeftRight, ArrowRight, Plus } from '@lucide/vue'
+import { ArrowLeftRight, ArrowRight } from '@lucide/vue'
 import Button from 'primevue/button'
 import { deleteMovement } from '../api/client'
 import BudgetLayout from '../components/budget/BudgetLayout.vue'
@@ -42,9 +42,6 @@ function open(line: LedgerLine, opener: HTMLElement) {
 function openRow(line: LedgerLine, event: Event) {
   open(line, (event.currentTarget as HTMLElement).querySelector('button')!)
 }
-function add(event: Event) {
-  show({ kind: 'budget', month: month.value, form: 'move' }, event.currentTarget as HTMLElement)
-}
 async function remove(line: LedgerLine) {
   if (!await confirm({ title: tr('deleteThisMove'), message: tr('deleteMoveDetails', { amount: budgetMoney(line.amount_cents) }), action: tr('deleteLabel') })) return
   problem.value = ''
@@ -67,9 +64,6 @@ const describe = (line: LedgerLine) => `${endLabel(line.from)} ${tr('movedTo')} 
 
 <template>
   <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
-    <template v-if="data" #tools>
-      <Button @click="add"><Plus aria-hidden="true" />{{ $t('addAMove') }}</Button>
-    </template>
     <p v-if="error || problem" role="alert" class="plan-error">{{ error || problem }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
     <p v-if="!data && !error" role="status">{{ $t('loadingBudget') }}</p>
     <template v-if="data">
@@ -108,7 +102,7 @@ const describe = (line: LedgerLine) => `${endLabel(line.from)} ${tr('movedTo')} 
 .ledger-filters { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: var(--budget-gap); }
 .ledger-filters button { min-height: 2.2rem; padding: .3rem .95rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; background: var(--wt-surface); color: var(--wt-control-text); font-size: .85rem; font-weight: 570; }
 .ledger-filters button:hover { border-color: var(--wt-accent); }
-.ledger-filters button[aria-pressed=true] { background: var(--wt-action); border-color: var(--wt-action); color: var(--wt-on-action); }
+.ledger-filters button[aria-pressed=true] { background: var(--wt-selected); border-color: transparent; color: var(--wt-accent); font-weight: 650; }
 .ledger { --row-pad: .7rem; padding: .3rem calc(var(--panel-pad) - var(--row-pad)) .6rem; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 th { padding: .65rem 0 .5rem; color: var(--wt-text-muted); font-size: .79rem; font-weight: 570; text-align: left; }

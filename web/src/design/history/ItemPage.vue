@@ -40,7 +40,7 @@ const status = computed(() => asset.value.archived ? tr('archived')
 
 const history = computed(() => wealthHistory([props.item], props.points))
 const rows = computed(() => income.value ? incomeRows(props.points, props.item.id) : history.value?.rows ?? [])
-const entries = computed(() => rows.value.filter(row => !row.changed[0]?.ended))
+const entries = computed(() => rows.value.filter(row => !row.lines[0]?.ended))
 const recorded = computed(() => entries.value.filter(row => row.month <= today))
 const planned = computed(() => entries.value.filter(row => row.month > today).map(row => ({ year_month: row.month, value: row.amount })))
 const latest = computed(() => recorded.value[recorded.value.length - 1])
@@ -98,7 +98,7 @@ watch(() => props.points, () => {
       <span v-if="!income && !item.counted" class="chip">{{ $t('notInNetWorth') }}</span>
     </template>
     <template #actions>
-      <Button v-if="!income" @click="adding = true"><Plus aria-hidden="true" />{{ $t('addValue') }}</Button>
+      <Button v-if="!income" severity="secondary" outlined @click="adding = true"><Plus aria-hidden="true" />{{ $t('addValue') }}</Button>
       <Button severity="secondary" outlined @click="editing = true"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
     </template>
     <template v-if="trace">

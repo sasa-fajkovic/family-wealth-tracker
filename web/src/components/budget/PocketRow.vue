@@ -129,8 +129,8 @@ watch([open, budgetVersion], ([opened]) => { if (opened) void load().then(() => 
 .pocket-open:hover b { color: var(--wt-accent); }
 .pocket-row > strong { min-width: 7.5rem; text-align: right; font-size: 1.08rem; font-weight: 670; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pocket-actions { display: flex; gap: .4rem; }
-.pocket-actions button, .show-all { min-height: 2.2rem; padding: .3rem .85rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; color: var(--wt-accent); font-size: .83rem; font-weight: 600; white-space: nowrap; }
-.pocket-actions button:hover, .show-all:hover { background: var(--wt-action); color: var(--wt-on-action); }
+.pocket-actions button, .show-all { min-height: 2.2rem; padding: .3rem .85rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; color: var(--wt-text); font-size: .83rem; font-weight: 600; white-space: nowrap; }
+.pocket-actions button:hover, .show-all:hover { background: var(--wt-hover); }
 .pocket-history { margin-bottom: .8rem; padding: .5rem .9rem .7rem; border-radius: 1rem; background: var(--wt-bg); font-size: .86rem; }
 .pocket-history p { padding-block: .3rem; color: var(--wt-text-muted); }
 .pocket-history p[role=alert] { color: var(--wt-danger); }

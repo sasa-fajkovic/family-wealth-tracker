@@ -1,4 +1,4 @@
-import { create, editMonth, monthFromNow, willowHousehold } from './budget-household'
+import { create, editMonth, monthFromNow, quickAdd, willowHousehold } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 import { formatMonth } from '../src/utils/format'
@@ -107,16 +107,19 @@ test.describe('Admin page', () => {
     await expect(page.getByRole('link', { name: /^People \d+/ })).toBeVisible()
   })
 
-  test('Add Asset button is visible on Assets tab', async ({ page }) => {
-    await page.goto('/admin')
-    await page.getByRole('link', { name: /^Assets \d+/ }).click()
-    await expect(page.getByRole('button', { name: 'Add asset' }).first()).toBeVisible()
-  })
+  for (const [item, view, title] of [['Asset', 'assets', 'Add asset'], ['Debt', 'debts', 'Add debt'], ['Income source', 'income', 'Add income source']]) {
+    test(`Quick add is the one button for a new ${item.toLowerCase()}`, async ({ page }) => {
+      await page.goto('/admin?view=' + view)
+      await expect(page.locator('.house-title').getByRole('button')).toHaveCount(0)
+      await quickAdd(page, item)
+      await expect(page.getByRole('dialog', { name: title, exact: true })).toBeVisible()
+    })
+  }
 
   test('Debts tab is accessible', async ({ page }) => {
     await page.goto('/admin')
     await page.getByRole('link', { name: /^Debts \d+/ }).click()
-    await expect(page.getByRole('button', { name: 'Add debt' }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Debts', level: 1 })).toBeVisible()
   })
 
   test('validates liability data points and shows the amount owed', async ({ page, request }) => {

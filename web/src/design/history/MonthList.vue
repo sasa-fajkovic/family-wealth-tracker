@@ -43,7 +43,7 @@ function toggle(month: string) {
 function control(row: MonthRow) {
   if (props.line) return { is: ActionLink, props: { to: { path: '/budget', query: { month: row.month, item: props.line } } } }
   if (!props.single) return { is: 'button', props: { type: 'button', 'aria-expanded': open.value.has(row.month), onClick: () => toggle(row.month) } }
-  const line = row.changed[0] ?? row.unchanged[0]
+  const [line] = row.lines
   if (line.ended) return { is: 'div', props: {} }
   const label = tr('editAmountFor') + ' ' + line.item.name + ', ' + formatMonth(row.month)
   return { is: 'button', props: { type: 'button', 'aria-label': label, onClick: () => emit('edit', line, row.month) } }
@@ -82,13 +82,7 @@ defineExpose({ reveal })
             <span v-if="!line" class="change" :class="tone(row.change)">{{ row.change ? formatSignedEur(row.change) : '' }}</span>
             <strong>{{ formatEur(row.amount) }}</strong>
           </component>
-          <div v-if="!single && open.has(row.month)" class="month-items">
-            <ItemLines v-if="row.changed.length" :lines="row.changed" :month="row.month" @edit="$emit('edit', $event, row.month)" />
-            <details v-if="row.unchanged.length">
-              <summary><ChevronRight aria-hidden="true" />{{ $t('unchangedCount', { count: row.unchanged.length }) }}</summary>
-              <ItemLines :lines="row.unchanged" :month="row.month" @edit="$emit('edit', $event, row.month)" />
-            </details>
-          </div>
+          <ItemLines v-if="!single && open.has(row.month)" class="month-items" :lines="row.lines" :month="row.month" @edit="$emit('edit', $event, row.month)" />
         </article>
       </template>
     </section>
@@ -114,7 +108,7 @@ header strong { grid-column: -2/-1; font-size: 1.05rem; font-weight: 650; }
 .name { font-weight: 600; }
 .name small { font-size: .82rem; font-weight: 500; color: var(--wt-text-muted); }
 svg { width: 1rem; height: 1rem; color: var(--wt-text-muted); }
-[aria-expanded=true] svg, details[open] summary svg { transform: rotate(90deg); }
+[aria-expanded=true] svg { transform: rotate(90deg); }
 strong { font-weight: 600; text-align: right; }
 .change { text-align: right; font-size: .88rem; font-weight: 600; }
 .up { color: var(--wt-positive); }
@@ -129,9 +123,6 @@ strong { font-weight: 600; text-align: right; }
 .track.whole i { left: 0; background: var(--chart-main); }
 .still { visibility: hidden; }
 .month-items { padding-bottom: .5rem; }
-summary { display: flex; align-items: center; gap: .5rem; width: fit-content; margin-left: 2.1rem; padding: .5rem; border-radius: var(--wt-radius); font-size: .84rem; font-weight: 600; color: var(--wt-text-muted); cursor: pointer; }
-summary::-webkit-details-marker { display: none; }
-summary:hover { color: var(--wt-accent); background: var(--wt-hover); }
 @media (max-width: 640px) {
   header, .month-line { grid-template-columns: 1rem minmax(0, 1fr) auto; gap: .15rem .5rem; padding-inline: .85rem; }
   .single :is(header, .month-line) { grid-template-columns: minmax(0, 1fr) auto; }
@@ -142,6 +133,5 @@ summary:hover { color: var(--wt-accent); background: var(--wt-hover); }
   .still { display: none; }
   .month-line .change { grid-row: 2; grid-column: -2/-1; font-size: .8rem; }
   .month-line strong { grid-row: 1; grid-column: -2/-1; }
-  summary { margin-left: .5rem; }
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Check, CircleCheck } from '@lucide/vue'
 import type { BudgetEdits } from '../../composables/useBudgetEdits'
 import type { BudgetTotals } from '../../types/budget'
@@ -10,6 +10,10 @@ const props = defineProps<{ month: string; totals?: BudgetTotals; edits: BudgetE
 const emit = defineEmits<{ restored: [key: LineKey] }>()
 const { changes, problem, status, note, undo, invalid, save, discard, restore } = props.edits
 const state = computed(() => props.totals ? leftState(props.totals) : 'none')
+const idle = computed(() => status.value === 'idle' && !undo.value)
+watch(idle, hidden => {
+  if (!hidden) document.activeElement?.closest('.plan-row')?.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
 const undoButton = ref<HTMLButtonElement>()
 const saveButton = ref<HTMLButtonElement>()
 const statusText = ref<HTMLElement>()
@@ -51,8 +55,8 @@ defineExpose({ focusUndo: () => undoButton.value?.focus({ preventScroll: true })
 </script>
 
 <template>
-  <div class="plan-bar" :class="state">
-    <p v-if="totals" class="bar-left">
+  <div :class="idle ? 'sr-only' : ['plan-bar', state]">
+    <p v-if="totals && !idle" class="bar-left">
       <CircleCheck v-if="state === 'done'" aria-hidden="true" />
       <span><small>{{ monthName(month) }}</small>{{ state === 'over' ? $t('morePlannedThanIncome') : $t('incomeLeft') }}</span>
       <strong>{{ budgetMoney(totals.left_cents) }}</strong>

@@ -174,7 +174,7 @@ function visible(day: number) {
 .day-payments { display: contents; }
 @media (min-width: 768px) {
   .full-calendar :deep(.wt-page-inner) { display: flex; flex-direction: column; max-width: none; min-height: inherit; padding-inline: 0; padding-bottom: var(--wt-bottom-bar); }
-  .full-calendar :deep(:is(.budget-toolbar, .budget-months, .plan-error, .calendar-note, .empty-month, .copy-note, [role=status])) { margin-inline: var(--page-inset); }
+  .full-calendar :deep(:is(.budget-toolbar, .plan-error, .calendar-note, .empty-month, .copy-note, [role=status])) { margin-inline: var(--page-inset); }
   .full-calendar :deep(.month-body) { flex: 1; display: flex; flex-direction: column; }
   .month-calendar:not(.as-agenda) { flex: 1; display: flex; flex-direction: column; background: var(--wt-surface-border); }
   .month-calendar:not(.as-agenda) .calendar-days { flex: 1; }

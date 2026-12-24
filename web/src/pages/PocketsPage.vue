@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeftRight, Plus } from '@lucide/vue'
+import { Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import { getPockets, updatePocket } from '../api/client'
 import BudgetLayout from '../components/budget/BudgetLayout.vue'
@@ -13,6 +13,7 @@ import { tr } from '../i18n'
 import type { Pocket } from '../types/budget'
 import { budgetMoney, monthName } from '../utils/budget'
 import { pocketPlaces } from '../utils/budgetAmounts'
+import { focusMonth } from '../utils/budgetInput'
 import { revealElement } from '../utils/reveal'
 
 const route = useRoute()
@@ -29,6 +30,10 @@ watch(budgetVersion, () => {
   getPockets().show(pockets => { archived.value = pockets.filter(pocket => pocket.archived) }).catch(() => { archived.value = [] })
 }, { immediate: true })
 
+watch(data, (next, before) => {
+  if (before && !before.pockets.length && next?.pockets.length && document.activeElement === document.body) focusMonth()
+}, { flush: 'post' })
+
 const opened = reactive<Record<string, boolean>>({})
 const wanted = ref<string>()
 watch([() => route.query.pocket, () => !!data.value && !switching.value], ([pocket, ready]) => {
@@ -44,8 +49,8 @@ async function reveal(id: string) {
   const row = document.querySelector<HTMLElement>(`[data-pocket="${CSS.escape(id)}"]`)
   if (row) void revealElement(row, { focus: row.querySelector('button') })
 }
-function openForm(form: 'pocket' | 'move', event: Event) {
-  show({ kind: 'budget', month: month.value, form }, event.currentTarget as HTMLElement)
+function add(event: Event) {
+  show({ kind: 'budget', month: month.value, form: 'pocket' }, event.currentTarget as HTMLElement)
 }
 async function restore(id: string) {
   problem.value = ''
@@ -60,10 +65,6 @@ async function restore(id: string) {
 
 <template>
   <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
-    <template v-if="data" #tools>
-      <Button v-if="rows.length" severity="secondary" outlined @click="openForm('move', $event)"><ArrowLeftRight aria-hidden="true" />{{ $t('moveMoney') }}</Button>
-      <Button @click="openForm('pocket', $event)"><Plus aria-hidden="true" />{{ $t('newPocket') }}</Button>
-    </template>
     <p v-if="error || problem" role="alert" class="plan-error">{{ error || problem }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
     <p v-if="!data && !error" role="status">{{ $t('loadingBudget') }}</p>
     <div v-if="data" class="pockets-page">
@@ -74,6 +75,7 @@ async function restore(id: string) {
       <section v-else class="wt-card wt-empty">
         <h2 class="wt-empty-title">{{ $t('noPocketsYet') }}</h2>
         <p>{{ $t('pocketExplanation') }}</p>
+        <Button @click="add"><Plus aria-hidden="true" />{{ $t('newPocket') }}</Button>
       </section>
       <section v-for="place in places" :key="place.name" class="wt-card pocket-place" :aria-label="place.name || $t('pockets')">
         <h2 v-if="places.length > 1 || place.name"><span>{{ place.name ? $t('keptIn', { name: place.name }) : $t('noPlaceSet') }}</span><b>{{ budgetMoney(place.total) }}</b></h2>

@@ -30,13 +30,13 @@ test('amounts carry forward, the newest entry of a month wins and a month withou
     ['2026-01', 100, null], ['2026-02', 150.55, 50.55], ['2026-04', 150.55, 0], ['2026-05', 130.65, -19.9],
   ])
   const [first, second, third, fourth] = history.rows
-  assert.deepEqual([names(first.changed), names(first.unchanged)], [['account'], []])
-  assert.deepEqual([names(second.changed), names(second.unchanged)], [['savings'], ['account']])
-  assert.deepEqual([names(third.changed), names(third.unchanged)], [[], ['account', 'savings']])
-  assert.equal(third.unchanged[0].entry, undefined)
-  assert.equal(third.unchanged[0].since, '2026-01')
-  assert.equal(third.unchanged[1].entry.value, 50.55)
-  assert.deepEqual([fourth.changed[0].amount, fourth.changed[0].change], [80.1, -19.9])
+  assert.deepEqual([first, second, third, fourth].map(row => names(row.lines)), [
+    ['account'], ['savings', 'account'], ['account', 'savings'], ['account', 'savings'],
+  ])
+  assert.equal(third.lines[0].entry, undefined)
+  assert.equal(third.lines[0].since, '2026-01')
+  assert.equal(third.lines[1].entry.value, 50.55)
+  assert.deepEqual([fourth.lines[0].amount, fourth.lines[0].change], [80.1, -19.9])
 })
 
 test('a debt shows the amount owed on its line and lowers the total', () => {
@@ -44,7 +44,7 @@ test('a debt shows the amount owed on its line and lowers the total', () => {
   const points = [point('account', '2026-01', 1000), point('bike', '2026-01', -600), point('bike', '2026-02', -450)]
   const history = wealthHistory([account, loan], points, { today: '2026-02' })
   assert.deepEqual(history.amounts, [400, 550])
-  assert.deepEqual(history.rows[1].changed.map(line => [line.amount, line.change, line.gain]), [[450, -150, 150]])
+  assert.deepEqual(history.rows[1].lines.map(line => [line.amount, line.change, line.gain]), [[450, -150, 150], [1000, 0, 0]])
   const own = wealthHistory([loan], points, { today: '2026-02' })
   assert.deepEqual([history.debt, own.debt], [false, true])
   assert.deepEqual(own.rows.map(row => [row.amount, row.change]), [[600, null], [450, -150]])
@@ -68,7 +68,7 @@ test('a closed item counts through its closing month, an archived one keeps coun
   const history = wealthHistory(items(asset('old', 'cash', { closed_at: '2026-02' }), asset('kept', 'cash', { archived: true })), points, { today: '2026-04' })
   assert.deepEqual(history.amounts, [320, 320, 20, 20])
   const closing = history.rows[1]
-  assert.deepEqual([closing.month, closing.change, closing.changed[0].ended, names(closing.unchanged)], ['2026-03', -300, true, ['kept']])
+  assert.deepEqual([closing.month, closing.change, closing.lines[0].ended, names(closing.lines)], ['2026-03', -300, true, ['old', 'kept']])
 })
 
 test('months after today are planned: they follow now in the list and are not part of it', () => {

@@ -12,6 +12,7 @@ import { changeBudgetMonth, monthCopies, startedMonths } from './useBudgetMonth'
 import { useUnsavedChoice } from './useUnsavedChoice'
 
 const patience = 4000
+const visibleFor = 8000
 
 export type BudgetEdits = ReturnType<typeof useBudgetEdits>
 
@@ -23,6 +24,18 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const note = ref('')
   const undo = shallowRef<{ key: LineKey; edit: MonthEdit }>()
   const { asking, ask, choose } = useUnsavedChoice()
+
+  let fading: ReturnType<typeof setTimeout> | undefined
+  function showSaved(message: string) {
+    saved.value = true
+    note.value = message
+    clearTimeout(fading)
+    fading = setTimeout(() => {
+      if (undo.value) return
+      saved.value = false
+      note.value = ''
+    }, visibleFor)
+  }
 
   const recorded = (key: LineKey) => (data.value && lineAmount(data.value, key)) ?? 0
   const written = (key: LineKey) => typed.get(key)?.trim() ?? ''
@@ -48,7 +61,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
         if (edit.costs?.length || edit.pockets?.length || edit.wealth?.length) startedMonths.add(period)
         return editBudgetMonth(period, { ...edit, revision })
       })
-      saved.value = true
+      showSaved('')
       problem.value = undefined
     } catch (cause) {
       return cause instanceof Error && cause.message || tr('couldNotSaveYourChange')
@@ -101,15 +114,14 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     const reason = await send(removalEdit(key, cents, scope))
     if (reason) problem.value = { text: reason, again: () => remove(line, removed) }
     else {
-      note.value = done
+      showSaved(done)
       if (restore && !scope.later) undo.value = { key, edit: restore }
     }
   }
 
   function settle(message = '') {
-    saved.value = true
-    note.value = message
     undo.value = undefined
+    showSaved(message)
   }
 
   async function restore() {
@@ -160,7 +172,10 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   onBeforeRouteLeave(mayLeave)
   onBeforeRouteUpdate(to => chosenMonth(to.query.month) === month.value || mayLeave())
   onMounted(() => window.addEventListener('beforeunload', warn))
-  onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
+  onBeforeUnmount(() => {
+    clearTimeout(fading)
+    window.removeEventListener('beforeunload', warn)
+  })
 
   return {
     view, typed, changes, problem, status, note, undo, asking, choose,

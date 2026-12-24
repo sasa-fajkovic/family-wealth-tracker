@@ -259,7 +259,7 @@ void load()
         {{ $t('forScriptsAndAppsThatCannotSignIn') }}
       </p>
       <template v-if="managingKeys">
-        <Button :label="$t('createAPIKey')" icon="pi pi-plus" size="small" class="mt-4" @click="openCreate" />
+        <Button :label="$t('createAPIKey')" icon="pi pi-plus" size="small" outlined severity="secondary" class="mt-4" @click="openCreate" />
         <details class="text-sm text-gray-500 dark:text-zinc-400 mb-4 max-w-2xl">
           <summary>{{ $t('howKeysAndPermissionsWork') }}</summary>
           {{ $t('scriptsAndAutomationsSendAKeyInThe') }} <code>Authorization: Bearer &lt;key&gt;</code> {{ $t('headerToCall') }} <code>/api/v1</code>.
