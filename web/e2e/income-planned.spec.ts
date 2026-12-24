@@ -1,5 +1,6 @@
 import { choose } from './choose'
 import type { APIRequestContext, Page } from '@playwright/test'
+import type { PointElement } from 'chart.js'
 import { chartValue, drawnCharts } from './drawn-charts'
 import { expect, test } from './household-fixture'
 import { formatMonth } from '../src/utils/format'
@@ -21,22 +22,19 @@ async function plannedPoint(page: Page, targetMonth: string, currentMonth: strin
   const charts = await drawnCharts(page)
   return charts.evaluate((charts, { targetMonth, currentMonth, value }) => {
     for (const chart of charts) {
-      const chartData = Reflect.get(chart, 'data')
-      const labels: string[] = chartData?.labels ?? []
+      const { labels = [], datasets } = chart.data
       const index = labels.indexOf(targetMonth)
       if (index < 2) continue
-      const datasets: { data: (number | null)[] }[] = chartData.datasets
       const datasetIndex = datasets.findIndex(dataset => dataset.data[index] === value)
       if (datasetIndex < 0) continue
-      const getMeta = Reflect.get(chart, 'getDatasetMeta')
-      const points = getMeta.call(chart, datasetIndex).data
+      const points = chart.getDatasetMeta(datasetIndex).data as PointElement[]
       return {
         value: datasets[datasetIndex].data[index],
         missing: [datasets[datasetIndex].data[index - 2], datasets[datasetIndex].data[index - 1]],
         radius: points[index].options.radius,
         skipped: [points[index - 2].skip, points[index - 1].skip],
-        spanGaps: Reflect.get(chart, 'options').spanGaps === true,
-        marker: Reflect.get(chart, 'options').plugins.plannedMarker.index,
+        spanGaps: Reflect.get(chart.options, 'spanGaps') === true,
+        marker: Reflect.get(chart.options.plugins!, 'plannedMarker').index,
         currentIndex: labels.indexOf(currentMonth),
       }
     }

@@ -1312,7 +1312,7 @@ for (const [language, messages] of Object.entries({ en, de, hr })) {
     }
     for (const [query, title] of [
       ['add=income', messages.addIncome], ['add=cost', messages.addCost], ['add=pocket', messages.newPocket],
-      ['add=wealth', messages.investOrPayOff], [`add=move&from=pocket:${holidays.id}`, messages.moveMoney],
+      ['add=wealth', messages.investingAndLoans], [`add=move&from=pocket:${holidays.id}`, messages.moveMoney],
     ]) {
       await page.goto('/budget?month=2031-01&' + query)
       const form = dialog(page, title)

@@ -150,7 +150,7 @@ test.describe('Willow', () => {
     await expect(value).toHaveText('1.402.841,31 €')
     for (const width of [320, 1536]) {
       await page.setViewportSize({ width, height: 768 })
-      expect(await value.evaluate(el => el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true)
+      expect(await value.evaluate((el: HTMLElement) => el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true)
     }
     await expect(carCard.locator('.house-spark')).toHaveCSS('color', 'rgb(52, 117, 237)')
     await expect(active).not.toContainText(bike)
@@ -299,7 +299,7 @@ test.describe('Willow', () => {
       const months = page.getByRole('navigation', { name: 'Budget months' }).getByRole('button')
       const next = page.getByRole('button', { name: 'Next month', exact: true })
       await expect(body).toContainText('Cinema 01')
-      const height = await body.evaluate(node => node.offsetHeight)
+      const height = await body.evaluate((node: HTMLElement) => node.offsetHeight)
       await page.route(february, async route => {
         await hold
         await route.continue()
@@ -311,7 +311,7 @@ test.describe('Willow', () => {
       await expect(months.nth(3)).toHaveAttribute('aria-current', 'date')
       await expect(body).toHaveJSProperty('inert', true)
       await expect(page.locator('.budget-tools')).toHaveJSProperty('inert', true)
-      expect(await body.evaluate(node => node.offsetHeight)).toBe(height)
+      expect(await body.evaluate((node: HTMLElement) => node.offsetHeight)).toBe(height)
       const cancelled = page.waitForEvent('requestfailed', failed => failed.url().endsWith('/budget/months/2018-02'))
       await next.click()
       await cancelled

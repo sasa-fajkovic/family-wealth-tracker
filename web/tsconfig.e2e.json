@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "composite": false,
+    "tsBuildInfoFile": null,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "typeRoots": ["../server/node_modules/@types"],
+    "types": ["node"]
+  },
+  "include": ["e2e/**/*.ts", "visual/**/*.ts", "*.config.ts"]
+}
