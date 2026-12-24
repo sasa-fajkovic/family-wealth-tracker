@@ -537,6 +537,13 @@ test('a payment day and a note follow their income amount and income alone does 
   assert.deepEqual([(await month('2028-05')).filled, (await month('2028-06')).copy_from], [false, undefined])
 })
 
+test('a balances file that moves an income amount keeps its payment day and note', async () => {
+  await edited('2028-05', { income: [{ asset_id: 'lantern', amount_cents: 100000, day: 25, note: 'With bonus' }] })
+  const csv = encodeDataPoints((await readPoints()).map(p => p.year_month === '2028-05' ? { ...p, year_month: '2028-06' } : p))
+  await ok(app.request('/api/v1/import/datapoints', { method: 'POST', body: csv }))
+  assert.deepEqual((await month('2028-06')).income.map(row => [row.amount_cents, row.day, row.note]), [[100000, 25, 'With bonus']])
+})
+
 test('an income source used as rent leaves the scenario when it is deleted or becomes an asset', async () => {
   const plan = defaultPlanning('2024-01')
   const linked = { ...willow, planning: { ...plan, property: { ...plan.property, rent_asset_id: 'studio', monthly_rent_cents: 65000 } } }

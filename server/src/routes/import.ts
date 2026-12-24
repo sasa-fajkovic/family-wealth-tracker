@@ -258,7 +258,7 @@ router.post('/datapoints', async (c) => {
     const original = await readOriginal(CSV_PATH)
     const backup = original.length > 0 ? await writeBackupAndVerify(CSV_PATH, original) : null
 
-    await saveDataPoints(currentDb, parsed)
+    await saveDataPoints(currentDb, parsed, decodeDataPoints(original.toString('utf8')))
 
     const summary: ImportSummary = {
       ok: true,
