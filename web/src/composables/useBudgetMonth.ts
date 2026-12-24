@@ -80,7 +80,8 @@ export async function copyMonth(month: string, from: string) {
 export function useMonthPlan(month: Readonly<Ref<string>>) {
   const plan = shallowRef<BudgetMonth>()
   const error = ref('')
-  watch([month, budgetVersion], async ([requested], _, invalidate) => {
+  const { referenceDataVersion } = useDataRefresh()
+  watch([month, budgetVersion, referenceDataVersion], async ([requested], _, invalidate) => {
     let current = true
     invalidate(() => { current = false })
     try {

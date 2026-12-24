@@ -577,6 +577,23 @@ test.describe('Willow', () => {
     expect(await (await request.get('/api/v1/data-points?asset_id=' + item.id)).json()).toMatchObject([{ value: 82 }])
   })
 
+  test('the costs of a deleted category move to the card of the chosen one', async ({ page, request }) => {
+    const ids = await willowHousehold(request)
+    await editMonth(request, monthFromNow(0), { costs: [
+      { id: 'rent', name: 'Rent', category_id: ids.housing, amount_cents: 110000 },
+      { id: 'groceries', name: 'Groceries', category_id: ids.food, amount_cents: 60000 },
+    ] })
+    await page.goto('/admin?view=categories')
+    const costs = page.getByRole('article').filter({ hasText: 'Housing' }).locator('.member-list').getByRole('link')
+    await expect(costs).toHaveText(['Rent'])
+    await page.getByRole('button', { name: 'Delete category Food' }).click()
+    await page.getByRole('combobox', { name: 'Move to category' }).click()
+    await page.getByRole('option', { name: 'Housing', exact: true }).click()
+    await page.getByRole('button', { name: 'Continue', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete & reassign' }).click()
+    await expect(costs).toHaveText(['Rent', 'Groceries'])
+  })
+
   test('Willow saves cost and category icons independently', async ({ page, request }) => {
     const { housing } = await willowHousehold(request)
     const costs = [{ id: 'radio', name: 'Broadcasting fee', category_id: housing, amount_cents: 1836 }]
