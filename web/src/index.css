@@ -220,8 +220,6 @@
 .p-select-label { color: var(--wt-text); }
 .p-inputtext:focus:enabled, .p-select.p-focus { border-color: var(--wt-accent); }
 
-/* Recently-added DataPoint rows (< 10 min old) — subtle amber left border + faint tint */
-
 .wt-soft-select {
   display: inline-flex;
   width: max-content;
@@ -346,19 +344,6 @@
 .wt-admin-tabs .p-tablist-active-bar { display: none; }
 .wt-admin-tabs .p-tablist { background: transparent; }
 
-/* ═══════════════════════════════════════════════════════════════════════════
- * WealthTrack Responsive Design System
- * ───────────────────────────────────────────────────────────────────────────
- * Touch targets:  44×44 px minimum (WCAG 2.5.5 / iOS HIG) via .wt-touch-target
- * Page shell:     .wt-page + .wt-page-inner — safe-area-inset aware
- * Navigation:     .wt-nav / .wt-bottom-nav — safe-area padding
- * Control bars:   .wt-control-strip (scrollable strip)
- * Cards:          .wt-card (existing), .wt-metric-card, .wt-chart-card
- * Empty/error:    .wt-empty + .wt-empty-icon
- * Dialog sheet:   .wt-sheet-mask + .wt-sheet via Dialog pt.mask / pt.root
- * Components:     components/ui/PageShell.vue, MetricCard.vue, EmptyState.vue
- * ═══════════════════════════════════════════════════════════════════════════ */
-
 /* ── Page shell ──────────────────────────────────────────────────────────── */
 
 /* Root page wrapper. Uses 100svh (small viewport height — stable on mobile as
@@ -378,10 +363,6 @@
 @media (max-width: 767px) {
   .wt-page-inner { padding-bottom: calc(1.5rem + var(--wt-bottom-bar)); }
 }
-
-/* ── Navigation safe areas ───────────────────────────────────────────────── */
-
-/* .wt-nav — applied to <nav> so the bar respects device notches. */
 
 .wt-page-title {
   margin: 0;
@@ -532,7 +513,6 @@
 .p-dialog { max-width: calc(100vw - 2rem); }
 .p-dialog-content { scroll-padding-block: 3rem; }
 .p-dialog-footer { flex-wrap: wrap; }
-.p-confirmdialog { width: calc(100vw - 2rem); max-width: 26rem; }
 .wt-sheet .p-dialog-footer {
   border-top: 1px solid var(--wt-surface-border);
   padding-top: .75rem;
@@ -550,9 +530,6 @@
 .p-dialog input[type="text"] {
   min-height: 44px;
 }
-
-/* Finance inputs are typed from the keyboard; browser stepper arrows add visual
-   noise and can accidentally change values while scrolling. */
 
 .wt-admin-table {
   position: relative;

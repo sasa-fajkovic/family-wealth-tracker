@@ -22,7 +22,6 @@ app.use(PrimeVue, {
   theme: {
     preset: Aura,
     options: {
-      // Force dark mode always — :root is always present
       darkModeSelector: '.p-dark',
       cssLayer: { name: 'primevue', order: 'wt-base, primevue' },
     },
