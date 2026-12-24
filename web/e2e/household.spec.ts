@@ -213,8 +213,8 @@ test.describe('Willow', () => {
     ] })
     const requests: string[] = []
     page.on('request', req => {
-      const url = new URL(req.url())
-      if (url.pathname.startsWith('/api/v1/')) requests.push(url.pathname + url.search)
+      const { pathname, search } = new URL(req.url())
+      if (search === '?include=household') requests.push(pathname)
     })
     const reading = (month: number, text: string) => formatMonth(monthFromNow(month), 'short') + ', ' + text
     await page.goto('/admin?view=assets&month=2018-01&person=' + person.id)
@@ -229,7 +229,7 @@ test.describe('Willow', () => {
     const personCard = page.getByRole('article').filter({ hasText: person.name })
     const progress = personCard.locator('.member-progress')
     await expect(progress).toContainText('1 of 2 entered')
-    expect(requests).toEqual(['/api/v1/data-points/months/' + monthFromNow(0) + '?include=household'])
+    expect(requests).toEqual(['/api/v1/data-points/months/' + monthFromNow(0)])
     await page.setViewportSize({ width: 320, height: 760 })
     await expect(progress).toContainText('1 missing')
     await progress.click()
@@ -249,8 +249,8 @@ test.describe('Willow', () => {
     ] })
     const reads: string[] = []
     page.on('request', req => {
-      const path = new URL(req.url()).pathname
-      if (path.startsWith('/api/v1/data-points')) reads.push(path)
+      const { pathname, search } = new URL(req.url())
+      if (pathname.startsWith('/api/v1/data-points/months/') && !search) reads.push(pathname)
     })
     await page.goto('/monthly-update?month=2027-01&asset=' + item.id)
     const field = page.getByLabel(name + ' amount', { exact: true })

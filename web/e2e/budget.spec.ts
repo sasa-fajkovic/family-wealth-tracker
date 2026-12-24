@@ -537,6 +537,7 @@ test('an ended session says on the sign-in page that the last change was not sav
   await expect(amount(page, 'Rent')).toHaveValue('1100,00')
   const prompts: string[] = []
   page.on('dialog', prompt => { prompts.push(prompt.type()); void prompt.accept() })
+  await page.waitForLoadState('networkidle')
   await page.context().clearCookies()
   await amount(page, 'Rent').click()
   await page.keyboard.type('1200')

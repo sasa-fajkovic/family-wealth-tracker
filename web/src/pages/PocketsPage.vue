@@ -25,8 +25,8 @@ const places = computed(() => pocketPlaces(rows.value))
 const color = computed(() => pocketColors(rows.value))
 const archived = ref<Pocket[]>([])
 const problem = ref('')
-watch(budgetVersion, async () => {
-  archived.value = await getPockets().then(pockets => pockets.filter(pocket => pocket.archived), () => [])
+watch(budgetVersion, () => {
+  getPockets().show(pockets => { archived.value = pockets.filter(pocket => pocket.archived) }).catch(() => { archived.value = [] })
 }, { immediate: true })
 
 const opened = reactive<Record<string, boolean>>({})

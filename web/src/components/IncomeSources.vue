@@ -69,9 +69,6 @@ const canReset = computed(() => individual.value && props.rows.some(row => row.d
 .source-note { font-size: .765rem; margin: .65rem 0 0; padding-top: .8rem; border-top: 1px solid var(--wt-surface-border); }
 .excluded { color: var(--wt-text-muted); }
 .excluded :is(strong,.source-label) { text-decoration: line-through; color: var(--wt-text-muted); }
-@media (prefers-reduced-motion: no-preference) {
-  .source-meter i { transform-origin: left; animation: draw-meter .6s ease; }
-}
 @container (max-width: 23rem) {
   .source-row { grid-template-columns: 1rem minmax(0,1fr) minmax(0,auto); grid-template-areas: 'icon name name' '. amount share'; }
   .source-row strong { grid-area: amount; text-align: left; }

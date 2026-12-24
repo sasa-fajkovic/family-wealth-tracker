@@ -19,6 +19,10 @@ function datedRows({ income, costs, wealth, expected = [] }: BudgetMonth) {
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
+const pastOnly = (month: string) => month < currentMonth() ? month : undefined
+const getHomeSummary = (asOf?: string) => getSummary({ range: '1y', asOf })
+export const homeAnswers = (month: string) => [getBudgetOverview(month), getHomeSummary(pastOnly(month))]
+
 export function useHousehold() {
   const { month, selectMonth } = usePlanningMonth()
   const { dataPointsVersion, referenceDataVersion } = useDataRefresh()
@@ -34,25 +38,27 @@ export function useHousehold() {
     invalidate(() => { valid = false })
     budgetError.value = ''
     try {
-      const result = await getBudgetOverview(when)
-      if (!valid) return
-      if (result.month.month !== when) throw new Error(tr('unexpectedMonth'))
-      overview.value = result
+      await getBudgetOverview(when).show(result => {
+        if (!valid) return
+        if (result.month.month !== when) throw new Error(tr('unexpectedMonth'))
+        overview.value = result
+      })
     } catch {
       if (!valid) return
       overview.value = undefined
       budgetError.value = tr('couldNotLoadTheBudget')
     }
   }, { immediate: true })
-  const pastMonth = computed(() => month.value < currentMonth() ? month.value : undefined)
+  const pastMonth = computed(() => pastOnly(month.value))
   watch([pastMonth, retry, dataPointsVersion, referenceDataVersion], async ([asOf], old, invalidate) => {
     let valid = true
     invalidate(() => { valid = false })
     wealthError.value = ''
     if (asOf !== old[0]) summary.value = undefined
     try {
-      const result = await getSummary({ range: '1y', asOf })
-      if (valid) summary.value = result
+      await getHomeSummary(asOf).show(result => {
+        if (valid) summary.value = result
+      })
     } catch {
       if (valid) {
         wealthError.value = tr('couldNotLoadWealthHistory')

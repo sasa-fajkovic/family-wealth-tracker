@@ -82,8 +82,4 @@ h3 span { color: var(--wt-text-muted); font-weight: 510; }
   .flow-row { min-height: 2.55rem; padding-inline: .12rem; font-size: .83rem; }
   .parts { height: .52rem; margin-bottom: .12rem; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .parts { animation: unfurl .7s cubic-bezier(.27,.12,.19,1) both; }
-}
-@keyframes unfurl { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 </style>

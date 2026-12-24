@@ -45,7 +45,7 @@ const ready = computed(() => !saving.value && !creating.value && !loading.value 
 async function loadBudget() {
   if (kind !== 'expense') return
   try {
-    budget.value = (await getBudgetState()).budget
+    budget.value = (await getBudgetState().load()).budget
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : tr('couldNotLoadTheBudget')
   }

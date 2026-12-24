@@ -35,10 +35,11 @@ let sequence = 0
 async function load() {
   const id = ++sequence
   try {
-    const result = await getDataPoints()
-    if (id !== sequence) return
-    points.value = result
-    problem.value = ''
+    await getDataPoints().show(result => {
+      if (id !== sequence) return
+      points.value = result
+      problem.value = ''
+    })
   } catch (e) {
     if (id === sequence) problem.value = e instanceof Error ? e.message : tr('unexpectedError')
   }

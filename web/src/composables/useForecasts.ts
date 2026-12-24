@@ -5,9 +5,11 @@ import { tr } from '../i18n'
 import type { ProjectionComparison, ProjectionScenario } from '../types'
 import { scenarios } from '../design/projections/model'
 
+export const firstYears = 10
+
 export function useForecasts() {
   const { referenceDataVersion, dataPointsVersion } = useDataRefresh()
-  const years = ref(10)
+  const years = ref(firstYears)
   const scenario = ref<ProjectionScenario>('base')
   const answer = shallowRef<ProjectionComparison>()
   const loading = ref(true)
@@ -19,10 +21,12 @@ export function useForecasts() {
     loading.value = true
     error.value = ''
     try {
-      const comparison = await getProjectionComparison(horizon)
-      if (obsolete) return
-      if (scenario.value !== 'base' && 'error' in comparison.alternatives[scenario.value]) scenario.value = 'base'
-      answer.value = comparison
+      await getProjectionComparison(horizon).show(comparison => {
+        if (obsolete) return
+        if (scenario.value !== 'base' && 'error' in comparison.alternatives[scenario.value]) scenario.value = 'base'
+        answer.value = comparison
+        loading.value = false
+      })
     } catch (e) {
       if (!obsolete) error.value = e instanceof Error ? e.message : tr('unableToLoadProjections')
     } finally {

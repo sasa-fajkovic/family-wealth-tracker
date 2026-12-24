@@ -3,6 +3,7 @@ import { provideActionDialog } from './composables/useActionDialog'
 import DangerConfirm from './components/ui/DangerConfirm.vue'
 import SavedNote from './components/ui/SavedNote.vue'
 import { provideDangerConfirm } from './composables/useDangerConfirm'
+import { usePreload } from './composables/usePreload'
 import HouseholdNav from './design/HouseholdNav.vue'
 import { failedPage, lazyPart } from './router'
 
@@ -10,6 +11,7 @@ const { action, close } = provideActionDialog()
 const BudgetActionDialog = lazyPart(() => import('./components/budget/BudgetActionDialog.vue'), close)
 const CreateItemDialog = lazyPart(() => import('./components/admin/CreateItemDialog.vue'), close)
 const { question, answer } = provideDangerConfirm()
+usePreload()
 </script>
 
 <template>
