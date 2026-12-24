@@ -159,7 +159,7 @@ html[data-family] .family-home :is(header a, .worth-change, .family-text-link) s
   .family-home .family-panel { padding: .8rem 1rem; }
 }
 @media (max-width: 530px) {
-  .family-panel .money-lines a { min-height: 2rem; font-size: .88rem; }
+  .family-panel .money-lines a { font-size: .88rem; }
 }
 @media (max-width: 739px) {
   .invested-lines { top: calc(100% + .2rem); left: 0; width: auto; max-width: 100%; min-width: 100%; }
