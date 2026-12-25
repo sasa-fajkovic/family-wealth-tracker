@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
+import { ArrowRight } from '@lucide/vue'
 import { formatYears } from '../../i18n'
 import { formatMonth } from '../../utils/format'
 import { formatWholeEur } from '../../utils/formatters'
@@ -51,8 +52,9 @@ const shown = computed(() => {
       <WealthHead :label="$t('netWorthLabel') + (shown ? ' · ' + formatMonth(shown.month) : '')" :amount="formatWholeEur(shown?.value ?? null)">
         <i18n-t v-if="shown && shown.change !== null" keypath="fromTodayIfGrowthStays" scope="global"><template #change><Change :value="shown.change" /></template></i18n-t>
         <template #tools>
-          <Select v-model="years" :options="horizons" option-label="label" option-value="value" :aria-label="$t('yearsAhead')" />
+          <Select v-model="years" class="years" :options="horizons" option-label="label" option-value="value" :aria-label="$t('yearsAhead')" />
           <RateTabs v-model="scenario" :alternatives="answer.alternatives" />
+          <RouterLink class="what-if-link" :to="monthLink({ path: '/projections', query: { view: 'planning' } })">{{ $t('whatIf') }}<ArrowRight aria-hidden="true" /></RouterLink>
         </template>
       </WealthHead>
       <WideChart v-if="shown" :label="$t('netWorthLabel') + ' ' + $t('byMonth')" :months="shown.months" :values="shown.values" :today="shown.today" :joined="shown.joined" :marked="shown.marked" :tint="shown.tint" :years="shown.years" :year="shown.year" @update:year="picked = $event" />
@@ -70,4 +72,13 @@ const shown = computed(() => {
 
 <style scoped>
 .wealth-rates { justify-self: start; }
+.what-if-link { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: .5rem .8rem; border: 1px solid var(--wt-surface-border); border-radius: var(--wt-radius); background: var(--wt-surface); font-size: .865rem; font-weight: 600; white-space: nowrap; }
+.what-if-link:hover { border-color: var(--wt-field-border); }
+@media (max-width: 640px) {
+  .wealth-page .wealth-tools > .years { flex-basis: 5.5rem; }
+  .what-if-link { padding-inline: .65rem; font-size: .82rem; }
+}
+@media (max-width: 389px) {
+  .what-if-link svg { display: none; }
+}
 </style>

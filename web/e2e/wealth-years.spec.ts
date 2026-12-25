@@ -82,14 +82,20 @@ test('a coming year shows what the household would own then', async ({ page, req
   await expect(page.getByRole('link', { name: 'Manage rates' })).toBeVisible()
 })
 
-test('What if opens from the explanation, leads back to Projections and old links still work', async ({ page, request }) => {
+test('What if opens from the top of Projections and from the explanation, leads back to Projections and old links still work', async ({ page, request }) => {
   await wealth(request)
   for (const view of ['mix', 'timeline']) {
     await page.goto('/projections?view=' + view)
     await expect(chart(page)).toBeVisible()
   }
+  await page.setViewportSize({ width: 393, height: 760 })
+  const whatIf = page.locator('.wealth-tools').getByRole('link', { name: 'What if?' })
+  await expect(whatIf).toBeInViewport({ ratio: 1 })
+  await whatIf.click()
+  await expect(page).toHaveURL(/view=planning/)
+  await page.goBack()
   await page.getByText('How this works', { exact: true }).click()
-  await page.getByRole('link', { name: 'What if?' }).click()
+  await page.locator('.fc-assumptions').getByRole('link', { name: 'What if?' }).click()
   await expect(page).toHaveURL(/view=planning/)
   await expect(page.getByRole('heading', { name: 'Planning scenario' })).toBeVisible()
   await expect(chart(page)).toHaveCount(0)
