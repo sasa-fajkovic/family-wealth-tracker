@@ -434,7 +434,6 @@
   "grid": "Grid",
   "groceries": "Groceries",
   "groupBalances": "Group balances",
-  "groupBy": "Group by",
   "groupIncomeBy": "Group income by",
   "groupItemsByTypeTrySalaryUnderIncome": "Group items by type. Try Salary under Income or Subscriptions under Costs.",
   "growthAppliesToTheOpeningMonthlyBalanceMonthly": "Growth applies to the opening monthly balance. Monthly loan interest equals the outstanding balance × annual rate ÷ 12. Principal repayments reduce both cash and debt. Saving a scenario leaves your actual balances unchanged.",
@@ -1058,5 +1057,6 @@
   "ownAndOwe": "What you own and owe",
   "wouldOwnAndOwe": "What you would own and owe in {year}",
   "changeFromToday": "Change from today",
-  "noEntriesInYear": "No entries in {year}. The amounts stayed the same."
+  "noEntriesInYear": "No entries in {year}. The amounts stayed the same.",
+  "nothingOnThisDay": "Nothing on this day."
 }

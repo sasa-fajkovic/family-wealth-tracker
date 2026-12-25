@@ -434,7 +434,6 @@
   "grid": "Raster",
   "groceries": "Lebensmittel",
   "groupBalances": "Stände gruppieren",
-  "groupBy": "Gruppieren nach",
   "groupIncomeBy": "Einnahmen gruppieren nach",
   "groupItemsByTypeTrySalaryUnderIncome": "Gruppiere Posten nach Typ, etwa Gehalt unter Einnahmen oder Abos unter Kosten.",
   "growthAppliesToTheOpeningMonthlyBalanceMonthly": "Das Wachstum gilt für den Stand zu Monatsbeginn. Monatszins = Restschuld × Jahreszins ÷ 12. Tilgungen mindern Geldmittel und Schulden. Das Speichern verändert deine tatsächlichen Stände nicht.",
@@ -1058,5 +1057,6 @@
   "ownAndOwe": "Was du besitzt und schuldest",
   "wouldOwnAndOwe": "Was du {year} besitzen und schulden würdest",
   "changeFromToday": "Änderung ab heute",
-  "noEntriesInYear": "Keine Einträge in {year}. Die Beträge blieben gleich."
+  "noEntriesInYear": "Keine Einträge in {year}. Die Beträge blieben gleich.",
+  "nothingOnThisDay": "Nichts an diesem Tag."
 }

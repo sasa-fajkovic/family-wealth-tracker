@@ -2,9 +2,9 @@ html[data-family] .day-now { color: var(--wt-accent); font-weight: 640; font-siz
 html[data-family] .calendar-payment { font-weight: 570; }
 html[data-family] .calendar-payment.calendar-income:where(:not(.expected)) { color: var(--wt-positive); font-weight: 655; }
 html[data-family] .calendar-map .date-grid { gap: .15rem; }
-html[data-family] .calendar-map .map-day[aria-pressed=false]:not(:hover) { background: var(--wt-bg); }
-html[data-family] .calendar-map .map-day:not([aria-pressed]) { color: var(--wt-text-muted); }
-html[data-family] .calendar-map .map-day:not([aria-pressed]):hover { background: var(--wt-selected); color: var(--wt-accent); }
+html[data-family] .calendar-map .map-day.has-entries[aria-pressed=false]:not(:hover) { background: var(--wt-bg); }
+html[data-family] .calendar-map .map-day:not(.has-entries, [aria-pressed=true]) { color: var(--wt-text-muted); }
+html[data-family] .calendar-map .map-day:not(.has-entries):hover { background: var(--wt-selected); color: var(--wt-accent); }
 html[data-family] .calendar-map .date-dots { height: .34rem; gap: .16rem; }
 html[data-family] .calendar-map .date-dots i { width: .34rem; }
 @media (min-width: 768px) {

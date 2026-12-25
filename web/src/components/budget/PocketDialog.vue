@@ -9,6 +9,7 @@ import type { IconId } from '../../types'
 import type { BudgetMonth, Pocket, PocketRow } from '../../types/budget'
 import { amountInput, currentMonth, monthName, today } from '../../utils/budget'
 import { inputCents, lineKey } from '../../utils/budgetAmounts'
+import { hasKeyboard } from '../../utils/keyboard'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
 import SuggestionField from '../ui/SuggestionField.vue'
@@ -90,7 +91,7 @@ const remove = pocket && !pocket.archived ? async () => {
   <BudgetForm :title="pocket ? $t('editName', { name: pocket.name }) : $t('newPocket')" :save="save" :remove="remove" @close="$emit('close')">
     <div class="name-pair">
       <IconField v-model="icon" kind="item" section="pocket" :name="name" color="var(--chart-fund)" :item-color="pocket?.icon_color" />
-      <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" autofocus :placeholder="$t('eGHolidays')"></label>
+      <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('eGHolidays')"></label>
     </div>
     <SuggestionField v-model="place" :label="$t('keptInOptional')" :options="places" :placeholder="$t('keptInExample')" />
     <fieldset v-if="setsAside" class="pocket-month">

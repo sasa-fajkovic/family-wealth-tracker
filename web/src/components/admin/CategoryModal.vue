@@ -2,8 +2,9 @@
 import { tr } from '../../i18n'
 import { ref, computed, watch } from 'vue'
 import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
-import { categoryOptions } from './householdCategories'
+import { categoryOptions, sectionOfType } from './householdCategories'
 import { palette } from '../../utils/palette'
+import { hasKeyboard } from '../../utils/keyboard'
 import { toSlug } from '../../../../server/src/shared/slug'
 import IconField from '../ui/IconField.vue'
 import Dialog from 'primevue/dialog'
@@ -114,8 +115,8 @@ function handleSubmit() {
       <div class="name-pair">
         <IconField v-model="icon" :disabled="saving"
           kind="category" :name="name" :color="color"
-          :section="categoryType === 'cash-inflow' ? 'income' : categoryType === 'expense' ? 'costs' : categoryType" />
-        <label class="form-field" for="category-name">{{ $t('categoryName') }}<InputText id="category-name" v-model="name" autofocus autocomplete="off" /></label>
+          :section="sectionOfType(categoryType)" />
+        <label class="form-field" for="category-name">{{ $t('categoryName') }}<InputText id="category-name" v-model="name" :autofocus="hasKeyboard()" autocomplete="off" /></label>
       </div>
       <label v-if="slugConflict" class="form-field" for="category-slug">{{ $t('idSlugReadOnly') }}
         <input id="category-slug" type="text" :value="slugPreview" readonly class="wt-field cursor-not-allowed" />

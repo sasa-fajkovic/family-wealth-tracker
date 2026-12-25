@@ -9,7 +9,9 @@ import type { BudgetMonth } from '../../types/budget'
 import { amountInput, budgetMoney, monthName } from '../../utils/budget'
 import { inputCents, lineKey, removalEdit, typedCents } from '../../utils/budgetAmounts'
 import { assetsIn } from '../../utils/household'
+import { hasKeyboard } from '../../utils/keyboard'
 import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
+import CategoryOption from '../ui/CategoryOption.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
@@ -92,9 +94,11 @@ function selectDefault({ target }: Event) {
   <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addCost')" :save="save" :remove="row && remove" :remove-label="removeLabel(before)" @close="$emit('close')">
     <div class="name-pair">
       <IconField v-model="icon" kind="item" section="costs" :name="name" :category="category" :color="group?.color ?? row?.color" :fallback="group?.icon" />
-      <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" autofocus :placeholder="$t('costExample')"></label>
+      <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('costExample')"></label>
     </div>
-    <SuggestionField v-model="category" :label="$t('category')" :options="categories.map(item => item.name)" pattern=".*\S.*" required :placeholder="$t('chooseOrEnterACategory')" />
+    <SuggestionField v-model="category" :label="$t('category')" :options="categories.map(item => item.name)" pattern=".*\S.*" required :placeholder="$t('chooseOrEnterACategory')">
+      <template #option="{ option }"><CategoryOption :name="option" :category="categories.find(({ name }) => name === option)" /></template>
+    </SuggestionField>
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" />
       <DayField v-model="day" />

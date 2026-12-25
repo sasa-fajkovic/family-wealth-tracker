@@ -454,6 +454,11 @@
 }
 
 .p-dialog-content { scroll-padding-block: 3rem; }
+body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
+.page-locked { position: fixed; inset: 0; overflow: hidden; }
+@media (pointer: coarse) {
+  html[data-design] .p-dialog-close-button:focus-visible { outline: none; }
+}
 
 /* ── Form controls inside dialogs ────────────────────────────────────────── */
 

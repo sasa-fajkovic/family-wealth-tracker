@@ -116,7 +116,10 @@ test('a month that is not filled shows what a copy gives', async ({ page, reques
 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(fee).toBeVisible()
-  await expect(page.locator('.map-day').nth(1)).toBeDisabled()
+  await page.locator('.map-day').nth(1).click()
+  await expect(page.locator('.calendar-day:visible')).toHaveText(/2 Feb.*Nothing on this day\./)
+  await expect(page.getByRole('button', { name: /^Add cost on/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'All dates' }).click()
   await note.getByRole('button', { name: 'Copy January 2031' }).click()
   await expect(note).toHaveCount(0)
   await expect(rent).toBeEnabled()

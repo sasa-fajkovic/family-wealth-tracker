@@ -36,6 +36,8 @@ function openList(event: KeyboardEvent) {
     <AutoComplete v-else ref="field" v-model="model" :input-id="id" fluid complete-on-focus :disabled="locked"
       :dropdown="options.length > 0" :suggestions="suggestions" :delay="0" scroll-height="24rem" :show-empty-message="false"
       :pt="{ pcInputText: { root: { required, pattern } }, dropdown: { tabindex: -1, 'aria-label': label === $t('category') ? $t('showAllCategories') : $t('showOptionsFor') + ' ' + label } }"
-      :placeholder="placeholder" @complete="suggest" />
+      :placeholder="placeholder" @complete="suggest">
+      <template v-if="$slots.option" #option="{ option }"><slot name="option" :option="option" /></template>
+    </AutoComplete>
   </div>
 </template>

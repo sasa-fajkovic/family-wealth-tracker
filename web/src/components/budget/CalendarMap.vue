@@ -10,14 +10,12 @@ const props = defineProps<{
   weekdays: string[]
   today: string
   unscheduled: number
-  locked: boolean
 }>()
 const selected = defineModel<string>({ required: true })
-defineEmits<{ add: [day: number, opener: HTMLElement] }>()
 const items = computed(() => props.days.map(day => ({
   ...day,
   colors: Array.from(new Set(day.rows.map(row => row.kind === 'income' ? 'var(--chart-in)' : row.color))).slice(0, 3),
-  label: day.rows.length ? tr(day.rows.length === 1 ? 'showPaymentOn' : 'showPaymentsOn', { count: day.rows.length, day: day.title }) : props.locked ? day.title : tr('addCostOn', { day: day.title }),
+  label: tr(day.rows.length === 1 ? 'showPaymentOn' : 'showPaymentsOn', { count: day.rows.length, day: day.title }),
 })))
 function select(key: string) {
   selected.value = selected.value === key ? '' : key
@@ -28,11 +26,10 @@ function select(key: string) {
   <div class="calendar-map wt-card" role="group" :aria-label="$t('chooseADay')">
     <div class="date-grid">
       <span v-for="name in weekdays" :key="name" aria-hidden="true">{{ name }}</span>
-      <button v-for="day in items" :key="day.iso" type="button" class="map-day"
+      <button v-for="day in items" :key="day.iso" type="button" class="map-day" :class="{ 'has-entries': day.rows.length }"
         :style="day.number === 1 ? { gridColumnStart: leading + 1 } : undefined"
         :aria-current="today === day.iso ? 'date' : undefined"
-        :aria-pressed="day.rows.length ? selected === day.iso : undefined" :aria-label="day.label" :disabled="locked && !day.rows.length"
-        @click="day.rows.length ? select(day.iso) : $emit('add', day.number, $event.currentTarget as HTMLElement)">
+        :aria-pressed="selected === day.iso" :aria-label="day.label" @click="select(day.iso)">
         {{ day.number }}
         <span class="date-dots" aria-hidden="true">
           <i v-for="color in day.colors" :key="color" :style="{ backgroundColor: color }" />
@@ -56,7 +53,7 @@ function select(key: string) {
 .date-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); }
 .date-grid > span { text-align: center; color: var(--wt-text-muted); font-weight: 600; font-size: .75rem; padding: .25rem 0; }
 .map-day { display: grid; justify-items: center; align-content: center; gap: .18rem; min-height: clamp(2.4rem,5.2svh,2.85rem); font-size: .875rem; padding-top: .25rem; border-radius: .65rem; }
-.map-day[aria-pressed] { font-weight: 650; color: var(--wt-text); }
+.map-day.has-entries { font-weight: 650; color: var(--wt-text); }
 .map-day[aria-current] { box-shadow: inset 0 0 0 1.5px var(--wt-accent); }
 .date-dots { height: .3rem; display: flex; gap: .12rem; }
 .date-dots i { width: .3rem; border-radius: 50%; }

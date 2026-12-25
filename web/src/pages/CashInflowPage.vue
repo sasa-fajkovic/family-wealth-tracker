@@ -94,15 +94,15 @@ function planLink(month: string) {
       </EmptyState>
 
       <template v-else-if="history">
-        <div class="income-groups" role="group" :aria-label="$t('groupIncomeBy')">
-          <span>{{ $t('groupBy') }}</span>
-          <button v-for="group in groupOptions" :key="group" type="button" :aria-pressed="grouping === group" @click="grouping = group">{{ groupNames[group] }}</button>
-        </div>
         <IncomePanel
           :history="history" :period="actualRange"
           :future="showPlanned" :aria-busy="loading"
           @select="selectRow" @reset="excludedGroups.clear()" @open="router.push(planLink($event))"
-        />
+        >
+          <div class="income-groups" role="group" :aria-label="$t('groupIncomeBy')">
+            <button v-for="group in groupOptions" :key="group" type="button" :aria-pressed="grouping === group" @click="grouping = group">{{ groupNames[group] }}</button>
+          </div>
+        </IncomePanel>
         <div class="house-callout">
           <span>{{ $t('incomeComesFromThePlan') }}</span>
           <RouterLink :to="planLink(chosenMonth(route.query.month))">{{ $t('planIncome') }}<ArrowRight aria-hidden="true" /></RouterLink>
@@ -112,8 +112,7 @@ function planLink(month: string) {
 </template>
 
 <style scoped>
-.income-groups { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-bottom:1rem; font-size:.86rem }
-.income-groups span { color:var(--wt-text-muted); margin-right:.35rem }
+.income-groups { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem; margin-block:.6rem; font-size:.86rem }
 .income-groups button { color:var(--wt-text); padding:.55rem .85rem; border-radius:var(--wt-radius); font-weight:550 }
 .income-groups button:hover { background:var(--wt-hover) }
 .income-groups button[aria-pressed=true] { color:var(--wt-accent); background:var(--wt-selected) }

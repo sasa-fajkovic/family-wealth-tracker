@@ -9,6 +9,8 @@ import type { BudgetMonth, LedgerEnd } from '../../types/budget'
 import { amountInput, budgetMoney, currentMonth, isMonth, today } from '../../utils/budget'
 import { inputCents, typedCents } from '../../utils/budgetAmounts'
 import { balancePreview, endKey, endLabel, moveFrom, moveTo, withoutMove } from '../../utils/budgetMoves'
+import { hasKeyboard } from '../../utils/keyboard'
+import CategoryOption from '../ui/CategoryOption.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
 import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
@@ -51,7 +53,7 @@ const sources = computed(() => [available.value, ...pockets.value, ...itemFrom, 
 const targets = computed(() => [available.value, ...pockets.value, { value: 'spent', label: tr('spent') }, ...itemTo, { value: 'wealth', label: tr('investingAndLoans') }]
   .filter(({ value }) => !samePlace(from.value, value)))
 const categories = [{ value: '', label: tr('noCategory') },
-  ...props.household.categories.filter(({ type }) => type === 'expense').map(({ id, name }) => ({ value: id, label: name }))]
+  ...props.household.categories.filter(({ type }) => type === 'expense').map(category => ({ value: category.id, label: category.name, category }))]
 
 const cents = computed(() => typedCents(amount.value) ?? 0)
 const preview = computed(() => matching.value ? balancePreview(balances.value, { month: date.value.slice(0, 7), from: from.value, to: to.value, amount: cents.value }) : [])
@@ -84,12 +86,14 @@ const remove = line && (async () => {
 <template>
   <BudgetForm :title="title" :action="line || to === 'spent' ? undefined : $t('move')" :save="save" :remove="remove" @close="$emit('close')">
     <div class="form-pair">
-      <AmountField v-model="amount" :label="$t('amount')" autofocus />
+      <AmountField v-model="amount" :label="$t('amount')" :autofocus="hasKeyboard()" />
       <button v-if="all" type="button" class="use-all" @click="amount = amountInput(all)">{{ $t('useAll', { amount: budgetMoney(all) }) }}</button>
     </div>
     <ChoiceField v-model="from" :label="$t('moveSource')" :options="sources" :placeholder="$t('chooseWhere')" required />
     <ChoiceField v-model="to" :label="$t('moveDestination')" :options="targets" :placeholder="$t('chooseWhere')" required />
-    <ChoiceField v-if="to === 'spent'" v-model="category" :label="$t('spentOnOptional')" :options="categories" />
+    <ChoiceField v-if="to === 'spent'" v-model="category" :label="$t('spentOnOptional')" :options="categories">
+      <template #option="{ option }"><CategoryOption :name="option.label" :category="option.category" /></template>
+    </ChoiceField>
     <div class="form-pair">
       <label>{{ $t('date') }}<input v-model="date" type="date" required></label>
     </div>

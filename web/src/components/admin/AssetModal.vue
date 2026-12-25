@@ -2,6 +2,7 @@
 import { tr } from '../../i18n'
 import { ref, computed, reactive, watch } from 'vue'
 import type { Asset, Category, Person, CreateAssetPayload, UpdateAssetPayload } from '../../types/index'
+import CategoryOption from '../ui/CategoryOption.vue'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
 import NewReference from '../../design/NewReference.vue'
@@ -9,6 +10,7 @@ import { currentMonth, isMonth } from '../../utils/budget'
 import { assetsIn, resolveInclusion } from '../../utils/household'
 import { formatEur, formatMonth, parseAmount } from '../../utils/format'
 import { rateFmt } from '../../utils/formatters'
+import { hasKeyboard } from '../../utils/keyboard'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
@@ -160,11 +162,13 @@ function handleSubmit() {
         <IconField v-model="icon" v-model:item-color="iconColor" colored :disabled="saving"
           kind="item" :name="name" :color="selectedCategory?.color" :category="selectedCategory?.name"
           :fallback="selectedCategory?.icon" :section="kind === 'cash-inflow' ? 'income' : kind" />
-        <label class="form-field" for="asset-name">{{ $t('name') }}<InputText id="asset-name" v-model="name" autofocus autocomplete="off" /></label>
+        <label class="form-field" for="asset-name">{{ $t('name') }}<InputText id="asset-name" v-model="name" :autofocus="hasKeyboard()" autocomplete="off" /></label>
       </div>
       <div class="reference-field">
         <label id="asset-category-label">{{ $t('category') }}</label>
-        <Select v-model="categoryId" :placeholder="$t('chooseACategory')" aria-labelledby="asset-category-label" :options="categories" option-label="name" option-value="id" />
+        <Select v-model="categoryId" :placeholder="$t('chooseACategory')" aria-labelledby="asset-category-label" :options="categories" option-label="name" option-value="id">
+          <template #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
+        </Select>
         <NewReference :kind="kind" :colors="categories.map(c => c.color)" @created="categoryId = $event" @editing="addingCategory = $event" />
       </div>
       <div class="reference-field">

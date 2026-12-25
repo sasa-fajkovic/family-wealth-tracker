@@ -4,6 +4,7 @@ import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import { lastSaved, refreshBudget, type Saved } from '../../composables/useBudgetMonth'
 import { tr } from '../../i18n'
+import { hasKeyboard } from '../../utils/keyboard'
 
 type Task = () => Promise<Saved | false | void>
 const props = defineProps<{ title: string; action?: string; ready?: boolean; save: Task; remove?: Task; removeLabel?: string }>()
@@ -17,7 +18,7 @@ provide('choicesLocked', saving)
 async function focusChoice() {
   await nextTick()
   const form = document.getElementById(id)
-  if (!props.ready && !form?.querySelector('[autofocus]')) form?.querySelector<HTMLElement>('[role=combobox]')?.focus()
+  if (hasKeyboard() && !props.ready && !form?.querySelector('[autofocus]')) form?.querySelector<HTMLElement>('[role=combobox]')?.focus()
 }
 function escape(event: KeyboardEvent) {
   const field = event.target as HTMLElement

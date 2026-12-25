@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
+import CategoryOption from '../components/ui/CategoryOption.vue'
 import { computed, inject, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { Archive, ArchiveRestore, Banknote, CreditCard, Pencil, Plus, Trash2 } from '@lucide/vue'
@@ -112,7 +113,9 @@ function amountCell({ item, active, latest }: ReturnType<typeof detail>) {
   <div class="inventory" :class="{ 'inventory-income': type === 'income' }">
     <FilterBar v-if="rows.length" v-model="search" :label="$t('findAnItem')" :placeholder="$t('findAnItem')" :applied="applied" @reset="clear">
       <Select v-model="person" :options="people" option-label="name" option-value="id" :placeholder="$t('allPeople')" :aria-label="$t('filterByPerson')" show-clear />
-      <Select v-model="category" :options="categories" option-label="name" option-value="id" :placeholder="$t('allCategories')" :aria-label="$t('filterByCategory')" show-clear />
+      <Select v-model="category" :options="categories" scroll-height="24rem" option-label="name" option-value="id" :placeholder="$t('allCategories')" :aria-label="$t('filterByCategory')" show-clear>
+        <template #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
+      </Select>
       <Select v-model="sort" :options="sorting" option-label="label" option-value="value" :aria-label="$t('sortItems')" />
     </FilterBar>
     <div v-if="!visible.length" class="wt-card inventory-empty">

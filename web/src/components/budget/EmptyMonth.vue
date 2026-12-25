@@ -9,6 +9,7 @@ import { tr } from '../../i18n'
 import type { BudgetMonth } from '../../types/budget'
 import { monthName } from '../../utils/budget'
 import { focusMonth } from '../../utils/budgetInput'
+import { hasKeyboard } from '../../utils/keyboard'
 
 const props = defineProps<{ data: BudgetMonth; expected?: boolean }>()
 const { show } = useActionDialog()
@@ -17,7 +18,7 @@ const error = ref('')
 const others = computed(() => props.data.filled_months.some(month => month !== props.data.month && month !== props.data.copy_from))
 
 function focusFirstAmount() {
-  const amount = window.matchMedia('(pointer: fine)').matches && document.querySelector<HTMLElement>('.amount-cell input')
+  const amount = hasKeyboard() && document.querySelector<HTMLElement>('.amount-cell input')
   if (amount) amount.focus()
   else focusMonth()
 }

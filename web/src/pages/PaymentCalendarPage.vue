@@ -36,9 +36,10 @@ watch(shown, () => {
   expanded.clear()
   selected.value = ''
 })
-watch(lines, rows => {
+watch(lines, (rows, before) => {
+  const chosen = (row: PlanLine) => (row.date ?? 'undated') === selected.value
   if (!rows.some(row => row.date)) agenda.value = false
-  if (!rows.some(row => (row.date ?? 'undated') === selected.value)) selected.value = ''
+  if (before.some(chosen) && !rows.some(chosen)) selected.value = ''
 })
 function add(day: number, opener: HTMLElement) {
   show({ kind: 'budget', month: shown.value, form: 'cost', day }, opener)
@@ -106,7 +107,7 @@ function visible(day: number) {
       <p v-if="!hasDated" class="calendar-note" role="status">{{ $t('noPaymentsHaveADateThisMonth') }}</p>
       <div class="calendar-frame" :class="{ 'agenda-frame': agenda }">
         <CalendarMap v-model="selected" :class="{ 'beside-agenda': agenda }" :days="days" :leading="leadingDays" :weekdays="weekdayNames"
-          :today="today" :unscheduled="undated.length" :locked="!!expected" @add="add" />
+          :today="today" :unscheduled="undated.length" />
         <section class="month-calendar" :class="{ 'as-agenda': agenda }" aria-labelledby="calendar-title">
           <h2 id="calendar-title" class="sr-only">{{ $t('paymentsIn', { month: monthName(shown) }) }}</h2>
           <div class="weekday-labels" aria-hidden="true">
@@ -114,7 +115,7 @@ function visible(day: number) {
           </div>
           <div ref="grid" class="calendar-days">
             <div v-for="n in leadingDays" :key="'before-' + n" class="outside-month" aria-hidden="true" />
-            <div v-for="day in days" :key="day.iso" class="calendar-day" :class="{ 'empty-day': !day.rows.length, 'other-date': selected && selected !== day.iso, 'is-today': today === day.iso }"
+            <div v-for="day in days" :key="day.iso" class="calendar-day" :class="{ 'empty-day': !day.rows.length && selected !== day.iso, 'other-date': selected && selected !== day.iso, 'is-today': today === day.iso }"
               :data-date="day.iso">
               <div class="day-header">
                 <h3 class="day-heading" :aria-label="day.title">
@@ -131,6 +132,7 @@ function visible(day: number) {
               <div class="day-payments">
                 <CalendarPayment v-for="(row, index) in day.rows" :key="row.key" :line="row" :expanded="agenda || expanded.has(day.iso)"
                   :class="{ 'extra-payment': index >= visible(day.number) && !expanded.has(day.iso) }" @edit="edit(row, $event)" />
+                <p v-if="!day.rows.length && selected === day.iso" class="free-day">{{ $t('nothingOnThisDay') }}</p>
               </div>
             </div>
             <div v-for="n in trailingDays" :key="'after-' + n" class="outside-month" aria-hidden="true" />
@@ -172,6 +174,7 @@ function visible(day: number) {
 .undated-payments { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(12rem,100%),1fr)); gap: 0 .5rem; }
 .agenda-date { display: none; }
 .day-payments { display: contents; }
+.free-day { padding: .35rem .5rem; color: var(--wt-text-muted); font-size: .86rem; }
 @media (min-width: 768px) {
   .full-calendar :deep(.wt-page-inner) { display: flex; flex-direction: column; max-width: none; min-height: inherit; padding-inline: 0; padding-bottom: var(--wt-bottom-bar); }
   .full-calendar :deep(:is(.budget-toolbar, .plan-error, .calendar-note, .empty-month, .copy-note, [role=status])) { margin-inline: var(--page-inset); }
@@ -180,7 +183,7 @@ function visible(day: number) {
   .month-calendar:not(.as-agenda) .calendar-days { flex: 1; }
   .calendar-day { min-height: clamp(4rem, 9.5svh, 5.5rem); padding: 0 .25rem .125rem; --payment-height: 1.375rem; }
   .day-header, .day-header .expand-day { min-height: 1.25rem; }
-  .month-calendar:not(.as-agenda) .extra-payment, .unscheduled:not(.show-all) .extra-payment { display: none; }
+  .month-calendar:not(.as-agenda) :is(.extra-payment, .free-day), .unscheduled:not(.show-all) .extra-payment { display: none; }
   .as-agenda :is(.empty-day, .weekday-labels, .expand-day, .desktop-number, .outside-month) { display: none; }
   .as-agenda .calendar-days { display: flex; flex-direction: column; gap: .55rem; }
   .as-agenda .calendar-days .calendar-day:not(.empty-day) {
@@ -196,6 +199,7 @@ function visible(day: number) {
   }
   .as-agenda .day-payments { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: .35rem; }
   .as-agenda .agenda-date { display: inline; }
+  .as-agenda .free-day { align-self: center; }
   .as-agenda .calendar-add { min-height: 2rem; padding-inline: .5rem; }
   .as-agenda .calendar-day :deep(.calendar-payment) { min-height: 2.25rem; padding-block: .35rem; }
   .unscheduled { grid-template-columns: auto 1fr auto; align-items: center; padding: .25rem .5rem; }
