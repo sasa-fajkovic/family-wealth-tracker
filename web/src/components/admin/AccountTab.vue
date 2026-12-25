@@ -14,6 +14,7 @@ import Skeleton from 'primevue/skeleton'
 import { ApiError, changePassword, createApiKey, getAccount, getApiKeys, getConnections, revokeApiKey, type ApiKeyRequest } from '../../api/client'
 import type { ApiKeyAccess, ApiKeyGroup, ApiKeySummary, AppConnection } from '../../../../contracts/account'
 import { formatDateTime } from '../../utils/format'
+import { hasKeyboard } from '../../utils/keyboard'
 import EmptyState from '../ui/EmptyState.vue'
 import ConnectedApps from './ConnectedApps.vue'
 
@@ -325,7 +326,7 @@ void load()
       <form v-else id="create-key-form" class="flex flex-col gap-3" @submit.prevent="submitKey">
         <div>
           <label for="key-name" class="mb-1 block">{{ $t('name') }}</label>
-          <InputText id="key-name" v-model="keyName" class="w-full" maxlength="64" :placeholder="$t('eGHomeAssistant')" autofocus />
+          <InputText id="key-name" v-model="keyName" class="w-full" maxlength="64" :placeholder="$t('eGHomeAssistant')" :autofocus="hasKeyboard()" />
         </div>
         <div>
           <label id="key-access-label" class="mb-1 block">{{ $t('access') }}</label>

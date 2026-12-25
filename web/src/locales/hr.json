@@ -434,7 +434,6 @@
   "grid": "Mreža",
   "groceries": "Namirnice",
   "groupBalances": "Grupiraj stanja",
-  "groupBy": "Grupiraj po",
   "groupIncomeBy": "Grupiraj prihode po",
   "groupItemsByTypeTrySalaryUnderIncome": "Grupiraj stavke po vrsti, primjerice plaću pod prihode ili pretplate pod troškove.",
   "growthAppliesToTheOpeningMonthlyBalanceMonthly": "Rast se primjenjuje na stanje početkom mjeseca. Mjesečna kamata jednaka je preostalom dugu × godišnja stopa ÷ 12. Otplata glavnice smanjuje novac i dug. Spremanje scenarija ne mijenja stvarna stanja.",
@@ -1058,5 +1057,6 @@
   "ownAndOwe": "Što posjeduješ i duguješ",
   "wouldOwnAndOwe": "Što bi posjedovao i dugovao {year}.",
   "changeFromToday": "Promjena od danas",
-  "noEntriesInYear": "Nema unosa u {year}. Iznosi su ostali isti."
+  "noEntriesInYear": "Nema unosa u {year}. Iznosi su ostali isti.",
+  "nothingOnThisDay": "Ništa na ovaj dan."
 }

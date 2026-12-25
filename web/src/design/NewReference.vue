@@ -5,8 +5,9 @@ import { Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import { createCategory } from '../api/client'
 import { useDataRefresh } from '../composables/useDataRefresh'
+import { hasKeyboard } from '../utils/keyboard'
 import type { Category, IconId } from '../types'
-import { categoryNames } from '../components/admin/householdCategories'
+import { categoryNames, sectionOfType } from '../components/admin/householdCategories'
 import IconField from '../components/ui/IconField.vue'
 
 const props = defineProps<{ kind: Category['type']; colors?: string[] }>()
@@ -24,7 +25,7 @@ async function open(value: boolean) {
   name.value = ''
   icon.value = undefined
   emit('editing', value)
-  if (value) {
+  if (value && hasKeyboard()) {
     await nextTick()
     field.value?.focus()
   }
@@ -55,7 +56,7 @@ async function submit() {
     <span class="col-span-full text-xs">{{ $t('newCategoryUnder') }} {{ categoryNames[kind] }}</span>
     <div class="inline-name">
       <IconField v-model="icon" kind="category" :name="name" compact :disabled="saving"
-        :section="kind === 'cash-inflow' ? 'income' : kind === 'expense' ? 'costs' : kind" :color="color" />
+        :section="sectionOfType(kind)" :color="color" />
       <input ref="field" v-model="name" class="wt-field" type="text" :placeholder="$t('newCategoryName')" :aria-label="$t('newCategoryName')" required />
     </div>
     <Button :label="$t('cancel')" severity="secondary" text type="button" size="small" :disabled="saving" @click="open(false)" />

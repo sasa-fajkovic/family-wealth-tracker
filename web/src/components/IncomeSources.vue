@@ -17,6 +17,7 @@ const canReset = computed(() => individual.value && props.rows.some(row => row.d
       <h2>{{ grouping === 'type' ? $t('incomeByCategory') : individual ? $t('incomeSources') : $t('incomeByPerson') }}</h2>
       <button v-if="canReset" type="button" class="reset" @click="$emit('reset')">{{ $t('showAll') }}</button>
     </header>
+    <slot />
     <p>{{ grouping === 'type' ? $t('selectTheCategoriesToInclude') : individual ? $t('selectTheSourcesToInclude') : $t('chooseAPersonToSeeTheirSources') }}</p>
     <button
       v-for="row in rows" :key="row.id" type="button"

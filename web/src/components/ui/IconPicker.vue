@@ -9,6 +9,7 @@ import Glyph from '../../design/Glyph.vue'
 import { iconCatalog, iconGroups } from '../../design/icons'
 import type { IconId } from '../../types'
 import { itemSwatches } from '../../utils/palette'
+import { hasKeyboard } from '../../utils/keyboard'
 
 const props = defineProps<{
   kind: 'item' | 'category'
@@ -49,7 +50,6 @@ const groups = computed(() => {
   })).filter(group => group.options.length)
 })
 const count = computed(() => groups.value.reduce((sum, group) => sum + group.options.length, 0))
-const autofocus = window.matchMedia('(pointer: fine)').matches
 watch(query, () => results.value?.scrollTo(0, 0))
 
 function choose(icon?: IconId) {
@@ -106,7 +106,7 @@ function move(event: KeyboardEvent) {
       <div class="tools">
         <div class="search">
           <Search :size="17" aria-hidden="true" />
-          <input ref="input" v-model="search" :aria-label="$t('searchIcons')" :placeholder="$t('searchIcons')" :autofocus="autofocus"
+          <input ref="input" v-model="search" :aria-label="$t('searchIcons')" :placeholder="$t('searchIcons')" :autofocus="hasKeyboard()"
             autocomplete="off" @keydown.down="move" @keydown.enter.prevent="count === 1 && choose(groups[0].options[0].id)">
           <button v-if="search" type="button" :aria-label="$t('clearSearch')" @click="clear"><X :size="16" /></button>
         </div>

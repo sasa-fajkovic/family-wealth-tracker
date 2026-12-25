@@ -11,8 +11,10 @@ import type { BudgetMonth, MonthEdit } from '../../types/budget'
 import { amountInput, monthName } from '../../utils/budget'
 import { inputCents, lineKey, removalEdit } from '../../utils/budgetAmounts'
 import { isActiveItem } from '../../utils/household'
+import { hasKeyboard } from '../../utils/keyboard'
 import { palette } from '../../utils/palette'
 import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
+import CategoryOption from '../ui/CategoryOption.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
 import NoteField from '../ui/NoteField.vue'
 import SuggestionField from '../ui/SuggestionField.vue'
@@ -113,15 +115,17 @@ async function remove() {
     <template v-if="!row">
       <ChoiceField v-if="sources.length" v-model="source" :label="$t('incomeSourceLabel')" :options="sourceOptions" :placeholder="$t('chooseASource')" :disabled="!!created" required />
       <fieldset v-if="source === fresh" :disabled="!!created">
-        <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" autofocus :placeholder="$t('incomeExample')"></label>
+        <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('incomeExample')"></label>
         <div class="form-pair">
           <ChoiceField v-if="people.length" v-model="person" :label="$t('person')" :options="people.map(item => ({ value: item.id, label: item.name }))" :placeholder="$t('chooseWhere')" required />
-          <SuggestionField v-model="category" :label="$t('category')" :options="categories.map(item => item.name)" pattern=".*\S.*" required :placeholder="$t('incomeCategoryExample')" />
+          <SuggestionField v-model="category" :label="$t('category')" :options="categories.map(item => item.name)" pattern=".*\S.*" required :placeholder="$t('incomeCategoryExample')">
+            <template #option="{ option }"><CategoryOption :name="option" :category="categories.find(({ name }) => name === option)" /></template>
+          </SuggestionField>
         </div>
       </fieldset>
     </template>
     <div class="form-pair">
-      <AmountField v-model="amount" :label="$t('amount')" :autofocus="!!row || (!!source && source !== fresh)" />
+      <AmountField v-model="amount" :label="$t('amount')" :autofocus="hasKeyboard() && (!!row || (!!source && source !== fresh))" />
       <DayField v-model="day" />
     </div>
     <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :before="before" />

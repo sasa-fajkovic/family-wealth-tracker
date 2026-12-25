@@ -5,6 +5,7 @@ import type { Person, CreatePersonPayload, UpdatePersonPayload } from '../../typ
 import { getPerson } from '../../api/client'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { toSlug } from '../../../../server/src/shared/slug'
+import { hasKeyboard } from '../../utils/keyboard'
 import { Trash2 } from '@lucide/vue'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
@@ -94,7 +95,7 @@ function handleSubmit() {
   >
     <div v-return-focus class="mb-3">
       <label for="person-name" class="mb-1 block">{{ $t('name') }}</label>
-      <InputText id="person-name" maxlength="240" v-model="name" class="w-full" autofocus @keydown.enter.prevent="!saving && !slugConflict && handleSubmit()" />
+      <InputText id="person-name" maxlength="240" v-model="name" class="w-full" :autofocus="hasKeyboard()" @keydown.enter.prevent="!saving && !slugConflict && handleSubmit()" />
     </div>
     <div v-if="slugConflict" class="mb-3">
       <label for="person-slug" class="mb-1 block">{{ $t('idSlugReadOnly') }}</label>

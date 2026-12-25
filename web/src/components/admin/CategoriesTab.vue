@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { locale, tr } from '../../i18n'
-import { categoryNames, categoryOptions } from './householdCategories'
+import { categoryNames, categoryOptions, sectionOfType } from './householdCategories'
 import ActionLink from '../ui/ActionLink.vue'
 import { ref, computed, inject } from 'vue'
 import { ArrowRight, Pencil, Plus, Search, Trash2 } from '@lucide/vue'
@@ -134,7 +134,7 @@ defineExpose({ openCreate })
     <div v-else-if="!error" class="house-members house-categories">
       <article v-for="row in filteredRows" :key="row.id" class="wt-card member-card" :style="{ '--tint': row.color }">
         <header>
-          <Glyph :name="row.name" :type="row.type === 'cash-inflow' ? 'income' : row.type === 'expense' ? 'costs' : row.type" :icon="row.icon" :color="row.color" />
+          <Glyph :name="row.name" :type="sectionOfType(row.type)" :icon="row.icon" :color="row.color" />
           <div>
             <h2>{{ row.name }}</h2>
             <p>{{ categoryNames[row.type] }}<template v-if="row.type === 'asset' || row.type === 'liability'"> · {{ (row.projected_yearly_growth * 100).toLocaleString(locale, { maximumFractionDigits: 2 }) }}{{ $t('annualProjection') }}</template></p>

@@ -9,6 +9,7 @@ import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { inventoryKey } from '../../composables/useInventory'
 import NewReference from '../../design/NewReference.vue'
+import CategoryOption from '../ui/CategoryOption.vue'
 import { formatDay } from '../../utils/format'
 import type { Category, Person } from '../../types'
 import type { Budget } from '../../types/budget'
@@ -95,8 +96,10 @@ async function remove() {
         <ul class="max-h-32 overflow-y-auto list-disc pl-5">
           <li v-for="item of linked" :key="item.id">{{ item.name }}</li>
         </ul>
-        <Select v-model="selected" :options="options" option-label="name" option-value="id" class="w-full"
-          :aria-label="$t(kind ? 'moveToCategory' : 'moveToPerson')" :placeholder="$t(kind ? 'chooseACategory' : 'chooseAPerson')" :disabled="saving || creating" />
+        <Select v-model="selected" :options="options" scroll-height="24rem" option-label="name" option-value="id" class="w-full"
+          :aria-label="$t(kind ? 'moveToCategory' : 'moveToPerson')" :placeholder="$t(kind ? 'chooseACategory' : 'chooseAPerson')" :disabled="saving || creating">
+          <template v-if="kind" #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
+        </Select>
         <NewReference v-if="kind" :kind="kind" :colors="inventory.categories.value.map(c => c.color)" @created="selected = $event" @editing="creating = $event" />
       </template>
       <p v-else-if="loading && !error" role="status">{{ $t('loadingLabel') }}</p>

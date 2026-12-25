@@ -54,7 +54,7 @@ const current = computed(() => formatMonth(props.history.chart.current_month, 's
       </div>
     </ChartCard>
 
-    <IncomeSources :grouping="history.grouping" :rows="history.rows" @select="$emit('select', $event)" @reset="$emit('reset')" />
+    <IncomeSources :grouping="history.grouping" :rows="history.rows" @select="$emit('select', $event)" @reset="$emit('reset')"><slot /></IncomeSources>
   </div>
 </template>
 

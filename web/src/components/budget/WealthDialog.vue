@@ -9,6 +9,7 @@ import { amountInput, monthName } from '../../utils/budget'
 import { inputCents, lineKey } from '../../utils/budgetAmounts'
 import { isActiveItem } from '../../utils/household'
 import { itemNames } from '../../utils/itemNames'
+import { hasKeyboard } from '../../utils/keyboard'
 import ChoiceField from '../ui/ChoiceField.vue'
 import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
@@ -49,7 +50,7 @@ const remove = row && (async () => {
   <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('investingAndLoans')" :save="save" :remove="remove" @close="$emit('close')">
     <ChoiceField v-if="!row" v-model="item" :label="$t('assetOrDebt')" :options="options" :placeholder="options.length ? $t('chooseAssetOrDebt') : $t('noAssetsOrDebtsLeft')" required />
     <div class="form-pair">
-      <AmountField v-model="amount" :label="$t('amount')" :autofocus="!!row" />
+      <AmountField v-model="amount" :label="$t('amount')" :autofocus="!!row && hasKeyboard()" />
       <DayField v-model="day" />
     </div>
     <NoteField v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />

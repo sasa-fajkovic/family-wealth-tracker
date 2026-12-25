@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
+import CategoryOption from '../components/ui/CategoryOption.vue'
 import { useMonthLink } from '../composables/chosenMonth'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Check, CheckCheck, Copy, History, Undo2, X } from '@lucide/vue'
@@ -128,7 +129,9 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
     </div>
     <FilterBar v-model="search" class="entry-tools" :label="$t('findABalance')" :placeholder="$t('findAnItem')" :applied="applied" @reset="emit('clear')">
       <Select v-model="person" :options="people" option-value="id" option-label="name" :aria-label="$t('filterByPerson')" :placeholder="$t('allPeople')" show-clear />
-      <Select v-model="category" :options="categories" option-value="id" option-label="name" :aria-label="$t('filterByCategory')" :placeholder="$t('allCategories')" show-clear />
+      <Select v-model="category" :options="categories" scroll-height="24rem" option-value="id" option-label="name" :aria-label="$t('filterByCategory')" :placeholder="$t('allCategories')" show-clear>
+        <template #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
+      </Select>
       <Select v-model="groupBy" :options="groupOptions" option-value="value" option-label="label" :aria-label="$t('groupBalances')" />
     </FilterBar>
     <div v-if="!busy && !failed && rows.length" class="entry-progress wt-card">

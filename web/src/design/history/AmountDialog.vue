@@ -10,6 +10,7 @@ import type { DataPoint } from '../../types'
 import { isMonth } from '../../utils/budget'
 import { amountText, formatEur, formatMonth, parseAmount } from '../../utils/format'
 import { owed } from '../../utils/debts'
+import { hasKeyboard } from '../../utils/keyboard'
 import { saveAmount } from '../../composables/useInventory'
 
 const props = defineProps<{
@@ -81,7 +82,7 @@ async function remove() {
     <form id="amount-form" v-return-focus class="amount-popup" @submit.prevent="submit">
       <label v-if="points" class="form-field">{{ $t('month') }}<input v-model="chosen" class="wt-field" type="month" required :max="until ?? undefined" /></label>
       <label for="item-amount">{{ $t(debt ? 'amountOwed' : 'amountLabel') }}{{ points ? '' : ' · ' + formatMonth(month) }}</label>
-      <input id="item-amount" v-model="text" autofocus class="wt-field" type="text" inputmode="decimal" placeholder="0,00 €" @focus="($event.target as HTMLInputElement).select()" />
+      <input id="item-amount" v-model="text" :autofocus="hasKeyboard()" class="wt-field" type="text" inputmode="decimal" placeholder="0,00 €" @focus="($event.target as HTMLInputElement).select()" />
       <button v-if="earlier" class="copy-amount" type="button" @click="text = amountText(shown(earlier.value))">{{ $t('use') }} {{ formatMonth(earlier.year_month, 'short') }} · {{ formatEur(shown(earlier.value)) }}</button>
       <p v-if="points && current !== undefined && text !== filled">{{ $t('replacesAmount', { amount: formatEur(shown(current)) }) }}</p>
       <p v-if="issue" role="alert">{{ issue }}</p>

@@ -11,6 +11,7 @@ import App from './App.vue'
 import router from './router'
 import { vActiveScroll } from './directives/activeScroll'
 import { vReturnFocus } from './directives/returnFocus'
+import { lockPageBehindPopups } from './utils/pageLock'
 
 if (matchMedia('(display-mode: standalone)').matches) document.querySelector<HTMLMetaElement>('meta[name=viewport]')!.content += ', viewport-fit=cover'
 installNumericFields(document)
@@ -33,3 +34,4 @@ app.directive('active-scroll', vActiveScroll)
 app.directive('return-focus', vReturnFocus)
 app.use(router)
 app.mount('#root')
+lockPageBehindPopups(document.getElementById('root')!)

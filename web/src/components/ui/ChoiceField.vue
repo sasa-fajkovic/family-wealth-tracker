@@ -28,7 +28,9 @@ function showError(event: Event) {
     <span :id="id + '-label'">{{ label }}</span>
     <Select :model-value="selected" @update:model-value="model = $event.value" :input-id="id" :aria-labelledby="id + '-label'" :options="options" option-label="label" data-key="value"
       option-disabled="disabled" scroll-height="24rem" :disabled="disabled || locked" :placeholder="placeholder" fluid
-      :invalid="invalid && missing" :pt="{ label: { 'aria-required': required } }" />
+      :invalid="invalid && missing" :pt="{ label: { 'aria-required': required } }">
+      <template v-if="$slots.option" #option="{ option }"><slot name="option" :option="option" /></template>
+    </Select>
     <input v-if="missing" class="wt-validation" tabindex="-1" aria-hidden="true" required :disabled="disabled || locked"
       @invalid.prevent="showError">
     <span v-if="invalid && missing" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $t('chooseAnOption') }}</span>
