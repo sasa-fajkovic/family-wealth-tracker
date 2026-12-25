@@ -92,8 +92,7 @@ async function fillBill(page: Page) {
   await form.getByLabel('Name', { exact: true }).fill('Garden club')
   await form.getByLabel('Amount (€)').fill('60')
   await choose(form.getByRole('combobox', { name: 'Repeats' }), 'Every 6 months')
-  await form.getByRole('combobox', { name: 'Paid from' }).fill('Bills')
-  await page.keyboard.press('Tab')
+  await choose(form.getByRole('combobox', { name: 'Paid from' }), 'Bills')
 }
 
 const { plan, 'plan-open': planOpen, 'plan-changed': planChanged, cost, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections } = pages

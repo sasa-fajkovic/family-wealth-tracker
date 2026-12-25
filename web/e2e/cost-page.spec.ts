@@ -56,7 +56,8 @@ test('the name of a cost opens its page, where it is changed month by month', as
 
 test('a yearly cost says when it is due and which pocket pays it', async ({ page, request }) => {
   const { housing } = await willowHousehold(request)
-  await editMonth(request, '2031-01', { costs: [{ name: 'Vehicle inspection', category_id: housing, amount_cents: 16500, pocket: 'Yearly costs', repeat: { every: 12, first: '2031-01' } }] })
+  const { id: pocket_id } = await addPocket(request, { name: 'Yearly costs' })
+  await editMonth(request, '2031-01', { costs: [{ name: 'Vehicle inspection', category_id: housing, amount_cents: 16500, pocket_id, repeat: { every: 12, first: '2031-01' } }] })
   await openPlan(page, '2031-01')
   await name(page, 'Vehicle inspection').click()
   await expect(fact(page, 'Repeats')).toContainText('Every year')

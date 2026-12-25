@@ -79,9 +79,12 @@ const insurance: CostEdit = {
   id: 'insurance', name: 'Car insurance', category_id: 'car', amount_cents: 40201, day: 12, property_id: 'cottage', pocket: 'Bills', repeat: { every: 12, first: at(3) },
 }
 const bonus: IncomeEdit = { asset_id: 'bonus', amount_cents: 90000, day: 20, repeat: { every: 12, first: at(2) } }
-const planned = () => edited(0, { income: [{ asset_id: 'lantern', amount_cents: 300000, day: 25 }, bonus], costs: [rent, insurance], pockets: [{ pocket: 'bills', amount_cents: 3351 }] })
+async function planned() {
+  await ok(send('POST', '/budget/pockets', { name: 'Bills' }))
+  return edited(0, { income: [{ asset_id: 'lantern', amount_cents: 300000, day: 25 }, bonus], costs: [rent, insurance], pockets: [{ pocket: 'bills', amount_cents: 3351 }] })
+}
 
-test('one edit adds a repeating bill, its new pocket and the monthly share', async () => {
+test('one edit adds a repeating bill, paid from its pocket, and the monthly share', async () => {
   const now = await planned()
   assert.deepEqual(now, await month(0))
   assert.deepEqual([now.costs.map(row => row.id), now.income.map(row => row.asset_id), now.pockets.length], [['rent'], ['lantern'], 1])

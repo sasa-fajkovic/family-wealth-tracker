@@ -6,9 +6,6 @@ const props = defineProps<{
   label: string
   options: string[]
   placeholder?: string
-  pattern?: string
-  required?: boolean
-  readonly?: boolean
 }>()
 const model = defineModel<string>({ required: true })
 const locked = inject('choicesLocked', ref(false))
@@ -32,10 +29,9 @@ function openList(event: KeyboardEvent) {
 <template>
   <div class="wt-choice" @keydown.esc="closeList" @keydown.down="openList">
     <label :for="id">{{ label }}</label>
-    <input v-if="readonly" :id="id" :value="model" readonly>
-    <AutoComplete v-else ref="field" v-model="model" :input-id="id" fluid complete-on-focus :disabled="locked"
+    <AutoComplete ref="field" v-model="model" :input-id="id" fluid complete-on-focus :disabled="locked"
       :dropdown="options.length > 0" :suggestions="suggestions" :delay="0" scroll-height="24rem" :show-empty-message="false"
-      :pt="{ pcInputText: { root: { required, pattern } }, dropdown: { tabindex: -1, 'aria-label': $t('showOptionsFor') + ' ' + label } }"
+      :pt="{ dropdown: { tabindex: -1, 'aria-label': $t('showOptionsFor') + ' ' + label } }"
       :placeholder="placeholder" @complete="suggest" />
   </div>
 </template>

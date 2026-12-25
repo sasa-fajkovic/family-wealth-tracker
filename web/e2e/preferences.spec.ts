@@ -74,8 +74,9 @@ test('server messages and the key help follow the language', async ({ page, requ
   await page.getByRole('button', { name: de.save, exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText(de.errorAmountAfterClosing.replace('{month1}', 'März 2026'))
 
-  await page.goto('/budget?add=cost')
-  await expect(page.getByRole('button', { name: de.showOptionsFor + ' ' + de.paidFrom })).toBeVisible()
+  await create(request, 'budget/pockets', { name: 'Holidays', kept_in: 'Harbour account' })
+  await page.goto('/budget?add=pocket')
+  await expect(page.getByRole('button', { name: de.showOptionsFor + ' ' + de.keptInOptional })).toBeVisible()
 
   await page.goto('/data-points?asset=' + account.id)
   await page.getByRole('button', { name: de.addValue }).click()
