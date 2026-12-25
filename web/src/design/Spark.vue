@@ -6,31 +6,30 @@ const props = defineProps<{ values: (number | null)[]; marker?: number; join?: b
 const id = useId()
 const graph = computed(() => sparkPoints(props.values))
 const now = computed(() => props.dashed ?? graph.value.length - 1)
-const segments = computed(() => sparkSegments(graph.value.slice(0, now.value + 1), props.join))
-const ahead = computed(() => props.dashed === undefined ? [] : sparkSegments(graph.value.slice(now.value), props.join))
+const segments = computed(() => sparkSegments(graph.value, { join: props.join, now: now.value }))
 const selected = computed(() => {
   const point = props.marker === undefined ? undefined : graph.value[props.marker]
   if (point?.y == null) return point
-  const line = [...segments.value, ...ahead.value].find(({ start, end }) => start !== end && start.x <= point.x && point.x <= end.x)
+  const line = segments.value.find(({ start, stop }) => start !== stop && start.x <= point.x && point.x <= stop.x)
   return { x: point.x, y: line?.at(point.x) ?? point.y }
 })
 </script>
 <template>
-  <svg v-if="segments.length || ahead.length" class="house-spark house-trace" viewBox="0 0 116 34" fill="none" aria-hidden="true">
+  <svg v-if="segments.length" class="house-spark house-trace" viewBox="0 0 116 34" fill="none" aria-hidden="true">
     <defs>
       <linearGradient :id="id" x1="0" x2="0" y1="0" y2="1">
         <stop offset="0" stop-color="currentColor" stop-opacity=".36" />
         <stop offset="1" stop-color="currentColor" stop-opacity=".01" />
       </linearGradient>
     </defs>
-    <g v-for="({start, end, path}, i) in segments" :key="i">
-      <template v-if="start !== end">
+    <g v-for="({start, end, at, path, ahead}, i) in segments" :key="i">
+      <template v-if="end && start !== end">
         <path :d="path + ' V34 H' + start.x + 'Z'" :fill="'url(#' + id + ')'" />
         <path :d="path" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
       </template>
-      <circle :cx="end.x" :cy="end.y" :r="end.x === graph[now].x ? 3 : 2.2" fill="currentColor" />
+      <circle v-if="end" :cx="end.x" :cy="at(end.x)" :r="end.x === graph[now].x ? 3 : 2.2" fill="currentColor" />
+      <path v-if="ahead" :d="ahead" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 3.5" />
     </g>
-    <path v-for="({path}, i) in ahead" :key="'ahead-' + i" :d="path" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 3.5" />
     <g v-if="selected" stroke="currentColor">
       <line :x1="selected.x" :x2="selected.x" y1="0" y2="34" stroke-dasharray="3 2" opacity=".8" />
       <circle v-if="selected.y !== null" :cx="selected.x" :cy="selected.y" r="3" fill="var(--wt-surface)" stroke-width="1.9" />
