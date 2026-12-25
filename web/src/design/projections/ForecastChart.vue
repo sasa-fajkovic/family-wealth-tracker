@@ -2,6 +2,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { formatEur, formatMonth } from '../../utils/format'
 import { formatAxisValue } from '../../utils/formatters'
+import { smooth } from '../spark'
 
 const props = defineProps<{
   months: string[]
@@ -41,8 +42,9 @@ const tickLabels = computed(() => {
   })
 })
 const chart = computed(() => props.lines.map((line, i) => {
-  const path = line.values.map((value, month) => (month ? 'L' : 'M') + x(month) + ',' + y(value)).join(' ')
-  return { color: line.color, gradient: id + '-' + i, path, fill: path + ' V' + height + ' H' + x(0) + 'Z' }
+  const { path: draw, at } = smooth(line.values.map((value, month) => ({ x: x(month), y: y(value) })), 26)
+  const path = draw()
+  return { name: line.name, color: line.color, gradient: id + '-' + i, at, path, fill: path + ' V' + height + ' H' + x(0) + 'Z' }
 }))
 const index = computed(() => focus.value ?? props.highlight)
 const description = computed(() => [formatMonth(props.months[index.value]), ...props.lines.map(s => s.name + ' ' + formatEur(s.values[index.value]))].join(', '))
@@ -82,7 +84,7 @@ watch(() => props.months, () => { focus.value = undefined })
       </svg>
       <span v-for="t in tickLabels" :key="t.index" class="fc-date" :style="{ left: ratio(t.index), transform: 'translateX(-' + ratio(t.index) + ')' }">{{ t.label }}</span>
       <span class="fc-cursor" :style="{ left: ratio(index) }">
-        <i v-for="line in lines" :key="line.name" :style="{ top: y(line.values[index]) / height * 100 + '%', background: line.color }" />
+        <i v-for="line in chart" :key="line.name" :style="{ top: line.at(x(index)) / height * 100 + '%', background: line.color }" />
       </span>
       <div v-if="active" class="fc-tooltip" :style="{ left: ratio(index), transform: 'translateX(-' + ratio(index) + ')' }">
         <strong>{{ formatMonth(months[index]) }}</strong>

@@ -5,6 +5,7 @@ import { Line } from '../design/charts'
 import type { ActiveElement, ChartData, ChartEvent, ChartOptions, TooltipItem } from 'chart.js'
 import type { IncomeTimeline } from '../utils/income'
 import { areaPaint, trendStyle } from '../design/plot'
+import { smoothValues } from '../design/spark'
 import { useTheme } from '../composables/useTheme'
 import { monthTicks, monthTooltipTitle } from '../utils/chartAxes'
 import { buildTooltipDefaults, getChartTokens } from '../theme/tokens'
@@ -24,7 +25,7 @@ const chartData = computed((): ChartData<'line'> => {
     labels: months.value,
     datasets: [{
       label: tr('totalIncome'),
-      data: props.data.totals,
+      data: smoothValues(props.data.totals),
       borderColor: color,
       backgroundColor: areaPaint(color, '22'),
       fill: 'start',
@@ -65,7 +66,7 @@ const chartOptions = computed((): ChartOptions<'line'> => {
         ...buildTooltipDefaults(t),
         callbacks: {
           title: monthTooltipTitle,
-          label: item => ` ${eurFmt.format(item.parsed.y ?? 0)}`,
+          label: item => ` ${eurFmt.format(props.data.totals[item.dataIndex] ?? 0)}`,
           afterBody: sourceLines,
         },
       },

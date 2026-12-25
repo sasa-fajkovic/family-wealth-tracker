@@ -90,6 +90,15 @@ test('the wide line is solid until today, dashed after it and reaches both edges
   assert.ok(chart.points.every((point, i) => !i || point.y < chart.points[i - 1].y))
 })
 
+test('the line runs through today without a corner', () => {
+  const { parts, points } = draw(long.map((_, i) => 1000 + (i > 23 ? (i - 23) * 90 : 0)), { width: 393, edge: 20 })
+  const [solid, dashed] = parts.map(({ line }) => line.match(/-?[\d.]+/g).map(Number))
+  const slope = ([x1, y1, x2, y2]) => (y2 - y1) / (x2 - x1)
+  assert.deepEqual(solid.slice(-2), dashed.slice(0, 2))
+  assert.equal(solid.at(-2), Math.round(points[23].x * 100) / 100)
+  assert.ok(Math.abs(slope(solid.slice(-4)) - slope(dashed)) < .02)
+})
+
 test('missing months split the line and nothing recorded draws nothing', () => {
   assert.equal(draw(long.map(() => null)), null)
   assert.equal(draw(long.map((_, i) => i > 9 && i < 13 ? null : 500), { today: 47 }).parts.length, 2)
@@ -132,7 +141,8 @@ test('the first and last amounts are met exactly beside the edges', () => {
   const values = long.map((_, i) => 1000 + i * 10)
   const { points, parts, ticks } = draw(values, { today: 47 })
   const height = value => (value - 1000) / 470 * (points[47].y - points[0].y) + points[0].y
-  assert.ok(points.every(({ y }, i) => Math.abs(y - height(values[i])) < 1e-6))
+  assert.ok(points.slice(8, 40).every(({ y, index }) => Math.abs(y - height(values[index])) < 1e-6))
+  assert.ok(points.every(({ y }, i) => !i || y < points[i - 1].y))
   assert.ok(ticks.length > 2)
   assert.deepEqual([from(parts[0].line), parts[0].line.split(',').at(-2)], ['0.00', '1000'])
   const ahead = draw(values, { today: 0 })

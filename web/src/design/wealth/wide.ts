@@ -45,13 +45,6 @@ function scaleOf(values: number[], height: number, stopAtZero: boolean) {
   return { y, ticks }
 }
 
-function trace(shore: Spot[], from: number, to: number, width: number, height: number) {
-  const { path: line, at } = smooth(shore, Math.max(11, width * .03), from, to)
-  const heights = shore.map(({ x }) => at(x))
-  shore.forEach((spot, i) => { spot.y = heights[i] })
-  return { line, land: `${line} V${height} H${from} Z` }
-}
-
 export function wideChart({ months, values, today, joined = true, bridged, fromZero, stopAtZero = true, width, height, edge }: Input) {
   const known = values.filter(value => value !== null)
   if (!known.length || !width) return null
@@ -61,30 +54,29 @@ export function wideChart({ months, values, today, joined = true, bridged, fromZ
   const spacing = last ? (width - left - edge) / last : 0
   const points = months.map((month, index) => ({ month, index, value: values[index], x: last ? left + index * spacing : width / 2, y: y(values[index] ?? 0) }))
   const end = bridged ? values.lastIndexOf(known[known.length - 1]) : last
-  const parts: (ReturnType<typeof trace> & { next: boolean })[] = []
+  const parts: { line: string; land: string; next: boolean }[] = []
   let shore: Spot[] = []
-  function finish(next: boolean) {
+  function finish() {
     if (!shore.length) return
     const [start, stop] = [shore[0], shore[shore.length - 1]]
-    const from = start.index || (next && today >= 0) ? start.x : 0
+    const from = start.index ? start.x : 0
     const to = stop.index === end ? width : stop.x
-    if (to > from) parts.push({ ...trace(shore, from, to, width, height), next })
+    const turn = shore.filter(({ index }) => index <= today).pop()?.x
+    const split = stop.index > today ? turn ?? from : to
+    const { path, at } = smooth(shore, Math.max(10, width * .018), { from, to, turn })
+    for (const [start, stop, next] of [[from, split, false], [split, to, true]] as const) {
+      if (stop > start) parts.push({ line: path(start, stop), land: `${path(start, stop)} V${height} H${start} Z`, next })
+    }
+    const heights = shore.map(({ x }) => at(x))
+    shore.forEach((spot, i) => { spot.y = heights[i] })
     shore = []
   }
   points.forEach((point, i) => {
-    if (point.value === null) return bridged || finish(i > today)
-    const before = shore[shore.length - 1]
-    if (before?.index < today && i > today) {
-      finish(false)
-      shore.push(before)
-    }
+    if (point.value === null) return bridged || finish()
     shore.push(point)
-    if (i === today && i < last) {
-      finish(false)
-      if (joined) shore.push(point)
-    }
+    if (i === today && !joined) finish()
   })
-  finish(today < last)
+  finish()
   const first = points[0].value === null ? undefined : points[0]
   return { width, height, left, spacing, points, parts, ticks: ticks.filter(tick => !first || Math.abs(tick.y - first.y) > 12) }
 }
