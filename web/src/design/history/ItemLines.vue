@@ -47,11 +47,11 @@ const route = useRoute()
 .down { color: var(--wt-danger); }
 .outside > b, .outside .item-change { color: var(--wt-text-muted); }
 @media (max-width: 640px) {
-  .item-line { grid-template-columns: auto minmax(0, 1fr) auto; gap: .1rem .6rem; padding-inline: .85rem; }
+  .item-line { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: .1rem .6rem; padding-inline: .85rem; }
   .item-line .house-glyph { grid-row: span 2; }
   .item-text { grid-row: span 2; }
-  .item-line > b { grid-area: 1/3; }
-  .item-change { grid-area: 2/3; font-size: .8rem; }
+  .item-line > b { grid-area: 1/3; line-height: 1.4; }
+  .item-change { grid-area: 2/3; align-self: start; font-size: .8rem; }
   .item-line .chip { grid-column: 2/-1; justify-self: start; margin-top: .2rem; }
 }
 </style>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeftRight, ArrowRight } from '@lucide/vue'
+import { ArrowLeftRight, ArrowRight, ListFilter } from '@lucide/vue'
 import Button from 'primevue/button'
+import Select from 'primevue/select'
 import { deleteMovement } from '../api/client'
 import BudgetLayout from '../components/budget/BudgetLayout.vue'
 import { useActionDialog } from '../composables/useActionDialog'
@@ -11,6 +12,7 @@ import { useDangerConfirm } from '../composables/useDangerConfirm'
 import BudgetActions, { type LineAction } from '../design/family/BudgetActions.vue'
 import { partLabels, planParts, type PlanPart } from '../design/plan'
 import PlanIcon from '../design/PlanIcon.vue'
+import { onPhone } from '../design/size'
 import { tr } from '../i18n'
 import type { LedgerLine } from '../types/budget'
 import { budgetMoney, monthName } from '../utils/budget'
@@ -27,7 +29,7 @@ const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
 const filter = computed(() => filters.find(name => name === route.query.show) ?? 'all')
 const problem = ref('')
 const choose = (show: typeof filters[number]) => router.replace({ query: { ...route.query, show: show === 'all' ? undefined : show } })
-const filterBar = ref<HTMLElement>()
+const choices = computed(() => filters.map(name => ({ name, label: tr(labels[name]) })))
 const partKinds = { income: ['income'], costs: ['cost', 'spent'], pockets: ['pocket'], wealth: ['wealth'] }
 const inPart = ({ from, to }: LedgerLine, part: PlanPart) => [from.kind, to.kind].some(kind => partKinds[part].includes(kind))
 const lines = computed(() => (data.value?.ledger ?? []).filter(line => {
@@ -48,7 +50,7 @@ async function remove(line: LedgerLine) {
   try {
     await deleteMovement(line.id)
     await refreshBudget()
-    filterBar.value?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus()
+    document.querySelector<HTMLElement>('.ledger-filters [aria-pressed=true], .ledger-filter [role=combobox]')?.focus()
   } catch (cause) {
     problem.value = cause instanceof Error ? cause.message : tr('couldNotSaveYourChange')
   }
@@ -64,10 +66,15 @@ const describe = (line: LedgerLine) => `${endLabel(line.from)} ${tr('movedTo')} 
 
 <template>
   <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
+    <template v-if="data && onPhone" #tools>
+      <Select class="ledger-filter" :class="{ filtered: filter !== 'all' }" :model-value="filter" :options="choices" option-value="name" option-label="label" :aria-label="$t('show')" scroll-height="none" @update:model-value="choose">
+        <template #dropdownicon><ListFilter aria-hidden="true" /></template>
+      </Select>
+    </template>
     <p v-if="error || problem" role="alert" class="plan-error">{{ error || problem }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
     <p v-if="!data && !error" role="status">{{ $t('loadingBudget') }}</p>
     <template v-if="data">
-      <div ref="filterBar" class="ledger-filters" role="group" :aria-label="$t('show')">
+      <div v-if="!onPhone" class="ledger-filters" role="group" :aria-label="$t('show')">
         <button v-for="name in filters" :key="name" type="button" :aria-pressed="filter === name" @click="choose(name)">{{ $t(labels[name]) }}</button>
       </div>
       <section class="wt-card ledger">
@@ -103,6 +110,11 @@ const describe = (line: LedgerLine) => `${endLabel(line.from)} ${tr('movedTo')} 
 .ledger-filters button { min-height: 2.2rem; padding: .3rem .95rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; background: var(--wt-surface); color: var(--wt-control-text); font-size: .85rem; font-weight: 570; }
 .ledger-filters button:hover { border-color: var(--wt-accent); }
 .ledger-filters button[aria-pressed=true] { background: var(--wt-selected); border-color: transparent; color: var(--wt-accent); font-weight: 650; }
+.ledger-filter { position: relative; width: 2.75rem; border: 0; background: none; }
+.ledger-filter :deep(.p-select-label) { position: absolute; inset: 0; width: auto; opacity: 0; }
+.ledger-filter :deep(.p-select-dropdown) { width: 100%; }
+.ledger-filter.filtered :deep(.p-select-dropdown) { color: var(--wt-accent); }
+.ledger-filter.filtered::after { content: ''; position: absolute; top: .55rem; right: .5rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--wt-action); pointer-events: none; }
 .ledger { --row-pad: .7rem; padding: .3rem calc(var(--panel-pad) - var(--row-pad)) .6rem; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
 th { padding: .65rem 0 .5rem; color: var(--wt-text-muted); font-size: .79rem; font-weight: 570; text-align: left; }
@@ -122,7 +134,6 @@ th:nth-child(4), .ledger-amount { text-align: right; white-space: nowrap; font-v
 .ledger-amount { font-weight: 650; }
 .ledger td.ledger-more { width: 2.6rem; padding: .32rem 0 0 .4rem; vertical-align: top; }
 @media (max-width: 767px) {
-  .ledger-filters button { min-height: 2.6rem; padding-inline: .85rem; }
   .ledger { --row-pad: 0rem; padding: .2rem .9rem .4rem; }
   thead { display: none; }
   tr { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: start; gap: .15rem .6rem; padding-block: .6rem; }

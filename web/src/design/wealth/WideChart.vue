@@ -134,7 +134,7 @@ watch(() => [props.months, props.values], () => { focus.value = undefined })
 .wide-axis > * { position: absolute; translate: -50%; white-space: nowrap; }
 .wide-axis > span { top: .65rem; }
 .wide-axis.picks { height: 2.9rem; }
-.picks > span { opacity: .7; }
+.wide-axis.picks > span { top: 1.375rem; translate: -50% -50%; opacity: .7; }
 .picks > button { top: 0; display: grid; place-items: center; width: var(--room); height: 2.75rem; }
 .picks b { padding: .3rem .6rem; border-radius: .6rem; font-weight: 600; }
 .picks button:hover b { color: var(--wt-accent); background: color-mix(in srgb, var(--wt-accent) 12%, transparent); }

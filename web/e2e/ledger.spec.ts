@@ -74,6 +74,33 @@ test('the ledger lists the plan and every move, filters them and edits a move', 
   await expect(page.getByText('Nothing here in June 2031.')).toBeVisible()
 })
 
+test('on a phone one icon beside the months filters the ledger', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { holidays } = await household(request)
+  await addMove(request, { date: '2031-01-18', from: { kind: 'pocket', id: holidays }, to: { kind: 'spent' }, amount_cents: 7500 })
+  await page.goto('/ledger?month=2031-01')
+  const rows = ledger(page)
+  await expect(rows).toHaveCount(7)
+  await expect(page.getByRole('group', { name: 'Show', exact: true })).toHaveCount(0)
+  const filter = page.getByRole('combobox', { name: 'Show', exact: true })
+  const [icon, months] = await Promise.all([page.locator('.ledger-filter'), page.getByRole('navigation', { name: 'Budget months' })].map(part => part.boundingBox()))
+  expect(icon!.width).toBeGreaterThanOrEqual(44)
+  expect(icon!.height).toBeGreaterThanOrEqual(44)
+  expect(icon!.y).toBeGreaterThan(months!.y)
+  expect(icon!.y + icon!.height).toBeLessThan(months!.y + months!.height)
+  for (const [name, count] of [['Income', 1], ['Costs', 3], ['Pockets', 3], ['Investing & loans', 1], ['All', 7], ['Moves', 2]] as const) {
+    await choose(filter, name)
+    await expect(filter).toHaveText(name)
+    await expect(rows).toHaveCount(count)
+  }
+  await expect(page).toHaveURL('/ledger?month=2031-01&show=moves')
+  await row(page, '75,00 €').getByRole('button', { name: /^More options for / }).click()
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await page.locator('dialog.danger-confirm').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(rows).toHaveCount(1)
+  await expect(filter).toBeFocused()
+})
+
 test('a click anywhere on a ledger row opens its form in place and saves a note', async ({ page, request }) => {
   const { salary, holidays, fund } = await household(request)
   await addMove(request, { date: '2031-01-18', from: { kind: 'pocket', id: holidays }, to: { kind: 'spent' }, amount_cents: 7500 })

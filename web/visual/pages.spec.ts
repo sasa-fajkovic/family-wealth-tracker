@@ -29,6 +29,7 @@ const pages: Record<string, View> = {
   pockets: ['/pockets'],
   'pockets-open': ['/pockets', click('[data-pocket=holiday] .pocket-open')],
   ledger: ['/ledger'],
+  'ledger-costs': ['/ledger?show=costs'],
   calendar: ['/calendar'],
   'calendar-expected': ['/calendar?month=2024-03'],
   income: ['/income'],
@@ -60,6 +61,11 @@ const dialogs: Record<string, View> = {
   'remove-income': ['/budget', menu('Lantern Works', 'Remove')],
   'quick-add': ['/', button('Quick add')],
   'choose-month': ['/budget', click('.months [aria-haspopup]')],
+  'plan-menu': ['/budget', button('More options for February 2024')],
+  'ledger-filter': ['/ledger?show=costs', async page => {
+    const filter = page.locator('.ledger-filter')
+    if (await filter.count()) await filter.click()
+  }],
   asset: ['/admin?view=assets&add=1'],
   'edit-asset': ['/data-points?asset=aster-holdings', button('Edit')],
   'edit-debt': ['/data-points?asset=briar-loan', button('Edit')],
