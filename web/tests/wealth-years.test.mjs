@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { firstMonth, forecastTimeline, lineOf, recordedTimeline, rowsAt } from '../src/design/wealth/timeline.ts'
+import { firstMonth, forecastTimeline, lineOf, notCounted, recordedTimeline, rowsAt } from '../src/design/wealth/timeline.ts'
 import { monthLabels, wideChart, yearLabels, yearSpans } from '../src/design/wealth/wide.ts'
 
 const months = ['2029-11', '2029-12', '2030-01']
@@ -52,7 +52,7 @@ test('the forecast continues the recorded line for every item', () => {
   }
   const facts = { closed_at: null, expected_end: null, projected_yearly_growth: null, include_in_current_wealth: null, include_in_projections: null }
   const timeline = forecastTimeline({ historical: summary, projection }, {
-    assets: [['jar', 'cash', 'alex'], ['fund', 'funds', 'sam'], ['van-loan', 'loans', 'sam'], ['idle', 'cash', 'sam']].map(([id, category_id, person_id]) => ({ id, name: id, category_id, person_id, ...facts })),
+    assets: [['jar', 'cash', 'alex'], ['fund', 'funds', 'sam', '2029-12'], ['van-loan', 'loans', 'sam', '2033-02'], ['idle', 'cash', 'sam']].map(([id, category_id, person_id, expected_end = null]) => ({ id, name: id, category_id, person_id, ...facts, expected_end })),
     categories: [['cash', 'asset'], ['funds', 'asset'], ['loans', 'liability']].map(([id, type]) => ({ id, name: id, type, color: '#11845b' })),
   })
   assert.deepEqual(timeline.months, [...months, '2030-02', '2030-03'])
@@ -62,17 +62,33 @@ test('the forecast continues the recorded line for every item', () => {
   assert.equal(lineOf({ ...timeline, holdings: timeline.holdings.slice(1) }).joined, true)
   const rows = rowsAt(timeline, 4, timeline.today)
   assert.equal(rows.find(({ id }) => id === 'loans').change, -200)
-  assert.deepEqual(rows.map(({ note }) => note.replaceAll('\u00a0', ' ')), ['5 % per year', '5 % per year', '5 % per year'])
+  assert.deepEqual(rows.map(({ note }) => note.replaceAll('\u00a0', ' ')), ['5 % per year', '5 % per year', 'until Feb 2033'])
 })
 
-test('a category names its rate only when all its items share it, and what is closed today has no row', () => {
-  const holding = (id, category, note, values, more) => ({ id, name: id, category, group: category, color: '#11845b', debt: false, joined: true, note, values, ...more })
+test('a category names the range of its rates or the end its items share, and what is closed today has no row', () => {
+  const holding = (id, category, rate, values, more) => ({ id, name: id, category, group: category, color: '#11845b', debt: false, joined: true, rate, note: rate === undefined ? undefined : id + ' rate', values, ...more })
   const rows = rowsAt({ months, today: 0, holdings: [
-    holding('small', 'funds', '2 % per year', [100, 100, 100]), holding('large', 'funds', '7 % per year', [200, 210, 220]),
-    holding('jar', 'cash', '0 % per year', [50, 50, 50]), holding('old', 'loans', undefined, [0, null, null], { debt: true }),
+    holding('small', 'funds', .02, [100, 100, 100]), holding('large', 'funds', .07, [200, 210, 220]),
+    holding('jar', 'cash', 0, [50, 50, 50]), holding('old', 'loans', undefined, [0, null, null], { debt: true }),
+    holding('hut', 'mortgages', undefined, [-40, -30, -20], { debt: true, note: 'until Feb 2033' }), holding('barn', 'mortgages', undefined, [-9, -8, -7], { debt: true, note: 'until Feb 2033' }),
+    holding('boat', 'credits', undefined, [-6, -5, -4], { debt: true, note: 'until May 2030' }), holding('bike', 'credits', 0, [-3, -3, -3], { debt: true }),
   ] }, 2, 0)
-  assert.deepEqual(rows.map(({ id, note }) => [id, note]), [['funds', undefined], ['cash', '0 % per year']])
-  assert.deepEqual(rows[0].items.map(({ id, note }) => [id, note]), [['large', '7 % per year'], ['small', '2 % per year']])
+  assert.deepEqual(rows.map(({ id, note }) => [id, note?.replaceAll('\u00a0', ' ')]), [
+    ['funds', '2 % to 7 % per year'], ['cash', '0 % per year'], ['mortgages', 'until Feb 2033'], ['credits', undefined],
+  ])
+  assert.deepEqual(rows[0].items.map(({ id, note }) => [id, note]), [['large', 'large rate'], ['small', 'small rate']])
+})
+
+test('what has no value in the chosen month is named, a whole category by its own name', () => {
+  const holding = (id, values) => ({ id, values })
+  const asset = (id, category_id, closed_at = null) => ({ id, name: id, category_id, closed_at })
+  const timeline = { months, today: 0, holdings: [holding('jar', [1, 1, 1]), holding('later', [null, null, 5]), holding('plan', [7, null, null]), holding('sold', [3, 0, null])] }
+  const reference = {
+    categories: [['cash', 'asset'], ['plans', 'asset'], ['empty', 'liability'], ['income', 'cash-inflow']].map(([id, type]) => ({ id, name: id, type })),
+    assets: [asset('jar', 'cash'), asset('later', 'cash'), asset('sold', 'cash', '2029-12'), asset('plan', 'plans'), asset('idle', 'plans'), asset('wages', 'income')],
+  }
+  assert.deepEqual(notCounted(timeline, 1, reference), ['later', 'plans'])
+  assert.deepEqual(notCounted(timeline, 2, reference), ['plans'])
 })
 
 const long = Array.from({ length: 48 }, (_, i) => `${2027 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`)

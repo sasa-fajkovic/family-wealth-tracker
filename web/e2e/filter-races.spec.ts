@@ -1,6 +1,6 @@
 import { choose } from './choose'
 import { chartSeries } from './drawn-charts'
-import { monthFromNow } from './budget-household'
+import { create, monthFromNow } from './budget-household'
 import { expect, test } from './household-fixture'
 import { wideValues } from './wide-chart'
 
@@ -94,7 +94,11 @@ test('latest person wins on the Overview, whose filters stay in place meanwhile'
   await expect(amount).toHaveText('250,00 €')
 })
 
-test('latest projection response wins after rapid horizon changes', async ({ page }) => {
+test('latest projection response wins after rapid horizon changes', async ({ page, request }) => {
+  const person = await create(request, 'persons', { name: 'Horizon person' })
+  const category = await create(request, 'categories', { name: 'Horizon category', type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
+  const asset = await create(request, 'assets', { name: 'Horizon asset', person_id: person.id, category_id: category.id, projected_yearly_growth: null })
+  await create(request, 'data-points', { asset_id: asset.id, year_month: monthFromNow(0), value: 100 })
   let release: (() => void) | undefined
   const gate = new Promise<void>(resolve => { release = resolve })
   let seen: (() => void) | undefined
@@ -102,10 +106,8 @@ test('latest projection response wins after rapid horizon changes', async ({ pag
   await page.route('**/api/v1/projections?*', async route => {
     const years = new URL(route.request().url()).searchParams.get('years')
     const response = await route.fetch()
-    const json = await response.json()
-    if (years === '5') { json.projection.asOf = '1111-01'; seen?.(); await gate }
-    if (years === '20') json.projection.asOf = '2222-01'
-    await route.fulfill({ response, json })
+    if (years === '5') { seen?.(); await gate }
+    await route.fulfill({ response })
   })
   await page.goto('/projections')
   await choose(page.getByRole('combobox', { name: 'Years ahead' }), '5 years')
@@ -116,9 +118,8 @@ test('latest projection response wins after rapid horizon changes', async ({ pag
   const earlier = page.waitForResponse(response => response.url().includes('years=5'))
   release?.()
   await earlier
-  await page.getByText('How this works').click()
-  await expect(page.getByText(/^Balances through January 2222/)).toBeVisible()
-  await expect(page.getByText(/Balances through January 1111/)).toHaveCount(0)
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('group', { name: 'Pick a year' }).getByRole('button').last()).toHaveText(monthFromNow(240).slice(0, 4))
 })
 
 for (const firstClick of ['after the page loads', 'while the page is still loading'] as const) {

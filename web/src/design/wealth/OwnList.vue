@@ -39,6 +39,7 @@ const amount = (value: number) => props.later ? formatWholeEur(value) : formatEu
         </RouterLink>
       </template>
     </component>
+    <slot />
   </section>
 </template>
 

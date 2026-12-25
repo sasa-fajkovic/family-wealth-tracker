@@ -1,5 +1,7 @@
+import { tr } from '../../i18n.ts'
 import type { ProjectionComparison, ProjectionsResponse, SummaryResponse } from '../../types'
 import { owed } from '../../utils/debts.ts'
+import { formatMonth } from '../../utils/format.ts'
 import { hasBalance } from '../../utils/wealthComparisons.ts'
 import { difference, growthNote, total, type Amount } from '../projections/model.ts'
 
@@ -12,6 +14,7 @@ export interface Holding {
   debt: boolean
   joined: boolean
   note?: string
+  rate?: number
   values: Amount[]
 }
 export interface Timeline {
@@ -53,11 +56,13 @@ export function forecastTimeline({ historical, projection }: ProjectionsResponse
   const holdings = assets.flatMap((asset): Holding[] => {
     const [before, after, type, fact] = [known.get(asset.id), future.get(asset.id), types.get(asset.category_id), facts.get(asset.id)]
     if (!type || (!before && !after)) return []
+    const end = asset.expected_end && asset.expected_end > projection.asOf ? asset.expected_end : undefined
+    const rate = after && !end ? fact?.annual_growth ?? 0 : undefined
     return [{
       id: asset.id, name: asset.name, category: type.id, group: type.name, color: type.color,
       debt: type.type === 'liability',
       joined: !fact || fact.effective_include_in_current_wealth === fact.effective_include_in_projections,
-      note: after && growthNote(asset, fact?.annual_growth ?? 0, projection.asOf),
+      rate, note: rate !== undefined ? growthNote([rate]) : after && end && tr('until', { month: formatMonth(end, 'short') }),
       values: [...before?.values ?? past.months.map(() => null), ...after ?? projection.months.map(() => null)],
     }]
   })
@@ -87,13 +92,23 @@ function ordered(rows: Row[]) {
 export function rowsAt({ holdings }: Timeline, at: number, from?: number) {
   return ordered([...new Set(holdings.map(holding => holding.category))].map(id => {
     const own = holdings.filter(holding => holding.category === id)
-    const note = own.every(holding => holding.note === own[0].note) ? own[0].note : undefined
+    const rates = own.flatMap(({ rate }) => rate ?? [])
+    const note = rates.length === own.length ? growthNote(rates) : own.every(holding => holding.note === own[0].note) ? own[0].note : undefined
     return { ...row(own, at, from, { id, name: own[0].group, note }), items: itemsAt(own, at, from) }
   }))
 }
 
 export function itemsAt(holdings: Holding[], at: number, from?: number) {
   return ordered(holdings.map(holding => row([holding], at, from, holding)))
+}
+
+export function notCounted({ holdings, months }: Timeline, at: number, { assets, categories }: Pick<ProjectionComparison, 'assets' | 'categories'>) {
+  const counted = new Set(holdings.filter(({ values }) => values[at] !== null).map(({ id }) => id))
+  return categories.filter(({ type }) => type !== 'cash-inflow').flatMap(({ id, name }) => {
+    const own = assets.filter(asset => asset.category_id === id && !(asset.closed_at && asset.closed_at <= months[at]))
+    const out = own.filter(asset => !counted.has(asset.id))
+    return out.length && out.length === own.length ? [name] : out.map(asset => asset.name)
+  })
 }
 
 export function firstMonth(values: Amount[]) {

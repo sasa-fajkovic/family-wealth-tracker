@@ -73,7 +73,7 @@ test('monthly retry preserves deep link and unsaved changes', async ({ page, req
   await expect(input).toHaveValue('123')
 })
 
-test('projection assumptions retry and closing-month hint', async ({ page, request }) => {
+test('projections retry and leave out what closes this month', async ({ page, request }) => {
   const { asset, category, person } = await fixture(request)
   await create(request, 'data-points/batch', { items: [{ asset_id: asset.id, year_month: monthFromNow(0), value: 0 }] })
   expect((await request.patch(`/api/v1/assets/${asset.id}`, { data: { name: asset.name, category_id: category.id, person_id: person.id, projected_yearly_growth: null, closed_at: monthFromNow(0) } })).ok()).toBeTruthy()
@@ -82,10 +82,9 @@ test('projection assumptions retry and closing-month hint', async ({ page, reque
   await expect(page.getByRole('alert')).toBeVisible()
   unblock()
   await page.getByRole('button', { name: 'Try again' }).click()
-  await page.getByText('How this works', { exact: true }).click()
-  await page.locator('summary').filter({ hasText: category.name }).click()
-  const row = page.getByText(asset.name, { exact: true }).locator('..')
-  await expect(row).toContainText('Forecast · Closed')
+  await expect(page.locator('.wealth-amount')).toBeVisible()
+  await expect(page.getByText(asset.name)).toHaveCount(0)
+  await expect(page.getByText(category.name)).toHaveCount(0)
 })
 
 test('income totals, source shares and the timeline include signed amounts', async ({ page, request }) => {
