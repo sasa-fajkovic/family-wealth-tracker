@@ -5,7 +5,6 @@ test('scenario preview and save remain separate from recorded wealth at phone an
   const opening = await (await request.get('/api/v1/projection-plan')).json()
   const summary = await (await request.get('/api/v1/summary')).json()
   await page.goto('/projections')
-  await page.getByText('How this works', { exact: true }).click()
   await page.getByRole('link', { name: 'What if?' }).click()
   await expect(page).toHaveURL(/view=planning/)
   await expect(page.getByRole('heading', { name: 'Month in detail' })).toBeVisible()

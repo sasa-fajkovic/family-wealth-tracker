@@ -1,6 +1,6 @@
 # Planning scenario
 
-**Wealth › Projections › How this works › What if?** combines recorded opening balances with explicit assumptions. Preview edits before saving. Choose the household, one recorded owner, or the unassigned household pool. The Projections page keeps its existing method and planned balance anchors.
+**Wealth › Projections › What if?** combines recorded opening balances with explicit assumptions. Preview edits before saving. Choose the household, one recorded owner, or the unassigned household pool. The Projections page keeps its existing method and planned balance anchors.
 
 ## Opening balance and cash flow
 
