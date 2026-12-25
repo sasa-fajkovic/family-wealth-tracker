@@ -33,12 +33,13 @@ async function household(request: APIRequestContext, month = '2031-01') {
 }
 
 async function addFee(request: APIRequestContext, category_id: string, first: string, amount_cents = 5508, month = '2031-01') {
-  const { costs, later, pockets } = await editMonth(request, month, {
-    costs: [{ name: 'Broadcast fee', category_id, amount_cents, day: 15, pocket: 'Bills', repeat: { every: 3, first } }],
-    pockets: [{ pocket: 'Bills', amount_cents: 1836 }],
+  const { id: pocket_id } = await addPocket(request, { name: 'Bills' })
+  const { costs, later } = await editMonth(request, month, {
+    costs: [{ name: 'Broadcast fee', category_id, amount_cents, day: 15, pocket_id, repeat: { every: 3, first } }],
+    pockets: [{ pocket_id, amount_cents: 1836 }],
   })
   const fee = [...costs, ...later.costs].find(({ name }) => name === 'Broadcast fee')!
-  return { fee: fee.id, bills: pockets.find(({ name }) => name === 'Bills')!.id }
+  return { fee: fee.id, bills: pocket_id }
 }
 
 const copy = async (page: Page, month: string) => {
@@ -49,6 +50,7 @@ const copy = async (page: Page, month: string) => {
 
 test('a bill every three months is saved for each month, paid from its pocket and never copied twice', async ({ page, request }) => {
   await household(request)
+  await addPocket(request, { name: 'Bills' })
   await openPlan(page, '2031-01')
   await expect(left(page)).toHaveText('0,00 €')
   await page.locator('#plan-costs').getByRole('button', { name: 'Add cost', exact: true }).click()
@@ -57,16 +59,17 @@ test('a bill every three months is saved for each month, paid from its pocket an
   await choose(field(form, 'Category'), 'Housing')
   await form.getByLabel('Amount (€)').fill('55,08')
   await expect(field(form, 'Next due')).toHaveCount(0)
-  await expect(field(form, 'Paid from')).toHaveValue('This month’s income')
+  await expect(field(form, 'Paid from')).toHaveText('This month’s income')
   await choose(field(form, 'Repeats'), 'Every 3 months')
   await choose(field(form, 'Next due'), 'March 2031')
   await expect(form.getByRole('checkbox')).toHaveCount(0)
   const [amountAndDay, repeatsAndDue] = await columns(form)
   expect(repeatsAndDue).toEqual(amountAndDay)
   await field(form, 'Paid from').click()
-  await expect(page.getByRole('option')).toHaveText(['This month’s income', 'Holidays'])
-  await page.keyboard.type('Bills')
-  await page.keyboard.press('Tab')
+  await expect(page.getByRole('option')).toHaveText(['This month’s income', 'Holidays', 'Bills'])
+  await page.keyboard.type('Bil')
+  await page.keyboard.press('Enter')
+  await expect(field(form, 'Paid from')).toHaveText('Bills')
   await expect(form.getByRole('checkbox', { name: 'Put 18,36 € more into Bills in January 2031 (0,00 € → 18,36 €)' })).toBeChecked()
   await expect(form).toContainText('Planned for March 2031 and then every 3 months.')
   await save(form)
@@ -508,6 +511,23 @@ test('a bill that no longer repeats changes only its own month', async ({ page, 
   await expect(form.getByRole('checkbox')).toHaveCount(0)
   await save(form)
   await expect(line(page, 'Broadcast fee')).toContainText('from Holidays')
+})
+
+test('an archived pocket stays on its old cost and is not offered for a new one', async ({ page, request }) => {
+  const { housing } = await household(request)
+  const { id: pocket_id } = await addPocket(request, { name: 'Garden' })
+  await editMonth(request, '2031-01', { costs: [{ name: 'Lawn mower', category_id: housing, amount_cents: 9000, pocket_id }], pockets: [{ pocket_id, amount_cents: 9000 }] })
+  await expect(await request.patch('/api/v1/budget/pockets/' + pocket_id, { data: { archived: true } })).toBeOK()
+  await openPlan(page, '2031-01')
+  await menu(page, 'Lawn mower', 'Edit')
+  const form = dialog(page, 'Edit Lawn mower')
+  await expect(field(form, 'Paid from')).toHaveText('Garden')
+  await form.getByLabel('Name', { exact: true }).fill('Hedge trimmer')
+  await save(form)
+  await expect(line(page, 'Hedge trimmer')).toContainText('from Garden')
+  await page.locator('#plan-costs').getByRole('button', { name: 'Add cost', exact: true }).click()
+  await field(dialog(page, 'Add cost'), 'Paid from').click()
+  await expect(page.getByRole('option')).toHaveText(['This month’s income', 'Holidays'])
 })
 
 test('a yearly income can stop and a pocket with bills stays open', async ({ page, request }) => {

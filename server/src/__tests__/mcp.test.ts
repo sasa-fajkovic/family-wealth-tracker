@@ -578,9 +578,12 @@ describe('MCP write tools', () => {
     assert.equal(refusedKey.status, 403)
 
     const client = await connect((await credentials.createApiKey('agent-budget', ['budget']))!.key)
-    const may = data<Month>(await call(client, 'update_budget_month', { month: '2026-05', costs: [
+    const plan = { month: '2026-05', costs: [
       { id: 'garage', name: 'Garage', category: 'housing', amount_cents: 6000 }, { id: 'fee', name: 'Broadcast fee', category: 'housing', amount_cents: 5508, pocket: 'Bills', repeat, share_cents: 1836 },
-    ] }))
+    ] }
+    assert.match(errorText(await call(client, 'update_budget_month', plan)), /There is no pocket "Bills"/)
+    data(await call(client, 'save_pocket', { name: 'Bills' }))
+    const may = data<Month>(await call(client, 'update_budget_month', plan))
     assert.deepEqual([may.costs.map(row => row.id), may.later.costs.map(row => [row.id, row.next]), may.pockets.filter(row => row.id === 'bills').map(row => [row.amount_cents, row.needed_cents])], [['garage'], [['fee', '2026-07']], [[1836, 1836]]])
     const next = shiftMonth([NOW, '2026-12'].sort().at(-1)!, 1)
     const july = data<Month>(await call(client, 'copy_budget_month', { month: '2026-07', from: '2026-05', revision: may.revision }))

@@ -58,13 +58,10 @@ export function newPocket(pockets: Pocket[], fields: Omit<Pocket, 'id'>): Pocket
   return { id: uniqueId(toSlug(fields.name) || 'pocket', new Set(pockets.map(p => p.id))), ...fields }
 }
 
-function findOrAddPocket(pockets: Pocket[], id?: string, name?: string) {
+function findPocket(pockets: Pocket[], id?: string, name?: string) {
   const pocket = pockets.find(p => id ? p.id === id : p.name.toLowerCase() === name?.toLowerCase())
-  if (pocket) return pocket
-  if (id || !name) throw new RangeError('Choose a pocket.')
-  const created = newPocket(pockets, { name })
-  pockets.push(created)
-  return created
+  if (!pocket) throw new RangeError(id || !name ? 'Choose a pocket.' : `There is no pocket "${name}". Add the pocket first.`)
+  return pocket
 }
 
 function change<T extends object>(target: T, values: { [K in keyof T]?: T[K] | null }): T {
@@ -185,7 +182,7 @@ function editCost(draft: Draft, edit: CostEdit) {
   }
   const group = category_id ?? (category && findCategory(db.categories, 'expense', category)?.id)
   if (category && !group) throw new RangeError(`There is no cost category "${category}". Add the category first.`)
-  const from = pocket_id || (pocket && pocket_id !== null) ? findOrAddPocket(budget.pockets, pocket_id ?? undefined, pocket) : undefined
+  const from = pocket_id || (pocket && pocket_id !== null) ? findPocket(budget.pockets, pocket_id ?? undefined, pocket) : undefined
   if (from?.archived && from.id !== line?.pocket_id) throw new RangeError(`Restore the pocket "${from.name}" before changing its money.`)
   const values = { name, category_id: group, amount_cents, day, icon, property_id, pocket_id: from?.id ?? pocket_id }
   const created = { id: id ?? randomUUID(), name: name!, category_id: group!, amount_cents: amount_cents! }
@@ -231,7 +228,7 @@ function addShare({ budget, repeats, month }: Draft, id: string | undefined, sha
 
 function editPocket({ budget, month }: Draft, { pocket_id, pocket, amount_cents, day, note }: PocketEdit) {
   const lines = entriesIn(budget, month).pockets
-  const { id } = findOrAddPocket(budget.pockets, pocket_id, pocket)
+  const { id } = findPocket(budget.pockets, pocket_id, pocket)
   const current = lines.find(line => line.pocket_id === id)
   if (amount_cents === null) return remove(lines, current)
   if (!current && amount_cents === undefined) throw new RangeError('Enter an amount for this pocket.')

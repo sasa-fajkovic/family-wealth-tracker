@@ -688,10 +688,11 @@ test('a cost is added to a category, edited, removed and brought back', async ({
 
 test('many costs can be searched by name, category and pocket', async ({ page, request }) => {
   const { housing, food } = await willowHousehold(request)
+  const { id: pocket_id } = await addPocket(request, { name: 'Yearly costs' })
   await editMonth(request, '2031-01', { costs: [
     ...Array.from({ length: 15 }, (_, index) => ({ name: 'Bill ' + (index + 1), category_id: housing, amount_cents: 1000 })),
     { name: 'Bakery', category_id: food, amount_cents: 1000 },
-    { name: 'Vehicle inspection', category_id: housing, amount_cents: 16500, pocket: 'Yearly costs', repeat: { every: 12, first: '2031-01' } },
+    { name: 'Vehicle inspection', category_id: housing, amount_cents: 16500, pocket_id, repeat: { every: 12, first: '2031-01' } },
   ] })
   await page.goto('/budget?month=2031-01')
   const search = page.getByRole('searchbox', { name: 'Find a cost' })

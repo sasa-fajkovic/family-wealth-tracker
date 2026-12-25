@@ -210,13 +210,16 @@ test('a stale revision is refused, also when only income changed', async () => {
 })
 
 test('invalid edits leave both files unchanged', async () => {
+  await withPocket('Holiday')
   await edited('2024-01', january)
   const cost = { costs: [{ id: 'rent', amount_cents: 5 }] }
   await refused(patch('2024-01', { ...cost, income: [{ asset_id: 'fund', amount_cents: 1 }] }), 400, /income source/)
   await refused(patch('2024-01', { ...cost, wealth: [{ asset_id: 'lantern', amount_cents: 1 }] }), 400, /asset or a debt/)
   await refused(patch('2024-01', { ...cost, wealth: [{ asset_id: 'cottage', day: 3 }] }), 400, /Enter an amount/)
   await refused(patch('2024-01', { ...cost, pockets: [{ pocket_id: 'gone', amount_cents: 1 }] }), 400, /Choose a pocket/)
-  await refused(patch('2024-01', { ...cost, pockets: [{ pocket: 'Holiday', note: 'Beach' }] }), 400, /Enter an amount for this pocket/)
+  await refused(patch('2024-01', { ...cost, pockets: [{ pocket: 'holiday', note: 'Beach' }] }), 400, /Enter an amount for this pocket/)
+  await refused(patch('2024-01', { ...cost, pockets: [{ pocket: 'Holidays', amount_cents: 1 }] }), 400, /There is no pocket "Holidays"/)
+  await refused(patch('2024-01', { costs: [{ id: 'rent', pocket: 'Holidays' }] }), 400, /There is no pocket "Holidays"/)
   await refused(patch('2024-04', { income: [{ asset_id: 'shop', amount_cents: 100 }] }), 400, /"Old Shop" was closed in 2024-03/)
   await refused(patch('2024-01', { ...cost, income: [{ asset_id: 'lantern', amount_cents: 2 ** 52 }] }), 400, /exact cents/)
   for (const body of [{ costs: [{ id: 'rent', amount_cents: -1 }] }, { costs: [{ id: 'rent', amount_cents: 1.5 }] }, { costs: [{ id: 'rent', day: 32 }] }, { costs: [{ id: 'rent', note: 5 }] }, { pockets: [{ pocket: 'Holiday', amount_cents: 1, day: 0 }] }, { rules: [] }]) {
