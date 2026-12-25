@@ -80,6 +80,22 @@ test('a category opens into items that add up to it in the chosen year', async (
   await expect(page).toHaveURL('/data-points?asset=' + ids.get('Lantern Works fund'))
 })
 
+test('past and coming years stand on one line below the chart', async ({ page, request }) => {
+  const ids = await household(request, [{ name: 'Funds', rate: .07, items: [{ name: 'Lantern Works fund', value: 1000 }] }])
+  await create(request, 'data-points', { asset_id: ids.get('Lantern Works fund'), year_month: monthFromNow(-24), value: 800 })
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/projections')
+    await expect(page.locator('.wide-axis > span').first()).toBeVisible()
+    const middles = await page.locator('.wide-axis > span, .wide-axis b').evaluateAll(years => years.map(year => {
+      const { top, height } = year.getBoundingClientRect()
+      return top + height / 2
+    }))
+    expect(middles.length).toBeGreaterThan(5)
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1)
+  }
+})
+
 test('each rate choice changes the forecast and the rates in the explanation', async ({ page, request }) => {
   await household(request, [
     { name: 'Stocks', rate: .07, items: [{ name: 'Lantern Works fund', value: 1000 }] },

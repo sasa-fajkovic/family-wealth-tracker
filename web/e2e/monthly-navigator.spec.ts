@@ -104,19 +104,40 @@ test('on a phone the row of months offers this month only when it is out of sigh
   await page.setViewportSize({ width: 390, height: 900 })
   const months = page.getByRole('navigation', { name: 'Budget months' })
   const back = months.getByRole('button', { name: 'This month', exact: true })
-  for (const away of [-4, 4]) {
+  for (const away of [-2, 2]) {
     await page.goto('/budget?month=' + monthFromNow(away))
     await expect(back).toBeVisible()
+    await expect(months.getByRole('button')).toHaveCount(4)
     const [cell, row, chosen] = await Promise.all([back, months, months.locator('[aria-current]')].map(part => part.boundingBox()))
-    expect(cell!.width).toBeGreaterThanOrEqual(38)
+    expect(cell!.width).toBeGreaterThanOrEqual(44)
     expect(cell!.height).toBeGreaterThanOrEqual(44)
-    expect(Math.sign(cell!.x - chosen!.x)).toBe(-Math.sign(away))
+    expect(cell!.x).toBeLessThan(row!.x + 5)
     await back.click()
     await expect(page).toHaveURL('/budget?month=' + monthFromNow(0))
     await expect(back).toHaveCount(0)
     expect(await months.boundingBox()).toEqual(row)
+    expect(await months.locator('[aria-current]').boundingBox()).toEqual(chosen)
   }
-  await page.goto('/budget?month=' + monthFromNow(-3))
-  await expect(months).toBeVisible()
-  await expect(back).toHaveCount(0)
+  for (const away of [-1, 0, 1]) {
+    await page.goto('/budget?month=' + monthFromNow(away))
+    await expect(months.getByRole('button')).toHaveCount(3)
+    await expect(months.getByRole('button').nth(1)).toHaveAttribute('aria-current', 'date')
+  }
+  await page.setViewportSize({ width: 768, height: 900 })
+  await expect(months.getByRole('button')).toHaveCount(7)
+})
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test('a tapped month arrow does not stay grey', async ({ page }) => {
+    await page.goto('/?month=' + monthFromNow(-3))
+    const next = page.getByRole('button', { name: 'Next month', exact: true })
+    const resting = await next.evaluate(button => getComputedStyle(button).backgroundColor)
+    await next.tap()
+    await expect(page).toHaveURL('/?month=' + monthFromNow(-2))
+    await next.hover()
+    expect(await next.evaluate(button => button.matches(':hover'))).toBe(true)
+    await expect(next).toHaveCSS('background-color', resting)
+  })
 })

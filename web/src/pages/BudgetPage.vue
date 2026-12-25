@@ -22,6 +22,7 @@ import BudgetActions, { type LineAction } from '../design/family/BudgetActions.v
 import BudgetFlow from '../design/BudgetFlow.vue'
 import { costLine, incomeLine, linePage, planParts, pocketLine, wealthLine, type PlanLine, type PlanPart } from '../design/plan'
 import { pocketColors } from '../design/planColors'
+import { onPhone } from '../design/size'
 import { tr } from '../i18n'
 import { budgetMoney, monthName } from '../utils/budget'
 import { costGroups, lineKey, sumCents, type LineKey } from '../utils/budgetAmounts'
@@ -112,7 +113,11 @@ function actions(line: PlanLine): LineAction[] {
     change,
   ]
 }
-const monthActions = computed<LineAction[]>(() => [{ label: tr('clearMonth'), icon: 'trash', danger: true, disabled: !data.value?.filled && !startedMonths.has(month.value), run: () => void clear() }])
+const copyMonth = (opener: HTMLElement) => openForm({ form: 'copy' }, opener)
+const monthActions = computed<LineAction[]>(() => [
+  ...(onPhone.value ? [{ label: tr('copyFromAnotherMonth'), icon: 'copy', run: copyMonth }] : []),
+  { label: tr('clearMonth'), icon: 'trash', danger: true, disabled: !data.value?.filled && !startedMonths.has(month.value), run: () => void clear() },
+])
 const clearError = ref('')
 async function clear() {
   const period = month.value
@@ -178,7 +183,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
 <template>
   <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
     <template v-if="data && !isEmptyMonth(data)" #tools>
-      <Button severity="secondary" outlined @click="openForm({ form: 'copy' }, $event.currentTarget as HTMLElement)">
+      <Button v-if="!onPhone" severity="secondary" outlined @click="copyMonth($event.currentTarget as HTMLElement)">
         <Copy aria-hidden="true" /><span>{{ $t('copyFromAnotherMonth') }}</span>
       </Button>
       <BudgetActions :name="monthName(month)" :actions="monthActions" />

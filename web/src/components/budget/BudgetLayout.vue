@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { CalendarCheck } from '@lucide/vue'
+import { onPhone } from '../../design/size'
 import { tr } from '../../i18n'
 import type { BudgetMonth } from '../../types/budget'
 import { budgetMoney, currentMonth, isSupportedMonth, shiftMonth } from '../../utils/budget'
@@ -19,11 +20,11 @@ function stateOf(month: string) {
   if (left) return { state: left > 0 ? 'rest' : 'over', label: tr(left > 0 ? 'amountLeftIn' : 'amountTooMuchIn', { month: name, amount: budgetMoney(Math.abs(left)) }) }
   return props.data.filled_months.includes(month) ? { state: 'filled', label: tr('zeroLeftIn', { month: name }) } : { state: 'empty', label: tr('monthNoPlan', { month: name }) }
 }
-const months = computed(() => Array.from({ length: 7 }, (_, index) => {
-  const value = shiftMonth(props.month, index - 3)
+const months = computed(() => (onPhone.value ? [-1, 0, 1] : [-3, -2, -1, 0, 1, 2, 3]).map(step => {
+  const value = shiftMonth(props.month, step)
   return { value, name: monthLabel(Number(value.slice(5))), year: value.slice(0, 4), today: value === currentMonth(), ...stateOf(value) }
 }))
-const awayFrom = computed(() => months.value.some(({ today }) => today) ? undefined : currentMonth())
+const away = computed(() => !months.value.some(({ today }) => today))
 </script>
 
 <template>
@@ -40,8 +41,8 @@ const awayFrom = computed(() => months.value.some(({ today }) => today) ? undefi
           @click="period.value === month ? picker?.toggle($event) : $emit('select', period.value)">
           {{ period.name }} <span>{{ period.year }}</span>
         </button>
-        <button v-if="awayFrom" type="button" class="to-this-month" :class="{ earlier: awayFrom < month }" :aria-label="$t('thisMonth')" :title="$t('thisMonth')"
-          @click="$emit('select', awayFrom)"><CalendarCheck aria-hidden="true" /></button>
+        <button v-if="away && onPhone" type="button" class="to-this-month" :aria-label="$t('thisMonth')" :title="$t('thisMonth')"
+          @click="$emit('select', currentMonth())"><CalendarCheck aria-hidden="true" /></button>
       </nav>
     </header>
     <div class="month-body" :inert="switching" :aria-busy="switching">

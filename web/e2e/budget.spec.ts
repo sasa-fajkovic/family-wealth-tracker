@@ -863,8 +863,15 @@ test('a filled month is replaced by a copy only after a clear warning, and can b
   })
   await addMove(request, { date: '2031-02-10', from: { kind: 'pocket', id: holidays.id }, to: { kind: 'spent' }, amount_cents: 5000 })
   await openPlan(page, '2031-02')
-  await page.getByRole('button', { name: 'Copy from…' }).click()
   const copy = dialog(page, 'Copy into February 2031')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('button', { name: 'Copy from…' })).toHaveCount(0)
+  await menu(page, 'February 2031', 'Copy from…')
+  await expect(copy).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(copy).toBeHidden()
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.getByRole('button', { name: 'Copy from…' }).click()
   await expect(copy).toContainText('Replace costs, pockets, investing & loans of February 2031? Income already entered stays.')
   await copy.getByRole('button', { name: 'Replace', exact: true }).click()
   await expect(copy).toBeHidden()
@@ -1325,7 +1332,7 @@ for (const [language, messages] of Object.entries({ en, de, hr })) {
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     for (const [path, tab, text] of [
       ['/budget', messages.plan, messages.stillNeedsAPurpose], ['/pockets', messages.pockets, messages.keptIn.replace('{name}', 'Blue envelope')],
-      ['/ledger', messages.ledger, messages.moves], ['/calendar', messages.calendar, messages.noDay], ['/income', messages.income, 'Aster Willow'],
+      ['/ledger', messages.ledger, 'Rent'], ['/calendar', messages.calendar, messages.noDay], ['/income', messages.income, 'Aster Willow'],
     ]) {
       await page.goto(path + '?month=2031-01')
       await expect(page.locator('html')).toHaveAttribute('lang', language)
