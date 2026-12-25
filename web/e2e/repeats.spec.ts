@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { addPocket, editMonth, getMonth, monthFromNow, openCosts, openPlan, willowHousehold, willowMonth } from './budget-household'
+import { addPocket, copyMonth, editMonth, getMonth, monthFromNow, openCosts, openPlan, willowHousehold, willowMonth } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 import en from '../src/locales/en.json' with { type: 'json' }
@@ -44,7 +44,7 @@ async function addFee(request: APIRequestContext, category_id: string, first: st
 
 const copy = async (page: Page, month: string) => {
   await page.goto('/budget?month=' + month)
-  await page.getByRole('button', { name: /^Copy \w+ 2031$/ }).click()
+  await copyMonth(page)
   await openCosts(page)
 }
 
@@ -123,7 +123,7 @@ test('a month that is not filled shows what a copy gives', async ({ page, reques
   await expect(page.locator('.calendar-day:visible')).toHaveText(/2 Feb.*Nothing on this day\./)
   await expect(page.getByRole('button', { name: /^Add cost on/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'All dates' }).click()
-  await note.getByRole('button', { name: 'Copy January 2031' }).click()
+  await copyMonth(page)
   await expect(note).toHaveCount(0)
   await expect(rent).toBeEnabled()
   await expect(page.locator('.calendar-payment.expected')).toHaveCount(0)

@@ -80,3 +80,11 @@ export async function openPlan(page: Page, month: string) {
   await page.goto('/budget?month=' + month)
   await openCosts(page)
 }
+
+export async function copyMonth(page: Page, from = '\\w+ \\d{4}') {
+  await page.getByRole('button', { name: new RegExp(`^Copy ${from}$`) }).click()
+  const copy = page.getByRole('dialog', { name: /^Copy into/ })
+  await expect(copy.getByRole('combobox', { name: 'Copy from month' })).toHaveText(new RegExp(`^${from}$`))
+  await copy.getByRole('button', { name: 'Copy', exact: true }).click()
+  await expect(copy).toBeHidden()
+}

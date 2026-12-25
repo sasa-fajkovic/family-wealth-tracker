@@ -18,6 +18,6 @@ const from = ref(props.action.id ?? copy_from ?? '')
 <template>
   <BudgetForm :title="$t('copyInto', { month: monthName(month) })" :ready="!filled && !!from" :action="filled ? $t('replace') : $t('copy')" :save="() => copyMonth(month, from)" @close="$emit('close')">
     <ChoiceField v-model="from" :label="$t('copyFromMonth')" :options="options" :placeholder="options.length ? $t('chooseAMonth') : $t('noOtherMonths')" required />
-    <p v-if="filled">{{ $t('replaceMonthDetails', { month: monthName(month) }) }}</p>
+    <p>{{ filled ? $t('replaceMonthDetails', { month: monthName(month) }) : $t('copyMonthDetails') }}</p>
   </BudgetForm>
 </template>

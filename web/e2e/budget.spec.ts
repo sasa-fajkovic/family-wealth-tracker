@@ -1,5 +1,5 @@
 import type { Locator, Page, Request, Route } from '@playwright/test'
-import { addMove, addPocket, create, editMonth, getMonth, monthFromNow, openCosts, openPlan, quickAdd, willowHousehold, willowMonth } from './budget-household'
+import { addMove, addPocket, copyMonth, create, editMonth, getMonth, monthFromNow, openCosts, openPlan, quickAdd, willowHousehold, willowMonth } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 import type { MonthEdit } from '../src/types/budget'
@@ -60,10 +60,17 @@ test('an empty month starts from the last filled month', async ({ page, request 
   await expect(page.getByRole('heading', { name: 'No plan for February 2031 yet' })).toBeVisible()
   await expect(months.getByRole('button', { name: 'January 2031' })).toHaveAccessibleName('January 2031, 400,00 € left')
   await expect(months.getByRole('button', { name: 'February 2031' })).toHaveAccessibleName('February 2031, no plan yet')
-  await expect(page.getByRole('button', { name: 'Choose another month' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Copy from…' })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Copy January 2031' }).click()
+  const first = dialog(page, 'Copy into February 2031')
+  await expect(first).toContainText('Brings its costs, pocket amounts, investing & loans, and income. Income you already entered stays.')
+  await first.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('button', { name: 'Copy January 2031' })).toBeFocused()
+  expect((await getMonth(request, '2031-02')).filled).toBe(false)
+  await page.keyboard.press('Enter')
+  await expect(first.getByRole('button', { name: 'Copy', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(amount(page, 'Lantern Works')).toBeFocused()
   await expect(amount(page, 'Lantern Works')).toHaveValue('3000,00')
   await expect(left(page)).toHaveText('400,00 €')
@@ -78,8 +85,7 @@ test('an empty month starts from the last filled month', async ({ page, request 
   expect((await getMonth(request, '2031-01')).totals.costs_cents).toBe(170000)
 
   await months.getByRole('button', { name: 'April 2031' }).click()
-  await expect(page.getByRole('button', { name: 'Copy February 2031' })).toBeVisible()
-  await page.getByRole('button', { name: 'Choose another month' }).click()
+  await page.getByRole('button', { name: 'Copy February 2031' }).click()
   const copy = dialog(page, 'Copy into April 2031')
   await expect(copy.getByRole('combobox', { name: 'Copy from month' })).toHaveText('February 2031')
   await choose(copy.getByRole('combobox', { name: 'Copy from month' }), 'January 2031')
@@ -368,7 +374,7 @@ test('a focused amount is replaced when it is clicked before typing', async ({ p
   const holidays = await addPocket(request, { name: 'Holidays' })
   await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
   await page.goto('/budget?month=2031-02')
-  await page.getByRole('button', { name: 'Copy January 2031' }).click()
+  await copyMonth(page)
   const salary = amount(page, 'Lantern Works')
   await expect(salary).toBeFocused()
   await openCosts(page)
@@ -427,7 +433,7 @@ test('an amount that is not valid is explained and never counts as saved', async
   await confirmation(page).getByRole('button', { name: 'Clear month' }).click()
   await expect(rent).toHaveCount(0)
   await expect(bar(page)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Copy January 2031' }).click()
+  await copyMonth(page)
 
   await rent.fill('1,234')
   await page.getByRole('button', { name: 'Copy from…' }).click()
@@ -907,7 +913,7 @@ test('a whole year can be filled ahead, one copy after the other', async ({ page
   for (const [index, name] of names.entries()) {
     if (index) {
       await page.getByRole('button', { name: 'Next month' }).click()
-      await page.getByRole('button', { name: 'Copy ' + names[index - 1], exact: true }).click()
+      await copyMonth(page, names[index - 1])
     }
     await expect(page.locator('.months [aria-current]')).toHaveAccessibleName(`${name}, no income left`)
     await expect(left(page)).toHaveText('0,00 €')
@@ -1103,7 +1109,7 @@ test('a copied month says that moves stay in the month they belong to', async ({
   await editMonth(request, '2031-01', { ...willowMonth(ids, holidays.id), wealth: [{ asset_id: ids.fund, amount_cents: 95000 }] })
   await addMove(request, { date: '2031-01-03', from: { kind: 'pocket', id: holidays.id }, to: { kind: 'available' }, amount_cents: 5000 })
   await page.goto('/budget?month=2031-02')
-  await page.getByRole('button', { name: 'Copy January 2031' }).click()
+  await copyMonth(page)
   await expect(left(page)).toHaveText('−50,00 €')
   const hint = page.getByText('Moves from January 2031 are not copied.')
   await expect(hint).toBeVisible()
@@ -1203,7 +1209,7 @@ test('the calendar puts day 31 on the last day of February and lists lines witho
   await expect(page.locator('.calendar-day:visible')).toHaveCount(5)
 
   await page.getByRole('button', { name: 'Next month' }).click()
-  await page.getByRole('button', { name: 'Copy February 2032' }).click()
+  await copyMonth(page, 'February 2032')
   await expect(page.locator('[data-date="2032-03-31"] [data-line="cost:rent"]')).toBeVisible()
   await expect(page.locator('[data-date="2032-03-17"]')).toContainText('Concert')
 })
