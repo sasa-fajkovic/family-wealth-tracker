@@ -34,5 +34,6 @@ function showError(event: Event) {
     <input v-if="missing" class="wt-validation" tabindex="-1" aria-hidden="true" required :disabled="disabled || locked"
       @invalid.prevent="showError">
     <span v-if="invalid && missing" role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $t('chooseAnOption') }}</span>
+    <slot />
   </div>
 </template>

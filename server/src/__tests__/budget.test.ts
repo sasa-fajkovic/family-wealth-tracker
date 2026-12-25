@@ -178,14 +178,15 @@ test('null removes a line, its recorded income and finally the month', async () 
   assert.deepEqual((await state()).budget.months, {})
 })
 
-test('a new cost gets an id and finds or creates its category', async () => {
+test('a new cost gets an id and only uses categories that exist', async () => {
   const result = await edited('2024-02', { costs: [
-    { name: 'Vet', category: 'Pets', amount_cents: 3000 }, { name: 'Dog food', category: ' pets ', amount_cents: 2000 }, { name: 'Bakery', category: 'FOOD', amount_cents: 1000 }, { id: 'power', name: 'Power', category_id: 'home', amount_cents: 4000 },
+    { name: 'Snacks', category: ' food ', amount_cents: 2000 }, { name: 'Bakery', category: 'FOOD', amount_cents: 1000 }, { id: 'power', name: 'Power', category_id: 'home', amount_cents: 4000 },
   ] })
-  assert.deepEqual(result.costs.map(row => [row.name, row.category_id, row.category]), [['Vet', 'pets', 'Pets'], ['Dog food', 'pets', 'Pets'], ['Bakery', 'food', 'Food'], ['Power', 'home', 'Home']])
-  assert.equal(new Set(result.costs.map(row => row.id)).size, 4)
-  const saved = parse((await files())[0]) as Database
-  assert.equal(saved.categories.filter(c => c.type === 'expense').length, 3)
+  assert.deepEqual(result.costs.map(row => [row.name, row.category_id, row.category]), [['Snacks', 'food', 'Food'], ['Bakery', 'food', 'Food'], ['Power', 'home', 'Home']])
+  assert.equal(new Set(result.costs.map(row => row.id)).size, 3)
+  for (const category of ['Pets', 'Salary']) {
+    await refused(patch('2024-02', { costs: [{ name: 'Vet', category, amount_cents: 3000 }] }), 400, new RegExp(`There is no cost category "${category}"`))
+  }
   for (const cost of [{ amount_cents: 100 }, { name: 'X', amount_cents: 100 }, { name: 'X', category_id: 'home' }, { id: 'unknown', amount_cents: 5 }]) {
     await refused(patch('2024-02', { costs: [cost] }), 400, /Enter a name, a category and an amount/)
   }

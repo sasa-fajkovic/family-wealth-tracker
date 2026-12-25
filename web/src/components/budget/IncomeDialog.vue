@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { createAsset, createCategory, createPerson } from '../../api/client'
+import { createAsset, createPerson } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth } from '../../composables/useBudgetMonth'
 import { useDataRefresh } from '../../composables/useDataRefresh'
@@ -12,12 +12,10 @@ import { amountInput, monthName } from '../../utils/budget'
 import { inputCents, lineKey, removalEdit } from '../../utils/budgetAmounts'
 import { isActiveItem } from '../../utils/household'
 import { hasKeyboard } from '../../utils/keyboard'
-import { palette } from '../../utils/palette'
 import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
-import CategoryOption from '../ui/CategoryOption.vue'
+import CategoryField from '../ui/CategoryField.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
 import NoteField from '../ui/NoteField.vue'
-import SuggestionField from '../ui/SuggestionField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
 import DayField from './DayField.vue'
@@ -32,17 +30,17 @@ const row = listed ? { ...listed, id: listed.asset_id } : later.find(income => i
 const { notifyDataPointsChanged, notifyReferenceDataChanged } = useDataRefresh()
 const removal = useRemoval()
 const people = props.household.persons
-const categories = ref(props.household.categories.filter(category => category.type === 'cash-inflow'))
+const categories = props.household.categories.filter(category => category.type === 'cash-inflow')
 const elsewhere = later.filter(({ change_in }) => change_in !== month)
 const used = new Set([...props.data.income.map(income => income.asset_id), ...elsewhere.map(({ id }) => id)])
 const sources = props.household.assets.filter(asset =>
-  categories.value.some(category => category.id === asset.category_id) && !used.has(asset.id) && isActiveItem(asset, month))
+  categories.some(category => category.id === asset.category_id) && !used.has(asset.id) && isActiveItem(asset, month))
 
 const fresh = ':new'
 const source = ref(sources.some(asset => asset.id === props.action.id) ? props.action.id! : sources.length === 1 ? sources[0].id : sources.length ? '' : fresh)
 const name = ref('')
 const person = ref(people.length === 1 ? people[0].id : '')
-const category = ref(categories.value.length === 1 ? categories.value[0].name : '')
+const category = ref(categories.length === 1 ? categories[0].id : '')
 const amount = ref('')
 const day = ref('')
 const note = ref(listed?.note ?? '')
@@ -69,20 +67,10 @@ async function send(edit: MonthEdit) {
   notifyDataPointsChanged()
 }
 
-async function categoryId() {
-  const wanted = category.value.trim()
-  const known = categories.value.find(item => item.name.toLowerCase() === wanted.toLowerCase())
-  if (known) return known.id
-  const color = palette.find(shade => categories.value.every(item => item.color !== shade)) ?? palette[0]
-  const added = await createCategory({ name: wanted, type: 'cash-inflow', color, projected_yearly_growth: 0 })
-  categories.value.push(added)
-  return added.id
-}
-
 async function createSource() {
   person.value ||= (await createPerson({ name: tr('household') })).id
   const item = await createAsset({
-    name: name.value.trim(), category_id: await categoryId(), projected_yearly_growth: null,
+    name: name.value.trim(), category_id: category.value, projected_yearly_growth: null,
     person_id: person.value,
   })
   created.value = item.id
@@ -116,12 +104,8 @@ async function remove() {
       <ChoiceField v-if="sources.length" v-model="source" :label="$t('incomeSourceLabel')" :options="sourceOptions" :placeholder="$t('chooseASource')" :disabled="!!created" required />
       <fieldset v-if="source === fresh" :disabled="!!created">
         <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('incomeExample')"></label>
-        <div class="form-pair">
-          <ChoiceField v-if="people.length" v-model="person" :label="$t('person')" :options="people.map(item => ({ value: item.id, label: item.name }))" :placeholder="$t('chooseWhere')" required />
-          <SuggestionField v-model="category" :label="$t('category')" :options="categories.map(item => item.name)" pattern=".*\S.*" required :placeholder="$t('incomeCategoryExample')">
-            <template #option="{ option }"><CategoryOption :name="option" :category="categories.find(({ name }) => name === option)" /></template>
-          </SuggestionField>
-        </div>
+        <CategoryField v-model="category" :categories="categories" />
+        <ChoiceField v-if="people.length" v-model="person" :label="$t('person')" :options="people.map(item => ({ value: item.id, label: item.name }))" :placeholder="$t('chooseWhere')" required />
       </fieldset>
     </template>
     <div class="form-pair">

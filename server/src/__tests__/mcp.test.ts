@@ -540,11 +540,11 @@ describe('MCP write tools', () => {
     const client = await connect(writeKey.key)
     const march = data<Month>(await call(client, 'update_budget_month', { month: '2026-03',
       income: [{ asset_id: 'alice-salary', amount_cents: 390000, day: 25 }],
-      costs: [{ id: 'rent', name: 'Rent', category: 'housing', amount_cents: 110000, day: 1 }, { name: 'Tram pass', category: 'Transport', amount_cents: 4900 }],
+      costs: [{ id: 'rent', name: 'Rent', category: 'housing', amount_cents: 110000, day: 1 }, { name: 'Tram pass', category: 'Housing', amount_cents: 4900 }],
       pockets: [{ pocket_id: 'holiday', amount_cents: 20000 }],
       wealth: [{ asset_id: 'home-loan', amount_cents: 60000, day: 5 }],
     }))
-    assert.deepEqual(march.costs.map(row => [row.name, row.category]), [['Rent', 'Housing'], ['Tram pass', 'Transport']])
+    assert.deepEqual(march.costs.map(row => [row.name, row.category]), [['Rent', 'Housing'], ['Tram pass', 'Housing']])
     assert.equal(march.totals.left_cents, 390000 - 110000 - 4900 - 20000 - 60000)
     assert.ok((await storage.readDataPoints()).some(point => point.asset_id === 'alice-salary' && point.year_month === '2026-03' && point.value === 3900))
 
@@ -557,6 +557,7 @@ describe('MCP write tools', () => {
     assert.match(errorText(await call(client, 'update_budget_month', { month: '2026-03', revision: march.revision, costs: [{ id: 'rent', amount_cents: 1 }] })), /changed since you read it/)
     assert.match(errorText(await call(client, 'copy_budget_month', { month: '2026-04', from: '2026-03', revision: march.revision })), /changed since you read it/)
     assert.match(errorText(await call(client, 'update_budget_month', { month: '2026-03', costs: [{ amount_cents: 100 }] })), /Enter a name, a category and an amount/)
+    assert.match(errorText(await call(client, 'update_budget_month', { month: '2026-03', costs: [{ name: 'Bus', category: 'Transport', amount_cents: 100 }] })), /There is no cost category "Transport"/)
 
     const april = data<Month>(await call(client, 'copy_budget_month', { month: '2026-04', from: '2026-03', revision: noted.revision }))
     assert.ok(april.ledger.every(row => row.note === ''))

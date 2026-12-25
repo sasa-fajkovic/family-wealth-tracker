@@ -120,7 +120,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 - `amount_cents: null` removes the line. For income it deletes the data point.
 - An existing cost, pocket line or wealth line changes only in the given fields. `null` clears `day`, `note`, `icon`, `property_id` and `pocket_id`. An empty `note` clears it too.
 - A `note` belongs to the line of this month, also when the same edit changes later months. It is ignored when the month has no such line after the edit.
-- A new cost needs a name, an amount and `category_id` or `category`. A `category` or `pocket` name is matched ignoring case and created when it is missing.
+- A new cost needs a name, an amount and `category_id` or `category`. A `category` or `pocket` name is matched ignoring case. The category must exist, an unknown name returns 400. A missing pocket is created.
 - An income amount updates the data point of that month and keeps its id and notes.
 - Income and budget lines are saved together or not at all.
 - An amount after an item was closed returns 400.

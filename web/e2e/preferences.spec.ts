@@ -75,7 +75,7 @@ test('server messages and the key help follow the language', async ({ page, requ
   await expect(page.getByRole('dialog')).toContainText(de.errorAmountAfterClosing.replace('{month1}', 'März 2026'))
 
   await page.goto('/budget?add=cost')
-  await expect(page.getByRole('button', { name: de.showAllCategories })).toBeVisible()
+  await expect(page.getByRole('button', { name: de.showOptionsFor + ' ' + de.paidFrom })).toBeVisible()
 
   await page.goto('/data-points?asset=' + account.id)
   await page.getByRole('button', { name: de.addValue }).click()

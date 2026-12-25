@@ -101,7 +101,7 @@ test('lists of categories show the icon of each category', async ({ page, reques
     await expect(options).toHaveCount(0)
   }
   await quickAdd(page, 'Cost')
-  await page.getByRole('button', { name: 'Show all categories' }).click()
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Category', exact: true }).click()
   await withIcons(['Housing', 'Food'])
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
   await quickAdd(page, 'Debt')
