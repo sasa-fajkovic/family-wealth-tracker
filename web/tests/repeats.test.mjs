@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changedMonths, dueMonths, everyLabel, everyText, intervals, nextDue, repeatEdit } from '../src/utils/repeats.ts'
+import { changedMonths, dueMonths, everyLabel, everyText, intervals, isRunning, nextDue, removeLabel, repeatEdit, repeatText } from '../src/utils/repeats.ts'
 
 const data = { month: '2026-12', filled: true, filled_months: ['2026-11', '2026-12'] }
 const quarterly = { every: 3, next: '2027-01' }
@@ -62,8 +62,8 @@ test('the hint says when a repeating item becomes monthly in one filled month on
   const unfilled = { ...data, filled: false }
   const keeps = 'This keeps it in December 2026, but it no longer comes every year. Months that are already filled do not change.'
   assert.equal(changedMonths(later, monthly, yearly), keeps)
-  assert.equal(changedMonths(later, monthly, yearly, undefined, true), keeps)
-  assert.equal(changedMonths(unfilled, monthly, yearly, undefined, true), keeps)
+  assert.equal(changedMonths(later, monthly, yearly, undefined, { income: true }), keeps)
+  assert.equal(changedMonths(unfilled, monthly, yearly, undefined, { income: true }), keeps)
   assert.equal(changedMonths(data, monthly, yearly), 'This changes December 2026 and later months that are not filled yet.')
 })
 
@@ -71,8 +71,19 @@ test('the hint for a monthly item stops at the next filled month', () => {
   const monthly = { every: 1, next: '2026-12' }
   const later = { ...data, filled_months: [...data.filled_months, '2027-03'] }
   assert.equal(changedMonths(later, monthly, monthly), 'This changes December 2026 and later months before March 2027 that have no amount yet.')
-  assert.equal(changedMonths(data, monthly, monthly, undefined, true), 'This changes December 2026 and later months that have no amount yet.')
-  assert.equal(changedMonths({ ...data, filled: false }, monthly, monthly, undefined, true), 'This only changes December 2026.')
+  assert.equal(changedMonths(data, monthly, monthly, undefined, { income: true }), 'This changes December 2026 and later months that have no amount yet.')
+  assert.equal(changedMonths({ ...data, filled: false }, monthly, monthly, undefined, { income: true }), 'This only changes December 2026.')
+})
+
+test('a monthly item runs once another month has it, and ends with its last month', () => {
+  const alone = { previous_cents: null }
+  assert.deepEqual([alone, { previous_cents: 900 }, { ...alone, continued: true }, { ...alone, every: 3 }, { ...alone, every: 0 }, { previous_cents: 900, every: 0, ended: true }].map(isRunning), [false, true, true, true, false, true])
+  const monthly = { every: 1, next: '2026-12' }
+  const last = { every: 0, next: '2026-12' }
+  assert.equal(changedMonths(data, last, monthly, undefined, { running: true }), 'December 2026 is the last month. Earlier months keep it.')
+  assert.equal(changedMonths(data, last, monthly), 'This keeps it in December 2026 and removes it from later months.')
+  assert.deepEqual([{}, { every: 0 }, { every: 0, ended: true }, { every: 3, ended: true }].map(row => repeatText(row, '2026-12')), [undefined, 'just once', 'ends after December 2026', 'every 3 months'])
+  assert.deepEqual([removeLabel(monthly), removeLabel(monthly, true), removeLabel(last, true), removeLabel(quarterly)], ['Remove', 'Stop or remove…', 'Remove', 'Stop or remove…'])
 })
 
 test('the hint names an earlier month that is not filled when it changes too', () => {

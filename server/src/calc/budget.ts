@@ -26,14 +26,16 @@ function incomeRows(data: BudgetData, month: string, { entries, income } = conte
 
 function costRows(data: BudgetData, month: string, { entries } = contentOf(data, month)): CostRow[] {
   const previous = new Map(entriesOf(data, lastFilled(data, month) ?? '').costs.map(line => [line.id, line.amount_cents]))
-  const continued = new Set(data.filled.flatMap(key => key > month ? entriesOf(data, key).costs.map(line => line.id) : []))
+  const inMonths = (months: string[]) => new Set(months.flatMap(key => entriesOf(data, key).costs.map(line => line.id)))
+  const begun = inMonths(data.filled.filter(key => key < month))
+  const continued = inMonths(data.filled.filter(key => key > month))
   const repeats = new Map(data.budget.repeats?.costs.map(repeat => [repeat.id, repeat]))
   return entries.costs.map(line => {
     const category = data.categories.get(line.category_id)!
     return {
       ...line, category: category.name, color: category.color, ...(category.icon && { category_icon: category.icon }),
       ...pocketName(data, line.pocket_id), previous_cents: previous.get(line.id) ?? null, ...dated(month, line.day),
-      ...(line.every && !repeats.has(line.id) && { ended: true }), ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
+      ...((line.every || (line.every === 0 && begun.has(line.id) && !continued.has(line.id))) && !repeats.has(line.id) && { ended: true }), ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
     }
   })
 }

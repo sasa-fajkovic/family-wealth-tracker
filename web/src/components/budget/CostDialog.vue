@@ -10,7 +10,7 @@ import { amountInput, budgetMoney, monthName } from '../../utils/budget'
 import { inputCents, lineKey, removalEdit, typedCents } from '../../utils/budgetAmounts'
 import { assetsIn } from '../../utils/household'
 import { hasKeyboard } from '../../utils/keyboard'
-import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
+import { changedMonths, isRunning, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
 import CategoryField from '../ui/CategoryField.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
 import IconField from '../ui/IconField.vue'
@@ -40,6 +40,7 @@ const note = ref(listed?.note ?? '')
 const icon = ref<IconId | undefined>(row?.icon)
 const owner = ref(row?.property_id ?? '')
 const before: Schedule | undefined = row && { every: listed?.ended ? 0 : row.every ?? 1, next: planned?.next ?? month }
+const running = !!listed && isRunning(listed)
 const schedule = ref<Schedule>(before ?? { every: 1, next: month })
 const paidFrom = ref(row?.pocket_id ?? '')
 const saving = ref(true)
@@ -76,7 +77,7 @@ async function save() {
 async function remove() {
   const { id, name, amount_cents, pocket } = row!
   const { every, next } = before!
-  const removed = await removal({ name, month: next, listed: !!listed, every, earlier: listed?.earlier, pocket })
+  const removed = await removal({ name, month: next, listed: !!listed, every, running, continued: listed?.continued, earlier: listed?.earlier, pocket })
   if (!removed) return false
   const { note, ...scope } = removed
   await editMonth(month, removalEdit(lineKey('cost', id), amount_cents, scope))
@@ -85,7 +86,7 @@ async function remove() {
 </script>
 
 <template>
-  <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addCost')" :save="save" :remove="row && remove" :remove-label="removeLabel(before)" @close="$emit('close')">
+  <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addCost')" :save="save" :remove="row && remove" :remove-label="removeLabel(before, running)" @close="$emit('close')">
     <div class="name-pair">
       <IconField v-model="icon" kind="item" section="costs" :name="name" :category="group?.name" :color="group?.color ?? row?.color" :fallback="group?.icon" />
       <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('costExample')"></label>
@@ -95,8 +96,8 @@ async function remove() {
       <AmountField v-model="amount" :label="$t('amount')" />
       <DayField v-model="day" />
     </div>
-    <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :before="before" />
-    <p class="form-hint">{{ changedMonths(data, schedule, before, listed) }}</p>
+    <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :ends="running && !(listed?.ended && listed.continued)" :before="before" />
+    <p class="form-hint">{{ changedMonths(data, schedule, before, listed, { running }) }}</p>
     <ChoiceField v-model="paidFrom" :label="$t('paidFrom')" :options="payers" />
     <label v-if="share" class="form-check">
       <input v-model="saving" type="checkbox">

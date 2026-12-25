@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { monthName } from '../../utils/budget'
-import { dueMonths, everyLabel, intervals, type Interval, type Schedule } from '../../utils/repeats'
+import { dueMonths, endLabel, everyLabel, intervals, type Interval, type Schedule } from '../../utils/repeats'
 import ChoiceField from '../ui/ChoiceField.vue'
 
-const props = defineProps<{ month: string; listed: boolean; before?: Schedule }>()
+const props = defineProps<{ month: string; listed: boolean; ends?: boolean; before?: Schedule }>()
 const schedule = defineModel<Schedule>({ required: true })
-const choices = computed(() => intervals.filter(every => every > 1 || props.listed || !props.before).map(value => ({ value, label: everyLabel(value) })))
+const choices = computed(() => intervals.filter(every => every > 1 || props.listed || !props.before).map(value => ({ value, label: !value && props.ends ? endLabel(props.month) : everyLabel(value) })))
 const months = computed(() => dueMonths(props.month, schedule.value.every, props.before).map(value => ({ value, label: monthName(value) })))
 const every = computed({
   get: () => schedule.value.every,

@@ -77,7 +77,7 @@ In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already 
 
 - `later` lists the repeating items without a line in the month. `next` is the first month from then on that has the line, or in which it is due and which is not filled. `change_in` is the month in which to edit the item, so that all months the change is meant for follow and no other month does.
 - `continued` marks a cost that also has a line in a later filled month, and income that also has an amount in a later month. An edit of such a row without `repeat` changes only its own month.
-- `ended` marks a cost with `every` of 2 months or more that no longer repeats. Its later months do not have it any more.
+- `ended` marks a cost that no longer repeats: one with `every` of 2 months or more without its entry in `repeats`, or one with `every: 0` that earlier filled months have too and later ones do not.
 - `earlier` on a cost or income of the month is the first month before it that is not filled and in which the repeat is due. A change of the repeat changes that month too.
 - `expected` is what a copy of the last filled month would bring. Only a month from the current one on has it, and only until it is filled. Income that is already recorded is left out. Without an earlier filled month it holds only the repeating items.
 - A pocket with monthly or repeating costs has `bills`. `amount_cents` is the amount in the month `next`, with the line of that month when it is filled. `share_cents` is the amount of the repeat divided by `every` and rounded up. `needed_cents` is the sum of the shares.

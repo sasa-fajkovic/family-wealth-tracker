@@ -88,8 +88,8 @@ function edit(line: PlanLine, opener: HTMLElement) {
   openForm({ form: line.kind, id: line.id, amount: edits.changed(line.key) ? edits.typed.get(line.key) : undefined }, opener)
 }
 async function remove(line: PlanLine) {
-  const { name, every, earlier, pocket } = line
-  const removed = await removal({ name, month: month.value, listed: true, income: line.kind === 'income', every, earlier, pocket })
+  const { name, every, running, continued, earlier, pocket } = line
+  const removed = await removal({ name, month: month.value, listed: true, income: line.kind === 'income', every, running, continued, earlier, pocket })
   if (!removed) return
   await edits.remove(line, removed)
   await nextTick()
@@ -103,7 +103,7 @@ function actions(line: PlanLine): LineAction[] {
   const left = view.value?.totals.left_cents ?? 0
   const balance = ['pocket', 'wealth'].includes(line.kind) && left && line.cents + left >= 0
     ? [{ label: tr(left > 0 ? 'addTheRest' : 'takeOff', { amount: budgetMoney(Math.abs(left)) }), icon: left > 0 ? 'plus' : 'minus', run: () => edits.setAmount(line.key, line.cents + left) }] : []
-  if (line.kind !== 'pocket') return [...back, ...balance, change, { label: tr(line.repeats ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
+  if (line.kind !== 'pocket') return [...back, ...balance, change, { label: tr(line.repeats || (line.running && line.every !== 0) ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
   const needed = view.value?.pockets.find(({ id }) => id === line.id)?.needed_cents ?? 0
   return [
     ...back,
@@ -213,7 +213,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
                 <button type="button" :disabled="groups.length < 2" @click="toggleAll">{{ $t(allOpen ? 'closeAll' : 'openAll') }}</button>
               </div>
               <CostGroup v-for="group in groups" :key="group.id" :group="group" :open="isOpen(group)" @toggle="setOpen(group, !isOpen(group))" @add="add('costs', $event, group.id)">
-                <PlanRow v-for="line in group.rows.map(row => costLine(row))" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="linePage(line, month)" />
+                <PlanRow v-for="line in group.rows.map(row => costLine(row, month))" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="linePage(line, month)" />
               </CostGroup>
               <p v-if="!costs.length" role="status">{{ searching ? $t('noCostMatches') : $t('noCostsYet') }}</p>
             </PlanSection>

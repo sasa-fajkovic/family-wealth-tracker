@@ -113,7 +113,7 @@ async function remove() {
       <DayField v-model="day" />
     </div>
     <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :before="before" />
-    <p class="form-hint">{{ changedMonths(data, schedule, before, before?.next === month ? known : undefined, true) }}</p>
+    <p class="form-hint">{{ changedMonths(data, schedule, before, before?.next === month ? known : undefined, { income: true }) }}</p>
     <NoteField v-if="noted" v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
   </BudgetForm>
 </template>
