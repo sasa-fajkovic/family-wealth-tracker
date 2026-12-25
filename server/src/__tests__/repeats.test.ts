@@ -104,8 +104,8 @@ test('copies bring a repeating bill and income only when they are due', async ()
   await planned()
   const gift = { name: 'Garden bench', category_id: 'home', amount_cents: 25000, repeat: { every: 0 as const } }
   assert.equal((await edited(0, { costs: [gift] })).costs.at(-1)?.every, 0)
-  const expected = (await month(2)).expected!.map(row => [row.item_id, row.repeats])
-  assert.deepEqual(expected, [['lantern', false], ['bonus', true], ['rent', false]])
+  const { income, costs } = (await month(2)).expected!
+  assert.deepEqual([income.map(row => [row.asset_id, row.every]), costs.map(row => [row.id, row.every])], [[['lantern', undefined], ['bonus', 12]], [['rent', undefined]]])
   for (const [to, from, costs, income] of [[1, 0, ['rent'], ['lantern']], [2, 1, ['rent'], ['bonus', 'lantern']], [3, 0, ['rent', 'insurance'], ['lantern']], [4, 3, ['rent'], ['lantern']]] as const) {
     const copied = await copy(to, from)
     assert.deepEqual([copied.costs.map(row => row.id), copied.income.map(row => row.asset_id).sort(), copied.expected], [costs, income, undefined], at(to))
@@ -168,6 +168,10 @@ test('impossible schedules and unknown links are refused', async () => {
     [{ costs: [{ id: 'rent', amount_cents: null, repeat: { every: 0 } }] }, /repeat only to keep/],
     [{ income: [{ asset_id: 'lantern', amount_cents: 1, later: true }] }, /Use later only to remove/],
     [{ costs: [{ ...rent, pocket_id: 'gone' }] }, /Choose a pocket/],
+    [{ costs: [{ id: 'sofa', skip: true }] }, /Choose a cost of this month to skip/],
+    [{ costs: [{ id: 'rent', skip: false }] }, /not skipped in this month/],
+    [{ costs: [{ ...rent, skip: true }] }, /Use skip only together with the id/],
+    [{ costs: [{ name: 'Rent', skip: true }] }, /Use skip only together with the id/],
     [{ pockets: [{ amount_cents: 1 }] }, /Choose a pocket/],
     [{ income: [{ asset_id: 'cottage', amount_cents: 1, repeat: { every: 0 } }] }, /Choose an income source/],
     [{ costs: [{ id: 'insurance', property_id: 'bonus' }] }, /property/],
@@ -191,6 +195,35 @@ test('a pocket, category or asset used only by a repeating bill is guarded', asy
   await edited(3, { costs: [{ id: 'insurance', pocket_id: null, property_id: null }] })
   assert.equal((await send('DELETE', '/budget/pockets/bills')).status, 204)
   assert.equal((await send('DELETE', '/assets/cottage')).status, 204)
+})
+
+test('a cost skipped in one month is still guarded, moves with its category and is part of a household file', async () => {
+  await ok(send('POST', '/budget/pockets', { name: 'Bills' }))
+  const lunch: CostEdit = { id: 'lunch', name: 'School lunch', category_id: 'car', amount_cents: 9500, pocket: 'Bills', property_id: 'cottage' }
+  await edited(0, { costs: [rent, lunch] })
+  const now = await edited(0, { costs: [{ id: 'lunch', skip: true }] })
+  assert.deepEqual([now.costs.map(row => row.id), now.skipped?.map(row => row.id), now.totals.spent_cents], [['rent'], ['lunch'], 100000])
+  const ahead = await edited(2, { costs: [{ id: 'rent', skip: true }] })
+  assert.deepEqual([ahead.filled, ahead.expected?.costs.map(row => row.id), ahead.skipped?.map(row => row.id)], [false, ['lunch'], ['rent']])
+
+  await refused(send('DELETE', '/budget/pockets/bills'), 409, /Archive this pocket instead/)
+  await refused(send('DELETE', '/assets/cottage?force=true'), 400, /Remove its links/)
+  assert.equal((await send('DELETE', '/categories/car?reassign_to=home&expected_count=1')).status, 204)
+  const saved = await budget()
+  assert.equal(saved.months[at(0)].skipped?.[0].category_id, 'home')
+
+  const body = await (await get('/export/household')).text()
+  await edited(0, { costs: [{ id: 'lunch', skip: false }] })
+  const restore = (path: string, raw: string, headers = {}) => app.request('/api/v1/import/household' + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: raw })
+  const preview = await ok<RestorePreview>(restore('?preview=true', body))
+  assert.deepEqual(preview.changes.budget_items, { added: 1, updated: 0, removed: 1 })
+  await ok(restore('', body, { 'if-match': `"${preview.revision}"` }))
+  assert.deepEqual(await budget(), saved)
+
+  const file = JSON.parse(body) as { database: { budget: Budget } }
+  const { costs, skipped } = file.database.budget.months[at(0)]
+  costs.push(skipped![0])
+  await refused(restore('?preview=true', JSON.stringify(file)), 400, /Each cost needs its own id in a month/)
 })
 
 test('an income source with only a repeating amount counts as used', async () => {

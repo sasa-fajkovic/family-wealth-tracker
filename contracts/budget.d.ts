@@ -46,6 +46,7 @@ export interface WealthLine {
 export interface MonthEntries {
   copied_from?: string
   costs: CostLine[]
+  skipped?: CostLine[]
   pockets: PocketLine[]
   wealth: WealthLine[]
   income_days?: Record<string, number>
@@ -199,11 +200,12 @@ export interface BudgetMonth {
   totals: BudgetTotals
   income: IncomeRow[]
   costs: CostRow[]
+  skipped?: CostRow[]
   pockets: PocketRow[]
   wealth: WealthRow[]
   ledger: LedgerLine[]
   later: { costs: RepeatRow[]; income: RepeatRow[] }
-  expected?: ExpectedRow[]
+  expected?: Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>
 }
 
 export interface RepeatEdit {
@@ -233,6 +235,7 @@ export interface CostEdit {
   pocket?: string
   share_cents?: number
   later?: true
+  skip?: boolean
 }
 export interface PocketEdit {
   pocket_id?: string
@@ -290,13 +293,6 @@ export interface UpcomingRow {
   date: string
   amount_cents: number
   icon?: IconId
-}
-export interface ExpectedRow extends Omit<UpcomingRow, 'date'> {
-  item_id: string
-  day?: number
-  date: string | null
-  color: string
-  repeats: boolean
 }
 export interface BudgetOverview {
   month: BudgetMonth

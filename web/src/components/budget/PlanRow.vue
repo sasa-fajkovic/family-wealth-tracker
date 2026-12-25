@@ -13,7 +13,8 @@ const props = defineProps<{ line: PlanLine; edits: BudgetEdits; actions: LineAct
 const { typed, recorded, invalid, type, leave, cancel } = props.edits
 const changed = computed(() => props.edits.changed(props.line.key))
 const details = computed(() => {
-  const { key, date, detail, previous, cents, was: text = 'wasAmount' } = props.line
+  const { key, date, detail, previous, cents, skipped, was: text = 'wasAmount' } = props.line
+  if (skipped) return tr('skippedThisMonth')
   if (changed.value) return `${tr('notSavedYet')} · ${tr('wasAmount', { amount: budgetMoney(recorded(key)) })}`
   const was = previous !== null && previous !== cents ? tr(text, { amount: budgetMoney(previous) }) : ''
   return [date && dayLabel(date), detail, was].filter(Boolean).join(' · ')
@@ -21,14 +22,15 @@ const details = computed(() => {
 </script>
 
 <template>
-  <li class="plan-row" :data-line="line.key">
+  <li class="plan-row" :class="{ grey: line.expected || line.skipped }" :data-line="line.key">
     <Glyph :name="line.name" :icon="line.icon" :type="line.type" :color="line.color" :item-color="line.itemColor" />
     <div class="plan-name">
       <RouterLink :to="to">{{ line.name }}</RouterLink>
       <small v-if="details" :class="{ changed }">{{ details }}</small>
       <small v-if="line.warning" class="short">{{ line.warning }}</small>
     </div>
-    <AmountCell :label="line.name" :cents="line.cents" :draft="typed.get(line.key)" :invalid="invalid(line.key)" :changed="changed"
+    <component :is="line.skipped ? 's' : 'span'" v-if="line.expected || line.skipped" class="plan-amount">{{ budgetMoney(line.cents) }}</component>
+    <AmountCell v-else :label="line.name" :cents="line.cents" :draft="typed.get(line.key)" :invalid="invalid(line.key)" :changed="changed"
       @type="type(line.key, $event)" @leave="leave(line.key)" @cancel="cancel(line.key)" />
     <BudgetActions :name="line.name" :actions="actions" />
   </li>

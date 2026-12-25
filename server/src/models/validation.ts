@@ -10,7 +10,7 @@ import { validateReviewVariances } from '../calc/monthReview.js'
 import { validateLedger } from '../calc/ledger.js'
 import { planningSchema, validatePlanningOwners } from './planning.js'
 import { ledgerSchema } from './review.js'
-import { budgetSchema } from './budget.js'
+import { budgetSchema, costsOf } from './budget.js'
 
 export { monthSchema } from './fields.js'
 export { displayName, growthSchema } from './fields.js'
@@ -109,7 +109,7 @@ function validateLinks(db: Database) {
   db.budget.repeats?.costs.forEach(checkCost)
   for (const { asset_id } of db.budget.repeats?.income ?? []) checkIncome(asset_id, 'asset_id', asset_id)
   for (const [month, entries] of Object.entries(db.budget.months)) {
-    entries.costs.forEach(checkCost)
+    costsOf(entries).forEach(checkCost)
     for (const line of entries.pockets) checkPocket(month, line.pocket_id)
     for (const line of entries.wealth) checkWealth(month, line.asset_id)
     for (const field of ['income_days', 'income_notes'] as const) {

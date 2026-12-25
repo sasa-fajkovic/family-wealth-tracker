@@ -4,7 +4,7 @@ import type { PlanPart } from '../../design/plan'
 import PlanIcon from '../../design/PlanIcon.vue'
 import { budgetMoney } from '../../utils/budget'
 
-defineProps<{ part: PlanPart; title: string; total: number; addLabel: string }>()
+defineProps<{ part: PlanPart; title: string; total: number; addLabel?: string }>()
 defineEmits<{ add: [opener: HTMLElement] }>()
 </script>
 
@@ -14,7 +14,7 @@ defineEmits<{ add: [opener: HTMLElement] }>()
       <PlanIcon :part="part" />
       <h2 :id="'plan-title-' + part" tabindex="-1">{{ title }}</h2>
       <strong>{{ budgetMoney(total) }}</strong>
-      <button type="button" class="plan-add" :aria-label="addLabel" @click="$emit('add', $event.currentTarget as HTMLElement)">
+      <button v-if="addLabel" type="button" class="plan-add" :aria-label="addLabel" @click="$emit('add', $event.currentTarget as HTMLElement)">
         <Plus aria-hidden="true" /><span>{{ $t('add') }}</span>
       </button>
     </header>

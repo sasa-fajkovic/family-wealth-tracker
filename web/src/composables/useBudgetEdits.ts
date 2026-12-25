@@ -58,7 +58,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     running.value++
     try {
       await changeBudgetMonth(period, revision => {
-        if (edit.costs?.length || edit.pockets?.length || edit.wealth?.length) startedMonths.add(period)
+        if (edit.costs?.some(row => row.skip === undefined) || edit.pockets?.length || edit.wealth?.length) startedMonths.add(period)
         return editBudgetMonth(period, { ...edit, revision })
       })
       showSaved('')
@@ -104,19 +104,25 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     problem.value = undefined
   }
 
-  async function remove(line: PlanLine, removed: Removed) {
-    const { key, restore } = line
-    const { note: done, ...scope } = removed
-    const cents = recorded(key)
-    cancel(key)
+  async function apply(edit: MonthEdit, done = '', step?: typeof undo.value) {
     undo.value = undefined
     problem.value = undefined
-    const reason = await send(removalEdit(key, cents, scope))
-    if (reason) problem.value = { text: reason, again: () => remove(line, removed) }
+    const reason = await send(edit)
+    if (reason) problem.value = { text: reason, again: () => apply(edit, done, step) }
     else {
       showSaved(done)
-      if (restore && !scope.later) undo.value = { key, edit: restore }
+      undo.value = step
     }
+  }
+
+  const unskip = (id: string): MonthEdit => ({ costs: [{ id, skip: false }] })
+  const bringBack = ({ id }: PlanLine) => apply(unskip(id))
+
+  async function remove({ key, id, restore }: PlanLine, { note: done, ...scope }: Removed) {
+    const cents = recorded(key)
+    cancel(key)
+    const back = scope.skip ? unskip(id) : scope.later ? undefined : restore
+    await apply(removalEdit(key, cents, scope), done, back && { key, edit: back })
   }
 
   function settle(message = '') {
@@ -179,6 +185,6 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
 
   return {
     view, typed, changes, problem, status, note, undo, asking, choose,
-    recorded, invalid, changed, type, leave, cancel, setAmount, save, discard, remove, restore, settle, dropLines,
+    recorded, invalid, changed, type, leave, cancel, setAmount, save, discard, remove, bringBack, restore, settle, dropLines,
   }
 }

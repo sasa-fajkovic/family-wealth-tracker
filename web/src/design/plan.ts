@@ -1,5 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { CostRow, ExpectedRow, IncomeRow, MonthEdit, PocketRow, WealthRow } from '../types/budget'
+import type { BudgetMonth, CostRow, IncomeRow, MonthEdit, PocketRow, WealthRow } from '../types/budget'
 import type { IconId } from '../types'
 import { tr } from '../i18n'
 import { budgetMoney } from '../utils/budget'
@@ -32,6 +32,7 @@ export interface PlanLine {
   pocket?: string
   earlier?: string
   expected?: boolean
+  skipped?: boolean
   restore?: MonthEdit
 }
 
@@ -76,17 +77,13 @@ export function wealthLine(row: WealthRow): PlanLine {
   }
 }
 
-const expectedTypes = { income: 'income', cost: 'costs', wealth: 'asset' } as const
+export function expectedLines({ income, costs, wealth }: Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>, month: string) {
+  const expected = (line: PlanLine) => ({ ...line, expected: true })
+  return { income: income.map(row => expected(incomeLine(row))), costs: costs.map(row => expected(costLine(row, month))), wealth: wealth.map(row => expected(wealthLine(row))) }
+}
 
 export function linePage({ kind, id }: PlanLine, month: string): RouteLocationRaw {
   if (kind === 'pocket') return { path: '/pockets', query: { month, pocket: id } }
   if (kind === 'cost') return { path: '/costs', query: { month, item: id } }
   return { path: '/data-points', query: { month, asset: id, from: 'plan' } }
-}
-
-export function expectedLine({ kind, item_id, label, detail, icon, color, date, amount_cents, repeats }: ExpectedRow): PlanLine {
-  return {
-    key: lineKey(kind, item_id), kind, id: item_id, name: label, detail, type: expectedTypes[kind], icon, color, date,
-    cents: amount_cents, previous: null, repeats, expected: true,
-  }
 }

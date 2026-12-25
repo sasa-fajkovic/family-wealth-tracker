@@ -57,7 +57,7 @@ test('an empty month starts from the last filled month', async ({ page, request 
   await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
   await page.goto('/budget?month=2031-02')
   const months = page.getByRole('navigation', { name: 'Budget months' })
-  await expect(page.getByRole('heading', { name: 'No plan for February 2031 yet' })).toBeVisible()
+  await expect(page.getByText('February 2031 is not filled yet.')).toBeVisible()
   await expect(months.getByRole('button', { name: 'January 2031' })).toHaveAccessibleName('January 2031, 400,00 € left')
   await expect(months.getByRole('button', { name: 'February 2031' })).toHaveAccessibleName('February 2031, no plan yet')
   await expect(page.getByRole('button', { name: 'Copy from…' })).toHaveCount(0)
@@ -252,7 +252,7 @@ test('leaving with unsaved amounts asks whether to stay, discard or save', async
   await rent.fill('1175')
   await page.getByRole('button', { name: 'Next month' }).click()
   await answer('Save')
-  await expect(page.getByRole('heading', { name: 'No plan for February 2031 yet' })).toBeVisible()
+  await expect(page.getByText('February 2031 is not filled yet.')).toBeVisible()
   expect((await getMonth(request, '2031-01')).costs[0].amount_cents).toBe(117500)
 })
 
@@ -349,7 +349,7 @@ test('leaving the plan waits for the running save and keeps the amount', async (
   await expect(unsaved(page)).toHaveCount(0)
   await expect(page).toHaveURL('/budget?month=2031-01')
   release()
-  await expect(page.getByRole('heading', { name: 'No plan for February 2031 yet' })).toBeVisible()
+  await expect(page.getByText('February 2031 is not filled yet.')).toBeVisible()
   expect((await getMonth(request, '2031-01')).costs[0].amount_cents).toBe(101000)
 })
 
@@ -893,8 +893,9 @@ test('a filled month is replaced by a copy only after a clear warning, and can b
 
   await menu(page, 'February 2031', 'Clear month')
   await expect(confirmation(page)).toContainText('Clear February 2031?')
+  await expect(confirmation(page)).toContainText('Repeating items stay visible in grey until you stop them.')
   await confirmation(page).getByRole('button', { name: 'Clear month' }).click()
-  await expect(page.getByRole('heading', { name: 'No plan for February 2031 yet' })).toBeVisible()
+  await expect(page.getByText('February 2031 is not filled yet.')).toBeVisible()
   await expect(page.locator('[data-month-trigger]')).toBeFocused()
   await expect(amount(page, 'Lantern Works')).toHaveValue('2800,00')
   const february = await getMonth(request, '2031-02')
@@ -1379,7 +1380,7 @@ for (const [language, messages] of Object.entries({ en, de, hr })) {
     }
     await page.goto('/budget?month=2031-02')
     await expect(page.getByRole('button', { name: messages.startEmpty })).toBeVisible()
-    await expect(page.locator('.empty-month')).toContainText(/2031/)
+    await expect(page.locator('.copy-note')).toContainText(/2031/)
     await fits()
   })
 }
@@ -1660,7 +1661,7 @@ test('a category opens by itself for a cost that was added, changed or opened fr
 test('a month started empty stays open until it is filled or cleared', async ({ page, request }) => {
   const { housing } = await willowHousehold(request)
   await editMonth(request, '2031-01', { costs: [{ name: 'Rent', category_id: housing, amount_cents: 1000 }] })
-  const empty = page.getByRole('heading', { name: 'No plan for February 2031 yet' })
+  const empty = page.getByText('February 2031 is not filled yet.')
   const addCost = page.getByRole('button', { name: 'Add cost', exact: true })
   const started = () => page.evaluate(() => localStorage.getItem('wealthtrack-started-months'))
   await page.goto('/budget?month=2031-02')

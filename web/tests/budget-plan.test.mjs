@@ -43,6 +43,7 @@ test('one changed line produces an edit for only that line', () => {
   assert.deepEqual(lineEdit('pocket:holidays', 2), { pockets: [{ pocket_id: 'holidays', amount_cents: 2 }] })
   assert.deepEqual(lineEdit('wealth:etf', null), { wealth: [{ asset_id: 'etf', amount_cents: null }] })
   assert.deepEqual(lineEdit('cost:c1', null, { later: true }), { costs: [{ id: 'c1', amount_cents: null, later: true }] })
+  assert.deepEqual(lineEdit('cost:c1', null, { skip: true }), { costs: [{ id: 'c1', skip: true }] })
   assert.deepEqual(lineEdit('income:lantern', 5, { repeat: { every: 0 }, later: true }), { income: [{ asset_id: 'lantern', amount_cents: 5, repeat: { every: 0 }, later: true }] })
   assert.equal(lineAmount(month, 'pocket:holidays'), 30000)
   assert.equal(lineAmount(month, 'cost:gone'), undefined)
@@ -109,6 +110,7 @@ test('costs are grouped by category ID in the order of the month', () => {
     ['housing', 'Housing', 49500, ['c1', 'c3']],
     ['food', 'Food', 62000, ['c2']],
   ])
+  assert.deepEqual(costGroups([...month.costs, { ...month.costs[1], id: 'c4', skipped: true }]).map(({ total, rows }) => [total, rows.length]), [[49500, 2], [62000, 2]])
 })
 
 test('pockets are grouped by where the money is kept, those without a place last', () => {

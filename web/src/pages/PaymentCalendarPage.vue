@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { CalendarDays, List, Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import BudgetLayout from '../components/budget/BudgetLayout.vue'
@@ -7,23 +8,24 @@ import CalendarMap from '../components/budget/CalendarMap.vue'
 import CalendarPayment from '../components/budget/CalendarPayment.vue'
 import EmptyMonth from '../components/budget/EmptyMonth.vue'
 import { useActionDialog } from '../composables/useActionDialog'
-import { isEmptyMonth, useBudgetMonth } from '../composables/useBudgetMonth'
+import { expectedIn, isEmptyMonth, useBudgetMonth } from '../composables/useBudgetMonth'
 import { useCalendarCapacity } from '../composables/useCalendarCapacity'
-import { costLine, expectedLine, incomeLine, wealthLine, type PlanLine } from '../design/plan'
+import { costLine, expectedLines, incomeLine, wealthLine, type PlanLine } from '../design/plan'
 import { locale } from '../i18n'
 import { monthName, today as currentDay } from '../utils/budget'
 import { formatDay } from '../utils/format'
 
 const { show } = useActionDialog()
+const router = useRouter()
 const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
 const empty = computed(() => !!data.value && isEmptyMonth(data.value))
-const expected = computed(() => empty.value && data.value?.expected?.length ? data.value.expected : undefined)
+const expected = computed(() => data.value && expectedIn(data.value))
 const lines = computed<PlanLine[]>(() => {
   if (!data.value) return []
   const { month, income, costs, wealth } = data.value
   return [
     ...income.map(row => incomeLine(row)), ...costs.map(row => costLine(row, month)), ...wealth.map(wealthLine),
-    ...expected.value?.map(expectedLine) ?? [],
+    ...expected.value ? Object.values(expectedLines(expected.value, month)).flat() : [],
   ]
 })
 const shown = computed(() => data.value?.month ?? month.value)
@@ -44,7 +46,8 @@ watch(lines, (rows, before) => {
 function add(day: number, opener: HTMLElement) {
   show({ kind: 'budget', month: shown.value, form: 'cost', day }, opener)
 }
-function edit({ kind, id }: PlanLine, opener: HTMLElement) {
+function edit({ kind, id, key, expected, repeats }: PlanLine, opener: HTMLElement) {
+  if (expected && !repeats) return void router.push({ path: '/budget', query: { month: shown.value, focus: key } })
   show({ kind: 'budget', month: shown.value, form: kind, id }, opener)
 }
 function toggle(key: string) {
@@ -102,7 +105,7 @@ function visible(day: number) {
     </template>
     <p v-if="error" role="alert" class="plan-error">{{ error }} <Button :label="$t('retry')" text @click="reload" /></p>
     <p v-if="!data && !error" role="status">{{ $t('loadingCalendar') }}</p>
-    <EmptyMonth v-if="data && empty" :data="data" :expected="!!expected" />
+    <EmptyMonth v-if="data && empty" :data="data" />
     <template v-if="data && (!empty || lines.length)">
       <p v-if="!hasDated" class="calendar-note" role="status">{{ $t('noPaymentsHaveADateThisMonth') }}</p>
       <div class="calendar-frame" :class="{ 'agenda-frame': agenda }">

@@ -102,8 +102,9 @@ function compare(current: { id: string }[], incoming: { id: string }[]): Restore
 
 function plans({ budget }: Database) {
   const months = Object.entries(budget?.months ?? {})
-  const lines = months.flatMap(([month, { costs, pockets, wealth }]) => [
+  const lines = months.flatMap(([month, { costs, skipped = [], pockets, wealth }]) => [
     ...costs.map(item => ({ id: `cost:${item.id}:${month}`, item })),
+    ...skipped.map(item => ({ id: `skipped:${item.id}:${month}`, item })),
     ...pockets.map(item => ({ id: `pocket:${item.pocket_id}:${month}`, item })),
     ...wealth.map(item => ({ id: `wealth:${item.asset_id}:${month}`, item })),
   ])

@@ -46,7 +46,7 @@ function present({ budget: { months, repeats } }: BudgetState, plan?: BudgetMont
   const repeat = repeats?.costs.find(same)
   const line = plan?.costs.find(same)
   const last = rows[rows.length - 1]?.month
-  const over = !repeat && (line?.ended || (line?.every !== 0 && Object.keys(months).some(key => key > last && months[key].costs.length)))
+  const over = !repeat && (line?.ended || (line?.every !== 0 && Object.keys(months).some(key => key > last && months[key].costs.length && !months[key].skipped?.some(same))))
   cost.value = { rows, shown, line, next: shown && repeat && nextDue(repeat, shown.month), end: over ? last : undefined }
 }
 watch([budgetVersion, retry], async (_, __, invalidate) => {
