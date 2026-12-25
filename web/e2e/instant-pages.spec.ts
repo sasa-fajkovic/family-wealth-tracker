@@ -51,7 +51,7 @@ test('every page and tab shows its content before the server has answered again'
   await tab(page, 'Calendar')
   await expect(page.getByText('Rent', { exact: true }).first()).toBeVisible()
   await tab(page, 'Income')
-  await expect(page.getByRole('img', { name: 'Line chart of income by month' })).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Monthly income' })).toBeVisible()
 
   await section(page, 'Wealth')
   await expect(page.locator('.wealth-amount')).toHaveText('1.200,00 €')

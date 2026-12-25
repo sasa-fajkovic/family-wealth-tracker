@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { formatEur, formatMonth } from '../utils/format'
-import { chartEdge } from './plot'
 import { useSize } from './size'
-import { monthLabels, wideChart } from './wealth/wide'
+import { chartEdge, monthLabels, wideChart } from './wealth/wide'
 
 const props = defineProps<{ points: { month: string; value: number | null }[] }>()
 const emit = defineEmits<{ open: [month: string] }>()

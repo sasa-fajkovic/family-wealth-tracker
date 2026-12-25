@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { smooth, smoothValues, sparkPoints, sparkSegments } from '../src/design/spark.ts'
+import { smooth, sparkPoints, sparkSegments } from '../src/design/spark.ts'
 
 test('sparklines keep missing months apart and retain signed and zero amounts', () => {
   const points = sparkPoints([-20, 0, null, 20, null, null])
@@ -85,13 +85,4 @@ test('a line never leaves the range of its amounts', () => {
     const { at } = smooth(points, 10)
     for (let x = 0; x <= points.at(-1).x; x += .5) assert.ok(at(x) >= Math.min(...heights) - 1e-9 && at(x) <= Math.max(...heights) + 1e-9, count + ' months at ' + x)
   }
-})
-
-test('a year of amounts is drawn as it is, ten years as a soft line, and missing months stay empty', () => {
-  const year = [100, 300, null, 200, 250, null, null, 0, 50, 400, 380, 390]
-  assert.deepEqual(smoothValues(year), year)
-  const long = smoothValues(Array.from({ length: 120 }, (_, i) => i === 60 ? null : i % 12 === 5 ? 5000 : 2000))
-  assert.equal(long[60], null)
-  assert.ok(long.every((value, i) => value === null || value >= 2000 - 1e-9 && value <= 5000 && (!i || long[i - 1] === null || Math.abs(value - long[i - 1]) < 700)))
-  assert.deepEqual(smoothValues([7]), [7])
 })

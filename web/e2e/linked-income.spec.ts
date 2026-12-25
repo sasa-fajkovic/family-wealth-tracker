@@ -34,6 +34,6 @@ test('income typed in the plan is the income on the income page', async ({ page,
   await views.getByRole('link', { name: 'Income', exact: true }).click()
   await expect(total).toContainText('3.250,50')
   await page.getByRole('button', { name: 'Show planned' }).click()
-  await expect(page.getByText('1 future month is shown only in the chart.')).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Monthly income' })).toHaveAttribute('aria-valuemax', '2')
   await expect(total).toContainText('3.250,50')
 })

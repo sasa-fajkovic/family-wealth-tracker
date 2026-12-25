@@ -80,3 +80,14 @@ test('salary continues across employers and filters independently of person and 
   assert.equal(incomeHistory(data, people, null, new Set(), undefined, 'type').total, 1400)
   assert.equal(incomeHistory(data, people, 'a', new Set(), undefined, 'source').rows.length, 3)
 })
+
+test('the period starts with the first recorded month and still reaches today without any', () => {
+  const months = ['2026-09', ...snapshot.months]
+  const later = { ...snapshot, months, asset_series: snapshot.asset_series.map(row => ({ ...row, values: [0, ...row.values], observation_status: ['missing', ...row.observation_status] })) }
+  const view = incomeHistory(later, people, null, new Set())
+  assert.deepEqual(view.chart.months, snapshot.months)
+  assert.deepEqual([view.end, view.recorded, view.missing], [3, 2, 1])
+  assert.deepEqual(incomeHistory(later, people, 'a', new Set(['b', 'c'])).chart.months, snapshot.months)
+  const planned = incomeHistory({ ...later, asset_series: later.asset_series.slice(2, 3) }, people, null, new Set())
+  assert.deepEqual([planned.chart.months[0], planned.end, planned.latest], ['2026-12', 1, null])
+})

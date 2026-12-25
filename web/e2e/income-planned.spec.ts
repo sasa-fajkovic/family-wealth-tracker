@@ -1,38 +1,15 @@
 import { create, monthFromNow } from './budget-household'
 import { choose } from './choose'
 import type { APIRequestContext, Page } from '@playwright/test'
-import type { PointElement } from 'chart.js'
-import { chartValue, drawnCharts } from './drawn-charts'
 import { expect, test } from './household-fixture'
 import type { Asset } from '../src/types'
-import { formatMonth } from '../src/utils/format'
+import { formatEur, formatMonth } from '../src/utils/format'
 import { wideValues } from './wide-chart'
 
 function startsWith(text: string) { return new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }
-function monthLabel(offset: number) { return formatMonth(monthFromNow(offset), 'short') }
-async function plannedPoint(page: Page, targetMonth: string, currentMonth: string, value = 500) {
-  const charts = await drawnCharts(page)
-  return charts.evaluate((charts, { targetMonth, currentMonth, value }) => {
-    for (const chart of charts) {
-      const { labels = [], datasets } = chart.data
-      const index = labels.indexOf(targetMonth)
-      if (index < 2) continue
-      const datasetIndex = datasets.findIndex(dataset => dataset.data[index] === value)
-      if (datasetIndex < 0) continue
-      const points = chart.getDatasetMeta(datasetIndex).data as PointElement[]
-      return {
-        value: datasets[datasetIndex].data[index],
-        missing: [datasets[datasetIndex].data[index - 2], datasets[datasetIndex].data[index - 1]],
-        radius: points[index].options.radius,
-        skipped: [points[index - 2].skip, points[index - 1].skip],
-        spanGaps: Reflect.get(chart.options, 'spanGaps') === true,
-        marker: Reflect.get(chart.options.plugins!, 'plannedMarker').index,
-        currentIndex: labels.indexOf(currentMonth),
-      }
-    }
-    return null
-  }, { targetMonth, currentMonth, value })
-}
+function told(offset: number, value: string | number) { return `${formatMonth(monthFromNow(offset))} ${typeof value === 'number' ? formatEur(value) : value}`.replace(/\s/g, ' ') }
+async function shownMonths(page: Page) { return (await wideValues(page)).map(text => text.replace(/\s/g, ' ')) }
+function totalOf(page: Page) { return page.locator('.source-total') }
 
 async function incomeSource(request: APIRequestContext, prefix: string) {
   const suffix = Date.now()
@@ -67,11 +44,11 @@ test('income types combine employers and can be filtered separately from freelan
   await groups.getByText('Category').click()
   await expect(page.getByRole('heading', { name: 'Income by category', exact: true })).toBeVisible()
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  const total = page.getByText('Period total', { exact: true }).locator('..')
+  const total = totalOf(page)
   await expect(total).toContainText('2.500,00')
   await page.getByRole('button', { name: startsWith(freelance.name), pressed: true }).click()
   await expect(total).toContainText('2.300,00')
-  await expect(page.getByText('Monthly average', { exact: true }).locator('..')).toContainText('1.150,00')
+  await expect(page.locator('.wealth-line')).toContainText('Monthly average 1.150 €')
   await groups.getByText('Source').click()
   await expect(page.getByRole('button', { name: startsWith(second.name) })).toContainText('1.300,00')
   await expect(page.getByRole('button', { name: startsWith(source.name) })).toContainText('1.000,00')
@@ -87,11 +64,13 @@ test('future income is optional on the timeline and never counted as recorded', 
   await page.goto('/income')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  const total = page.getByText('Period total', { exact: true }).locator('..')
-  const average = page.getByText('Monthly average', { exact: true }).locator('..')
+  const total = totalOf(page)
+  const average = page.locator('.income-average')
   await expect(total).toContainText('1.300,00')
-  await expect(average).toContainText('650,00')
-  await expect(page.getByText('2 of 12 months recorded')).toBeVisible()
+  await expect(average).toHaveText('Monthly average 650 €')
+  await expect(page.locator('.wealth-amount')).toHaveText('1.000,00 €')
+  await expect(page.locator('.wealth-line')).toContainText('+700 € vs last month')
+  await expect(page.getByText('Today', { exact: true })).toHaveCount(0)
   const toggle = page.getByRole('button', { name: 'Show planned', exact: true })
   await expect(toggle).toBeEnabled()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
@@ -101,18 +80,15 @@ test('future income is optional on the timeline and never counted as recorded', 
   })
   await toggle.click()
   await response
-  await expect(page.getByText(`${monthLabel(-11)} – ${monthLabel(0)}`)).toBeVisible()
-  await expect(page.getByText('1 future month is shown only in the chart.')).toBeVisible()
+  await expect(page.getByText('Today', { exact: true })).toBeVisible()
+  await expect(page.locator('.sources header span')).toHaveText(`${formatMonth(monthFromNow(-1), 'short')} – ${formatMonth(monthFromNow(0), 'short')}`)
   await expect(total).toContainText('1.300,00')
-  await expect(average).toContainText('650,00')
-  await expect.poll(() => plannedPoint(page, monthFromNow(3), monthFromNow(0))).toMatchObject({ value: 500, missing: [null, null], skipped: [true, true], spanGaps: false })
-  const point = await plannedPoint(page, monthFromNow(3), monthFromNow(0))
-  expect(point?.radius).toBeGreaterThan(0)
-  expect(point?.marker).toBe(point?.currentIndex)
+  await expect(average).toHaveText('Monthly average 650 €')
+  expect(await shownMonths(page)).toEqual([told(-1, 300), told(0, 1000), told(1, 'No data'), told(2, 'No data'), told(3, '500 €')])
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-  await expect.poll(() => plannedPoint(page, monthFromNow(3), monthFromNow(0))).toBeNull()
+  await expect(page.getByRole('slider', { name: 'Monthly income' })).toHaveAttribute('aria-valuemax', '2')
   await expect(total).toContainText('1.300,00')
 })
 
@@ -123,7 +99,7 @@ test('timeline reports when selected sources have no planned income', async ({ p
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await page.getByRole('button', { name: 'Show planned', exact: true }).click()
   await expect(page.getByText('No planned income for the selected sources.')).toBeVisible()
-  await expect(page.getByText('Period total', { exact: true }).locator('..')).toContainText('0,00')
+  await expect(totalOf(page)).toContainText('0,00')
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toContainText('0,00')
 })
 
@@ -153,14 +129,14 @@ test('planned-only sources can be excluded and re-enabled without changing actua
   const toggle = page.getByRole('button', { name: 'Show planned', exact: true })
   const sourceToggle = page.getByRole('button', { name: startsWith(source.name), pressed: true })
   await expect(sourceToggle).toHaveCount(0)
-  const total = page.getByText('Period total', { exact: true }).locator('..')
+  const total = totalOf(page)
   await expect(total).toContainText('300,00')
   await toggle.click()
   await expect(sourceToggle).toBeVisible()
   await expect(sourceToggle).toContainText('Future only')
   await expect(sourceToggle).toContainText('—')
   await expect(sourceToggle).not.toContainText('0,00')
-  await expect.poll(() => plannedPoint(page, monthFromNow(3), monthFromNow(0))).not.toBeNull()
+  expect((await shownMonths(page)).at(-1)).toBe(told(3, '500 €'))
   await sourceToggle.click()
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: false })).toBeVisible()
   await expect(page.getByText('No planned income for the selected sources.')).toBeVisible()
@@ -169,7 +145,7 @@ test('planned-only sources can be excluded and re-enabled without changing actua
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: false })).toHaveCount(0)
   await toggle.click()
   await page.getByRole('button', { name: startsWith(source.name), pressed: false }).click()
-  await expect.poll(() => plannedPoint(page, monthFromNow(3), monthFromNow(0))).not.toBeNull()
+  expect((await shownMonths(page)).at(-1)).toBe(told(3, '500 €'))
   await expect(total).toContainText('300,00')
 })
 
@@ -181,10 +157,11 @@ test('recorded zero stays visible in the household and personal income timelines
   ] })
   await page.goto('/income')
   await page.getByRole('button', { name: 'Show planned', exact: true }).click()
-  for (const grouping of ['All', person.name]) {
+  for (const grouping of ['Everyone', person.name]) {
     await choose(page.getByRole('combobox', { name: 'Filter by person' }), grouping)
-    await expect.poll(() => plannedPoint(page, monthFromNow(11), monthFromNow(0), 0)).toMatchObject({ value: 0, missing: [null, null], skipped: [true, true], spanGaps: false })
-    expect((await plannedPoint(page, monthFromNow(11), monthFromNow(0), 0))?.radius).toBeGreaterThan(0)
+    await expect(page.locator('.wide-alone')).toHaveCount(1)
+    const shown = await shownMonths(page)
+    expect([shown[0], ...shown.slice(-2)]).toEqual([told(0, 0), told(10, 'No data'), told(11, '0 €')])
   }
 })
 
@@ -203,20 +180,17 @@ test('income grouping keeps missing values distinct when person and asset IDs co
     { asset_id: third.id, year_month: monthFromNow(0), value: 30 },
   ] })
   await page.goto('/income')
-  const income = 'Line chart of income by month'
   const source = (name: string) => page.getByRole('button', { name: startsWith(name) })
   await expect(source(otherPerson.name)).toContainText('20,00')
   await expect(source(person.name)).toContainText('40,00')
-  expect(await chartValue(page, income, monthFromNow(-2))).toBeNull()
-  expect(await chartValue(page, income, monthFromNow(-1))).toBe(10)
-  expect(await chartValue(page, income, monthFromNow(0))).toBe(50)
+  expect(await shownMonths(page)).toEqual([told(-1, 10), told(0, 50)])
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await expect(source(first.name)).toContainText('10,00')
   await expect(source(third.name)).toContainText('30,00')
-  await expect.poll(() => chartValue(page, income, monthFromNow(0))).toBe(30)
+  expect(await shownMonths(page)).toEqual([told(-1, 10), told(0, 30)])
   await source(third.name).click()
-  await expect.poll(() => chartValue(page, income, monthFromNow(0))).toBeNull()
-  expect(await chartValue(page, income, monthFromNow(-1))).toBe(10)
+  await expect(page.locator('.wealth-line')).toHaveText(/1 of 2 months recorded$/)
+  expect(await shownMonths(page)).toEqual([told(-1, 10), told(0, 'No data')])
 })
 
 test('the Overview starts with a recorded zero debt and leaves unrecorded assets out', async ({ page, request }) => {
@@ -234,23 +208,42 @@ test('the Overview starts with a recorded zero debt and leaves unrecorded assets
   await expect(page.locator('.own-row')).toHaveCount(0)
 })
 
-test('the income chart in full screen fills the window without growing past it', async ({ page, request }) => {
-  const { source } = await incomeSource(request, 'Wide')
-  await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(0), value: 100 })
-  await page.goto('/income')
-  const plot = page.locator('.income-chart-plot')
-  const height = () => plot.evaluate(async node => {
-    for (let frame = 0; frame < 40; frame++) await new Promise(requestAnimationFrame)
-    return node.getBoundingClientRect().height
-  })
-  for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 700 }]) {
+test('a month in the income chart names what each person earned and stays on the page', async ({ page, request }) => {
+  const category = await create(request, 'categories', { name: 'Monthly pay', type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' })
+  for (const [name, value] of [['Alex', 900], ['Sam', 1500]] as const) {
+    const person = await create(request, 'persons', { name })
+    const source = await create(request, 'assets', { name: name + ' pay', category_id: category.id, person_id: person.id, projected_yearly_growth: null })
+    await create(request, 'data-points/batch', { items: [-2, -1, 0].map(offset => ({ asset_id: source.id, year_month: monthFromNow(offset), value: value + offset })) })
+  }
+  const box = page.locator('.wide-hover')
+  for (const size of [{ width: 1280, height: 800 }, { width: 393, height: 852 }]) {
     await page.setViewportSize(size)
-    const small = await height()
-    await page.getByRole('button', { name: 'Monthly income' }).click()
-    const large = await height()
-    expect(large).toBeGreaterThan(small)
-    expect((await plot.boundingBox())!.y + large).toBeLessThanOrEqual(size.height)
-    await page.keyboard.press('Escape')
-    expect(await height()).toBe(small)
+    await page.goto('/income')
+    await page.locator('.wide-plot').click()
+    await expect(box).toHaveText(new RegExp(formatMonth(monthFromNow(-1)) + '\\s*2.398,00\\s€\\s*Sam\\s*1.499,00\\s€\\s*Alex\\s*899,00\\s€$'))
+    await expect(page).toHaveURL('/income')
+    const { x, width } = (await box.boundingBox())!
+    expect(x).toBeGreaterThanOrEqual(0)
+    expect(x + width).toBeLessThanOrEqual(size.width)
+    await page.getByRole('button', { name: /^Alex/ }).click()
+    await expect(box).toHaveCount(0)
+    await page.locator('.wide-plot').click()
+    await expect(box).toHaveText(new RegExp(formatMonth(monthFromNow(-1)) + '\\s*899,00\\s€$'))
+    await choose(page.getByRole('combobox', { name: 'Filter by person' }), 'Everyone')
+  }
+})
+
+test('the Budget name and views stay in place on Income', async ({ page }) => {
+  for (const width of [393, 800, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 850 })
+    const places: unknown[] = []
+    for (const path of ['/budget', '/income']) {
+      await page.goto(path)
+      const tabs = page.locator('.wt-section-tabs')
+      await expect(tabs.getByRole('link', { name: 'Income' })).toBeVisible()
+      const at = async (part: typeof tabs) => { const { x, y } = (await part.boundingBox())!; return [Math.round(x), Math.round(y)] }
+      places.push([await at(tabs), width > 767 && await at(page.locator('.wt-page-title'))])
+    }
+    expect(places[1]).toEqual(places[0])
   }
 })

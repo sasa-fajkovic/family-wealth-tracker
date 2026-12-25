@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import SelectButton from 'primevue/selectbutton'
 import { tr } from '../../i18n'
-import { spans, type Span } from './range'
+import { spans, type Span } from '../../composables/useSharedFilters'
 
 const span = defineModel<Span>({ required: true })
 const options = (Object.keys(spans) as Span[]).map(value => ({ value, label: value === 'max' ? tr('all') : tr('shortYears', { count: parseInt(value) }) }))

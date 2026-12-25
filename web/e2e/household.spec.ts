@@ -674,25 +674,21 @@ test.describe('Willow', () => {
     }
   })
 
-  test('a click beside the line opens the month on Income and only reads it on Wealth', async ({ page, request }) => {
+  test('a click beside the line reads the month on Wealth and Income', async ({ page, request }) => {
     const summary = await request.get('/api/v1/summary?range=1y')
     expect(summary.ok()).toBe(true)
     const { months } = await summary.json() as { months: string[] }
     await addItems(request, ['asset', 'cash-inflow'], months)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1280, height: 800 })
-    for (const path of ['/analytics', '/income']) {
+    for (const [path, name] of [['/analytics', 'Net worth trend chart'], ['/income', 'Monthly income']]) {
       await page.goto(path)
-      const chart = page.getByLabel(path === '/analytics' ? 'Net worth trend chart' : 'Line chart of income by month')
+      const chart = page.getByRole('slider', { name })
       await expect(chart).toBeVisible()
       const position = await chart.evaluate(el => ({ x: el.clientWidth * .57, y: el.clientHeight * .15 }))
       await chart.click({ position })
-      if (path === '/income') {
-        await expect(page).toHaveURL(url => url.pathname === '/budget' && url.searchParams.get('month') === months[Math.floor(months.length / 2)])
-      } else {
-        await expect(page.locator('.wide-hover')).toHaveText(/^\w+ \d{4}.*€$/)
-        await expect(page).toHaveURL(/\/analytics/)
-      }
+      await expect(page.locator('.wide-hover')).toHaveText(/^\w+ \d{4}.*€$/)
+      await expect(page).toHaveURL(path)
     }
   })
 

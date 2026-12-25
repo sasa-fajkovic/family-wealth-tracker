@@ -3,9 +3,8 @@ import { computed, ref, useId, watch } from 'vue'
 import { tr } from '../../i18n'
 import { formatEur, formatMonth } from '../../utils/format'
 import { formatWholeEur } from '../../utils/formatters'
-import { chartEdge } from '../plot'
 import { useSize } from '../size'
-import { monthLabels, wideChart, yearLabels } from './wide'
+import { chartEdge, monthLabels, wideChart, yearLabels } from './wide'
 
 const props = defineProps<{
   label: string
@@ -17,6 +16,7 @@ const props = defineProps<{
   fromZero?: boolean
   marked?: number
   tint?: [number, number]
+  split?: { name: string; values: (number | null)[] }[]
   years?: string[]
 }>()
 const year = defineModel<string>('year')
@@ -31,7 +31,7 @@ const pickable = (label: { year?: string }) => !!label.year && !!props.years?.in
 const dot = computed(() => chart.value?.points[focus.value ?? props.marked ?? props.today])
 const selected = computed(() => focus.value === undefined ? undefined : chart.value?.points[focus.value])
 const alone = computed(() => chart.value?.points.filter(({ index, value }) =>
-  value !== null && (props.bridged || (index > 0 && index < props.months.length - 1)) && (props.values[index - 1] ?? props.values[index + 1] ?? null) === null) ?? [])
+  value !== null && (props.bridged || (index > 0 && (index < props.months.length - 1 || index > props.today))) && (props.values[index - 1] ?? props.values[index + 1] ?? null) === null) ?? [])
 const border = computed(() => props.today < props.months.length - 1 ? chart.value?.points[props.today] : undefined)
 const band = computed(() => {
   if (!chart.value || !props.tint) return
@@ -39,10 +39,15 @@ const band = computed(() => {
   const from = points[Math.max(0, props.tint[0] - 1)].x
   return { x: from, width: points[props.tint[1]].x - from }
 })
+const money = (value: number, index: number) => index > props.today ? formatWholeEur(value) : formatEur(value)
 const amount = (index: number) => {
   const value = props.values[index] ?? null
-  return value === null ? tr('noData') : index > props.today ? formatWholeEur(value) : formatEur(value)
+  return value === null ? tr('noData') : money(value, index)
 }
+const shares = computed(() => !selected.value || (props.split?.length ?? 0) < 2 ? [] : props.split!
+  .map(({ name, values }) => ({ name, value: values[selected.value!.index] ?? 0 }))
+  .filter(({ value }) => value)
+  .sort((a, b) => b.value - a.value))
 const told = computed(() => focus.value ?? props.marked ?? Math.max(0, props.today))
 const stops = computed(() => props.months.map((_, i) => i).filter(i => !props.bridged || props.values[i] !== null))
 
@@ -98,8 +103,9 @@ watch(() => [props.months, props.values], () => { focus.value = undefined })
         <i v-if="selected" class="wide-guide" :style="{ left: selected.x + 'px', top: (selected.value === null ? 0 : selected.y) + 'px' }" />
         <i v-for="point in alone" :key="point.index" class="wide-alone" :style="{ left: point.x + 'px', top: point.y + 'px' }" />
         <i v-if="dot && dot.value !== null" class="wide-point" :style="{ left: dot.x + 'px', top: dot.y + 'px' }" />
-        <div v-if="selected" class="wide-hover" :class="{ under: selected.y < 90 && selected.value !== null }" :style="{ left: selected.x + 'px', top: (selected.value === null ? chart.height / 2 : selected.y) + 'px', '--shift': `-${selected.x / chart.width * 100}%` }">
+        <div v-if="selected" class="wide-hover" :class="{ under: selected.y < 90 + shares.length * 18 && selected.value !== null }" :style="{ left: selected.x + 'px', top: (selected.value === null ? chart.height / 2 : selected.y) + 'px', '--shift': `-${selected.x / chart.width * 100}%` }">
           {{ formatMonth(selected.month) }}<strong>{{ amount(selected.index) }}</strong>
+          <span v-for="share in shares" :key="share.name" class="wide-share"><span>{{ share.name }}</span> {{ money(share.value, selected.index) }}</span>
         </div>
       </template>
     </div>
@@ -120,7 +126,7 @@ watch(() => [props.months, props.values], () => { focus.value = undefined })
 .wide-band { fill: var(--wt-text); opacity: .045; }
 .wide-marked { fill: var(--chart-main); opacity: .24; }
 .wide-today { stroke: var(--wt-text-muted); stroke-dasharray: 3 4; opacity: .7; }
-.wide-plot :is(i, span, .wide-hover) { position: absolute; pointer-events: none; white-space: nowrap; }
+.wide-plot > :is(i, span, .wide-hover) { position: absolute; pointer-events: none; white-space: nowrap; }
 .wide-tick { translate: 0 -50%; }
 .wide-now { top: 0; padding-inline: .5rem; font-weight: 600; }
 .wide-now.before { translate: -100%; }
@@ -130,6 +136,8 @@ watch(() => [props.months, props.values], () => { focus.value = undefined })
 .wide-hover { z-index: 1; padding: .5rem .75rem; color: var(--wt-bg); background: var(--wt-text); border-radius: var(--wt-radius); translate: var(--shift) calc(-100% - .9rem); }
 .wide-hover.under { translate: var(--shift) .9rem; }
 .wide-hover strong { display: block; font-size: .95rem; }
+.wide-share { display: flex; justify-content: space-between; gap: 1rem; max-width: min(18rem, 70vw); }
+.wide-share > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wide-axis { position: relative; height: 2.45rem; background: var(--field); font-weight: 560; }
 .wide-axis > * { position: absolute; translate: -50%; white-space: nowrap; }
 .wide-axis > span { top: .65rem; }

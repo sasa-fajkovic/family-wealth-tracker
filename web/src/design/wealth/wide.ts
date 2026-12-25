@@ -16,6 +16,10 @@ interface Input {
 }
 interface Spot { index: number; x: number; y: number }
 
+export function chartEdge(width: number) {
+  return Math.min(160, Math.max(20, Math.min(44, width * .0245), (width - 1280) / 2))
+}
+
 export function yearSpans(months: string[]) {
   const spans: { year: string; from: number; to: number }[] = []
   months.forEach((month, i) => {

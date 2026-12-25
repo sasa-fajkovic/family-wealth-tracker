@@ -109,9 +109,3 @@ export function sparkSegments(points: { x: number; y: number | null }[], { join 
     return { start, end, at: line.at, stop, path: end && line.path(start.x, end.x), ahead: end === stop ? undefined : line.path(end?.x) }
   })
 }
-
-export function smoothValues(values: (number | null)[]) {
-  const points = values.map((y, i) => ({ x: i * 1000 / Math.max(1, values.length - 1), y }))
-  const lines = sparkSegments(points, { reach: 26 })
-  return points.map(({ x, y }) => y === null ? null : lines.find(({ start, stop }) => start.x <= x && x <= stop.x)!.at(x))
-}

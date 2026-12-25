@@ -34,17 +34,7 @@ test('dropdowns and range buttons keep flat hover and selection states in both t
     await suggestion.hover()
     await expect(suggestion).toHaveCSS('box-shadow', 'none')
     await page.goto('/income')
-    if (width === 390) {
-      const picker = page.getByRole('combobox', { name: 'Chart time range' })
-      await picker.click()
-      const option = page.getByRole('option', { name: '6 months', exact: true })
-      await option.hover()
-      await expect(option).toHaveCSS('box-shadow', 'none')
-      await option.click()
-      await expect(picker).toHaveText('6 months')
-      await page.setViewportSize({ width: 1280, height: 800 })
-    }
-    const range = page.getByRole('button', { name: '6M', exact: true })
+    const range = page.getByRole('button', { name: '3Y', exact: true })
     await range.click()
     await expect(range).toHaveAttribute('aria-pressed', 'true')
     await expect(range).toHaveCSS('box-shadow', 'none')

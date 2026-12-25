@@ -30,7 +30,7 @@ test('required controls retain their selected option when clicked again', async 
     const field = page.getByRole('combobox', { name, exact: true })
     for (let i = 0; i < 2; i++) {
       await choose(field, value)
-      await expect(field).toHaveText(value === 'All' ? 'Everyone' : value)
+      await expect(field).toHaveText(value)
     }
   }
   for (const path of ['/analytics', '/income']) {
@@ -38,7 +38,7 @@ test('required controls retain their selected option when clicked again', async 
     await repeat('Chart time range', '1Y')
     await repeat('Chart time range', '3Y')
     await repeatSelection('Filter by person', person.name)
-    await repeatSelection('Filter by person', path === '/income' ? 'All' : 'Everyone')
+    await repeatSelection('Filter by person', 'Everyone')
     await expect(page.getByText(/Could not load data/)).toHaveCount(0)
   }
   await page.goto('/projections')
