@@ -9,7 +9,6 @@ import { i18n, language, tr } from './i18n'
 import { installNumericFields } from './utils/numericFields'
 import App from './App.vue'
 import router from './router'
-import { vActiveScroll } from './directives/activeScroll'
 import { vReturnFocus } from './directives/returnFocus'
 import { lockPageBehindPopups } from './utils/pageLock'
 
@@ -30,7 +29,6 @@ app.use(PrimeVue, {
     },
   },
 })
-app.directive('active-scroll', vActiveScroll)
 app.directive('return-focus', vReturnFocus)
 app.use(router)
 app.mount('#root')

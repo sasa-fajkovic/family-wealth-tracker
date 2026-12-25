@@ -12,7 +12,6 @@ export interface IncomeSeries {
 
 export interface IncomeTimeline {
   months: string[]
-  current_month: string
   series: IncomeSeries[]
   totals: Amount[]
 }
@@ -64,13 +63,16 @@ function groupSeries(data: SummaryResponse, people: Person[], person: string | n
 }
 
 export function incomeHistory(data: SummaryResponse, people: Person[], person: string | null, disabled: ReadonlySet<string>, palette = defaultPalette, grouping: IncomeGrouping = person ? 'source' : 'person') {
-  const { months } = data
-  const current = data.current_month ?? months[months.length - 1]
-  const end = months.filter(month => month <= current).length
-  const groups = groupSeries(data, people, person, palette, grouping)
+  const all = groupSeries(data, people, person, palette, grouping)
+  const current = data.current_month ?? data.months[data.months.length - 1]
+  const now = data.months.filter(month => month <= current).length - 1
+  const start = Math.max(0, Math.min(now, ...all.map(({ values }) => values.findIndex(value => value !== null))))
+  const months = data.months.slice(start)
+  const groups = all.map(group => ({ ...group, values: group.values.slice(start) }))
+  const end = now - start + 1
   const series = grouping !== 'person' ? groups.filter(group => !disabled.has(group.id)) : groups
   const totals = months.map((_, i) => sum(series.map(group => group.values[i])))
-  const chart: IncomeTimeline = { months, current_month: current, series, totals }
+  const chart: IncomeTimeline = { months, series, totals }
   const actual = totals.slice(0, end)
   const total = sum(actual)
   const recorded = actual.filter(amount => amount !== null).length

@@ -399,8 +399,8 @@ test.describe('Income page', () => {
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByRole('button', { name: 'Monthly income', exact: true })).toBeVisible()
-    await expect(page.getByRole('img', { name: /Line chart/ })).toBeVisible()
+    await expect(page.getByRole('slider', { name: 'Monthly income' })).toBeVisible()
+    await expect(page.locator('.wealth-amount')).toHaveText('5.000,00 €')
   })
 
   test('shows summary cards when income data exists', async ({ page, request }) => {
@@ -425,7 +425,7 @@ test.describe('Income page', () => {
 
     await page.goto('/income')
     await expect(page.getByText('Period total', { exact: true })).toBeVisible()
-    await expect(page.getByText('Monthly average', { exact: true })).toBeVisible()
+    await expect(page.locator('.wealth-line')).toHaveText('Monthly average 5.000 €')
   })
 
   test('groups all income by person and filtered income by source', async ({ page, request }) => {
@@ -599,7 +599,7 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
     const range = page.getByRole('group', { name: 'Chart time range' })
-    for (const name of ['YTD', '6M', '1Y', '2Y', '3Y', '5Y', '10Y', 'Max']) {
+    for (const name of ['1Y', '3Y', '5Y', 'All']) {
       await expect(range.getByRole('button', { name, exact: true })).toBeVisible()
     }
     await expect(page.getByRole('combobox', { name: 'Filter by person' })).toBeVisible()
@@ -779,17 +779,16 @@ test('income average includes recorded zero and negative months and excludes pla
   await page.goto('/income')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  await expect(page.getByText('2 of 12 months recorded')).toBeVisible()
-  const avg = page.getByText('Monthly average').locator('..')
-  await expect(avg).toContainText('−50,00')
+  const avg = page.locator('.wealth-line')
+  await expect(avg).toHaveText('−100 € vs last month · Monthly average −50 €')
   await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toBeVisible()
   await page.getByRole('button', { name: 'Show planned', exact: true }).click()
-  await expect(avg).toContainText('−50,00')
-  await expect(page.getByText('2 of 12 months recorded')).toBeVisible()
+  await expect(avg).toContainText('Monthly average −50 €')
   await page.getByRole('button', { name: startsWith(source.name), pressed: true }).click()
   await expect(page.getByText('No sources selected')).toBeVisible()
-  await expect(avg).toContainText('—')
-  await expect(avg).not.toContainText('0,00')
+  await expect(avg).toHaveText('')
+  await expect(page.locator('.wealth-amount')).toHaveText('—')
+  await expect(page.locator('.source-total')).toHaveText(/Period total\s*—/)
 })
 
 test('home balances card counts household balances without income and links to missing ones', async ({ page, request }) => {

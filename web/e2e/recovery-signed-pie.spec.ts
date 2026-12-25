@@ -1,8 +1,9 @@
 import { create, monthFromNow } from './budget-household'
 import { choose } from './choose'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { chartValue } from './drawn-charts'
+import { wideValues } from './wide-chart'
 import { expect, test } from './household-fixture'
+import { formatEur, formatMonth } from '../src/utils/format'
 
 function startsWith(text: string) { return new RegExp('^' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')) }
 async function fixture(request: APIRequestContext, type = 'asset') {
@@ -99,15 +100,16 @@ test('income totals, source shares and the timeline include signed amounts', asy
   await expect(total).toContainText('800,00')
   await expect(deduction).toContainText('−200,00')
   await expect(pay).toContainText('1.000,00')
-  const latest = () => chartValue(page, 'Line chart of income by month', monthFromNow(0))
-  await expect.poll(latest).toBe(800)
+  const latest = page.locator('.wealth-amount')
+  await expect(latest).toHaveText('800,00 €')
+  expect(await wideValues(page)).toEqual([`${formatMonth(monthFromNow(0))} ${formatEur(800)}`])
   await pay.click()
   await expect(total).toContainText('−200,00')
-  await expect.poll(latest).toBe(-200)
+  await expect(latest).toHaveText('−200,00 €')
   await expect(deduction).toHaveAttribute('aria-pressed', 'true')
   await deduction.click()
   await expect(page.getByText('No sources selected')).toBeVisible()
-  await page.locator('.income-disabled').getByRole('button', { name: 'Show all' }).click()
+  await page.locator('.sources').getByRole('button', { name: 'Show all' }).click()
   await expect(total).toContainText('800,00')
   await expect(pay).toHaveAttribute('aria-pressed', 'true')
   await expect(deduction).toHaveAttribute('aria-pressed', 'true')

@@ -5,6 +5,7 @@ import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
 import PlannedToggle from '../components/ui/PlannedToggle.vue'
 import { useInsights } from '../composables/useInsights'
+import { spans, useSharedFilters } from '../composables/useSharedFilters'
 import { formatEur, formatMonth, monthLabel } from '../utils/format'
 import { useMonthLink } from '../composables/chosenMonth'
 import { difference } from '../design/projections/model'
@@ -12,7 +13,6 @@ import Change from '../design/wealth/Change.vue'
 import OwnList from '../design/wealth/OwnList.vue'
 import PersonSelect from '../design/wealth/PersonSelect.vue'
 import RangeTabs from '../design/wealth/RangeTabs.vue'
-import { useRange } from '../design/wealth/range'
 import { firstMonth, lineOf, recordedTimeline, rowsAt } from '../design/wealth/timeline'
 import WealthHead from '../design/wealth/WealthHead.vue'
 import WealthPage from '../design/wealth/WealthPage.vue'
@@ -20,7 +20,7 @@ import WideChart from '../design/wealth/WideChart.vue'
 
 const monthLink = useMonthLink()
 const { person, people, peopleError, peopleLoading, loadPeople, summary, loading, error, reload } = useInsights('wealth')
-const { span, months } = useRange()
+const { range } = useSharedFilters()
 
 const shown = computed(() => {
   if (!summary.value?.months.length) return
@@ -28,7 +28,7 @@ const shown = computed(() => {
   const { values } = lineOf(timeline)
   const { today } = timeline
   if (values[today] === null) return
-  const start = Math.max(firstMonth(values), today - months.value)
+  const start = Math.max(firstMonth(values), today - spans[range.value])
   return {
     months: timeline.months.slice(start),
     values: values.slice(start),
@@ -54,7 +54,7 @@ const shown = computed(() => {
         <template v-if="shown.month !== null"> · <i18n-t keypath="changeInMonth" scope="global"><template #change><Change :value="shown.month" /></template><template #month>{{ shown.name }}</template></i18n-t></template>
       </template>
       <template #tools>
-        <RangeTabs v-model="span" />
+        <RangeTabs v-model="range" />
         <PersonSelect v-model="person" :people="people" />
         <PlannedToggle />
       </template>

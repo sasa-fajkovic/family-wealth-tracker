@@ -1,5 +1,4 @@
 import { choose } from './choose'
-import { chartSeries } from './drawn-charts'
 import { create, monthFromNow } from './budget-household'
 import { expect, test } from './household-fixture'
 import { wideValues } from './wide-chart'
@@ -36,9 +35,10 @@ test('latest range response wins on Income', async ({ page, request }) => {
   const asset = await (await request.post('/api/v1/assets', { data: { name: `Race asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
   const month = monthFromNow(0)
   await expect(await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: month, value: 100 } })).toBeOK()
+  for (const offset of [-50, -20]) await expect(await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: monthFromNow(offset), value: 80 } })).toBeOK()
   await page.goto('/income')
-  const chart = 'Line chart of income by month'
-  await expect(page.getByRole('img', { name: chart })).toBeVisible()
+  const chart = page.getByRole('slider', { name: 'Monthly income' })
+  await expect(chart).toHaveAttribute('aria-valuemax', '1')
   let release: (() => void) | undefined
   const gate = new Promise<void>(resolve => { release = resolve })
   let seen: (() => void) | undefined
@@ -47,19 +47,19 @@ test('latest range response wins on Income', async ({ page, request }) => {
     const range = new URL(route.request().url()).searchParams.get('range')
     const response = await route.fetch()
     const json = await response.json()
-    if (range === '2y') { seen?.(); await gate }
+    if (range === '5y') { seen?.(); await gate }
     await route.fulfill({ response, json })
   })
-  await page.getByRole('button', { name: '2Y', exact: true }).click()
+  await page.getByRole('button', { name: '5Y', exact: true }).click()
   await started
-  const latest = page.waitForResponse(response => response.url().includes('/summary?range=6m'))
-  await page.getByRole('button', { name: '6M', exact: true }).click()
+  const latest = page.waitForResponse(response => response.url().includes('/summary?range=3y'))
+  await page.getByRole('button', { name: '3Y', exact: true }).click()
   await latest
-  const earlier = page.waitForResponse(response => response.url().includes('/summary?range=2y'))
+  const earlier = page.waitForResponse(response => response.url().includes('/summary?range=5y'))
   release?.()
   await earlier
   await page.waitForLoadState('networkidle')
-  await expect.poll(async () => (await chartSeries(page, chart)).months.length).toBe(6)
+  await expect(chart).toHaveAttribute('aria-valuemax', '21')
 })
 
 test('latest person wins on the Overview, whose filters stay in place meanwhile', async ({ page, request }) => {

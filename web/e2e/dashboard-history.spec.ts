@@ -33,7 +33,7 @@ test('a range picked on Income leaves Home at its last twelve months', async ({ 
   const asset = await create(request, 'assets', { name: 'Index fund', category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points', { asset_id: asset.id, year_month: monthFromNow(-20), value: 500 })
   await page.goto('/income')
-  await page.getByRole('button', { name: '6M', exact: true }).click()
+  await page.getByRole('button', { name: '3Y', exact: true }).click()
   await page.goto('/')
   await expect(page.getByRole('slider', { name: 'Monthly net worth' })).toHaveAttribute('aria-valuemax', '12')
 })

@@ -29,9 +29,3 @@ export function formatAxisValue(value: number, step: number) {
   }
   return format.format(value)
 }
-
-export function moneyTick(value: number | string, index: number, ticks: { value: number }[]) {
-  const number = Number(value)
-  const neighbor = ticks[index + 1] ?? ticks[index - 1]
-  return formatAxisValue(number, neighbor ? neighbor.value - number : 0)
-}

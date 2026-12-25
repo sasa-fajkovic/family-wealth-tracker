@@ -1,6 +1,4 @@
 html[data-family=willow] .wt-soft-select .p-togglebutton-content { border: 0; border-radius: 2rem; transition: none; }
-html[data-family=willow] .wt-range-select .p-togglebutton { min-width: 3.15rem; border-radius: 2rem; }
-html[data-family=willow] .wt-range-select .p-togglebutton-content { width: 100%; min-height: 2.15rem; }
 html[data-family] .house-nav { background: var(--wt-bg); border: none; }
 html[data-family] .house-brand { color: var(--wt-text); }
 html[data-family] .house-nav :is(.house-add, nav a, .house-nav-tools button) { border-radius: 2rem; min-height: 2.45rem; }
