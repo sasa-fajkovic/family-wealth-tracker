@@ -31,13 +31,14 @@ test.describe('Willow', () => {
     await expect(body).toHaveCSS('background-color', initial)
   })
 
-  test('add an item with a new owner and category, then correct its balance on mobile', async ({ page, request }) => {
+  test('add an item with an owner and category, then correct its balance on mobile', async ({ page, request }) => {
     const id = Date.now()
     const item = 'Wallet ' + id
     const person = 'Rowan ' + id
-    await create(request, 'persons', { name: person })
-    await page.reload()
     const category = 'Cash ' + id
+    await create(request, 'persons', { name: person })
+    await create(request, 'categories', { name: category, type: 'asset', color: '#3475ed', projected_yearly_growth: 0 })
+    await page.reload()
     const dialog = page.getByRole('dialog')
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await page.setViewportSize({ width: 375, height: 812 })
@@ -47,13 +48,9 @@ test.describe('Willow', () => {
     await dialog.getByRole('button', { name: 'Asset', exact: true }).click()
     await expect(dialog.getByLabel('Month', { exact: true })).toHaveValue(monthFromNow(0))
     await page.locator('#asset-name').fill(item)
-    for (const [type, name] of [['category', category]]) {
-      await button('New ' + type).click()
-      await page.getByLabel('New ' + type + ' name').fill(name)
-      await button('Create ' + type).click()
-      await expect(dialog.getByText(name, { exact: true })).toBeVisible()
-    }
-    await expect(button('New person')).toHaveCount(0)
+    for (const name of ['New category', 'New person']) await expect(button(name)).toHaveCount(0)
+    await page.getByRole('combobox', { name: 'Category', exact: true }).click()
+    await page.getByRole('option', { name: category, exact: true }).click()
     await page.getByRole('combobox', { name: 'Person' }).click()
     await page.getByRole('option', { name: person, exact: true }).click()
     await page.getByPlaceholder('0,00', { exact: true }).fill('523,45')
@@ -104,20 +101,23 @@ test.describe('Willow', () => {
     expect(saved.data_points).toEqual(archive.data_points)
   })
 
-  test('moving to Category while the cost editor opens keeps typing in Category', async ({ page }) => {
+  test('moving to Category while the cost editor opens keeps the focus in Category', async ({ page, request }) => {
+    await create(request, 'categories', { name: 'School', type: 'expense', color: '#3475ed', projected_yearly_growth: 0 })
     await page.setViewportSize({ width: 320, height: 640 })
     await page.addStyleTag({ content: '.wt-sheet.p-dialog-enter-active { transition: opacity 1s linear !important; }' })
     await page.getByRole('button', { name: 'Quick add' }).click()
     await page.getByRole('dialog', { name: 'Quick add' }).getByRole('button', { name: 'Cost', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Add cost' })
     const name = dialog.getByLabel('Name', { exact: true })
-    const category = dialog.getByLabel('Category', { exact: true })
+    const category = dialog.getByRole('combobox', { name: 'Category', exact: true })
     await expect(name).toBeFocused()
     await name.fill('Lunch')
     await category.focus()
     await expect(dialog).not.toHaveClass(/p-dialog-enter-active/)
-    await page.keyboard.type('School')
-    await expect(category).toHaveValue('School')
+    await expect(category).toBeFocused()
+    await page.keyboard.type('Sch')
+    await page.keyboard.press('Enter')
+    await expect(category).toHaveText('School')
     await expect(name).toHaveValue('Lunch')
   })
 
@@ -286,7 +286,8 @@ test.describe('Willow', () => {
       let resume!: () => void
       const hold = new Promise<void>(resolve => { resume = resolve })
       for (const month of ['01', '02', '03', '04']) {
-        await editMonth(request, '2018-' + month, { costs: [{ name: 'Cinema ' + month, category: 'Cinema ' + month, amount_cents: 500, day: 1 }] })
+        const { id } = await create(request, 'categories', { name: 'Cinema ' + month, type: 'expense', color: '#3475ed', projected_yearly_growth: 0 })
+        await editMonth(request, '2018-' + month, { costs: [{ name: 'Cinema ' + month, category_id: id, amount_cents: 500, day: 1 }] })
       }
       await page.goto('/' + screen + '?month=2018-01')
       const body = page.locator('.month-body')
@@ -325,8 +326,9 @@ test.describe('Willow', () => {
     })
   }
 
-  test('Willow creates an income source with its own icon and an inline category icon on mobile', async ({ page, request }) => {
+  test('Willow creates an income source with its own icon or the icon of its category on mobile', async ({ page, request }) => {
     await create(request, 'persons', { name: 'Studio owner' })
+    await create(request, 'categories', { name: 'Design projects', type: 'cash-inflow', color: '#3475ed', icon: 'savings', projected_yearly_growth: 0 })
     await page.setViewportSize({ width: 360, height: 740 })
     await page.goto('/admin?view=income&add=1')
     const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -334,12 +336,8 @@ test.describe('Willow', () => {
     await page.locator('#asset-name').fill('Studio contracts')
     await button('Change item icon, Automatic').click()
     await picker.getByRole('button', { name: 'Computer', exact: true }).click()
-    await button('New category').click()
-    await page.getByLabel('New category name').fill('Design projects')
-    await button('Change category icon, Automatic').click()
-    await expect(picker.getByRole('group', { name: 'Icon color' })).toHaveCount(0)
-    await picker.getByRole('button', { name: 'Savings', exact: true }).click()
-    await button('Create category').click()
+    await page.getByRole('combobox', { name: 'Category', exact: true }).click()
+    await page.getByRole('option', { name: 'Design projects', exact: true }).click()
     await expect(page.getByRole('dialog')).toContainText('Design projects')
     await page.getByRole('combobox', { name: 'Person' }).click()
     await page.getByRole('option', { name: 'Studio owner', exact: true }).click()

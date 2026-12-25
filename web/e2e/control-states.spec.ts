@@ -29,7 +29,7 @@ test('dropdowns and range buttons keep flat hover and selection states in both t
     await category.press('Enter')
     await expect(category).toHaveText('Income')
     await page.goto('/budget?month=2047-03&add=cost')
-    await page.getByRole('button', { name: 'Show all categories' }).click()
+    await page.getByRole('combobox', { name: 'Category', exact: true }).click()
     const suggestion = page.getByRole('option', { name: 'Sample cost' })
     await suggestion.hover()
     await expect(suggestion).toHaveCSS('box-shadow', 'none')

@@ -8,7 +8,7 @@ import { acceptsMonthlyEntry, isActiveInMonth } from '../shared/household.js'
 import { toSlug } from '../shared/slug.js'
 import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { dropEmptyMonths, filledMonths } from './budgetState.js'
-import { findOrAddCategory, uniqueId } from './categories.js'
+import { findCategory, uniqueId } from './categories.js'
 import { pocketBalances } from './pockets.js'
 import { carriedMonth, hasBegun, isAwaited, isDue } from './repeats.js'
 import { adjacentMonth, currentMonth } from './utils.js'
@@ -183,7 +183,8 @@ function editCost(draft: Draft, edit: CostEdit) {
   if (!line && !repeat && (!name || amount_cents === undefined || !(category_id ?? category))) {
     throw new RangeError('Enter a name, a category and an amount for a new cost.')
   }
-  const group = category_id ?? (category && findOrAddCategory(db.categories, 'expense', category).id)
+  const group = category_id ?? (category && findCategory(db.categories, 'expense', category)?.id)
+  if (category && !group) throw new RangeError(`There is no cost category "${category}". Add the category first.`)
   const from = pocket_id || (pocket && pocket_id !== null) ? findOrAddPocket(budget.pockets, pocket_id ?? undefined, pocket) : undefined
   if (from?.archived && from.id !== line?.pocket_id) throw new RangeError(`Restore the pocket "${from.name}" before changing its money.`)
   const values = { name, category_id: group, amount_cents, day, icon, property_id, pocket_id: from?.id ?? pocket_id }

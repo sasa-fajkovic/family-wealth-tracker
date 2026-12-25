@@ -8,7 +8,6 @@ import { ApiError, deleteCategory, deletePerson, getBudgetState } from '../../ap
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { inventoryKey } from '../../composables/useInventory'
-import NewReference from '../../design/NewReference.vue'
 import CategoryOption from '../ui/CategoryOption.vue'
 import { formatDay } from '../../utils/format'
 import type { Category, Person } from '../../types'
@@ -37,11 +36,10 @@ const options = computed(() => kind
   : inventory.people.value.filter(item => item.id !== id))
 const selected = ref<string>()
 const destination = computed(() => options.value.find(item => item.id === selected.value))
-const creating = ref(false)
 const saving = ref(false)
 const error = ref('')
 const loading = computed(() => kind === 'expense' && !budget.value)
-const ready = computed(() => !saving.value && !creating.value && !loading.value && !inventory.reading.value && (!linked.value.length || !!destination.value))
+const ready = computed(() => !saving.value && !loading.value && !inventory.reading.value && (!linked.value.length || !!destination.value))
 
 async function loadBudget() {
   if (kind !== 'expense') return
@@ -97,10 +95,10 @@ async function remove() {
           <li v-for="item of linked" :key="item.id">{{ item.name }}</li>
         </ul>
         <Select v-model="selected" :options="options" scroll-height="24rem" option-label="name" option-value="id" class="w-full"
-          :aria-label="$t(kind ? 'moveToCategory' : 'moveToPerson')" :placeholder="$t(kind ? 'chooseACategory' : 'chooseAPerson')" :disabled="saving || creating">
+          :aria-label="$t(kind ? 'moveToCategory' : 'moveToPerson')" :placeholder="$t(kind ? 'chooseACategory' : 'chooseAPerson')" :disabled="saving">
           <template v-if="kind" #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
         </Select>
-        <NewReference v-if="kind" :kind="kind" :colors="inventory.categories.value.map(c => c.color)" @created="selected = $event" @editing="creating = $event" />
+        <p v-if="kind && !options.length">{{ $t('addACategoryFirst') }}</p>
       </template>
       <p v-else-if="loading && !error" role="status">{{ $t('loadingLabel') }}</p>
       <p v-else-if="!loading">{{ $t(kind ? 'categoryHasNoItems' : 'personHasNoItems') }}</p>

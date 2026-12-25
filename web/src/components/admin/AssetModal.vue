@@ -5,7 +5,6 @@ import type { Asset, Category, Person, CreateAssetPayload, UpdateAssetPayload } 
 import CategoryOption from '../ui/CategoryOption.vue'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
-import NewReference from '../../design/NewReference.vue'
 import { currentMonth, isMonth } from '../../utils/budget'
 import { assetsIn, resolveInclusion } from '../../utils/household'
 import { formatEur, formatMonth, parseAmount } from '../../utils/format'
@@ -35,7 +34,6 @@ const props = defineProps<{
   onCancel: () => void
 }>()
 
-const addingCategory = ref(false)
 const amount = ref('')
 const income = props.kind === 'cash-inflow'
 const debt = props.kind === 'liability'
@@ -97,7 +95,7 @@ watch(() => props.persons, (list) => {
 })
 
 function handleSubmit() {
-  if (props.saving || addingCategory.value) return
+  if (props.saving) return
   if (!name.value.trim()) {
     validationError.value = tr('nameIsRequired')
     return
@@ -169,7 +167,7 @@ function handleSubmit() {
         <Select v-model="categoryId" :placeholder="$t('chooseACategory')" aria-labelledby="asset-category-label" :options="categories" option-label="name" option-value="id">
           <template #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
         </Select>
-        <NewReference :kind="kind" :colors="categories.map(c => c.color)" @created="categoryId = $event" @editing="addingCategory = $event" />
+        <p v-if="!categories.length" class="form-hint">{{ $t('addACategoryFirst') }}</p>
       </div>
       <div class="reference-field">
         <label id="asset-person-label">{{ $t('person') }}</label>
@@ -229,7 +227,7 @@ function handleSubmit() {
     <template #footer>
       <div class="flex flex-wrap justify-end gap-2">
         <Button :label="$t('cancel')" severity="secondary" outlined @click="onCancel" type="button" />
-        <Button form="item-form" :label="saving ? $t('saving') : $t('save')" :disabled="saving || addingCategory" type="submit" />
+        <Button form="item-form" :label="saving ? $t('saving') : $t('save')" :disabled="saving" type="submit" />
       </div>
     </template>
   </Dialog>

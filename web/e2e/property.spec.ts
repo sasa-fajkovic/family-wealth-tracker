@@ -10,6 +10,7 @@ test('a property connects balances and monthly expenses without counting the loa
   const realEstate = await type('asset', 'Real estate')
   const loans = await type('liability', 'Home loans')
   const rentals = await type('cash-inflow', 'Rental income')
+  await type('expense', 'Maintenance')
   const common = { name: 'Garden apartment', person_id: person.id, projected_yearly_growth: null }
   const home = await create(request, 'assets', { ...common, category_id: realEstate.id })
   const loan = await create(request, 'assets', { ...common, category_id: loans.id, property_id: home.id })
@@ -29,7 +30,7 @@ test('a property connects balances and monthly expenses without counting the loa
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Name', { exact: true }).fill('Window cleaning')
   await dialog.getByLabel('Amount (€)').fill('30')
-  await dialog.getByLabel('Category', { exact: true }).fill('Maintenance')
+  await choose(dialog.getByRole('combobox', { name: 'Category', exact: true }), 'Maintenance')
   await choose(dialog.getByRole('combobox', { name: 'Belongs to (optional)' }), home.name)
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dialog).toHaveCount(0)

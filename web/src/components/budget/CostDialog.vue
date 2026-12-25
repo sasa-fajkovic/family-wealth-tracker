@@ -11,7 +11,7 @@ import { inputCents, lineKey, removalEdit, typedCents } from '../../utils/budget
 import { assetsIn } from '../../utils/household'
 import { hasKeyboard } from '../../utils/keyboard'
 import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
-import CategoryOption from '../ui/CategoryOption.vue'
+import CategoryField from '../ui/CategoryField.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
@@ -34,7 +34,7 @@ const categories = props.household.categories.filter(category => category.type =
 const assets = assetsIn(props.household.categories, props.household.assets)
 
 const name = ref(row?.name ?? '')
-const category = ref(row?.category ?? categories.find(({ id, name }) => id === props.action.category || name === props.action.category)?.name ?? '')
+const category = ref(row?.category_id ?? categories.find(({ id, name }) => id === props.action.category || name === props.action.category)?.id ?? '')
 const amount = ref(props.action.amount ?? (row ? amountInput(row.amount_cents) : ''))
 const day = ref(String(row?.day ?? props.action.day ?? ''))
 const note = ref(listed?.note ?? '')
@@ -45,7 +45,7 @@ const schedule = ref<Schedule>(before ?? { every: 1, next: month })
 const income = tr('thisMonthsIncome')
 const paidFrom = ref(row?.pocket ?? income)
 const saving = ref(true)
-const group = computed(() => categories.find(({ name }) => name.toLowerCase() === category.value.trim().toLowerCase()))
+const group = computed(() => categories.find(({ id }) => id === category.value))
 const owners = [{ value: '', label: tr('noAsset') }, ...assets.map(({ id, name }) => ({ value: id, label: name }))]
 
 const pocketName = computed(() => paidFrom.value.trim() === income ? '' : paidFrom.value.trim())
@@ -68,9 +68,8 @@ const laterFilled = props.data.filled_months.some(key => key > month)
 async function save() {
   const from = pocket.value ? { pocket_id: pocket.value.id } : pocketName.value ? { pocket: pocketName.value } : undefined
   const { costs, later } = await editMonth(month, { costs: [{
-    id: row?.id, name: name.value.trim(), amount_cents: inputCents(amount.value), day: Number(day.value) || null,
+    id: row?.id, name: name.value.trim(), category_id: category.value, amount_cents: inputCents(amount.value), day: Number(day.value) || null,
     icon: icon.value ?? null, property_id: owner.value || null, repeat: repeatEdit(schedule.value, before), ...(from ?? { pocket_id: null }),
-    ...(group.value ? { category_id: group.value.id } : { category: category.value.trim() }),
     ...(share.value && saving.value && { share_cents: share.value }), ...(noted.value && { note: note.value.trim() }),
   }] })
   const id = row?.id ?? [...costs, ...later.costs].find(cost => !known.has(cost.id))?.id
@@ -93,12 +92,10 @@ function selectDefault({ target }: Event) {
 <template>
   <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addCost')" :save="save" :remove="row && remove" :remove-label="removeLabel(before)" @close="$emit('close')">
     <div class="name-pair">
-      <IconField v-model="icon" kind="item" section="costs" :name="name" :category="category" :color="group?.color ?? row?.color" :fallback="group?.icon" />
+      <IconField v-model="icon" kind="item" section="costs" :name="name" :category="group?.name" :color="group?.color ?? row?.color" :fallback="group?.icon" />
       <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('costExample')"></label>
     </div>
-    <SuggestionField v-model="category" :label="$t('category')" :options="categories.map(item => item.name)" pattern=".*\S.*" required :placeholder="$t('chooseOrEnterACategory')">
-      <template #option="{ option }"><CategoryOption :name="option" :category="categories.find(({ name }) => name === option)" /></template>
-    </SuggestionField>
+    <CategoryField v-model="category" :categories="categories" />
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" />
       <DayField v-model="day" />

@@ -16,8 +16,12 @@ export function categoryId(categories: Category[], type: Category['type'], name:
   return type + '-' + preferred
 }
 
+export function findCategory(categories: Category[], type: Category['type'], name: string) {
+  return categories.find(c => c.type === type && c.name.toLowerCase() === name.toLowerCase())
+}
+
 export function findOrAddCategory(categories: Category[], type: 'expense' | 'cash-inflow', name: string, icon?: Category['icon']) {
-  const existing = categories.find(c => c.type === type && c.name.toLowerCase() === name.toLowerCase())
+  const existing = findCategory(categories, type, name)
   if (existing) return existing
   const used = new Set(categories.map(c => c.color))
   const created: Category = {
