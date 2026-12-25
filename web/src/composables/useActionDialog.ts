@@ -3,7 +3,7 @@ import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { chosenMonth } from './chosenMonth'
 import type { Category } from '../types'
 import { currentMonth } from '../utils/budget'
-import { focusMonth } from '../utils/budgetInput'
+import { focusMonth, focusPlan } from '../utils/budgetInput'
 
 const budgetForms = ['income', 'cost', 'wealth', 'pocket', 'move', 'copy'] as const
 export type BudgetForm = typeof budgetForms[number]
@@ -53,11 +53,13 @@ export function provideActionDialog() {
     return true
   }
   function close() {
+    const copying = action.value?.kind === 'budget' && action.value.form === 'copy'
     action.value = undefined
     const opener = trigger
     trigger = undefined
     void nextTick(() => {
       if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true })
+      else if (copying) focusPlan()
       else focusMonth()
     })
   }

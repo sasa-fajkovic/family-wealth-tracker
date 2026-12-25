@@ -1,6 +1,14 @@
+import { hasKeyboard } from './keyboard'
+
 export function focusMonth() {
   const triggers = document.querySelectorAll<HTMLElement>('[data-month-trigger], .months [aria-current]')
   ;[...triggers].find(trigger => trigger.checkVisibility())?.focus({ preventScroll: true })
+}
+
+export function focusPlan() {
+  const amount = hasKeyboard() && document.querySelector<HTMLElement>('.amount-cell input')
+  if (amount) amount.focus()
+  else focusMonth()
 }
 
 export function moveBetweenAmounts(event: KeyboardEvent) {

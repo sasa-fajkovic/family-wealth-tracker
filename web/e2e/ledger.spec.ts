@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { addMove, addPocket, editMonth, getMonth, openPlan, quickAdd, willowHousehold, willowMonth } from './budget-household'
+import { addMove, addPocket, copyMonth, editMonth, getMonth, openPlan, quickAdd, willowHousehold, willowMonth } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 
@@ -172,7 +172,7 @@ test('a note stays in its own month', async ({ page, request }) => {
   await expect(page.getByText('Guests all week')).toHaveCount(0)
 
   await page.goto('/budget?month=2031-02')
-  await page.getByRole('button', { name: 'Copy January 2031' }).click()
+  await copyMonth(page)
   await expect(page.getByTestId('budget-remaining')).toBeVisible()
   await page.goto('/ledger?month=2031-02')
   await expect(row(page, 'Groceries')).toBeVisible()
