@@ -50,6 +50,7 @@ const dialogs: Record<string, View> = {
   'edit-income': ['/budget?item=income:lantern'],
   'add-cost': ['/budget?add=cost'],
   'edit-cost': ['/budget?item=cost:studio-upkeep'],
+  'stop-cost': ['/budget?item=cost:studio-upkeep', click('.form-remove')],
   'add-pocket': ['/budget?add=pocket'],
   'edit-pocket': ['/budget?item=pocket:holiday'],
   'add-wealth': ['/budget?add=wealth'],
@@ -137,7 +138,7 @@ shoot(dialogs)
 shoot({ ...repeating, 'add-bill': ['/budget?add=cost', fillBill] }, { needsRepeats: true })
 for (const language of ['de', 'hr']) {
   shoot({ plan, 'plan-open': planOpen, 'plan-changed': planChanged, cost, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections }, { fullPage: true, language })
-  shoot({ 'edit-cost': dialogs['edit-cost'], 'unsaved-changes': dialogs['unsaved-changes'] }, { language })
+  shoot({ 'edit-cost': dialogs['edit-cost'], 'stop-cost': dialogs['stop-cost'], 'unsaved-changes': dialogs['unsaved-changes'] }, { language })
   shoot(repeating, { language, needsRepeats: true })
 }
 

@@ -277,6 +277,19 @@ test('an older line of a bill that no longer repeats says so', () => {
   assert.deepEqual([line(stopped)?.every, line(stopped)?.ended], [3, true])
 })
 
+test('a monthly cost ends after a month and stays in the earlier ones', () => {
+  const plan = household({ months: filled(['2026-11', '2026-12']) })
+  const rent = (source: Household, month: string) => show(source, month).costs.find(row => row.id === 'rent')
+  const stopped = edit(plan, '2026-12', { costs: [{ id: 'rent', repeat: { every: 0 }, later: true }] })
+  assert.deepEqual([rent(stopped, '2026-11')?.every, rent(stopped, '2026-11')?.ended], [undefined, undefined])
+  assert.deepEqual([rent(stopped, '2026-12')?.every, rent(stopped, '2026-12')?.ended], [0, true])
+  assert.equal(rent(copyMonth(stopped, '2027-01', '2026-12'), '2027-01'), undefined)
+  const again = edit(stopped, '2026-12', { costs: [{ id: 'rent', repeat: { every: 1 } }] })
+  assert.deepEqual([rent(again, '2026-12')?.every, rent(again, '2026-12')?.ended], [undefined, undefined])
+  const once = edit(household({ months: filled(['2026-12']) }), '2026-12', { costs: [{ id: 'rent', repeat: { every: 0 } }] })
+  assert.deepEqual([rent(once, '2026-12')?.every, rent(once, '2026-12')?.ended], [0, undefined])
+})
+
 test('a line that comes back to its month leaves the coming months alone', () => {
   let plan = schedule(household({ months: filled(['2026-12', '2027-01', '2027-04', '2027-07']) }), '2027-01', { every: 3, first: '2027-01' })
   plan = edit(plan, '2027-07', { costs: [{ id: 'fee', amount_cents: 6000 }] })

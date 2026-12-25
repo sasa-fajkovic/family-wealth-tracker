@@ -22,7 +22,7 @@ import type { BudgetMonth, BudgetState, CostRow } from '../types/budget'
 import { currentMonth, dayLabel } from '../utils/budget'
 import { lineKey } from '../utils/budgetAmounts'
 import { formatEur, formatMonth, formatMonthRange } from '../utils/format'
-import { everyLabel, nextDue } from '../utils/repeats'
+import { endLabel, everyLabel, nextDue } from '../utils/repeats'
 
 const route = useRoute()
 const { show } = useActionDialog()
@@ -31,7 +31,7 @@ const month = ref(chosenMonth(route.query.month))
 const today = currentMonth()
 const { items } = provideInventory(month)
 const back = { to: { path: '/budget', query: { month: month.value, focus: lineKey('cost', id) } }, label: tr('budget') }
-const cost = shallowRef<{ rows: MonthRow[]; shown?: MonthRow; line?: CostRow; next?: string }>()
+const cost = shallowRef<{ rows: MonthRow[]; shown?: MonthRow; line?: CostRow; next?: string; end?: string }>()
 const error = ref('')
 const retry = ref(0)
 
@@ -44,7 +44,10 @@ function present({ budget: { months, repeats } }: BudgetState, plan?: BudgetMont
   const rows = costRows(months, id)
   const shown = rowNear(rows, month.value)
   const repeat = repeats?.costs.find(same)
-  cost.value = { rows, shown, line: plan?.costs.find(same), next: shown && repeat && nextDue(repeat, shown.month) }
+  const line = plan?.costs.find(same)
+  const last = rows[rows.length - 1]?.month
+  const over = !repeat && (line?.ended || (line?.every !== 0 && Object.keys(months).some(key => key > last && months[key].costs.length)))
+  cost.value = { rows, shown, line, next: shown && repeat && nextDue(repeat, shown.month), end: over ? last : undefined }
 }
 watch([budgetVersion, retry], async (_, __, invalidate) => {
   let current = true
@@ -90,11 +93,12 @@ const figures = computed((): Figure[] => {
 })
 const facts = computed(() => {
   if (!line.value) return []
-  const { date, every = 1, ended, pocket } = line.value
+  const { date, every = 1, pocket } = line.value
+  const { next, end } = cost.value!
   return [
     ...(date ? [{ label: tr('day'), value: dayLabel(date) }] : []),
-    { label: tr('repeats'), value: everyLabel(ended ? 0 : every) },
-    ...(cost.value?.next ? [{ label: tr('nextDue'), value: formatMonth(cost.value.next) }] : []),
+    { label: tr('repeats'), value: end ? endLabel(end) : everyLabel(every) },
+    ...(next ? [{ label: tr('nextDue'), value: formatMonth(next) }] : []),
     { label: tr('paidFrom'), value: pocket ?? tr('thisMonthsIncome') },
   ]
 })

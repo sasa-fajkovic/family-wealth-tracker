@@ -9,6 +9,7 @@ export interface Schedule {
 }
 type Months = Pick<BudgetMonth, 'month' | 'filled' | 'filled_months'>
 type Reach = Pick<CostRow, 'continued' | 'earlier'>
+type Run = Pick<CostRow, 'every' | 'ended' | 'continued' | 'previous_cents'>
 
 const names = {
   1: 'everyMonth', 2: 'every2Months', 3: 'every3Months', 6: 'every6Months', 12: 'everyYear', 24: 'every2Years', 0: 'justOnce',
@@ -19,13 +20,29 @@ export function everyLabel(every: Interval) {
   return tr(names[every])
 }
 
-export function everyText(every: Interval) {
-  const label = everyLabel(every)
+function uncapitalized(label: string) {
   return label.charAt(0).toLocaleLowerCase() + label.slice(1)
 }
 
-export function removeLabel(schedule?: Schedule) {
-  return tr(schedule && schedule.every > 1 ? 'stopOrRemove' : 'remove')
+export function everyText(every: Interval) {
+  return uncapitalized(everyLabel(every))
+}
+
+export function endLabel(month: string) {
+  return tr('endsAfter', { month: monthName(month) })
+}
+
+export function repeatText({ every, ended }: Pick<CostRow, 'every' | 'ended'>, month: string) {
+  if (every === undefined) return
+  return every === 0 && ended ? uncapitalized(endLabel(month)) : everyText(every)
+}
+
+export function isRunning({ every, ended, continued, previous_cents }: Run) {
+  return !!ended || !!every || (every === undefined && (!!continued || previous_cents !== null))
+}
+
+export function removeLabel(schedule?: Schedule, running = false) {
+  return tr(schedule && (schedule.every > 1 || (schedule.every && running)) ? 'stopOrRemove' : 'remove')
 }
 
 export function dueMonths(month: string, every: Interval, before?: Schedule) {
@@ -59,10 +76,10 @@ function repeatingChange({ month, filled_months }: Months, { every, next }: Sche
   return tr(filled ? 'plannedAlsoInFilled' : 'plannedFor', { month: monthName(next), every: everyText(every) })
 }
 
-export function changedMonths(data: Months, schedule: Schedule, before?: Schedule, { continued, earlier }: Reach = {}, income = false) {
+export function changedMonths(data: Months, schedule: Schedule, before?: Schedule, { continued, earlier }: Reach = {}, { income = false, running = false } = {}) {
   const { every, next } = schedule
   const changed = !!repeatEdit(schedule, before)
-  const text = every === 0 ? tr(changed && before ? 'keepsOnlyInMonth' : 'changesOnlyMonth', { month: monthName(data.month) })
+  const text = every === 0 ? tr(!changed || !before ? 'changesOnlyMonth' : running ? 'keepsUpToMonth' : 'keepsOnlyInMonth', { month: monthName(data.month) })
     : every === 1 ? monthlyChange(data, income, before)
       : changed ? repeatingChange(data, schedule)
         : tr(continued ? 'changesOnlyMonth' : 'changesMonthAndLater', { month: monthName(next) })

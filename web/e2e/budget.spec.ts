@@ -443,7 +443,8 @@ test('an amount that is not valid is explained and never counts as saved', async
 
   await rent.fill('1,234')
   await menu(page, 'Rent', 'Edit')
-  await dialog(page, 'Edit Rent').getByRole('button', { name: 'Remove', exact: true }).click()
+  await dialog(page, 'Edit Rent').getByRole('button', { name: 'Stop or remove…' }).click()
+  await confirmation(page).getByRole('button', { name: 'Stop from February 2031' }).click()
   await expect(rent).toHaveCount(0)
   await expect(status(page)).not.toContainText('Not saved')
 })

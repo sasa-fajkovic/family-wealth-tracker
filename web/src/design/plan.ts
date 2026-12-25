@@ -4,7 +4,7 @@ import type { IconId } from '../types'
 import { tr } from '../i18n'
 import { budgetMoney } from '../utils/budget'
 import { lineKey, pocketWarning, type LineKey, type LineKind } from '../utils/budgetAmounts'
-import { everyText, type Interval } from '../utils/repeats'
+import { everyText, isRunning, repeatText, type Interval } from '../utils/repeats'
 
 export const planParts = ['income', 'costs', 'pockets', 'wealth'] as const
 export type PlanPart = typeof planParts[number]
@@ -27,6 +27,8 @@ export interface PlanLine {
   was?: 'lastSetAside'
   repeats?: boolean
   every?: Interval
+  running?: boolean
+  continued?: boolean
   pocket?: string
   earlier?: string
   expected?: boolean
@@ -46,12 +48,12 @@ export function incomeLine(row: IncomeRow): PlanLine {
   }
 }
 
-export function costLine(row: CostRow): PlanLine {
-  const { id, name, category_id, icon, category_icon, color, date, day, property_id, amount_cents, previous_cents, every, ended, pocket_id, pocket, earlier, note } = row
+export function costLine(row: CostRow, month: string): PlanLine {
+  const { id, name, category_id, icon, category_icon, color, date, day, property_id, amount_cents, previous_cents, every, ended, pocket_id, pocket, continued, earlier, note } = row
   const next = ended ? 0 : every
   return {
-    key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), every !== undefined && everyText(every)), type: 'costs', icon: icon ?? category_icon, color, date,
-    cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, pocket, earlier,
+    key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), repeatText(row, month)), type: 'costs', icon: icon ?? category_icon, color, date,
+    cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, running: isRunning(row), continued, pocket, earlier,
     restore: next ? undefined : { costs: [{ id, name, category_id, amount_cents, day, note, icon, property_id, pocket_id, repeat: next === 0 ? { every: next } : undefined }] },
   }
 }
