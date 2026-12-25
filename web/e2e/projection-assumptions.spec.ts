@@ -1,7 +1,7 @@
 import { create, monthFromNow } from './budget-household'
 import { expect, test } from './household-fixture'
 
-test('projection assumptions list inherited and overridden asset rates including future-only assets', async ({ page, request }) => {
+test('projections list inherited and overridden asset rates including future-only assets', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Assumptions person ${suffix}` })
   const category = await create(request, 'categories', { name: `Assumptions wealth ${suffix}`, type: 'asset', projected_yearly_growth: 0.05, color: '#6366f1' })
@@ -17,22 +17,15 @@ test('projection assumptions list inherited and overridden asset rates including
     { asset_id: override.id, year_month: monthFromNow(0), value: 50 },
   ] })
   await page.goto('/projections')
-  const panel = page.locator('.fc-assumptions')
-  await panel.getByText('How this works').click()
-  await panel.locator('summary').filter({ hasText: category.name }).click()
-  const currentRow = panel.getByText(inherited.name, { exact: true }).locator('..')
-  const futureRow = panel.getByText(future.name, { exact: true }).locator('..')
-  const overrideRow = panel.getByText(override.name, { exact: true }).locator('..')
-  const customRow = panel.getByText(custom.name, { exact: true }).locator('..')
-  for (const name of [inherited.name, future.name, override.name, custom.name]) await expect(panel.getByText(name, { exact: true })).toHaveCount(1)
-  for (const row of [currentRow, futureRow]) await expect(row).toContainText(/5\s*% inherited/)
-  await expect(overrideRow).toContainText(/0\s*% custom/)
-  await expect(customRow).toContainText(/2\s*% custom/)
-  await expect(panel.getByText(income.name, { exact: true })).toHaveCount(0)
-  await expect(currentRow).toContainText(/Today · 1\.000,00/)
-  await expect(futureRow).toContainText('Today · No entry')
-  await expect(futureRow).toContainText('Forecast · From')
-  await expect(overrideRow).toContainText('Today · 50,00')
+  const summary = page.locator('.own-row').filter({ hasText: category.name })
+  await expect(summary).toContainText(/0\s% to 5\s% per year/)
+  await summary.click()
+  const item = (name: string) => page.locator('.own-item').filter({ hasText: name })
+  for (const name of [inherited.name, future.name]) await expect(item(name)).toContainText(/5\s% per year/)
+  await expect(item(override.name)).toContainText(/0\s% per year/)
+  await expect(item(custom.name)).toHaveCount(0)
+  await expect(page.locator('.own-foot span')).toHaveText('Not counted: ' + custom.name)
+  await expect(page.getByText(income.name)).toHaveCount(0)
   const response = await request.get('/api/v1/projections?years=10&scenario=base')
   expect(response.ok()).toBeTruthy()
   const projection = (await response.json()).projection
@@ -41,8 +34,7 @@ test('projection assumptions list inherited and overridden asset rates including
   expect(next).toBeGreaterThanOrEqual(0)
   expect(categorySeries.values[next]).toBeCloseTo(1000 * (1.05 ** (1 / 12)) + 700 + 50, 5)
   await page.getByRole('group', { name: 'Growth rates' }).getByRole('button', { name: '1.5×', exact: true }).click()
-  for (const row of [currentRow, futureRow]) await expect(row).toContainText(/7,5\s*% inherited/)
-  await expect(overrideRow).toContainText(/0\s*% custom/)
-  await expect(customRow).toContainText(/3\s*% custom/)
-  await expect(futureRow.locator('strong')).toHaveCSS('white-space', 'normal')
+  await expect(summary).toContainText(/0\s% to 7,5\s% per year/)
+  for (const name of [inherited.name, future.name]) await expect(item(name)).toContainText(/7,5\s% per year/)
+  await expect(item(override.name)).toContainText(/0\s% per year/)
 })

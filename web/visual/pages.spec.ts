@@ -40,7 +40,7 @@ const pages: Record<string, View> = {
   ...Object.fromEntries(['aster-holdings', 'briar-studio', 'briar-loan', 'lantern'].map((item): [string, View] => ['item-' + item, ['/data-points?asset=' + item]])),
   cost: ['/costs?item=studio-upkeep'],
   projections: ['/projections'],
-  'projections-open': ['/projections', click('.fc-assumptions summary, .own-row')],
+  'projections-open': ['/projections', click('.own-row')],
   'what-if': ['/projections?view=planning'],
   ...Object.fromEntries(['assets', 'debts', 'income', 'categories', 'people', 'account'].map((view): [string, View] => ['household-' + view, ['/admin?view=' + view]])),
 }

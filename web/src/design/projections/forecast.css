@@ -2,6 +2,3 @@
 .fc-link:hover { text-decoration: underline; }
 .fc-card { background: var(--wt-surface); border: 1px solid var(--wt-surface-border); border-radius: var(--card-radius); padding: var(--panel-pad); box-shadow: var(--shadow); min-width: 0; overflow-wrap: anywhere; }
 .fc-notice { background: var(--garden); padding: .7rem .95rem; font-size: .85rem; border-radius: var(--wt-radius); }
-.fc-title { display: flex; align-items: center; gap: .56rem; font: var(--display-weight) 1.09rem/1.28 var(--type); letter-spacing: -.022em; text-wrap: balance; overflow-wrap: anywhere; color: var(--wt-text); }
-.fc-title svg { color: var(--wt-accent); }
-.fc-dot { height: .68rem; width: .68rem; border-radius: 50%; display: inline-block; flex: none; background: var(--tint); }

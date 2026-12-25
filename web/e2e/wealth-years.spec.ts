@@ -79,10 +79,11 @@ test('a coming year shows what the household would own then', async ({ page, req
   await expect(page.getByRole('heading', { name: 'What you would own and owe in ' + next })).toBeVisible()
   await row(page, 'Funds').click()
   await expect(page.getByRole('link', { name: /Aster fund/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Manage rates' })).toBeVisible()
+  await page.getByRole('link', { name: 'Manage rates' }).click()
+  await expect(page).toHaveURL(/\/admin\?.*view=categories/)
 })
 
-test('What if opens from the top of Projections and from the explanation, leads back to Projections and old links still work', async ({ page, request }) => {
+test('What if opens from the top of Projections, leads back to Projections and old links still work', async ({ page, request }) => {
   await wealth(request)
   for (const view of ['mix', 'timeline']) {
     await page.goto('/projections?view=' + view)
@@ -92,10 +93,6 @@ test('What if opens from the top of Projections and from the explanation, leads 
   const whatIf = page.locator('.wealth-tools').getByRole('link', { name: 'What if?' })
   await expect(whatIf).toBeInViewport({ ratio: 1 })
   await whatIf.click()
-  await expect(page).toHaveURL(/view=planning/)
-  await page.goBack()
-  await page.getByText('How this works', { exact: true }).click()
-  await page.locator('.fc-assumptions').getByRole('link', { name: 'What if?' }).click()
   await expect(page).toHaveURL(/view=planning/)
   await expect(page.getByRole('heading', { name: 'Planning scenario' })).toBeVisible()
   await expect(chart(page)).toHaveCount(0)

@@ -361,17 +361,6 @@ test.describe('Projections page', () => {
     await expect(page.getByRole('group', { name: 'Pick a year' }).getByRole('button')).toHaveText([...coming])
   })
 
-  test('assumptions explain the growth rates on demand', async ({ page }) => {
-    await page.goto('/projections')
-    await page.waitForLoadState('networkidle')
-    const help = page.getByText('How this works', { exact: true })
-    await help.click()
-    await expect(page.getByText(/Annual growth rates compound monthly/)).toBeVisible()
-    await expect(page.getByText(/Budget allocations don’t automatically increase balances/)).toBeVisible()
-    await help.click()
-    await expect(page.getByText(/Annual growth rates compound monthly/)).toBeHidden()
-  })
-
   test('one horizon control updates the displayed years', async ({ page, request }) => {
     await createBalance(request)
     await page.goto('/projections')

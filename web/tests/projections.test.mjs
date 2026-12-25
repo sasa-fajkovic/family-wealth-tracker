@@ -8,10 +8,9 @@ test('each rate choice names its factor', () => {
   assert.deepEqual(scenarios.map(({ name, multiplier }) => [name, multiplier]), [['0.5 × rates', .5], ['1 × rates', 1], ['1.5 × rates', 1.5]])
 })
 
-test('an item says its yearly rate, or how long it runs when it has an end', () => {
-  assert.equal(plain(growthNote({ expected_end: null }, .02, '2029-01')), '2 % per year')
-  assert.equal(plain(growthNote({ expected_end: '2033-02' }, 0, '2029-01')), 'until Feb 2033')
-  assert.equal(plain(growthNote({ expected_end: '2028-12' }, -.1, '2029-01')), '-10 % per year')
+test('one rate stands alone, different rates become a range that starts near zero', () => {
+  const notes = [[.02], [.05, .05], [.07, .02, .03], [-.1, -.05], [0, -.05], [-.05, .03]].map(rates => plain(growthNote(rates)))
+  assert.deepEqual(notes, ['2 % per year', '5 % per year', '2 % to 7 % per year', '-5 % to -10 % per year', '0 % to -5 % per year', '-5 % to 3 % per year'])
 })
 
 test('sums and changes keep nothing recorded apart from zero', () => {

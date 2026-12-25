@@ -47,18 +47,12 @@ test('a debt with an expected end falls to zero and stays there', async ({ page,
   const today = values.indexOf(`${formatMonth(monthFromNow(0))} 3.800,00 €`)
   expect(values[today + 6]).toBe(`${formatMonth(monthFromNow(6))} 4.400 €`)
   expect(new Set(values.slice(today + 12).map(text => text.split(' ').slice(-2).join(' ')))).toEqual(new Set(['5.000 €']))
-
-  await page.getByText('How this works', { exact: true }).click()
-  const panel = page.locator('.fc-assumptions')
-  await expect(panel).toContainText('A debt with an expected end falls evenly to zero by that month.')
-  await panel.locator('summary').filter({ hasText: 'Garden loans' }).click()
-  await expect(panel.locator('.fc-assumption').filter({ hasText: 'Garden house loan' })).toContainText(new RegExp(`Today · 1\\.200,00.*until ${short(12)}`))
 })
 
 test('a category opens into items that add up to it in the chosen year', async ({ page, request }) => {
   const ids = await household(request, [
     { name: 'Funds', rate: .07, items: [{ name: 'Lantern Works fund', value: 1000 }, { name: 'Aster Holdings fund', value: 500, rate: .02 }] },
-    { name: 'Vehicles', rate: -.2, items: [{ name: 'Camper van', value: 1000 }] },
+    { name: 'Vehicles', rate: -.2, items: [{ name: 'Camper van', value: 1000 }, { name: 'Moped', value: 200, rate: -.1 }] },
   ])
   await page.goto('/projections')
   await pick(page, 12)
@@ -66,8 +60,8 @@ test('a category opens into items that add up to it in the chosen year', async (
   const passed = monthsToDecember(1) / 12
   const [first, second] = [1000 * 1.07 ** passed, 500 * 1.02 ** passed].map(Math.round)
   const whole = (value: number) => value.toLocaleString('de-DE').replace('.', '\\.') + '\\s€'
-  await expect(funds.locator('summary')).toHaveText(new RegExp(`of assets\\+${whole(first + second - 1500)}${whole(first + second)}$`))
-  await expect(group(page, 'Vehicles').locator('summary')).toContainText(/of assets · -20\s% per year/)
+  await expect(funds.locator('summary')).toHaveText(new RegExp(`of assets · 2\\s% to 7\\s% per year\\+${whole(first + second - 1500)}${whole(first + second)}$`))
+  await expect(group(page, 'Vehicles').locator('summary')).toContainText(/of assets · -10\s% to -20\s% per year/)
   await expect(funds.getByRole('link')).toHaveCount(0)
   await funds.locator('summary').press('Enter')
   await expect(funds.getByRole('link')).toHaveText([
@@ -96,13 +90,12 @@ test('past and coming years stand on one line below the chart', async ({ page, r
   }
 })
 
-test('each rate choice changes the forecast and the rates in the explanation', async ({ page, request }) => {
+test('each rate choice changes the forecast and the rates in the list', async ({ page, request }) => {
   await household(request, [
     { name: 'Stocks', rate: .07, items: [{ name: 'Lantern Works fund', value: 1000 }] },
     { name: 'Savings', rate: 0, items: [{ name: 'Rainy day account', value: 5000 }] },
   ])
   await page.goto('/projections')
-  await page.getByText('How this works', { exact: true }).click()
   await pick(page, 12)
   const rates = page.getByRole('group', { name: 'Growth rates' })
   await expect(rates.getByRole('button', { name: '1×', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -112,7 +105,6 @@ test('each rate choice changes the forecast and the rates in the explanation', a
     const value = Math.round(5000 + 1000 * (1 + rate) ** (monthsToDecember(1) / 12))
     await expect(page.locator('.wealth-amount')).toHaveText(value.toLocaleString('de-DE') + ' €')
     await expect(group(page, 'Stocks').locator('summary')).toContainText(new RegExp(`· ${text}\\s% per year`))
-    await expect(page.locator('.fc-assumptions summary').filter({ hasText: 'Stocks' })).toContainText(new RegExp(`${text}\\s% per year`))
   }
 })
 
@@ -124,6 +116,27 @@ test('what starts later says that the forecast holds more than today', async ({ 
   await page.goto('/projections')
   await expect(page.locator('.wealth-amount')).toHaveText('13.000 €')
   await expect(page.locator('.wealth-line')).toHaveText('')
-  await expect(page.locator('.fc-notice')).toHaveText(/forecast includes different assets/)
+  await expect(page.locator('.fc-notice')).toHaveText(/^Lantern Works plan: counted only today or only in the forecast\./)
   await expect(group(page, 'Share plans').locator('summary')).toContainText('8.000 €')
+})
+
+test('the list names what the forecast does not count', async ({ page, request }) => {
+  await household(request, [
+    { name: 'Savings', rate: 0, items: [{ name: 'Rainy day account', value: 5000 }] },
+    { name: 'Loans', rate: 0, type: 'liability', items: [{ name: 'Garden house loan', value: -1200 }] },
+  ])
+  const person = (await create(request, 'persons', { name: 'Robin Willow' })).id
+  const plans = (await create(request, 'categories', { name: 'Share plans', type: 'asset', color: '#3565c8', projected_yearly_growth: 0, include_in_current_wealth: false, include_in_projections: false })).id
+  const plan = (await create(request, 'assets', { name: 'Lantern Works plan', person_id: person, category_id: plans, projected_yearly_growth: null })).id
+  await create(request, 'data-points', { asset_id: plan, year_month: monthFromNow(0), value: 8000 })
+  await page.goto('/projections')
+  const left = page.locator('.own-foot span')
+  await expect(left).toHaveText('Not counted: Share plans')
+  await expect(page.locator('.wealth-line')).toHaveText(/^0\s€ from today, without new savings$/)
+  const savings = (await (await request.get('/api/v1/categories')).json()).find((category: { name: string }) => category.name === 'Savings').id
+  await create(request, 'assets', { name: 'Holiday account', person_id: person, category_id: savings, projected_yearly_growth: null })
+  await page.reload()
+  await expect(left).toHaveText('Not counted: Holiday account, Share plans')
+  await page.setViewportSize({ width: 320, height: 780 })
+  await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 320)
 })
