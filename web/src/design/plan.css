@@ -218,7 +218,6 @@ button.plan-tile:hover { border-color: var(--wt-accent); }
 
 .copy-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem var(--panel-pad); font-size: .9rem; }
 .copy-note p { flex: 1 1 16rem; }
-.copy-note p[role=alert] { flex-basis: 100%; color: var(--wt-danger); }
 
 html[data-design] .calendar-day .day-heading { padding-inline: 0; min-width: 0; flex: 1; }
 html[data-design] .calendar-day .day-header { gap: .3rem; }
