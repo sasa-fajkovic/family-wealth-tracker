@@ -180,7 +180,7 @@ async function reveal(target: string) {
   const flow = document.querySelector<HTMLElement>(`.flow-row[data-line="${CSS.escape(target)}"]`)
   if (flow) return goToElement(flow, { block: 'center' })
   const row = await findRow(target)
-  if (row) void revealElement(row, { focus: row.querySelector('a, button') })
+  if (row) void (row.dataset.group ? goToElement : revealElement)(row, { focus: row.querySelector('a, button') })
 }
 async function findRow(target: string) {
   const holds = (group: Group) => group.id === target || group.rows.some(row => lineKey('cost', row.id) === target)

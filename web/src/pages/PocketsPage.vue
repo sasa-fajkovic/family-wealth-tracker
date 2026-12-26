@@ -14,7 +14,7 @@ import type { Pocket } from '../types/budget'
 import { budgetMoney, monthName } from '../utils/budget'
 import { pocketPlaces } from '../utils/budgetAmounts'
 import { focusMonth } from '../utils/budgetInput'
-import { revealElement } from '../utils/reveal'
+import { goToElement } from '../utils/reveal'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,7 +47,7 @@ async function reveal(id: string) {
   wanted.value = undefined
   await nextTick()
   const row = document.querySelector<HTMLElement>(`[data-pocket="${CSS.escape(id)}"]`)
-  if (row) void revealElement(row, { focus: row.querySelector('button') })
+  if (row) void goToElement(row, { focus: row.querySelector('button') })
 }
 function add(event: Event) {
   show({ kind: 'budget', month: month.value, form: 'pocket' }, event.currentTarget as HTMLElement)

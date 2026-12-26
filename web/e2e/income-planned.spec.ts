@@ -215,11 +215,11 @@ test('a month in the income chart names what each person earned and stays on the
     const source = await create(request, 'assets', { name: name + ' pay', category_id: category.id, person_id: person.id, projected_yearly_growth: null })
     await create(request, 'data-points/batch', { items: [-2, -1, 0].map(offset => ({ asset_id: source.id, year_month: monthFromNow(offset), value: value + offset })) })
   }
-  const box = page.locator('.wide-hover')
+  const box = page.locator('.chart-label')
   for (const size of [{ width: 1280, height: 800 }, { width: 393, height: 852 }]) {
     await page.setViewportSize(size)
     await page.goto('/income')
-    await page.locator('.wide-plot').click()
+    await page.locator('.wide-plot').click({ position: { x: size.width / 2, y: 200 } })
     await expect(box).toHaveText(new RegExp(formatMonth(monthFromNow(-1)) + '\\s*2.398,00\\s€\\s*Sam\\s*1.499,00\\s€\\s*Alex\\s*899,00\\s€$'))
     await expect(page).toHaveURL('/income')
     const { x, width } = (await box.boundingBox())!
@@ -227,8 +227,12 @@ test('a month in the income chart names what each person earned and stays on the
     expect(x + width).toBeLessThanOrEqual(size.width)
     await page.getByRole('button', { name: /^Alex/ }).click()
     await expect(box).toHaveCount(0)
-    await page.locator('.wide-plot').click()
+    await page.locator('.wide-plot').click({ position: { x: size.width / 2, y: 200 } })
     await expect(box).toHaveText(new RegExp(formatMonth(monthFromNow(-1)) + '\\s*899,00\\s€$'))
+    await box.click()
+    await expect(page).toHaveURL('/budget?month=' + monthFromNow(-1))
+    await expect(page.getByRole('heading', { name: 'Income', exact: true })).toBeFocused()
+    await page.goBack()
     await choose(page.getByRole('combobox', { name: 'Filter by person' }), 'Everyone')
   }
 })

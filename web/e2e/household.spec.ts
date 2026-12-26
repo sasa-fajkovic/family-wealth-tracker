@@ -687,7 +687,7 @@ test.describe('Willow', () => {
       await expect(chart).toBeVisible()
       const position = await chart.evaluate(el => ({ x: el.clientWidth * .57, y: el.clientHeight * .15 }))
       await chart.click({ position })
-      await expect(page.locator('.wide-hover')).toHaveText(/^\w+ \d{4}.*€$/)
+      await expect(page.locator('.chart-label')).toHaveText(/^\w+ \d{4}.*€$/)
       await expect(page).toHaveURL(path)
     }
   })

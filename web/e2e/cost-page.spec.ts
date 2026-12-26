@@ -92,6 +92,22 @@ test('income, investments and pockets open their own pages from the plan', async
   await expect(page.locator(`[data-pocket="${holidays.id}"] .pocket-open`)).toHaveAttribute('aria-expanded', 'true')
 })
 
+test('the label over the line of a cost goes to that month in its list', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  for (let i = 0; i < 15; i++) await editMonth(request, monthFromNow(-i), { costs: [{ id: 'rent', name: 'Rent', category_id: ids.housing, amount_cents: 110000 }] })
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto('/costs?item=rent')
+  await page.getByRole('slider', { name: 'Costs Rent' }).focus()
+  await page.keyboard.press('End')
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowLeft')
+  const middle = monthFromNow(-7)
+  await expect(page.locator('.chart-label')).toContainText(formatMonth(middle))
+  await page.locator('.chart-label').click()
+  const row = page.locator(`[data-month="${middle}"] .month-line`)
+  await expect(row).toBeFocused()
+  await expect(row).toBeInViewport()
+})
+
 test('a cost page fits a phone', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   await editMonth(request, '2031-01', willowMonth(ids, (await addPocket(request, { name: 'Holidays' })).id))

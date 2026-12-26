@@ -35,6 +35,7 @@ const key = lineKey('cost', id)
 const back = lineBack(key, month.value, route.query.from)
 const cost = shallowRef<{ rows: MonthRow[]; month?: string; line?: CostRow; next?: string; end?: string }>()
 const error = ref('')
+const list = ref<InstanceType<typeof MonthList>>()
 const retry = ref(0)
 
 const same = (row: { id: string }) => row.id === id
@@ -143,7 +144,7 @@ async function goOn() {
           <Button severity="secondary" outlined @click="edit"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
         </template>
         <Figures :items="figures" />
-        <WideChart v-if="trace" :label="$t('costs') + ' ' + line.name" v-bind="trace" joined bridged from-zero />
+        <WideChart v-if="trace" :label="$t('costs') + ' ' + line.name" v-bind="trace" joined bridged from-zero @open="list?.reveal($event)" />
         <template #side>
           <section class="wt-card cost-facts">
             <h2>{{ formatMonth(cost.month!) }}</h2>
@@ -154,7 +155,7 @@ async function goOn() {
             <template v-if="line.note"><h3>{{ $t('note') }}</h3><p class="note-text">{{ line.note }}</p></template>
           </section>
         </template>
-        <template #list><MonthList v-if="cost.rows.length" :rows="cost.rows" single :line="key" /></template>
+        <template #list><MonthList v-if="cost.rows.length" ref="list" :rows="cost.rows" single :line="key" /></template>
       </ItemFrame>
     </template>
     <div v-else-if="cost" class="wt-card gone wide-top">

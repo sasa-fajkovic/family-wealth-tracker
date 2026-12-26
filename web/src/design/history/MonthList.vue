@@ -5,7 +5,7 @@ import { ChevronRight } from '@lucide/vue'
 import ActionLink from '../../components/ui/ActionLink.vue'
 import { formatEur, formatMonth, formatSignedEur, monthLabel } from '../../utils/format'
 import { currentMonth } from '../../utils/budget'
-import { revealElement } from '../../utils/reveal'
+import { goToElement, revealElement } from '../../utils/reveal'
 import ItemLines from './ItemLines.vue'
 import { byYear, type ItemLine, type MonthRow } from './history'
 
@@ -21,10 +21,9 @@ const groups = computed(() => [
   ...(planned.value.length ? [{ year: '', amount: 0, change: null, rows: planned.value.slice().reverse() }] : []),
   ...byYear(recorded.value, !!props.line),
 ])
-const size = (row: MonthRow) => Math.abs((props.line ? row.amount : row.change) ?? 0)
 const largest = computed(() => {
-  const sizes = (props.year ? recorded.value : props.rows).map(size).sort((a, b) => a - b)
-  return sizes[Math.ceil(sizes.length * .95) - 1] || .01
+  const amounts = props.rows.map(row => row.amount).sort((a, b) => a - b)
+  return amounts[Math.ceil(amounts.length * .95) - 1] || .01
 })
 
 watch(() => recorded.value[recorded.value.length - 1]?.month, (newest, before) => {
@@ -57,7 +56,7 @@ async function reveal(month: string, block?: 'nearest') {
   if (!props.single) open.value = new Set(open.value).add(row.month)
   await nextTick()
   const element = list.value?.querySelector<HTMLElement>(`[data-month="${row.month}"]`)
-  if (element) await revealElement(element, { focus: element.querySelector<HTMLElement>('.month-line'), block })
+  if (element) await (props.single ? revealElement : goToElement)(element, { focus: element.querySelector<HTMLElement>('.month-line'), block })
 }
 defineExpose({ reveal })
 </script>
@@ -78,8 +77,8 @@ defineExpose({ reveal })
           <component :is="control(row).is" v-bind="control(row).props" class="month-line">
             <ChevronRight v-if="!single" aria-hidden="true" />
             <span class="name">{{ monthLabel(+row.month.slice(5), 'long') }} <small :class="{ 'sr-only': group.year }">{{ row.month.slice(0, 4) }}</small></span>
-            <span class="track" :class="[tone(row.change), { whole: line, still: !size(row) }]" aria-hidden="true"><i v-if="size(row)" :class="{ cut: size(row) > largest }" :style="{ width: Math.min(1, size(row) / largest) * (line ? 100 : 50) + '%' }"></i></span>
-            <span v-if="!line" class="change" :class="tone(row.change)">{{ row.change ? formatSignedEur(row.change) : '' }}</span>
+            <span v-if="line" class="track" :class="{ still: !row.amount }" aria-hidden="true"><i v-if="row.amount" :class="{ cut: row.amount > largest }" :style="{ width: Math.min(1, row.amount / largest) * 100 + '%' }"></i></span>
+            <span v-else class="change" :class="tone(row.change)">{{ row.change ? formatSignedEur(row.change) : '' }}</span>
             <strong>{{ formatEur(row.amount) }}</strong>
           </component>
           <ItemLines v-if="!single && open.has(row.month)" class="month-items" :lines="row.lines" :month="row.month" @edit="$emit('edit', $event, row.month)" />
@@ -92,8 +91,8 @@ defineExpose({ reveal })
 <style scoped>
 .month-list { display: grid; gap: var(--panel-gap); font-variant-numeric: tabular-nums; }
 .year { min-width: 0; overflow: clip; }
-header, .month-line { display: grid; grid-template-columns: 1.1rem minmax(0, .8fr) minmax(5rem, 1fr) 8.2rem 8.8rem; gap: .75rem; align-items: center; width: 100%; padding: .7rem 1.15rem; text-align: left; }
-.single :is(header, .month-line) { grid-template-columns: minmax(0, .8fr) minmax(5rem, 1fr) 8.2rem 8.8rem; }
+header, .month-line { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) 8.2rem 8.8rem; gap: .75rem; align-items: center; width: 100%; padding: .7rem 1.15rem; text-align: left; }
+.single :is(header, .month-line) { grid-template-columns: minmax(0, 1fr) 8.2rem 8.8rem; }
 .income :is(header, .month-line) { grid-template-columns: minmax(0, .8fr) minmax(5rem, 1.5fr) 8.8rem; }
 .income h2 { grid-column: 1/-2; }
 header { padding-block: .85rem; }
@@ -114,23 +113,20 @@ strong { font-weight: 600; text-align: right; }
 .up { color: var(--wt-positive); }
 .down { color: var(--wt-danger); }
 .track { position: relative; height: .4rem; }
-.track::before { content: ''; position: absolute; left: 50%; top: -.2rem; bottom: -.2rem; width: 1px; background: var(--wt-field-border); }
-.track i { position: absolute; left: 50%; height: 100%; min-width: 3px; border-radius: 0 1rem 1rem 0; background: currentColor; }
-.track.down i { left: auto; right: 50%; border-radius: 1rem 0 0 1rem; }
+.track::before { content: ''; position: absolute; left: 0; top: -.2rem; bottom: -.2rem; width: 1px; background: var(--wt-field-border); }
+.track i { position: absolute; left: 0; height: 100%; min-width: 3px; border-radius: 0 1rem 1rem 0; background: var(--chart-main); }
 .track .cut { mask: linear-gradient(90deg, #000 60%, #0000); }
-.track.down .cut { mask: linear-gradient(270deg, #000 60%, #0000); }
-.track.whole::before { left: 0; }
-.track.whole i { left: 0; background: var(--chart-main); }
 .still { visibility: hidden; }
 .month-items { padding-bottom: .5rem; }
 @media (max-width: 640px) {
   header, .month-line { grid-template-columns: 1rem minmax(0, 1fr) auto; gap: .15rem .5rem; padding-inline: .85rem; }
   .single :is(header, .month-line) { grid-template-columns: minmax(0, 1fr) auto; }
-  .income .track { grid-row: auto; grid-column: 1/-1; }
+  .track { grid-column: 1/-1; }
+  .still { display: none; }
   h2 { grid-column: 1/-2; }
   header .change { grid-area: 2/1/3/-1; }
-  .track { grid-row: 2; grid-column: -3/-2; }
-  .still { display: none; }
+  .month-line > :is(svg, .name) { grid-row: 1/3; }
+  .income .month-line > .name { grid-row: 1; }
   .month-line .change { grid-row: 2; grid-column: -2/-1; font-size: .8rem; }
   .month-line strong { grid-row: 1; grid-column: -2/-1; }
 }

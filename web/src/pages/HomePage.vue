@@ -86,7 +86,7 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
           </RouterLink>
         </div>
       </header>
-      <Trend v-if="recent.length" :points="recent" @open="router.push({path:'/monthly-update',query:{month:$event}})" />
+      <Trend v-if="recent.length" :points="recent" @open="router.push({ path: '/data-points', query: { focus: $event } })" />
       <div v-else-if="!summary && !errors.length" class="worth-wait" />
       <RouterLink v-else-if="summary && !coverage?.total" class="family-text-link" :to="target('/monthly-update', { month: period })"><Plus />{{ $t('enterBalances') }}</RouterLink>
     </section>
