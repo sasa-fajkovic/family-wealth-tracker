@@ -4,7 +4,7 @@ import type { IconId } from '../types'
 import { tr } from '../i18n'
 import { budgetMoney } from '../utils/budget'
 import { lineKey, pocketWarning, type LineKey, type LineKind } from '../utils/budgetAmounts'
-import { everyText, isRunning, repeatText, type Interval } from '../utils/repeats'
+import { everyText, isRunning, planEnd, repeatText, type Interval } from '../utils/repeats'
 
 export const planParts = ['income', 'costs', 'pockets', 'wealth'] as const
 export type PlanPart = typeof planParts[number]
@@ -31,6 +31,7 @@ export interface PlanLine {
   continued?: boolean
   pocket?: string
   earlier?: string
+  last?: string
   expected?: boolean
   skipped?: boolean
   restore?: MonthEdit
@@ -54,7 +55,7 @@ export function costLine(row: CostRow, month: string): PlanLine {
   const next = ended ? 0 : every
   return {
     key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), repeatText(row, month)), type: 'costs', icon: icon ?? category_icon, color, date,
-    cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, running: isRunning(row), continued, pocket, earlier,
+    cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, running: isRunning(row), continued, pocket, earlier, last: planEnd(row),
     restore: next ? undefined : { costs: [{ id, name, category_id, amount_cents, day, note, icon, property_id, pocket_id, repeat: next === 0 ? { every: next } : undefined }] },
   }
 }
@@ -82,8 +83,13 @@ export function expectedLines({ income, costs, wealth }: Pick<BudgetMonth, 'inco
   return { income: income.map(row => expected(incomeLine(row))), costs: costs.map(row => expected(costLine(row, month))), wealth: wealth.map(row => expected(wealthLine(row))) }
 }
 
-export function linePage({ kind, id }: PlanLine, month: string): RouteLocationRaw {
+export function linePage({ kind, id }: PlanLine, month: string, from: 'plan' | 'calendar' = 'plan'): RouteLocationRaw {
   if (kind === 'pocket') return { path: '/pockets', query: { month, pocket: id } }
-  if (kind === 'cost') return { path: '/costs', query: { month, item: id } }
-  return { path: '/data-points', query: { month, asset: id, from: 'plan' } }
+  if (kind === 'cost') return { path: '/costs', query: { month, item: id, ...(from === 'calendar' && { from }) } }
+  return { path: '/data-points', query: { month, asset: id, from } }
+}
+
+export function lineBack(key: LineKey, month: string, from: unknown) {
+  const calendar = from === 'calendar'
+  return { to: { path: calendar ? '/calendar' : '/budget', query: { month, focus: key } }, label: tr(calendar ? 'calendar' : 'budget') }
 }

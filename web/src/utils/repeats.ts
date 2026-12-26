@@ -1,6 +1,6 @@
 import { tr } from '../i18n.ts'
 import type { BudgetMonth, CostRepeat, CostRow, RepeatEdit } from '../types/budget'
-import { monthIndex, monthName, shiftMonth } from './budget.ts'
+import { budgetMoney, monthIndex, monthName, shiftMonth } from './budget.ts'
 
 export type Interval = RepeatEdit['every']
 export interface Schedule {
@@ -32,7 +32,18 @@ export function endLabel(month: string) {
   return tr('endsAfter', { month: monthName(month) })
 }
 
-export function repeatText({ every, ended }: Pick<CostRow, 'every' | 'ended'>, month: string) {
+export function planEnd({ next_change: change }: Pick<CostRow, 'next_change'>) {
+  return change?.amount_cents === null ? shiftMonth(change.from, -1) : undefined
+}
+
+export function plannedPrice({ next_change: change }: Pick<CostRow, 'next_change'>) {
+  if (typeof change?.amount_cents === 'number') return tr('amountFrom', { amount: budgetMoney(change.amount_cents), month: monthName(change.from) })
+}
+
+export function repeatText({ every, ended, next_change }: Pick<CostRow, 'every' | 'ended' | 'next_change'>, month: string) {
+  const last = planEnd({ next_change })
+  if (last) return uncapitalized(endLabel(last))
+  if (next_change) return plannedPrice({ next_change })
   if (every === undefined) return
   return every === 0 && ended ? uncapitalized(endLabel(month)) : everyText(every)
 }

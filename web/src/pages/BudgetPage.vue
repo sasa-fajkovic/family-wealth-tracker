@@ -116,12 +116,16 @@ async function remove(line: PlanLine) {
 function skip(line: PlanLine) {
   return edits.remove(line, { skip: true, note: tr('nameSkippedIn', { name: line.name, month: monthName(month.value) }) })
 }
+function goOn(line: PlanLine): LineAction[] {
+  return line.last ? [{ label: tr('keepAfter', { month: monthName(line.last) }), icon: 'undo', run: () => void edits.goOn(line) }] : []
+}
 function greyActions(line: PlanLine): LineAction[] {
   if (line.skipped) return [{ label: tr('bringBack'), icon: 'undo', run: () => void edits.bringBack(line) }]
   const from = view.value!.copy_from!
   return [
     ...(line.kind === 'cost' ? [{ label: tr('skipOnly', { month: monthName(month.value) }), icon: 'forward', run: () => void skip(line) }] : []),
-    line.repeats ? { label: tr('edit'), icon: 'pencil', run: opener => edit(line, opener) }
+    ...goOn(line),
+    line.kind === 'cost' || line.repeats ? { label: tr('edit'), icon: 'pencil', run: opener => edit(line, opener) }
       : { label: tr('editIn', { month: monthName(from) }), icon: 'pencil', run: opener => show({ kind: 'budget', month: from, form: line.kind, id: line.id }, opener) },
   ]
 }
@@ -132,7 +136,7 @@ function actions(line: PlanLine): LineAction[] {
   const left = view.value?.totals.left_cents ?? 0
   const balance = ['pocket', 'wealth'].includes(line.kind) && left && line.cents + left >= 0
     ? [{ label: tr(left > 0 ? 'addTheRest' : 'takeOff', { amount: budgetMoney(Math.abs(left)) }), icon: left > 0 ? 'plus' : 'minus', run: () => edits.setAmount(line.key, line.cents + left) }] : []
-  if (line.kind !== 'pocket') return [...back, ...balance, change, { label: tr(line.repeats || (line.running && line.every !== 0) ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
+  if (line.kind !== 'pocket') return [...back, ...balance, ...goOn(line), change, { label: tr(line.repeats || (line.running && line.every !== 0) ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
   const needed = view.value?.pockets.find(({ id }) => id === line.id)?.needed_cents ?? 0
   return [
     ...back,

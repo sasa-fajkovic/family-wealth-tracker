@@ -1176,8 +1176,8 @@ test('the calendar puts day 31 on the last day of February and lists lines witho
   const last = page.locator('[data-date="2032-02-29"]')
   const undated = page.getByRole('region', { name: 'No day' })
   await expect(last.locator('[data-line="cost:rent"]')).toContainText('1.100,00 €')
-  await expect(page.locator('[data-date="2032-02-01"]').getByRole('button', { name: /^Lantern Works .*Income 3.000,00\s€$/ })).toBeVisible()
-  await expect(page.locator('[data-date="2032-02-05"]').getByRole('button', { name: /^Index fund .*Investing & loans 500,00\s€$/ })).toBeVisible()
+  await expect(page.locator('[data-date="2032-02-01"]').getByRole('link', { name: /^Lantern Works .*Income 3.000,00\s€$/ })).toBeVisible()
+  await expect(page.locator('[data-date="2032-02-05"]').getByRole('link', { name: /^Index fund .*Investing & loans 500,00\s€$/ })).toBeVisible()
   await expect(undated.locator('.calendar-payment')).toHaveText([/Groceries/])
   await expect(page.getByText('Holidays')).toHaveCount(0)
   for (const [width, height] of [[1440, 900], [2200, 1200], [800, 1000]]) {
@@ -1193,10 +1193,12 @@ test('the calendar puts day 31 on the last day of February and lists lines witho
   await page.setViewportSize({ width: 1280, height: 720 })
 
   await undated.locator('[data-line="cost:groceries"]').click()
+  await page.locator('.item-actions').getByRole('button', { name: 'Edit', exact: true }).click()
   const edit = dialog(page, 'Edit Groceries')
   await edit.getByLabel('Day (optional)').fill('10')
   await save(edit)
-  await expect(page.locator('[data-date="2032-02-10"] [data-line="cost:groceries"]')).toBeVisible()
+  await page.locator('.item-head').getByRole('link', { name: 'Calendar', exact: true }).click()
+  await expect(page.locator('[data-date="2032-02-10"] [data-line="cost:groceries"]')).toBeFocused()
   await expect(undated).toHaveCount(0)
 
   await page.getByRole('button', { name: /^Add cost on \w+ 17 Feb/ }).click()
@@ -1206,8 +1208,13 @@ test('the calendar puts day 31 on the last day of February and lists lines witho
   await choose(add.getByRole('combobox', { name: 'Category', exact: true }), 'Food')
   await add.getByLabel('Amount (€)', { exact: true }).fill('60')
   await save(add)
-  await expect(page.locator('[data-date="2032-02-17"]').getByRole('button', { name: /^Concert / })).toBeVisible()
+  await expect(page.locator('[data-date="2032-02-17"]').getByRole('link', { name: /^Concert / })).toBeVisible()
   await page.getByRole('button', { name: 'Agenda view' }).click()
+  await expect(page.locator('.calendar-day:visible')).toHaveCount(5)
+  await page.locator('[data-line^="income:"]').click()
+  await page.locator('.item-head').getByRole('link', { name: 'Calendar', exact: true }).click()
+  await expect(page.locator('[data-line^="income:"]')).toBeFocused()
+  await expect(page).toHaveURL('/calendar?month=2032-02')
   await expect(page.locator('.calendar-day:visible')).toHaveCount(5)
 
   await page.getByRole('button', { name: 'Next month' }).click()
@@ -1494,6 +1501,13 @@ test('a busy six-week calendar fits a laptop and keeps every payment accessible'
     await expect(payments(region)).toHaveCount(5)
     await region.getByRole('button', { name: /^Show fewer/ }).click()
   }
+  for (const region of [last, undated]) {
+    const hidden = region.locator('.calendar-payment').last()
+    const line = (await hidden.getAttribute('data-line'))!
+    await page.goto(`/calendar?month=${month}&focus=${line}`)
+    await expect(page.locator(`[data-line="${line}"]`)).toBeFocused()
+    await expect(payments(region)).toHaveCount(5)
+  }
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(payments(last)).toHaveCount(5)
   await expect(payments(undated)).toHaveCount(5)
@@ -1534,7 +1548,7 @@ test('every budget page offers a retry when its month does not load', async ({ p
     await page.getByRole('button', { name: 'Retry' }).click()
     await expect(page.getByRole('alert')).toHaveCount(0)
     if (path === '/ledger') await expect(page.getByRole('row').filter({ hasText: 'Rent' })).toBeVisible()
-    else await expect(page.getByRole('button', { name: new RegExp('^' + text) }).first()).toBeVisible()
+    else await expect(page.getByRole(path === '/calendar' ? 'link' : 'button', { name: new RegExp('^' + text) }).first()).toBeVisible()
   }
 })
 

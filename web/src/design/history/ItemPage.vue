@@ -11,6 +11,7 @@ import { lineKey } from '../../utils/budgetAmounts'
 import { formatEur, formatMonth, formatMonthRange } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
 import Glyph from '../Glyph.vue'
+import { lineBack } from '../plan'
 import WideChart from '../wealth/WideChart.vue'
 import { inventoryKey } from '../../composables/useInventory'
 import { chosenMonth } from '../../composables/chosenMonth'
@@ -31,8 +32,8 @@ const income = computed(() => props.item.category?.type === 'cash-inflow')
 const active = computed(() => isActiveItem(asset.value, today))
 const owner = computed(() => items.value.find(({ id }) => id === asset.value.property_id))
 const line = computed(() => lineKey(income.value ? 'income' : 'wealth', props.item.id))
-const back = computed(() => route.query.from === 'plan'
-  ? { to: { path: '/budget', query: { month: chosenMonth(route.query.month), focus: line.value } }, label: tr('budget') }
+const back = computed(() => ['plan', 'calendar'].includes(String(route.query.from))
+  ? lineBack(line.value, chosenMonth(route.query.month), route.query.from)
   : income.value ? { to: { path: '/admin', query: { view: 'income' } }, label: tr('allIncomeSources') }
   : { to: { path: '/data-points', query: { ...route.query, asset: undefined } }, label: tr('allHistory') })
 const status = computed(() => asset.value.archived ? tr('archived')

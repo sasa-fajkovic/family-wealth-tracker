@@ -109,12 +109,13 @@ function plans({ budget }: Database) {
     ...wealth.map(item => ({ id: `wealth:${item.asset_id}:${month}`, item })),
   ])
   const { costs = [], income = [] } = budget?.repeats ?? {}
+  const changes = (budget?.changes ?? []).map(item => ({ id: `change:${item.id}:${item.from}`, item }))
   const repeats = [...costs.map(item => ({ id: `repeat:cost:${item.id}`, item })), ...income.map(item => ({ id: `repeat:income:${item.asset_id}`, item }))]
   const days = months.flatMap(([month, { income_days, income_notes }]) => [
     ...Object.entries(income_days ?? {}).map(([id, item]) => ({ id: `day:${id}:${month}`, item })),
     ...Object.entries(income_notes ?? {}).map(([id, item]) => ({ id: `note:${id}:${month}`, item })),
   ])
-  return { lines, details: [...days, ...repeats], pockets: budget?.pockets ?? [], movements: budget?.movements ?? [] }
+  return { lines, details: [...days, ...repeats, ...changes], pockets: budget?.pockets ?? [], movements: budget?.movements ?? [] }
 }
 
 export function previewRestore(current: Household, incoming: Household, raw: string, created_at: string): RestorePreview {

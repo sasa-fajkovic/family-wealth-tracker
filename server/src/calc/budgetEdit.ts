@@ -29,8 +29,10 @@ interface Draft extends Household {
 
 export function withBudget(db: Database, change: (budget: Budget) => Partial<Budget>): Database {
   const budget = db.budget ?? emptyBudget()
-  const { repeats, ...rest } = { ...budget, ...change(budget) }
-  const next: Budget = { ...rest, months: dropEmptyMonths(rest.months), ...(repeats && (repeats.costs.length || repeats.income.length) && { repeats }) }
+  const { repeats, changes, ...rest } = { ...budget, ...change(budget) }
+  const next: Budget = {
+    ...rest, months: dropEmptyMonths(rest.months), ...(repeats && (repeats.costs.length || repeats.income.length) && { repeats }), ...(changes?.length && { changes }),
+  }
   const balances = pocketBalances(next)
   const locked = next.pockets.find(pocket => pocket.archived && balances.get(pocket.id))
   if (locked) throw new RangeError(`Restore the pocket "${locked.name}" before changing its money.`)
@@ -86,10 +88,26 @@ function entriesIn({ months }: Budget, month: string) {
   return months[month] ??= { costs: [], pockets: [], wealth: [] }
 }
 
-function skipCost({ db, points, budget, month, current }: Draft, id: string, skip: boolean) {
+function draftData({ db, points, budget, current }: Draft): BudgetData {
+  return { ...readBudget(db, points, current), budget, filled: filledMonths(budget.months) }
+}
+
+function changeFrom(draft: Draft, id: string, amount_cents: number | null) {
+  const { budget, month } = draft
+  const others = (budget.changes ?? []).filter(change => change.id !== id || change.from !== month)
+  const data = { ...draftData(draft), budget: { ...budget, changes: others } }
+  if (!isAwaited(data, month)) return false
+  const line = costsOf(carriedMonth(data, month).entries).find(row => row.id === id && row.every === undefined)
+  if (!line) return false
+  budget.changes = line.amount_cents === amount_cents ? others : [...others, { id, from: month, amount_cents }].sort((a, b) => a.from.localeCompare(b.from))
+  return true
+}
+
+function skipCost(draft: Draft, id: string, skip: boolean) {
+  const { budget, month } = draft
   const entries = entriesIn(budget, month)
   const { costs, skipped = [] } = entries
-  const data = { ...readBudget(db, points, current), budget, filled: filledMonths(budget.months) }
+  const data = draftData(draft)
   const find = (rows: CostLine[]) => rows.find(row => row.id === id)
   const expected = () => isAwaited(data, month) ? find(carriedMonth(data, month).entries.costs) : undefined
   const line = skip ? find(costs) ?? expected() : find(skipped)
@@ -184,6 +202,8 @@ function editCost(draft: Draft, edit: CostEdit) {
     skipCost(draft, id, skip)
     return
   }
+  const planned = !!id && !!stop && !schedule && amount_cents !== undefined && changeFrom(draft, id, amount_cents)
+  if (planned && amount_cents !== null) return id
   const lineIn = (key: string) => budget.months[key]?.costs.find(line => line.id === id)
   const plannedIn = (key: string) => costsOf(entriesIn(budget, key)).find(line => line.id === id)
   const drop = (key: string) => {
@@ -191,14 +211,17 @@ function editCost(draft: Draft, edit: CostEdit) {
     entries.costs = entries.costs.filter(row => row.id !== id)
     entries.skipped = entries.skipped?.filter(row => row.id !== id)
   }
+  const dropChanges = () => { budget.changes = budget.changes?.filter(change => change.id !== id || change.from < month) }
   const line = lineIn(month)
   const saved = repeats.costs.find(row => row.id === id)
   const repeat = saved && line && !hasBegun(saved, month) ? undefined : saved
   if (amount_cents === null) {
     if (!id) throw new RangeError('Choose the cost to remove.')
     if (stop) {
-      Object.keys(budget.months).filter(key => key >= month).forEach(drop)
+      const from = planned ? later : Object.keys(budget.months).filter(key => key >= month)
+      from.forEach(drop)
       remove(repeats.costs, saved)
+      if (!planned) dropChanges()
     } else remove(entriesIn(budget, month).costs, line)
     return
   }
@@ -237,6 +260,7 @@ function editCost(draft: Draft, edit: CostEdit) {
     const monthlyBefore = Object.keys(budget.months).some(key => key < month && costsOf(budget.months[key]).some(row => row.id === id && row.every === undefined))
     put(repeats.costs, saved, change<CostRepeat>({ ...next, every, first: first! }, { since: sinceMonth(saved, month, monthlyBefore) }))
   } else remove(repeats.costs, saved)
+  if (every !== 1) dropChanges()
   return created.id
 }
 

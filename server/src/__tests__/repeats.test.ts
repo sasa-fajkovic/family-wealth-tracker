@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Hono } from 'hono'
 import { stringify } from 'yaml'
 import type { RestorePreview } from '../../../contracts/backup.js'
-import type { Budget, BudgetMonth, BudgetState, CostEdit, IncomeEdit, MonthEdit, PocketHistory } from '../../../contracts/budget.js'
+import type { Budget, BudgetMonth, BudgetOverview, BudgetState, CostEdit, IncomeEdit, MonthEdit, PocketHistory } from '../../../contracts/budget.js'
 import type { PlanState } from '../../../contracts/planning.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 
@@ -224,6 +224,45 @@ test('a cost skipped in one month is still guarded, moves with its category and 
   const { costs, skipped } = file.database.budget.months[at(0)]
   costs.push(skipped![0])
   await refused(restore('?preview=true', JSON.stringify(file)), 400, /Each cost needs its own id in a month/)
+})
+
+test('a price or an end planned for a later month is part of a household file and leaves the months as they are', async () => {
+  await edited(0, { costs: [rent, { id: 'choir', name: 'Choir lessons', category_id: 'home', amount_cents: 9500 }] })
+  const { revision } = await month(3)
+  const dearer = await edited(3, { revision, costs: [{ id: 'rent', amount_cents: 110000, later: true }, { id: 'choir', amount_cents: null, later: true }] })
+  assert.deepEqual([dearer.filled, dearer.filled_months, dearer.expected?.costs.map(row => [row.id, row.amount_cents])], [false, [at(0)], [['rent', 110000]]])
+  assert.deepEqual((await month(0)).costs.map(row => row.next_change), [{ from: at(3), amount_cents: 110000 }, { from: at(3), amount_cents: null }])
+  await refused(patch(3, { revision, costs: [{ id: 'rent', amount_cents: 1, later: true }] }), 409, /Budget changed/)
+  const following = await ok<BudgetOverview>(get('/budget/overview?month=' + at(3)))
+  assert.deepEqual(following.following.map(row => [row.label, row.amount_cents]), [['Rent', 110000]])
+
+  const saved = await budget()
+  assert.deepEqual(saved.changes, [{ id: 'rent', from: at(3), amount_cents: 110000 }, { id: 'choir', from: at(3), amount_cents: null }])
+  const body = await (await get('/export/household')).text()
+  await edited(3, { costs: [{ id: 'rent', amount_cents: 100000, later: true }] })
+  await edited(3, { costs: [{ id: 'rent', amount_cents: 120000, later: true }] })
+  await edited(3, { costs: [{ id: 'choir', amount_cents: 9500, later: true }] })
+  const restore = (path: string, raw: string, headers = {}) => app.request('/api/v1/import/household' + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: raw })
+  const preview = await ok<RestorePreview>(restore('?preview=true', body))
+  assert.deepEqual(preview.changes.budget_items, { added: 1, updated: 1, removed: 0 })
+  await ok(restore('', body, { 'if-match': `"${preview.revision}"` }))
+  assert.deepEqual(await budget(), saved)
+
+  const file = JSON.parse(body) as { database: { budget: Budget } }
+  const [change] = file.database.budget.changes!
+  for (const changes of [[change, change], [{ ...change, amount_cents: -1 }], [{ ...change, from: '2027' }], [{ ...change, name: 'Rent' }]]) {
+    await refused(restore('?preview=true', JSON.stringify({ ...file, database: { ...file.database, budget: { ...file.database.budget, changes } } })), 400, /./)
+  }
+})
+
+test('an amount for later months goes only with the id of a cost', async () => {
+  await edited(0, { costs: [rent], income: [{ asset_id: 'lantern', amount_cents: 300000 }] })
+  const wrong = /Use later only to remove or stop/
+  await refused(patch(2, { costs: [{ id: 'rent', amount_cents: 1, later: true, name: 'Flat' }] }), 400, wrong)
+  await refused(patch(2, { costs: [{ name: 'Rent', amount_cents: 1, later: true }] }), 400, wrong)
+  await refused(patch(2, { costs: [{ id: 'rent', later: true }] }), 400, wrong)
+  await refused(patch(2, { income: [{ asset_id: 'lantern', amount_cents: 1, later: true }] }), 400, wrong)
+  await refused(patch(-2, { costs: [{ id: 'rent', amount_cents: 1, later: true }] }), 400, /Enter a name, a category and an amount/)
 })
 
 test('an income source with only a repeating amount counts as used', async () => {

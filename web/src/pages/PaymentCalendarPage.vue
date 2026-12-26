@@ -1,6 +1,10 @@
+<script lang="ts">
+const agenda = ref(false)
+</script>
+
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { CalendarDays, List, Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import BudgetLayout from '../components/budget/BudgetLayout.vue'
@@ -10,12 +14,14 @@ import EmptyMonth from '../components/budget/EmptyMonth.vue'
 import { useActionDialog } from '../composables/useActionDialog'
 import { expectedIn, isEmptyMonth, useBudgetMonth } from '../composables/useBudgetMonth'
 import { useCalendarCapacity } from '../composables/useCalendarCapacity'
-import { costLine, expectedLines, incomeLine, wealthLine, type PlanLine } from '../design/plan'
+import { costLine, expectedLines, incomeLine, linePage, wealthLine, type PlanLine } from '../design/plan'
 import { locale } from '../i18n'
 import { monthName, today as currentDay } from '../utils/budget'
 import { formatDay } from '../utils/format'
+import { revealElement } from '../utils/reveal'
 
 const { show } = useActionDialog()
+const route = useRoute()
 const router = useRouter()
 const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
 const empty = computed(() => !!data.value && isEmptyMonth(data.value))
@@ -32,7 +38,6 @@ const shown = computed(() => data.value?.month ?? month.value)
 const today = currentDay()
 const expanded = reactive(new Set<string>())
 const selected = ref('')
-const agenda = ref(false)
 watch(agenda, () => { selected.value = '' })
 watch(shown, () => {
   expanded.clear()
@@ -45,10 +50,6 @@ watch(lines, (rows, before) => {
 })
 function add(day: number, opener: HTMLElement) {
   show({ kind: 'budget', month: shown.value, form: 'cost', day }, opener)
-}
-function edit({ kind, id, key, expected, repeats }: PlanLine, opener: HTMLElement) {
-  if (expected && !repeats) return void router.push({ path: '/budget', query: { month: shown.value, focus: key } })
-  show({ kind: 'budget', month: shown.value, form: kind, id }, opener)
 }
 function toggle(key: string) {
   if (expanded.has(key)) expanded.delete(key)
@@ -92,6 +93,18 @@ const capacity = useCalendarCapacity(grid, demand, 6)
 function visible(day: number) {
   return capacity.value[Math.floor((leadingDays.value + day - 1) / 7)] || 2
 }
+async function reveal(key: string) {
+  await new Promise(requestAnimationFrame)
+  const element = document.querySelector<HTMLElement>(`.calendar-payment[data-line="${CSS.escape(key)}"]`)
+  if (!element) return
+  if (!element.offsetParent) expanded.add(lines.value.find(row => row.key === key)?.date ?? 'undated')
+  await revealElement(element, { block: 'center' })
+}
+watch([() => route.query.focus, () => !!data.value && !switching.value], ([focus, ready]) => {
+  if (!ready || typeof focus !== 'string') return
+  void router.replace({ query: { month: month.value } })
+  void reveal(focus)
+}, { immediate: true, flush: 'post' })
 </script>
 
 <template>
@@ -133,8 +146,8 @@ function visible(day: number) {
                 </button>
               </div>
               <div class="day-payments">
-                <CalendarPayment v-for="(row, index) in day.rows" :key="row.key" :line="row" :expanded="agenda || expanded.has(day.iso)"
-                  :class="{ 'extra-payment': index >= visible(day.number) && !expanded.has(day.iso) }" @edit="edit(row, $event)" />
+                <CalendarPayment v-for="(row, index) in day.rows" :key="row.key" :line="row" :to="linePage(row, shown, 'calendar')" :expanded="agenda || expanded.has(day.iso)"
+                  :class="{ 'extra-payment': index >= visible(day.number) && !expanded.has(day.iso) }" />
                 <p v-if="!day.rows.length && selected === day.iso" class="free-day">{{ $t('nothingOnThisDay') }}</p>
               </div>
             </div>
@@ -144,8 +157,8 @@ function visible(day: number) {
         <section v-if="undated.length" class="unscheduled wt-card" :class="{ 'other-date': selected && selected !== 'undated', 'show-all': agenda, 'only-unscheduled': selected === 'undated' }" aria-labelledby="no-day-title">
           <h2 id="no-day-title">{{ $t('noDay') }}</h2>
           <div class="undated-payments">
-            <CalendarPayment v-for="(row, index) in undated" :key="row.key" :line="row" :expanded="agenda || expanded.has('undated')"
-              :class="{ 'extra-payment': index >= 4 && !expanded.has('undated') }" @edit="edit(row, $event)" />
+            <CalendarPayment v-for="(row, index) in undated" :key="row.key" :line="row" :to="linePage(row, shown, 'calendar')" :expanded="agenda || expanded.has('undated')"
+              :class="{ 'extra-payment': index >= 4 && !expanded.has('undated') }" />
           </div>
           <button v-if="undated.length > 4 && !agenda" type="button" class="expand-day" :aria-expanded="expanded.has('undated')" @click="toggle('undated')">
             {{ expanded.has('undated') ? $t('showFewer') : `+${undated.length - 4} ${$t('more')}` }}<span class="sr-only"> {{ $t('noDay') }}</span>

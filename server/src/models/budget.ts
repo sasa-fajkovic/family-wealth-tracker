@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Budget, MonthEntries, MovementInput, MoveFrom, MoveTo, Repeats } from '../../../contracts/budget.js'
+import type { Budget, CostChange, MonthEntries, MovementInput, MoveFrom, MoveTo, Repeats } from '../../../contracts/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema } from './fields.js'
 
 export type { Budget, MonthEntries, Movement, Pocket } from '../../../contracts/budget.js'
@@ -38,6 +38,7 @@ const repeats = z.object({
   }).strict().refine(row => !row.every || (row.first && row.amount_cents !== undefined), 'Repeating income needs a first month and an amount'))
     .refine(rows => distinct(rows, row => row.asset_id), 'Duplicate repeating income'),
 }).strict() satisfies z.ZodType<Repeats>
+const costChange = z.object({ id: idSchema, from: monthSchema, amount_cents: centsSchema.nullable() }).strict() satisfies z.ZodType<CostChange>
 const entries = z.object({
   copied_from: monthSchema.optional(),
   costs: z.array(costLine.extend({ note: noteSchema })),
@@ -90,9 +91,10 @@ export const budgetSchema = z.object({
     'Each pocket needs a unique id and name'),
   movements: z.array(movement).refine(rows => distinct(rows, m => m.id), 'Duplicate move id'),
   repeats: repeats.optional(),
-}).strict().refine(({ months, movements, repeats: { costs, income } = { costs: [], income: [] } }) =>
+  changes: z.array(costChange).refine(rows => distinct(rows, row => row.id + ':' + row.from), 'Use one change per cost and month').optional(),
+}).strict().refine(({ months, movements, repeats: { costs, income } = { costs: [], income: [] }, changes = [] }) =>
   Object.values(months).reduce((sum, month) => sum + plannedCents(month), 0)
-    + [...movements, ...costs, ...income].reduce((sum, { amount_cents = 0 }) => sum + amount_cents, 0) < 2 ** 52,
+    + [...movements, ...costs, ...income, ...changes].reduce((sum, { amount_cents }) => sum + (amount_cents ?? 0), 0) < 2 ** 52,
 'Combined budget amounts must fit in exact cents') satisfies z.ZodType<Budget>
 
 export const emptyBudget = (): Budget => ({ version: 2, months: {}, pockets: [], movements: [] })

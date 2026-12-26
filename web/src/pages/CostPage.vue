@@ -8,8 +8,9 @@ import Skeleton from 'primevue/skeleton'
 import { getBudgetMonth, getBudgetState } from '../api/client'
 import PageShell from '../components/ui/PageShell.vue'
 import { useActionDialog } from '../composables/useActionDialog'
-import { budgetVersion } from '../composables/useBudgetMonth'
+import { budgetVersion, editMonth, refreshBudget } from '../composables/useBudgetMonth'
 import Glyph from '../design/Glyph.vue'
+import { lineBack } from '../design/plan'
 import Figures, { type Figure } from '../design/history/Figures.vue'
 import ItemFrame from '../design/history/ItemFrame.vue'
 import MonthList from '../design/history/MonthList.vue'
@@ -18,11 +19,11 @@ import { costRows, costTrace, lastYear, rowNear, type MonthRow } from '../design
 import { provideInventory } from '../composables/useInventory'
 import { chosenMonth } from '../composables/chosenMonth'
 import { tr } from '../i18n'
-import type { BudgetMonth, BudgetState, CostRow } from '../types/budget'
-import { currentMonth, dayLabel } from '../utils/budget'
-import { lineKey } from '../utils/budgetAmounts'
+import type { Budget, BudgetMonth, BudgetState, CostRepeat, CostRow } from '../types/budget'
+import { budgetMoney, currentMonth, dayLabel, shiftMonth } from '../utils/budget'
+import { lineEdit, lineKey } from '../utils/budgetAmounts'
 import { formatEur, formatMonth, formatMonthRange } from '../utils/format'
-import { endLabel, everyLabel, nextDue } from '../utils/repeats'
+import { endLabel, everyLabel, nextDue, planEnd, plannedPrice } from '../utils/repeats'
 
 const route = useRoute()
 const { show } = useActionDialog()
@@ -30,36 +31,45 @@ const id = String(route.query.item ?? '')
 const month = ref(chosenMonth(route.query.month))
 const today = currentMonth()
 const { items } = provideInventory(month)
-const back = { to: { path: '/budget', query: { month: month.value, focus: lineKey('cost', id) } }, label: tr('budget') }
-const cost = shallowRef<{ rows: MonthRow[]; shown?: MonthRow; line?: CostRow; next?: string; end?: string }>()
+const key = lineKey('cost', id)
+const back = lineBack(key, month.value, route.query.from)
+const cost = shallowRef<{ rows: MonthRow[]; month?: string; line?: CostRow; next?: string; end?: string }>()
 const error = ref('')
 const retry = ref(0)
 
 const same = (row: { id: string }) => row.id === id
-function planOf({ budget }: BudgetState) {
-  const shown = rowNear(costRows(budget.months, id), month.value)
-  return shown && getBudgetMonth(shown.month)
+function dueFrom(repeat: CostRepeat, months: Budget['months']) {
+  let due = nextDue(repeat, shiftMonth(month.value, -1))
+  while (months[due]?.skipped?.some(same)) due = nextDue(repeat, due)
+  return due
 }
-function present({ budget: { months, repeats } }: BudgetState, plan?: BudgetMonth) {
-  const rows = costRows(months, id)
-  const shown = rowNear(rows, month.value)
+function monthsOf({ budget: { months, repeats } }: BudgetState) {
+  const near = rowNear(costRows(months, id), month.value)?.month
   const repeat = repeats?.costs.find(same)
-  const line = plan?.costs.find(same)
+  const coming = !near && repeat ? dueFrom(repeat, months) : month.value
+  return coming < today || coming === near ? [near] : [coming, near]
+}
+const plansOf = (state: BudgetState) => monthsOf(state).flatMap(key => key ? [getBudgetMonth(key)] : [])
+function present({ budget: { months, repeats } }: BudgetState, plans: BudgetMonth[]) {
+  const rows = costRows(months, id)
+  const plan = plans.find(({ costs, expected }) => [...costs, ...expected?.costs ?? []].some(same))
+  const line = plan?.costs.find(same) ?? plan?.expected?.costs.find(same)
+  const repeat = repeats?.costs.find(same)
   const last = rows[rows.length - 1]?.month
-  const over = !repeat && (line?.ended || (line?.every !== 0 && Object.keys(months).some(key => key > last && months[key].costs.length && !months[key].skipped?.some(same))))
-  cost.value = { rows, shown, line, next: shown && repeat && nextDue(repeat, shown.month), end: over ? last : undefined }
+  const over = !repeat && !!plan?.filled && (line?.ended || (line?.every !== 0 && Object.keys(months).some(key => key > last && months[key].costs.length && !months[key].skipped?.some(same))))
+  cost.value = { rows, line, month: plan?.month, next: plan && repeat && nextDue(repeat, plan.month), end: over ? last : line && planEnd(line) }
 }
 watch([budgetVersion, retry], async (_, __, invalidate) => {
   let current = true
   invalidate(() => { current = false })
   const { known, load } = getBudgetState()
-  const knownPlan = known && planOf(known)?.known
-  if (knownPlan) present(known, knownPlan)
+  const plans = known ? plansOf(known).flatMap(plan => plan.known ?? []) : []
+  if (known && plans.length && plans.length === plansOf(known).length) present(known, plans)
   try {
     const state = await load()
-    const plan = await planOf(state)?.load()
+    const loaded = await Promise.all(plansOf(state).map(plan => plan.load()))
     if (!current) return
-    present(state, plan)
+    present(state, loaded)
     error.value = ''
   } catch (cause) {
     if (current) error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')
@@ -69,25 +79,24 @@ watch([budgetVersion, retry], async (_, __, invalidate) => {
 const line = computed(() => cost.value?.line)
 const owner = computed(() => items.value.find(item => item.id === line.value?.property_id))
 const recorded = computed(() => cost.value?.rows.filter(row => row.month <= today) ?? [])
-const last = computed(() => {
+const until = computed(() => {
   const { rows = [], next } = cost.value ?? {}
   return next || rows.some(row => row.month >= today) ? today : rows[rows.length - 1]?.month
 })
 const trace = computed(() => {
-  const { rows, shown } = cost.value ?? {}
+  const { rows, month } = cost.value ?? {}
   if (!rows?.length) return
-  const { months, values, now } = costTrace(rows, last.value!)
-  return { months, values, today: now, marked: months.indexOf(shown!.month) }
+  const { months, values, now } = costTrace(rows, until.value!)
+  return { months, values, today: now, marked: rows.some(row => row.month === month) ? months.indexOf(month!) : undefined }
 })
 const figures = computed((): Figure[] => {
-  const shown = cost.value?.shown
-  if (!shown) return []
-  const amount = { label: formatMonth(shown.month, 'short'), value: formatEur(shown.amount) }
+  if (!line.value) return []
+  const amount = { label: formatMonth(cost.value!.month!, 'short'), value: budgetMoney(line.value.amount_cents) }
   if (!recorded.value.length) return [amount]
-  const { start, total, average } = lastYear(recorded.value, last.value!)
+  const { start, total, average } = lastYear(recorded.value, until.value!)
   return [
     amount,
-    { label: tr('last12Months'), value: formatEur(total), extra: formatMonthRange(start, last.value!) },
+    { label: tr('last12Months'), value: formatEur(total), extra: formatMonthRange(start, until.value!) },
     { label: tr('monthlyAverage'), value: formatEur(average) },
   ]
 })
@@ -95,15 +104,26 @@ const facts = computed(() => {
   if (!line.value) return []
   const { date, every = 1, pocket } = line.value
   const { next, end } = cost.value!
+  const price = plannedPrice(line.value)
   return [
     ...(date ? [{ label: tr('day'), value: dayLabel(date) }] : []),
     { label: tr('repeats'), value: end ? endLabel(end) : everyLabel(every) },
+    ...(price ? [{ label: tr('plannedLabel'), value: price }] : []),
     ...(next ? [{ label: tr('nextDue'), value: formatMonth(next) }] : []),
     { label: tr('paidFrom'), value: pocket ?? tr('thisMonthsIncome') },
   ]
 })
 function edit(event: Event) {
-  show({ kind: 'budget', month: cost.value!.shown!.month, form: 'cost', id }, event.currentTarget as HTMLElement)
+  show({ kind: 'budget', month: cost.value!.month!, form: 'cost', id }, event.currentTarget as HTMLElement)
+}
+const last = computed(() => line.value && planEnd(line.value))
+async function goOn() {
+  try {
+    await editMonth(shiftMonth(last.value!, 1), lineEdit(key, line.value!.amount_cents, { later: true }))
+    await refreshBudget()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : tr('couldNotSaveYourChange')
+  }
 }
 </script>
 
@@ -114,16 +134,19 @@ function edit(event: Event) {
       <Button class="mt-2" :label="$t('retry')" text size="small" @click="retry++" />
     </div>
     <div v-if="!cost && !error" class="wide-top"><Skeleton height="24rem" border-radius="18px" /></div>
-    <template v-else-if="cost?.shown && line">
+    <template v-else-if="cost && line">
       <ItemFrame :name="line.name" :back="back">
         <template #glyph><Glyph :name="line.name" :icon="line.icon ?? line.category_icon" type="costs" :color="line.color" /></template>
         <template #facts>{{ line.category }}</template>
-        <template #actions><Button severity="secondary" outlined @click="edit"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button></template>
+        <template #actions>
+          <Button v-if="last" severity="secondary" outlined :label="$t('keepAfter', { month: formatMonth(last) })" @click="goOn" />
+          <Button severity="secondary" outlined @click="edit"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
+        </template>
         <Figures :items="figures" />
         <WideChart v-if="trace" :label="$t('costs') + ' ' + line.name" v-bind="trace" joined bridged from-zero />
         <template #side>
           <section class="wt-card cost-facts">
-            <h2>{{ formatMonth(cost.shown.month) }}</h2>
+            <h2>{{ formatMonth(cost.month!) }}</h2>
             <dl>
               <div v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
               <div v-if="owner"><dt>{{ $t('belongsTo') }}</dt><dd><RouterLink :to="{ path: '/data-points', query: { asset: owner.id } }">{{ owner.name }}</RouterLink></dd></div>
@@ -131,7 +154,7 @@ function edit(event: Event) {
             <template v-if="line.note"><h3>{{ $t('note') }}</h3><p class="note-text">{{ line.note }}</p></template>
           </section>
         </template>
-        <template #list><MonthList :rows="cost.rows" single :line="lineKey('cost', id)" /></template>
+        <template #list><MonthList v-if="cost.rows.length" :rows="cost.rows" single :line="key" /></template>
       </ItemFrame>
     </template>
     <div v-else-if="cost" class="wt-card gone wide-top">

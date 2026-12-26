@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import { getHouseholdMonth } from '../../api/client'
@@ -13,6 +13,7 @@ import CostDialog from './CostDialog.vue'
 import IncomeDialog from './IncomeDialog.vue'
 import MoveDialog from './MoveDialog.vue'
 import PocketDialog from './PocketDialog.vue'
+import PriceDialog from './PriceDialog.vue'
 import WealthDialog from './WealthDialog.vue'
 
 const props = defineProps<{ action: BudgetAction }>()
@@ -23,12 +24,15 @@ const ready = shallowRef<{ data: BudgetMonth; household: HouseholdMonth }>()
 const error = ref('')
 const slow = ref(false)
 
+function monthly({ expected }: BudgetMonth) {
+  return form === 'cost' && !!expected?.costs.some(row => row.id === id && !row.every)
+}
 function planned({ later }: BudgetMonth) {
   const rows = form === 'cost' ? later.costs : form === 'income' ? later.income : []
   return rows.find(row => row.id === id)
 }
 function missing(data: BudgetMonth) {
-  if (!id) return false
+  if (!id || monthly(data)) return false
   if (form === 'cost') return !planned(data) && !data.costs.some(row => row.id === id)
   if (form === 'pocket') return !data.pockets.some(row => row.id === id)
   return form === 'move' && !data.ledger.some(line => line.source === 'move' && line.id === id)
@@ -39,19 +43,20 @@ async function load() {
   try {
     const [shown, household] = await Promise.all([openBudgetMonth(month), getHouseholdMonth(month).load()])
     if (missing(shown)) throw new Error(tr('thisItemIsNoLongerInTheBudget'))
-    const target = planned(shown)?.change_in ?? month
+    const target = (!monthly(shown) && planned(shown)?.change_in) || month
     ready.value = { data: target === month ? shown : await openBudgetMonth(target), household }
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheBudget')
   }
 }
+const dialog = computed(() => ready.value && monthly(ready.value.data) ? PriceDialog : forms[form])
 const timer = setTimeout(() => { slow.value = true }, 300)
 onMounted(load)
 onUnmounted(() => clearTimeout(timer))
 </script>
 
 <template>
-  <component :is="forms[form]" v-if="ready" :action="action" :data="ready.data" :household="ready.household" @close="emit('close')" />
+  <component :is="dialog" v-if="ready" :action="action" :data="ready.data" :household="ready.household" @close="emit('close')" />
   <Dialog v-else-if="error || slow" visible modal :draggable="false" :header="$t('budget')" @update:visible="emit('close')">
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else role="status">{{ $t('loadingBudget') }}</p>
