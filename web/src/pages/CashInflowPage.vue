@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ArrowRight } from '@lucide/vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
@@ -37,6 +37,7 @@ const { personColors } = useTheme()
 const excluded = ref<Set<string>>(new Set())
 const monthLink = useMonthLink()
 const route = useRoute()
+const router = useRouter()
 const groupNames = { person: tr('person'), type: tr('category'), source: tr('source') }
 const grouping = ref<IncomeGrouping>(person.value ? 'source' : 'person')
 const groupings = computed<IncomeGrouping[]>(() => person.value ? ['type', 'source'] : ['person', 'type', 'source'])
@@ -92,7 +93,8 @@ function select(id: string) {
     </div>
     <template v-else-if="history">
       <div v-if="history.rows.length" class="income-chart">
-        <WideChart :label="$t('monthlyIncomeLabel')" :months="history.chart.months" :values="history.chart.totals" :split="history.chart.series" :today="history.end - 1" joined from-zero :inert="history.noneSelected" />
+        <WideChart :label="$t('monthlyIncomeLabel')" :months="history.chart.months" :values="history.chart.totals" :split="history.chart.series" :today="history.end - 1" joined from-zero :inert="history.noneSelected"
+          @open="router.push({ path: '/budget', query: { month: $event, focus: 'income' } })" />
         <p v-if="history.noneSelected">{{ $t(grouping === 'type' ? 'noCategoriesSelected' : 'noSourcesSelected') }}</p>
       </div>
       <div class="wide-field" :aria-busy="loading">

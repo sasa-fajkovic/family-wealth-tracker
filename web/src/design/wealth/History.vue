@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import { useSharedFilters } from '../../composables/useSharedFilters'
 import { tr } from '../../i18n'
 import type { Category, DataPoint, Person } from '../../types'
+import { currentMonth, isMonth } from '../../utils/budget'
 import { formatEur, formatMonth } from '../../utils/format'
 import AmountDialog from '../history/AmountDialog.vue'
 import MonthList from '../history/MonthList.vue'
@@ -50,6 +51,15 @@ const head = computed(() => {
 })
 const listed = computed(() => !span.value || history.value?.rows.some(row => row.month.startsWith(span.value.year)))
 const entry = ref<{ line: ItemLine; month: string }>()
+const list = ref<InstanceType<typeof MonthList>>()
+async function go(chosen: string) {
+  const month = history.value?.rows.filter(row => row.month <= chosen).pop()?.month ?? chosen
+  const today = currentMonth()
+  await router.replace({ query: { ...route.query, year: (month < today ? month : today).slice(0, 4), focus: undefined } })
+  await nextTick()
+  await list.value?.reveal(month)
+}
+watch(() => route.query.focus, focus => { if (isMonth(focus)) void go(focus) }, { immediate: true })
 </script>
 
 <template>
@@ -64,13 +74,13 @@ const entry = ref<{ line: ItemLine; month: string }>()
       <CategorySelect v-model="category" :categories="categories" />
     </template>
   </WealthHead>
-  <WideChart v-if="chart" :label="title" v-bind="chart" :years="spans.map(({ year }) => year)" :tint="[span.from, span.to]" :marked="span.to" :year="span.year" @update:year="picked = $event ?? null" />
+  <WideChart v-if="chart" :label="title" v-bind="chart" :years="spans.map(({ year }) => year)" :tint="[span.from, span.to]" :marked="span.to" :year="span.year" @update:year="picked = $event ?? null" @open="go" />
   <div class="wide-field">
     <EmptyState v-if="!history && !points.length" icon="pi pi-chart-line" :title="$t('noRecordedEntriesYet')" :message="$t('useBalancesUpdateToRecordValuesThenReview')" />
     <p v-else-if="!history" class="wealth-none">{{ $t('noRecordedAmountsMatchTheFilters') }}</p>
     <template v-else>
       <p v-if="!listed" class="wt-card wealth-none">{{ $t('noEntriesInYear', { year: span.year }) }}</p>
-      <MonthList v-model:open="open" :rows="history.rows" :debt="history.debt" :year="span?.year" @edit="(line, month) => entry = { line, month }" />
+      <MonthList ref="list" v-model:open="open" :rows="history.rows" :debt="history.debt" :year="span?.year" @edit="(line, month) => entry = { line, month }" />
     </template>
   </div>
   <AmountDialog v-if="entry" :item="entry.line.item" :month="entry.month" :debt="entry.line.item.debt" :value="entry.line.amount" :entry="entry.line.entry?.id" @close="entry = undefined" />

@@ -104,7 +104,7 @@ watch(() => props.points, () => {
     </template>
     <template v-if="trace">
       <Figures :items="figures" />
-      <WideChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" joined bridged :from-zero="income || item.debt" />
+      <WideChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" joined bridged :from-zero="income || item.debt" @open="list?.reveal($event)" />
     </template>
     <p v-else class="none">{{ $t(planned.length ? 'onlyPlannedYet' : 'noEntriesYet') }}</p>
     <template #side>

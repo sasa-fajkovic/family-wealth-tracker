@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
@@ -19,6 +20,7 @@ import WealthPage from '../design/wealth/WealthPage.vue'
 import WideChart from '../design/wealth/WideChart.vue'
 
 const monthLink = useMonthLink()
+const router = useRouter()
 const { person, people, peopleError, peopleLoading, loadPeople, summary, loading, error, reload } = useInsights('wealth')
 const { range } = useSharedFilters()
 
@@ -64,7 +66,7 @@ const shown = computed(() => {
       <Button class="mt-2" :label="$t('retry')" text :disabled="loading" @click="reload" />
     </div>
     <template v-else-if="summary">
-      <WideChart v-if="shown" :label="$t('netWorthTrendChart')" :months="shown.months" :values="shown.values" :today="shown.today" />
+      <WideChart v-if="shown" :label="$t('netWorthTrendChart')" :months="shown.months" :values="shown.values" :today="shown.today" @open="router.push({ path: '/data-points', query: { focus: $event } })" />
       <div class="wide-field" :aria-busy="loading">
         <p v-if="!shown" class="wealth-none"><RouterLink class="wt-link-button" :to="monthLink('/monthly-update')">{{ $t('recordBalances') }}</RouterLink></p>
         <OwnList v-else-if="shown.rows.length" :title="$t('ownAndOwe')" :note="shown.since === null ? undefined : $t('changeSince') + ' ' + formatMonth(shown.months[0])" :rows="shown.rows"

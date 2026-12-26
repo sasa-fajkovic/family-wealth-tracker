@@ -138,11 +138,37 @@ test('a slow drag reads the chart and a flick over it turns the page', async ({ 
   await expect(plot.locator('svg')).toBeVisible()
   const { y, height } = (await plot.boundingBox())!
   await swipe(page, [300, y + height / 2], [100, y + height / 2], 700)
-  await expect(plot.locator('.wide-hover')).toBeVisible()
+  await expect(plot.locator('.chart-label')).toBeVisible()
   await expect(selected(page)).toHaveText('Wealth')
   await atRest(page)
   await swipe(page, [300, y + height / 2], [100, y + height / 2])
   await expect(selected(page)).toHaveText('Household')
+})
+
+test('by touch a tap on the line reads the month and a tap on its label opens it', async ({ page, request }) => {
+  const person = await create(request, 'persons', { name: 'Alex' })
+  const cash = await create(request, 'categories', { name: 'Cash', type: 'asset', color: '#11845b', projected_yearly_growth: 0 })
+  const jar = await create(request, 'assets', { name: 'Kitchen jar', category_id: cash.id, person_id: person.id, projected_yearly_growth: null })
+  const items = Array.from({ length: 12 }, (_, i) => ({ asset_id: jar.id, year_month: monthFromNow(-i), value: 1000 + i }))
+  await expect(await request.post('/api/v1/data-points/batch', { data: { items } })).toBeOK()
+  const label = page.locator('.chart-label')
+  for (const path of ['/', '/analytics']) {
+    await page.goto(path)
+    const plot = page.locator('.trend-plot, .wide-plot')
+    await expect(plot.locator('svg').first()).toBeVisible()
+    const { y, height } = (await plot.boundingBox())!
+    await page.touchscreen.tap(90, y + height - 20)
+    const first = await label.innerText()
+    await expect(page).toHaveURL(path)
+    await swipe(page, [90, y + height - 20], [250, y + height - 20], 700)
+    await expect(label).not.toHaveText(first)
+    await expect(page).toHaveURL(path)
+    const box = (await label.boundingBox())!
+    const [, name, inYear] = (await label.innerText()).match(/^(\w+) (\d{4})/)!
+    await swipe(page, [box.x + 8, box.y + 8], [box.x + 11, box.y + 8], 60)
+    await expect(page).toHaveURL('/data-points?year=' + inYear)
+    await expect(page.locator('.month', { hasText: `${name} ${inYear}` }).locator('.month-line')).toHaveAttribute('aria-expanded', 'true')
+  }
 })
 
 test('a swipe away from unsaved amounts asks first and puts the page back', async ({ page, request }) => {
