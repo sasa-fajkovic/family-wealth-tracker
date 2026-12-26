@@ -177,6 +177,8 @@ async function reveal(target: string) {
   await nextTick()
   const part = planParts.find(name => name === target)
   if (part) return jump(part)
+  const flow = document.querySelector<HTMLElement>(`.flow-row[data-line="${CSS.escape(target)}"]`)
+  if (flow) return goToElement(flow, { block: 'center' })
   const row = await findRow(target)
   if (row) void revealElement(row, { focus: row.querySelector('a, button') })
 }

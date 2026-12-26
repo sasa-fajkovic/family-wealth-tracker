@@ -1,6 +1,7 @@
+import type { RouteLocationRaw } from 'vue-router'
 import type { PlanPart } from './plan'
 
-export type Flow = { id: string; label: string; value: number; color: string; target?: PlanPart }
+export type Flow = { id: string; label: string; value: number; color: string; to?: RouteLocationRaw; target?: PlanPart }
 
 export function allocationLabel(income: number, allocated: number) {
   if (income <= 0) return '—'
