@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { ArrowRight } from '@lucide/vue'
 import { budgetMoney } from '../../utils/budget'
 import { allocationLabel, type Flow } from '../flow'
@@ -24,7 +25,7 @@ const sides = computed(() => [props.sources, props.destinations])
       </div>
       <div class="rows">
         <p v-if="!rows.length">{{ $t('noIncomeYet') }}</p>
-        <component :is="row.target ? 'button' : 'div'" v-for="row in rows" :key="row.id" :type="row.target && 'button'" class="flow-row" :title="row.label"
+        <component :is="row.to ? RouterLink : row.target ? 'button' : 'div'" v-for="row in rows" :key="row.id" :to="row.to" :type="row.target && 'button'" class="flow-row" :title="row.label" :data-line="'flow:' + row.id"
           :class="{ selected: active === row.id, warning: row.id === 'gap' }" :style="{ '--color': row.color }"
           @focus="active = row.id" @blur="active = undefined" @pointerenter="active = row.id" @pointerleave="active = undefined"
           @click="row.target && $emit('select', row.target)">

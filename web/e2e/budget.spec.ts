@@ -1583,6 +1583,22 @@ test('links from elsewhere open the right form once', async ({ page, request }) 
   await expect(page).toHaveURL('/budget?month=2031-01')
 })
 
+test('the buttons at the top of the plan go to their card without coloring it', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
+  await page.setViewportSize({ width: 390, height: 760 })
+  await page.goto('/budget?month=2031-01')
+  for (const [part, title] of [['income', 'Income'], ['costs', 'Costs'], ['pockets', 'Pockets'], ['wealth', 'Investing & loans']]) {
+    await page.locator('button.plan-tile', { hasText: title }).click()
+    const card = page.locator('#plan-' + part)
+    await expect(card.getByRole('heading', { level: 2 })).toBeFocused()
+    await expect(card).toBeInViewport()
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)))
+    expect(await card.evaluate(element => element.getAnimations().length)).toBe(0)
+  }
+})
+
 test('a category link from Home brings the category to the top, also when Budget was open before', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
@@ -1713,6 +1729,31 @@ test('where the money goes is always shown as bars', async ({ page, request }) =
   await expect(flow.getByRole('region', { name: 'Income sources' }).locator('.parts i')).toHaveCount(1)
   await expect(flow.getByRole('region', { name: 'Costs, pockets, investing & loans' }).locator('.parts i')).toHaveCount(2)
   await expect(flow.locator('circle, path[fill]')).toHaveCount(0)
+})
+
+test('an item in Where it goes opens its details and comes back to the same place', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
+  await page.setViewportSize({ width: 390, height: 760 })
+  await page.goto('/budget?month=2031-01')
+  await page.getByRole('button', { name: 'Where it goes' }).click()
+  const item = (name: string) => page.locator('.budget-flow').getByRole('link', { name })
+  for (const name of ['Lantern Works', 'Index fund']) {
+    await item(name).click()
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+    await page.locator('.item-head .back').click()
+    await expect(page).toHaveURL('/budget?month=2031-01')
+    await expect(item(name)).toBeFocused()
+    await expect(item(name)).toBeInViewport({ ratio: 1 })
+    expect(await item(name).evaluate(element => element.getAnimations().map(animation => animation.constructor.name).filter(type => type !== 'CSSTransition'))).toEqual([])
+  }
+  await item('Holidays').click()
+  await expect(page).toHaveURL('/pockets?month=2031-01')
+  await expect(page.locator(`[data-pocket="${holidays.id}"] .pocket-open`)).toHaveAttribute('aria-expanded', 'true')
+  await page.goBack()
+  await page.locator('.budget-flow').getByRole('button', { name: /^Costs/ }).click()
+  await expect(page.getByRole('heading', { name: 'Costs', exact: true })).toBeFocused()
 })
 
 test('a row of the start page and its part of the line light up together', async ({ page, request }) => {

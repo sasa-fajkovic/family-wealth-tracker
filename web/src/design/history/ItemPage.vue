@@ -32,7 +32,7 @@ const income = computed(() => props.item.category?.type === 'cash-inflow')
 const active = computed(() => isActiveItem(asset.value, today))
 const owner = computed(() => items.value.find(({ id }) => id === asset.value.property_id))
 const line = computed(() => lineKey(income.value ? 'income' : 'wealth', props.item.id))
-const back = computed(() => ['plan', 'calendar'].includes(String(route.query.from))
+const back = computed(() => ['plan', 'calendar', 'flow'].includes(String(route.query.from))
   ? lineBack(line.value, chosenMonth(route.query.month), route.query.from)
   : income.value ? { to: { path: '/admin', query: { view: 'income' } }, label: tr('allIncomeSources') }
   : { to: { path: '/data-points', query: { ...route.query, asset: undefined } }, label: tr('allHistory') })

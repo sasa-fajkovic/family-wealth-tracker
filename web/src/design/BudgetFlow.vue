@@ -3,9 +3,10 @@ import { computed, ref, useId } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { tr } from '../i18n'
 import type { BudgetMonth } from '../types/budget'
+import { lineKey, type LineKind } from '../utils/budgetAmounts'
 import Distribution from './family/Distribution.vue'
 import type { Flow } from './flow'
-import type { PlanPart } from './plan'
+import { linePage, type PlanPart } from './plan'
 import { distinctColors } from './planColors'
 
 const props = defineProps<{ data: BudgetMonth; pocketColor: (row: BudgetMonth['pockets'][number]) => string }>()
@@ -21,9 +22,10 @@ function toggle() {
 const left = computed(() => props.data.totals.left_cents)
 const incomeColor = computed(() => distinctColors(props.data.income.map(row => row.name), 'income'))
 const present = (rows: Flow[]) => rows.filter(row => row.value > 0)
+const item = (kind: LineKind, id: string) => ({ id: lineKey(kind, id), to: linePage({ kind, id }, props.data.month, 'flow') })
 const sources = computed(() => present([
   ...props.data.income.map(row => ({
-    id: 'income-' + row.asset_id, label: row.name, value: row.amount_cents, color: incomeColor.value(row.name), target: 'income' as const,
+    ...item('income', row.asset_id), label: row.name, value: row.amount_cents, color: incomeColor.value(row.name),
   })),
   { id: 'moved-in', label: tr('movedIn'), value: props.data.totals.moved_in_cents, color: 'var(--chart-gold)' },
   { id: 'gap', label: tr('shortfall'), value: -left.value, color: 'var(--wt-danger)' },
@@ -31,10 +33,10 @@ const sources = computed(() => present([
 const destinations = computed(() => present([
   { id: 'costs', label: tr('costs'), value: props.data.totals.costs_cents, color: 'var(--chart-out)', target: 'costs' as const },
   ...props.data.pockets.map(row => ({
-    id: 'pocket-' + row.id, label: row.name, value: row.amount_cents, color: props.pocketColor(row), target: 'pockets' as const,
+    ...item('pocket', row.id), label: row.name, value: row.amount_cents, color: props.pocketColor(row),
   })),
   ...props.data.wealth.map(row => ({
-    id: 'wealth-' + row.asset_id, label: row.name, value: row.amount_cents, color: row.color, target: 'wealth' as const,
+    ...item('wealth', row.asset_id), label: row.name, value: row.amount_cents, color: row.color,
   })),
   { id: 'moved-out', label: tr('movedOut'), value: props.data.totals.moved_out_cents, color: 'var(--chart-gold)' },
   { id: 'left', label: tr('incomeLeft'), value: left.value, color: 'var(--chart-rest)' },

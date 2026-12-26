@@ -83,7 +83,7 @@ export function expectedLines({ income, costs, wealth }: Pick<BudgetMonth, 'inco
   return { income: income.map(row => expected(incomeLine(row))), costs: costs.map(row => expected(costLine(row, month))), wealth: wealth.map(row => expected(wealthLine(row))) }
 }
 
-export function linePage({ kind, id }: PlanLine, month: string, from: 'plan' | 'calendar' = 'plan'): RouteLocationRaw {
+export function linePage({ kind, id }: Pick<PlanLine, 'kind' | 'id'>, month: string, from: 'plan' | 'calendar' | 'flow' = 'plan'): RouteLocationRaw {
   if (kind === 'pocket') return { path: '/pockets', query: { month, pocket: id } }
   if (kind === 'cost') return { path: '/costs', query: { month, item: id, ...(from === 'calendar' && { from }) } }
   return { path: '/data-points', query: { month, asset: id, from } }
@@ -91,5 +91,5 @@ export function linePage({ kind, id }: PlanLine, month: string, from: 'plan' | '
 
 export function lineBack(key: LineKey, month: string, from: unknown) {
   const calendar = from === 'calendar'
-  return { to: { path: calendar ? '/calendar' : '/budget', query: { month, focus: key } }, label: tr(calendar ? 'calendar' : 'budget') }
+  return { to: { path: calendar ? '/calendar' : '/budget', query: { month, focus: from === 'flow' ? 'flow:' + key : key } }, label: tr(calendar ? 'calendar' : 'budget') }
 }
