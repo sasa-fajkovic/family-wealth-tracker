@@ -39,6 +39,10 @@ function filled(keys: string[], costs: MonthEntries['costs'] = [rent]) {
 }
 const read = ({ db, points }: Household) => readBudget(db, points, NOW)
 const show = (source: Household, key: string) => budgetMonth(read(source), key)
+const expected = (source: Household, key: string) => {
+  const rows = show(source, key).expected
+  return rows && [...rows.income, ...rows.costs, ...rows.wealth].map(row => ({ item_id: 'id' in row ? row.id : row.asset_id, amount_cents: row.amount_cents }))
+}
 const edit = (source: Household, key: string, change: MonthEdit) => patchMonth(source, key, change, NOW)
 const schedule = (source: Household, key: string, repeat: RepeatEdit, values = {}) => edit(source, key, { costs: [{ ...fee, ...values, repeat }] })
 const ids = (source: Household, key: string) => show(source, key).costs.map(row => row.id)
@@ -82,18 +86,18 @@ test('a cost that was monthly before it began to repeat is not copied from an ol
 
 test('a new schedule leaves an earlier month that is not filled as it was', () => {
   let plan = household({ months: filled(['2026-12', '2027-02'], [rent, fee]) }, [point('lantern', '2026-12', 3000), point('lantern', '2027-02', 3000), point('bonus', '2026-12', 100), point('bonus', '2027-02', 100)])
-  const january = show(plan, '2027-01').expected
+  const january = expected(plan, '2027-01')
   assert.equal(january?.length, 4)
   plan = edit(plan, '2027-02', { costs: [{ id: 'fee', amount_cents: 36000, repeat: { every: 3, first: '2027-02' } }], income: [
     { asset_id: 'lantern', amount_cents: 900000, repeat: { every: 3, first: '2027-02' } }, { asset_id: 'bonus', amount_cents: 20000, repeat: { every: 0 } }] })
-  assert.deepEqual([show(plan, '2027-01').expected, show(plan, '2027-03').expected?.map(row => row.item_id)], [january, ['rent']])
+  assert.deepEqual([expected(plan, '2027-01'), expected(plan, '2027-03')?.map(row => row.item_id)], [january, ['rent']])
   assert.deepEqual([show(plan, '2026-12').income.map(row => row.every), show(plan, '2027-02').income.map(row => row.every)], [[undefined, undefined], [3, 0]])
   assert.deepEqual(show(copyMonth(plan, '2027-01', '2026-12'), '2027-01').costs.map(row => [row.id, row.amount_cents, row.every]), [['rent', 100000, undefined], ['fee', 5508, undefined]])
 
   const older = edit(plan, '2026-12', { costs: [{ id: 'fee', amount_cents: 6000 }], income: [{ asset_id: 'lantern', amount_cents: 310000 }] })
-  assert.deepEqual([older.db.budget?.repeats, show(older, '2027-01').expected?.map(row => row.amount_cents)], [plan.db.budget?.repeats, [310000, 10000, 100000, 6000]])
+  assert.deepEqual([older.db.budget?.repeats, expected(older, '2027-01')?.map(row => row.amount_cents)], [plan.db.budget?.repeats, [310000, 10000, 100000, 6000]])
   const moved = edit(plan, '2026-12', { costs: [{ id: 'fee', repeat: { every: 3, first: '2027-02' } }] })
-  assert.deepEqual([ids(moved, '2026-12'), show(moved, '2027-01').expected?.map(row => row.item_id)], [['rent'], ['lantern', 'bonus', 'rent']])
+  assert.deepEqual([ids(moved, '2026-12'), expected(moved, '2027-01')?.map(row => row.item_id)], [['rent'], ['lantern', 'bonus', 'rent']])
 })
 
 test('a repeating line names the first earlier month that is not filled and changes too', () => {
@@ -103,7 +107,7 @@ test('a repeating line names the first earlier month that is not filled and chan
   const earlier = (source: Household, key: string) => { const { costs, income: rows } = show(source, key); return [...costs, ...rows].map(row => row.earlier) }
   assert.deepEqual([earlier(plan, '2026-10'), earlier(plan, '2027-04')], [[undefined, undefined, undefined], [undefined, '2027-01', '2027-01']])
   const changed = edit(plan, '2027-04', { costs: [{ id: 'fee', amount_cents: 6000 }] })
-  assert.equal(show(changed, '2027-01').expected?.find(row => row.item_id === 'fee')?.amount_cents, 6000)
+  assert.equal(expected(changed, '2027-01')?.find(row => row.item_id === 'fee')?.amount_cents, 6000)
   assert.deepEqual(earlier(copyMonth(plan, '2027-01', '2026-12'), '2027-04'), [undefined, undefined, undefined])
   assert.deepEqual(earlier(edit(plan, '2027-01', { income: [{ asset_id: 'bonus', amount_cents: 80000 }] }), '2027-04'), [undefined, '2027-01', undefined])
 })
@@ -124,7 +128,7 @@ test('a later item names the month in which to change it', () => {
   const recorded = edit(household({ months: filled(['2026-12']) }), '2027-03', { income: [{ asset_id: 'bonus', amount_cents: 50000, repeat: { every: 12, first: '2027-03' } }] })
   assert.deepEqual(['2026-12', '2027-04', '2028-03'].map(key => change(recorded, key, 'income')), [['2027-03', '2027-03', undefined], ['2028-03', '2027-04', undefined], ['2028-03', '2027-04', undefined]])
   const march = edit(recorded, '2027-03', { income: [{ asset_id: 'bonus', amount_cents: 65000 }] })
-  assert.deepEqual([show(march, '2027-03').income[0].amount_cents, show(march, '2028-03').expected?.find(row => row.item_id === 'bonus')?.amount_cents], [65000, 65000])
+  assert.deepEqual([show(march, '2027-03').income[0].amount_cents, expected(march, '2028-03')?.find(row => row.item_id === 'bonus')?.amount_cents], [65000, 65000])
 })
 
 test('a new schedule fills the due months, keeps their values and leaves earlier months alone', () => {
@@ -203,7 +207,7 @@ test('a note on a repeating cost is kept when the same edit fills its awaited mo
 test('a changed schedule leaves a month that is not filled yet to the copy', () => {
   const plan = schedule(household({ months: filled(['2026-12']) }), '2026-12', { every: 3, first: '2027-01' })
   const moved = schedule(plan, '2027-01', { every: 6, first: '2027-01' }, { amount_cents: 6000 })
-  assert.deepEqual([show(moved, '2027-01').filled, show(moved, '2027-01').expected?.map(row => [row.item_id, row.amount_cents])], [false, [['rent', 100000], ['fee', 6000]]])
+  assert.deepEqual([show(moved, '2027-01').filled, expected(moved, '2027-01')?.map(row => [row.item_id, row.amount_cents])], [false, [['rent', 100000], ['fee', 6000]]])
   assert.deepEqual(ids(copyMonth(moved, '2027-01', '2026-12'), '2027-01'), ['rent', 'fee'])
   assert.deepEqual(ids(schedule(plan, '2027-01', { every: 1 }), '2027-01'), ['fee'])
   assert.deepEqual(ids(schedule(household(), '2027-01', { every: 6, first: '2027-01' }), '2027-01'), ['fee'])
@@ -236,7 +240,7 @@ test('a changed amount counts for its month and later months without a line', ()
   const coming = edit(plan, '2027-05', { costs: [{ id: 'fee', amount_cents: 7000 }] })
   assert.deepEqual([withFee(coming), coming.db.budget?.repeats?.costs[0].amount_cents], [['2027-01', '2027-04'], 7000])
   const same = edit(plan, '2027-07', { costs: [{ id: 'fee', amount_cents: 7000, repeat: { every: 3, first: '2027-07' } }] })
-  assert.deepEqual([withFee(same), show(same, '2027-07').filled, show(same, '2027-07').expected?.find(row => row.item_id === 'fee')?.amount_cents], [['2027-01', '2027-04'], false, 7000])
+  assert.deepEqual([withFee(same), show(same, '2027-07').filled, expected(same, '2027-07')?.find(row => row.item_id === 'fee')?.amount_cents], [['2027-01', '2027-04'], false, 7000])
 })
 
 test('a later item shows what its next month has when that month is filled', () => {
@@ -266,7 +270,7 @@ test('a line can stay in its month while its repeats end', () => {
   })
   const ended = edit(plan, '2027-04', { costs: [{ id: 'fee', repeat: { every: 0 }, later: true }], income: [{ asset_id: 'bonus', amount_cents: 100, repeat: { every: 0 }, later: true }] })
   assert.deepEqual([withFee(ended), received(ended), ended.db.budget?.repeats?.costs], [['2027-01', '2027-04'], ['2027-01', '2027-04'], []])
-  assert.deepEqual(show(ended, '2027-10').expected?.map(row => row.item_id), ['rent'])
+  assert.deepEqual(expected(ended, '2027-10')?.map(row => row.item_id), ['rent'])
 })
 
 test('an older line of a bill that no longer repeats says so', () => {
@@ -296,7 +300,7 @@ test('a line that comes back to its month leaves the coming months alone', () =>
   plan = edit(edit(plan, '2027-04', { costs: [{ id: 'fee', amount_cents: null }] }), '2027-01', { costs: [{ id: 'fee', amount_cents: null }] })
   const back = edit(plan, '2027-01', { costs: [{ id: 'fee', amount_cents: 5700, repeat: { every: 3, first: '2027-01' } }] })
   assert.deepEqual([amounts(back), show(back, '2027-01').costs[1].every, back.db.budget?.repeats?.costs], [{ '2027-01': 5700, '2027-07': 6000 }, 3, plan.db.budget?.repeats?.costs])
-  assert.equal(show(back, '2027-10').expected?.find(row => row.item_id === 'fee')?.amount_cents, 6000)
+  assert.equal(expected(back, '2027-10')?.find(row => row.item_id === 'fee')?.amount_cents, 6000)
   const last = edit(edit(plan, '2027-07', { costs: [{ id: 'fee', amount_cents: null }] }), '2027-07', { costs: [{ id: 'fee', amount_cents: 6500, repeat: { every: 3, first: '2027-07' } }] })
   assert.deepEqual([amounts(last), last.db.budget?.repeats?.costs[0].amount_cents], [{ '2027-07': 6500 }, 6500])
 })
@@ -315,7 +319,7 @@ test('the first line added by hand to an awaited month brings everything else th
   plan = schedule(plan, '2026-12', { every: 2, first: '2027-01' }, { id: 'club', name: 'Club fee' })
   plan = edit(plan, '2026-12', { income: [{ asset_id: 'bonus', amount_cents: 90000, day: 20, repeat: { every: 6, first: '2027-03' } }, { asset_id: 'lantern', amount_cents: 100, repeat: { every: 6, first: '2027-03' } }] })
   plan = edit(plan, '2027-03', { income: [{ asset_id: 'lantern', amount_cents: 200, day: null }] })
-  assert.deepEqual([show(plan, '2027-03').filled, show(plan, '2027-03').expected?.map(row => row.item_id)], [false, ['bonus', 'rent', 'fee', 'club']])
+  assert.deepEqual([show(plan, '2027-03').filled, expected(plan, '2027-03')?.map(row => row.item_id)], [false, ['bonus', 'rent', 'fee', 'club']])
 
   const march = show(edit(plan, '2027-03', { costs: [once] }), '2027-03')
   assert.deepEqual([march.filled, march.costs.map(row => [row.name, row.every, row.amount_cents])], [true, [['Birthday gift', 0, 3000], ['Broadcast fee', 12, 5508], ['Club fee', 2, 5508]]])
@@ -472,7 +476,7 @@ test('a cost already paid from an archived pocket can still be changed', () => {
 test('an archived pocket no longer pays a copied cost', () => {
   const plan = household({ pockets: [{ id: 'bills', name: 'Bills', archived: true }], months: { '2027-01': month({ costs: [{ ...rent, amount_cents: 0, pocket_id: 'bills' }] }) } })
   const copied = copyMonth(plan, '2027-02', '2027-01')
-  assert.deepEqual([copied.db.budget?.months['2027-02'].costs[0].pocket_id, show(plan, '2027-02').expected?.length], [undefined, 1])
+  assert.deepEqual([copied.db.budget?.months['2027-02'].costs[0].pocket_id, expected(plan, '2027-02')?.length], [undefined, 1])
   assert.throws(() => edit(plan, '2027-01', { costs: [{ ...fee, pocket: 'bills' }] }), /Restore the pocket "Bills"/)
 })
 
@@ -480,25 +484,31 @@ test('a month that is not filled yet shows what a copy would bring', () => {
   const plan = edit(schedule(household({ months: { '2026-12': month({ costs: [rent], wealth: [{ asset_id: 'fund', amount_cents: 500 }], income_days: { lantern: 25 } }) } },
     [point('lantern', '2026-12', 3000), point('lantern', '2027-02', 3100)]), '2026-12', { every: 3, first: '2027-01' }),
   '2026-12', { income: [{ asset_id: 'bonus', amount_cents: 90000, day: 20, repeat: { every: 12, first: '2027-01' } }] })
-  assert.deepEqual(show(plan, '2027-01').expected, [
-    { id: 'income:lantern:2027-01', kind: 'income', item_id: 'lantern', repeats: false, label: 'Lantern Works', detail: 'Alex', date: '2027-01-25', day: 25, amount_cents: 300000, color: '#089981', icon: 'briefcase' },
-    { id: 'income:bonus:2027-01', kind: 'income', item_id: 'bonus', repeats: true, label: 'Lantern bonus', detail: 'Alex', date: '2027-01-20', day: 20, amount_cents: 90000, color: '#089981', icon: 'briefcase' },
-    { id: 'cost:rent:2027-01', kind: 'cost', item_id: 'rent', repeats: false, label: 'Rent', detail: 'Home', date: '2027-01-01', day: 1, amount_cents: 100000, color: '#387adc', icon: 'house' },
-    { id: 'cost:fee:2027-01', kind: 'cost', item_id: 'fee', repeats: true, label: 'Broadcast fee', detail: 'Home', date: '2027-01-15', day: 15, amount_cents: 5508, color: '#387adc', icon: 'house' },
-    { id: 'wealth:fund:2027-01', kind: 'wealth', item_id: 'fund', repeats: false, label: 'World Fund', detail: 'Alex', date: null, day: undefined, amount_cents: 500, color: '#825bce', icon: undefined },
-  ])
+  const salary = { owner_id: 'alex', owner: 'Alex', category_id: 'salary', category: 'Salary', color: '#089981', icon: 'briefcase' }
+  const home = { category: 'Home', color: '#387adc', category_icon: 'house' }
+  assert.deepEqual(show(plan, '2027-01').expected, {
+    income: [
+      { asset_id: 'lantern', name: 'Lantern Works', ...salary, amount_cents: 300000, previous_cents: 300000, day: 25, date: '2027-01-25', continued: true },
+      { asset_id: 'bonus', name: 'Lantern bonus', ...salary, amount_cents: 90000, previous_cents: null, day: 20, date: '2027-01-20', every: 12 },
+    ],
+    costs: [
+      { ...rent, ...home, previous_cents: 100000, date: '2027-01-01' },
+      { ...fee, every: 3, ...home, previous_cents: null, date: '2027-01-15' },
+    ],
+    wealth: [{ asset_id: 'fund', name: 'World Fund', owner: 'Alex', kind: 'asset', color: '#825bce', amount_cents: 500, previous_cents: 500, date: null }],
+  })
   const copied = copyMonth(plan, '2027-01', '2026-12')
-  assert.deepEqual([show(copied, '2027-01').income.length + show(copied, '2027-01').costs.length + show(copied, '2027-01').wealth.length, show(copied, '2027-01').expected], [5, undefined])
-  assert.deepEqual(show(plan, '2027-02').expected?.map(row => row.item_id), ['rent', 'fund'])
-  assert.deepEqual([show(plan, '2026-11').expected, show(plan, '2026-12').expected], [undefined, undefined])
+  assert.deepEqual([show(copied, '2027-01').income.length + show(copied, '2027-01').costs.length + show(copied, '2027-01').wealth.length, expected(copied, '2027-01')], [5, undefined])
+  assert.deepEqual(expected(plan, '2027-02')?.map(row => row.item_id), ['rent', 'fund'])
+  assert.deepEqual([expected(plan, '2026-11'), expected(plan, '2026-12')], [undefined, undefined])
   assert.deepEqual(budgetOverview(read(plan), '2026-12').following.map(row => row.id), ['cost:rent:2027-01', 'cost:fee:2027-01', 'income:bonus:2027-01', 'income:lantern:2027-01'])
 
   const { later } = show(plan, '2026-12')
   assert.deepEqual([later.costs.map(row => [row.id, row.next, row.category]), later.income], [[['fee', '2027-01', 'Home']], [
     { id: 'bonus', name: 'Lantern bonus', every: 12, next: '2027-01', change_in: '2026-12', day: 20, amount_cents: 90000, category_id: 'salary', category: 'Salary', color: '#089981', icon: 'briefcase' }]])
   const cleared = { ...plan, db: clearMonth(plan.db, '2026-12') }
-  assert.deepEqual(show(cleared, '2027-01').expected?.map(row => row.item_id), ['bonus', 'fee'])
-  assert.deepEqual(show(cleared, '2026-12').expected, [])
+  assert.deepEqual(expected(cleared, '2027-01')?.map(row => row.item_id), ['bonus', 'fee'])
+  assert.deepEqual(expected(cleared, '2026-12'), [])
 })
 
 test('income repeats with its amounts and keeps what is already recorded', () => {
@@ -570,4 +580,80 @@ test('closed, archived and hidden income sources stop repeating', () => {
     plan.db.assets = plan.db.assets.map(asset => asset.id === 'bonus' ? { ...asset, ...state } : asset)
     assert.deepEqual([[...carriedMonth(read(plan), '2027-01').income], show(plan, '2026-12').later.income], [[], []], JSON.stringify(state))
   }
+})
+
+const choir = { id: 'choir', name: 'Choir lessons', category_id: 'home', amount_cents: 9500, day: 5 }
+const skip = (source: Household, key: string, id = 'choir', left = true) => edit(source, key, { costs: [{ id, skip: left }] })
+const skipped = (source: Household, key: string) => show(source, key).skipped?.map(row => [row.id, row.amount_cents])
+
+test('a monthly cost skipped in one month comes back in the next copy with its amount', () => {
+  const noted = { ...choir, pocket_id: 'bills', note: 'New teacher' }
+  let plan = household({ months: { '2026-11': month({ costs: [rent, { ...noted, amount_cents: 9000 }] }), '2026-12': month({ costs: [rent, noted], pockets: [{ pocket_id: 'bills', amount_cents: 20000 }] }) } })
+  const before = show(plan, '2026-12')
+  plan = skip(plan, '2026-12')
+  const december = show(plan, '2026-12')
+  assert.deepEqual([ids(plan, '2026-12'), skipped(plan, '2026-12'), december.skipped![0].previous_cents], [['rent'], [['choir', 9500]], 9000])
+  assert.deepEqual([before.totals.from_pockets_cents, december.totals.from_pockets_cents, before.pockets[0].balance_cents, december.pockets[0].balance_cents], [9500, 0, 1500, 11000])
+  assert.equal(december.ledger.some(line => line.to.kind === 'cost' && line.to.id === 'choir'), false)
+  assert.deepEqual(expected(plan, '2027-01'), [{ item_id: 'rent', amount_cents: 100000 }, { item_id: 'choir', amount_cents: 9500 }])
+  assert.equal(show(plan, '2027-01').expected!.costs[1].previous_cents, 9500)
+  const january = show(copyMonth(plan, '2027-01', '2026-12'), '2027-01')
+  assert.deepEqual([january.costs.map(row => [row.id, row.amount_cents, row.note]), january.skipped], [[['rent', 100000, undefined], ['choir', 9500, undefined]], undefined])
+  assert.deepEqual(skip(plan, '2026-12', 'choir', false).db.budget!.months['2026-12'].costs, [rent, noted])
+})
+
+test('a cost can be skipped ahead in a month that is not filled yet, and a copy keeps it skipped', () => {
+  const plan = household({ months: filled(['2026-12'], [rent, choir]) })
+  const july = skip(plan, '2027-07')
+  assert.deepEqual([show(july, '2027-07').filled, show(july, '2027-07').filled_months, expected(july, '2027-07'), skipped(july, '2027-07')],
+    [false, ['2026-12'], [{ item_id: 'rent', amount_cents: 100000 }], [['choir', 9500]]])
+  assert.deepEqual([expected(july, '2027-06')?.length, expected(july, '2027-08')?.length], [2, 2])
+  assert.deepEqual(skip(july, '2027-07', 'choir', false).db, plan.db)
+
+  let filledYear = edit(july, '2026-12', { costs: [{ id: 'choir', amount_cents: 9900 }] })
+  assert.deepEqual(skipped(filledYear, '2027-07'), [['choir', 9900]])
+  for (const [key, from] of [['2027-06', '2026-12'], ['2027-07', '2027-06'], ['2027-08', '2027-07']]) filledYear = copyMonth(filledYear, key, from)
+  assert.deepEqual(['2027-06', '2027-07', '2027-08'].map(key => ids(filledYear, key)), [['rent', 'choir'], ['rent'], ['rent', 'choir']])
+  assert.deepEqual([skipped(filledYear, '2027-07'), show(filledYear, '2027-08').costs[1].amount_cents], [[['choir', 9900]], 9900])
+  assert.deepEqual(ids(skip(filledYear, '2027-07', 'choir', false), '2027-07'), ['rent', 'choir'])
+})
+
+test('clearing a month keeps what is skipped in it, and an empty one is removed', () => {
+  let plan = skip(copyMonth(household({ months: filled(['2026-12'], [rent, choir]) }), '2027-01', '2026-12'), '2027-01')
+  plan = { ...plan, db: clearMonth(plan.db, '2027-01') }
+  assert.deepEqual([show(plan, '2027-01').filled, expected(plan, '2027-01'), skipped(plan, '2027-01')], [false, [{ item_id: 'rent', amount_cents: 100000 }], [['choir', 9500]]])
+  plan = skip(plan, '2027-01', 'choir', false)
+  assert.equal(plan.db.budget!.months['2027-01'], undefined)
+  assert.equal(expected(plan, '2027-01')?.length, 2)
+})
+
+test('a skipped cost that ends or gets another schedule is no longer skipped', () => {
+  const months = filled(['2026-11', '2026-12'], [rent, choir])
+  const plan = skip(household({ months }), '2026-12')
+  const ended = edit(plan, '2026-11', { costs: [{ id: 'choir', amount_cents: 9500, repeat: { every: 0 }, later: true }] })
+  assert.deepEqual([ids(ended, '2026-12'), skipped(ended, '2026-12'), ids(ended, '2026-11'), expected(ended, '2027-01')?.length], [['rent'], undefined, ['rent', 'choir'], 1])
+  const stopped = edit(plan, '2026-11', { costs: [{ id: 'choir', amount_cents: null, later: true }] })
+  assert.deepEqual([ids(stopped, '2026-11'), skipped(stopped, '2026-12'), expected(stopped, '2027-01')?.length], [['rent'], undefined, 1])
+  const quarterly = edit(plan, '2026-11', { costs: [{ id: 'choir', repeat: { every: 3, first: '2026-11' } }] })
+  assert.deepEqual([skipped(quarterly, '2026-12'), show(quarterly, '2026-12').later.costs.map(row => [row.id, row.next])], [undefined, [['choir', '2027-02']]])
+  const monthly = edit(plan, '2026-11', { costs: [{ id: 'choir', amount_cents: 9900, repeat: { every: 1 } }] })
+  assert.deepEqual([ids(monthly, '2026-12'), skipped(monthly, '2026-12')], [['rent'], [['choir', 9500]]])
+})
+
+test('a repeating cost skipped in its due month is next due one period later', () => {
+  const plan = schedule(household({ months: filled(['2026-12']) }), '2026-12', { every: 3, first: '2027-01' })
+  const next = (source: Household) => show(source, '2026-12').later.costs.map(row => row.next)
+  const january = skip(plan, '2027-01', 'fee')
+  assert.deepEqual([next(plan), next(january), skipped(january, '2027-01'), expected(january, '2027-01')?.length, expected(january, '2027-04')?.length], [['2027-01'], ['2027-04'], [['fee', 5508]], 1, 2])
+  assert.deepEqual([january.db.budget!.repeats, next(skip(january, '2027-01', 'fee', false))], [plan.db.budget!.repeats, ['2027-01']])
+  const first = edit(january, '2027-01', { costs: [{ name: 'Lamp', category_id: 'home', amount_cents: 4000, repeat: { every: 0 } }] })
+  assert.deepEqual([show(first, '2027-01').costs.map(row => row.name), skipped(first, '2027-01')], [['Lamp'], [['fee', 5508]]])
+})
+
+test('only a cost of the month can be skipped, and only a skipped one can come back', () => {
+  const plan = household({ months: filled(['2026-11', '2026-12'], [rent, choir]) })
+  assert.throws(() => skip(plan, '2026-12', 'sofa'), /Choose a cost of this month to skip/)
+  assert.throws(() => skip(plan, '2026-10'), /Choose a cost of this month to skip/)
+  assert.throws(() => skip(skip(plan, '2026-12'), '2026-12'), /Choose a cost of this month to skip/)
+  assert.throws(() => skip(plan, '2026-12', 'choir', false), /This cost is not skipped in this month/)
 })

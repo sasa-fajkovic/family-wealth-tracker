@@ -28,12 +28,13 @@ export function lineKey(kind: LineKind, id: string): LineKey {
 export interface LineScope {
   later?: true
   repeat?: { every: 0 }
+  skip?: true
 }
 
 export function lineEdit(key: LineKey, amount_cents: number | null, scope: LineScope = {}): MonthEdit {
   const [kind, id] = key.split(':')
   if (kind === 'income') return { income: [{ asset_id: id, amount_cents, ...scope }] }
-  if (kind === 'cost') return { costs: [{ id, amount_cents, ...scope }] }
+  if (kind === 'cost') return { costs: [scope.skip ? { id, skip: true } : { id, amount_cents, ...scope }] }
   if (kind === 'pocket') return { pockets: [{ pocket_id: id, amount_cents }] }
   return { wealth: [{ asset_id: id, amount_cents }] }
 }
@@ -59,8 +60,8 @@ export function lineAmount({ income, costs, pockets, wealth }: BudgetMonth, key:
     ?? wealth.find(row => lineKey('wealth', row.asset_id) === key)?.amount_cents
 }
 
-export function sumCents(rows: { amount_cents: number }[]) {
-  return rows.reduce((sum, row) => sum + row.amount_cents, 0)
+export function sumCents(rows: { amount_cents: number; skipped?: boolean }[]) {
+  return rows.reduce((sum, row) => row.skipped ? sum : sum + row.amount_cents, 0)
 }
 
 export function leftState({ income_cents, moved_in_cents, left_cents }: BudgetTotals) {
@@ -107,7 +108,7 @@ export function pocketWarning({ short }: Pick<PocketRow, 'short'>, month: string
   return short.month === month ? tr('addNow', { amount }) : tr('addByMonth', { amount, month: monthName(short.month) })
 }
 
-export function costGroups<T extends { category_id: string; category: string; color: string; amount_cents: number }>(costs: T[]) {
+export function costGroups<T extends { category_id: string; category: string; color: string; amount_cents: number; skipped?: boolean }>(costs: T[]) {
   const groups = new Map<string, { id: string; name: string; color: string; rows: T[] }>()
   for (const row of costs) {
     const group = groups.get(row.category_id)

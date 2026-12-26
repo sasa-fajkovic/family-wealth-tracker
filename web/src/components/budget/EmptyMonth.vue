@@ -3,12 +3,12 @@ import { nextTick } from 'vue'
 import { Copy } from '@lucide/vue'
 import Button from 'primevue/button'
 import { useActionDialog } from '../../composables/useActionDialog'
-import { startedMonths } from '../../composables/useBudgetMonth'
+import { expectedIn, startedMonths } from '../../composables/useBudgetMonth'
 import Season from '../../design/family/Season.vue'
 import type { BudgetMonth } from '../../types/budget'
 import { monthName } from '../../utils/budget'
 
-const props = defineProps<{ data: BudgetMonth; expected?: boolean }>()
+const props = defineProps<{ data: BudgetMonth }>()
 const { show } = useActionDialog()
 
 function start() {
@@ -21,11 +21,14 @@ function copy(event: Event) {
 </script>
 
 <template>
-  <section v-if="expected" class="wt-card copy-note">
+  <section v-if="expectedIn(data)" class="wt-card copy-note">
     <p>{{ data.copy_from && data.copy_from < data.month ? $t('monthNotFilled', { month: monthName(data.month), from: monthName(data.copy_from) }) : $t('monthNotFilledRepeats', { month: monthName(data.month) }) }}</p>
-    <Button v-if="data.copy_from" severity="secondary" outlined @click="copy">
-      <Copy aria-hidden="true" />{{ $t('copyMonth', { month: monthName(data.copy_from) }) }}
-    </Button>
+    <div>
+      <Button v-if="data.copy_from" severity="secondary" outlined @click="copy">
+        <Copy aria-hidden="true" />{{ $t('copyMonth', { month: monthName(data.copy_from) }) }}
+      </Button>
+      <Button text :label="$t('startEmpty')" @click="start" />
+    </div>
   </section>
   <section v-else class="wt-card empty-month" aria-labelledby="empty-month-title">
     <Season :month="data.month" />

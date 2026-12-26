@@ -27,6 +27,11 @@ export function isEmptyMonth({ month, filled }: BudgetMonth) {
   return !filled && !startedMonths.has(month)
 }
 
+export function expectedIn(data: BudgetMonth) {
+  const { expected, skipped = [] } = data
+  return expected && isEmptyMonth(data) && [...expected.income, ...expected.costs, ...expected.wealth, ...skipped].length ? expected : undefined
+}
+
 export function usePlanningMonth() {
   const route = useRoute()
   const router = useRouter()

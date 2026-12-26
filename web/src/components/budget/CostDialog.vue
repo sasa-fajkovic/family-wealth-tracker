@@ -80,7 +80,7 @@ async function remove() {
   const removed = await removal({ name, month: next, listed: !!listed, every, running, continued: listed?.continued, earlier: listed?.earlier, pocket })
   if (!removed) return false
   const { note, ...scope } = removed
-  await editMonth(month, removalEdit(lineKey('cost', id), amount_cents, scope))
+  await editMonth(scope.skip ? next : month, removalEdit(lineKey('cost', id), amount_cents, scope))
   return { note }
 }
 </script>

@@ -14,8 +14,9 @@ const confirmation = (page: Page) => page.locator('dialog.danger-confirm')
 const field = (form: Locator, name: string) => form.getByRole('combobox', { name, exact: true })
 const columns = (form: Locator) => form.locator('.form-pair').evaluateAll(pairs => pairs.map(pair => [...pair.children as HTMLCollectionOf<HTMLElement>].map(({ clientWidth, offsetLeft }) => [offsetLeft, clientWidth])))
 
-async function menu(page: Page, name: string, action: string) {
-  await page.getByRole('button', { name: 'More options for ' + name, exact: true }).click()
+async function menu(page: Page, name: string, action: string, options = en.moreOptionsFor) {
+  await expect(page.getByRole('menuitem')).toHaveCount(0)
+  await page.getByRole('button', { name: options + ' ' + name, exact: true }).click()
   await page.getByRole('menuitem', { name: action, exact: true }).click()
 }
 
@@ -102,7 +103,6 @@ test('a month that is not filled shows what a copy gives', async ({ page, reques
   await expect(note).toContainText('February 2031 is not filled yet. This is what a copy of January 2031 gives.')
   const rent = page.locator('[data-date="2031-02-28"]').getByRole('button', { name: /^Rent/ })
   const fee = page.locator('[data-date="2031-02-15"]').getByRole('button', { name: /^Broadcast fee .*, Repeats$/ })
-  await expect(rent).toBeDisabled()
   await expect(page.locator('.calendar-payment.expected')).toHaveCount(5)
   await expect(page.getByRole('button', { name: /^Add cost on/ })).toHaveCount(0)
 
@@ -130,12 +130,91 @@ test('a month that is not filled shows what a copy gives', async ({ page, reques
   await expect(fee).toBeVisible()
 })
 
+test('a month that is not filled shows its plan in grey, and one cost can be left out of it', async ({ page, request }) => {
+  const { housing } = await household(request)
+  await addFee(request, housing, '2031-02')
+  const name = (text: string) => page.getByRole('button', { name: text, exact: true })
+  const seen = async () => {
+    const { filled, expected, skipped } = await getMonth(request, '2031-02')
+    return [filled, expected?.costs.map(row => row.name), skipped?.map(row => row.name)]
+  }
+  await openPlan(page, '2031-02')
+  await expect(page.locator('.copy-note p')).toHaveText('February 2031 is not filled yet. This is what a copy of January 2031 gives.')
+  await expect(page.locator('.plan-section header strong')).toHaveText(['3.000,00 €', '1.700,00 €', '418,36 €', '900,00 €'])
+  await expect(page.locator('.plan-row.grey .plan-amount')).toHaveText(['3.000,00 €', '1.100,00 €', '600,00 €', '55,08 €', '400,00 €', '18,36 €', '900,00 €'])
+  await expect(line(page, 'Broadcast fee')).toContainText('15th · from Bills · every 3 months')
+  await expect(page.locator('.plan').getByRole('button', { name: /^Add/ })).toHaveCount(1)
+  await expect(page.locator('.plan input:not([type=search]), .plan-tiles, .budget-flow, .plan-bar')).toHaveCount(0)
+
+  for (const [item, actions] of Object.entries({ 'Rent': ['Skip February 2031 only', 'Edit in January 2031'], 'Broadcast fee': ['Skip February 2031 only', 'Edit'], 'Lantern Works': ['Edit in January 2031'], 'Holidays': ['Edit in January 2031'] })) {
+    await name('More options for ' + item).click()
+    await expect(page.getByRole('menuitem')).toHaveText(actions)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menuitem')).toHaveCount(0)
+  }
+  await menu(page, 'Rent', 'Skip February 2031 only')
+  await expect(status(page)).toHaveText('Rent skipped in February 2031')
+  await expect(line(page, 'Rent')).toContainText('Skipped this month')
+  await expect(line(page, 'Rent').locator('s')).toHaveText('1.100,00 €')
+  await expect(page.locator('#plan-costs header strong')).toHaveText('600,00 €')
+  expect(await seen()).toEqual([false, ['Groceries', 'Broadcast fee'], ['Rent']])
+  await name('Undo').click()
+  await expect(line(page, 'Rent')).not.toContainText('Skipped')
+  expect(await seen()).toEqual([false, ['Rent', 'Groceries', 'Broadcast fee'], undefined])
+  await menu(page, 'Rent', 'Skip February 2031 only')
+  await expect(line(page, 'Rent')).toContainText('Skipped this month')
+
+  await menu(page, 'Groceries', 'Edit in January 2031')
+  const form = dialog(page, 'Edit Groceries')
+  await form.getByLabel('Amount (€)').fill('650')
+  await save(form)
+  await expect(page).toHaveURL('/budget?month=2031-02')
+  await expect(line(page, 'Groceries').locator('.plan-amount')).toHaveText('650,00 €')
+
+  await copyMonth(page)
+  await openCosts(page)
+  await expect(page.getByRole('textbox', { name: 'Groceries (€)' })).toHaveValue('650,00')
+  await expect(line(page, 'Rent')).toContainText('Skipped this month')
+  await copy(page, '2031-03')
+  await expect(page.getByRole('textbox', { name: 'Rent (€)' })).toHaveValue('1100,00')
+
+  await openPlan(page, '2031-02')
+  await menu(page, 'Rent', 'Bring back')
+  await expect(page.getByRole('textbox', { name: 'Rent (€)' })).toHaveValue('1100,00')
+  await expect(status(page)).toHaveText('Saved')
+  await menu(page, 'February 2031', 'Clear month')
+  await confirmation(page).getByRole('button', { name: 'Clear month' }).click()
+  await expect(page.locator('.copy-note')).toBeVisible()
+  await openCosts(page)
+  await expect(line(page, 'Rent').locator('.plan-amount')).toHaveText('1.100,00 €')
+})
+
+test('a monthly cost skipped in the last filled month is there again in the next one', async ({ page, request }) => {
+  await household(request)
+  await editMonth(request, '2030-12', { costs: [{ id: 'rent', name: 'Rent', category: 'Housing', amount_cents: 110000 }] })
+  await openPlan(page, '2031-01')
+  await menu(page, 'Rent', 'Stop or remove…')
+  await confirmation(page).getByRole('button', { name: 'Skip January 2031 only' }).click()
+  await expect(line(page, 'Rent')).toContainText('Skipped this month')
+  await expect(left(page)).toHaveText('1.100,00 €')
+  await page.goto('/costs?month=2031-01&item=rent')
+  await expect(page.getByRole('heading', { name: 'Rent', exact: true })).toBeVisible()
+  await expect(page.getByText(/^Ends after/)).toHaveCount(0)
+  await openPlan(page, '2031-02')
+  await expect(line(page, 'Rent').locator('.plan-amount')).toHaveText('1.100,00 €')
+
+  await page.goto('/calendar?month=2031-02')
+  await page.locator('[data-date="2031-02-28"]').getByRole('button', { name: /^Rent/ }).click()
+  await expect(page).toHaveURL('/budget?month=2031-02')
+  await expect(line(page, 'Rent')).toBeInViewport()
+})
+
 test('an item opened from a later empty month starts at the first month that is not filled', async ({ page, request }) => {
   const { housing, support } = await household(request)
   await addFee(request, housing, '2031-02')
   await editMonth(request, '2031-01', { income: [{ asset_id: support, amount_cents: 25000, day: 20, repeat: { every: 3, first: '2031-02' } }] })
   await page.goto('/calendar?month=2031-05')
-  for (const [name, day, before, after] of [['Broadcast fee', '15', '55,08 €', '60,00 €'], ['Child support', '20', '250,00 €', '60,00 €']]) {
+  for (const [name, day, before, after, skip] of [['Broadcast fee', '15', '55,08 €', '60,00 €', ['Skip February 2031 only']], ['Child support', '20', '250,00 €', '60,00 €', []]] as const) {
     const row = page.locator(`[data-date="2031-05-${day}"]`).getByRole('button', { name: new RegExp('^' + name) })
     await expect(row).toContainText(before)
     await row.click()
@@ -144,7 +223,7 @@ test('an item opened from a later empty month starts at the first month that is 
     await expect(form).toContainText('This changes February 2031 and later months that are not filled yet.')
     await form.getByRole('button', { name: 'Stop or remove…' }).click()
     await expect(confirmation(page)).toContainText('It is next due in February 2031 and then every 3 months.')
-    await expect(confirmation(page).getByRole('button')).toHaveText(['Stop from February 2031', 'Cancel'])
+    await expect(confirmation(page).getByRole('button')).toHaveText([...skip, 'Stop from February 2031', 'Cancel'])
     await confirmation(page).getByRole('button', { name: 'Cancel' }).click()
     await form.getByLabel('Amount (€)').fill('60')
     await save(form)
@@ -283,13 +362,10 @@ test('later items change, move, lose one month or stop', async ({ page, request 
   await expect(line(page, 'Broadcast fee')).toHaveCount(1)
   await menu(page, 'Broadcast fee', 'Stop or remove…')
   await confirmation(page).getByRole('button', { name: 'Skip April 2031 only' }).click()
-  await expect(line(page, 'Broadcast fee')).toHaveCount(0)
+  await expect(line(page, 'Broadcast fee')).toContainText('Skipped this month')
   expect(await next('2031-04')).toEqual([['2031-06', 2]])
   await expect(status(page)).toHaveText('Broadcast fee skipped in April 2031')
-  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
-  await page.goto('/budget?month=2031-04&item=cost:' + fee)
-  await choose(field(form, 'Next due'), 'April 2031')
-  await save(form)
+  await page.getByRole('button', { name: 'Undo' }).click()
   await expect(line(page, 'Broadcast fee')).toContainText('from Bills · every 2 months')
   expect(await next('2031-04')).toEqual([])
 
@@ -334,7 +410,7 @@ test('a monthly cost stops and the earlier months keep it', async ({ page, reque
 
   await menu(page, 'Music club', 'Stop or remove…')
   await expect(confirmation(page)).toContainText('Stop Music club?It repeats every month. Earlier months keep it.')
-  await expect(confirmation(page).getByRole('button')).toHaveText(['Keep March 2031, stop after it', 'Stop from March 2031', 'Cancel'])
+  await expect(confirmation(page).getByRole('button')).toHaveText(['Keep March 2031, stop after it', 'Skip March 2031 only', 'Stop from March 2031', 'Cancel'])
   await confirmation(page).getByRole('button', { name: 'Stop from March 2031' }).click()
   await expect(line(page, 'Music club')).toHaveCount(0)
   await expect(status(page)).toHaveText('Music club removed from March 2031 on')
@@ -616,7 +692,7 @@ test('without a filled month the calendar shows only what repeats', async ({ pag
   const { housing } = await willowHousehold(request)
   await editMonth(request, '2031-01', { costs: [{ name: 'Broadcast fee', category_id: housing, amount_cents: 5508, day: 15, repeat: { every: 3, first: '2031-02' } }] })
   await page.goto('/calendar?month=2031-02')
-  await expect(page.locator('.copy-note')).toHaveText('February 2031 is not filled yet. These are your repeating items.')
+  await expect(page.locator('.copy-note p')).toHaveText('February 2031 is not filled yet. These are your repeating items.')
   await expect(page.locator('.calendar-payment.expected')).toHaveCount(1)
   await page.getByRole('button', { name: 'Agenda view' }).click()
   await expect(page.locator('[data-date="2031-02-15"] .calendar-payment')).toHaveText('Broadcast fee55,08 €')
@@ -624,6 +700,7 @@ test('without a filled month the calendar shows only what repeats', async ({ pag
 
 for (const [language, text] of Object.entries({ en, de, hr })) {
   test(`repeating items fit a phone in ${language}`, async ({ page, request }) => {
+    const formatted = (month: string) => new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + '-01')).replace(/\.$/, '')
     const { housing } = await household(request)
     const { fee } = await addFee(request, housing, '2031-01')
     await page.addInitScript(value => localStorage.setItem('willow-language', value), language)
@@ -645,8 +722,14 @@ for (const [language, text] of Object.entries({ en, de, hr })) {
     await page.getByRole('button', { name: /^Bills/ }).click()
     await expect(page.locator('.pocket-bills')).toContainText(text.billsTotal)
     expect(await overflow()).toEqual([])
-    await page.goto('/calendar?month=2031-02')
-    await expect(page.locator('.copy-note')).toBeVisible()
+    for (const path of ['/calendar?month=2031-02', '/budget?month=2031-02']) {
+      await page.goto(path)
+      await expect(page.locator('.copy-note')).toBeVisible()
+      expect(await overflow()).toEqual([])
+    }
+    await openCosts(page)
+    await menu(page, 'Rent', text.skipOnly.replace('{month}', formatted('2031-02')), text.moreOptionsFor)
+    await expect(line(page, 'Rent')).toContainText(text.skippedThisMonth)
     expect(await overflow()).toEqual([])
   })
 }

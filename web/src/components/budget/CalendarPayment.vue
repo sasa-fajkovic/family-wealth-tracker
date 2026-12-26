@@ -13,7 +13,7 @@ const amount = computed(() => budgetMoney(props.line.cents))
 </script>
 
 <template>
-  <button type="button" class="calendar-payment" :class="{ 'calendar-income': line.kind === 'income', expected: line.expected }" :disabled="line.expected && !line.repeats" :style="{ '--tint': line.kind === 'income' ? 'var(--chart-in)' : line.color }"
+  <button type="button" class="calendar-payment" :class="{ 'calendar-income': line.kind === 'income', expected: line.expected }" :style="{ '--tint': line.kind === 'income' ? 'var(--chart-in)' : line.color }"
     :title="[line.name, amount, kinds[line.kind]].join(' · ')" :aria-label="`${line.name} ${line.date ? formatDay(line.date, true) : $t('noDay')}, ${kinds[line.kind]} ${amount}${line.repeats ? `, ${$t('repeats')}` : ''}`"
     :data-line="line.key" @click="$emit('edit', $event.currentTarget as HTMLElement)">
     <span :class="{ 'md:truncate': !expanded }">{{ line.name }}</span>

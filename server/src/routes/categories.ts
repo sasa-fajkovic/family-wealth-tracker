@@ -7,6 +7,7 @@ import { categoryId } from '../calc/categories.js'
 import { itemRoles } from '../shared/itemRoles.js'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Category, Database } from '../models/index.js'
+import { costsOf } from '../models/budget.js'
 import { categoryTypeSchema, colorSchema, iconSchema } from '../models/fields.js'
 import { toSlug } from '../shared/slug.js'
 import { created } from '../util/responses.js'
@@ -74,7 +75,7 @@ function categoryIndex(db: Database, id: string): number {
 }
 
 function costLines({ budget }: Database) {
-  return [...Object.values(budget?.months ?? {}).flatMap(entries => entries.costs), ...budget?.repeats?.costs ?? []]
+  return [...Object.values(budget?.months ?? {}).flatMap(costsOf), ...budget?.repeats?.costs ?? []]
 }
 
 function budgetUses(db: Database, id: string) {

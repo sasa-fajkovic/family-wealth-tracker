@@ -5,10 +5,10 @@ import { digest } from '../util/digest.js'
 
 export function dropEmptyMonths(months: Budget['months']): Budget['months'] {
   return Object.fromEntries(Object.entries(months)
-    .map(([month, { income_days = {}, income_notes = {}, ...entries }]) => [month, {
-      ...entries, ...(Object.keys(income_days).length && { income_days }), ...(Object.keys(income_notes).length && { income_notes }),
+    .map(([month, { skipped = [], income_days = {}, income_notes = {}, ...entries }]) => [month, {
+      ...entries, ...(skipped.length && { skipped }), ...(Object.keys(income_days).length && { income_days }), ...(Object.keys(income_notes).length && { income_notes }),
     }] as const)
-    .filter(([, { costs, pockets, wealth, income_days, income_notes }]) => costs.length || pockets.length || wealth.length || income_days || income_notes)
+    .filter(([, { costs, skipped, pockets, wealth, income_days, income_notes }]) => costs.length || skipped || pockets.length || wealth.length || income_days || income_notes)
     .sort(([a], [b]) => a.localeCompare(b)))
 }
 

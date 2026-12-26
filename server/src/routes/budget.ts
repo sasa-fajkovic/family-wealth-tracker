@@ -9,7 +9,7 @@ import { readBudget } from '../calc/budgetData.js'
 import { checkMove, clearMonth, copyMonth, newPocket, patchMonth, withBudget, type Household } from '../calc/budgetEdit.js'
 import { budgetState } from '../calc/budgetState.js'
 import { pocketBalances } from '../calc/pockets.js'
-import { centsSchema, dateSchema, daySchema, emptyBudget, keptInSchema, movementInput } from '../models/budget.js'
+import { centsSchema, costsOf, dateSchema, daySchema, emptyBudget, keptInSchema, movementInput } from '../models/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
 import { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints } from '../storage/index.js'
 import { created } from '../util/responses.js'
@@ -35,8 +35,9 @@ export const monthEdit = z.object({
   costs: z.array(z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
     amount_cents: amount.optional(), day, note, icon: iconSchema.nullable().optional(), property_id: idSchema.nullable().optional(),
-    repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later,
-  }).strict().refine(changesSchedule, wrongSchedule)).optional(),
+    repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later, skip: z.boolean().optional(),
+  }).strict().refine(changesSchedule, wrongSchedule)
+    .refine(row => row.skip === undefined || (row.id && Object.keys(row).length === 2), 'Use skip only together with the id of a cost.')).optional(),
   pockets: z.array(z.object({ pocket_id: idSchema.optional(), pocket: displayName.optional(), amount_cents: amount.optional(), day, note }).strict()).optional(),
   wealth: z.array(z.object({ asset_id: idSchema, amount_cents: amount.optional(), day, note }).strict()).optional(),
 }).strict() satisfies z.ZodType<MonthEdit>
@@ -197,7 +198,7 @@ router.delete('/pockets/:id', idParam, async c => {
     pocketOf(pockets, id)
     const entries = Object.values(months)
     const lines = entries.flatMap(({ pockets }) => pockets.filter(line => line.amount_cents))
-    const bills = [...entries.flatMap(({ costs }) => costs), ...repeats?.costs ?? []]
+    const bills = [...entries.flatMap(costsOf), ...repeats?.costs ?? []]
     if ([...lines, ...bills].some(line => line.pocket_id === id) || movements.some(({ from, to }) => [from, to].some(end => end.kind === 'pocket' && end.id === id))) {
       throw new HTTPException(409, { message: 'Archive this pocket instead. It has budget history.' })
     }

@@ -19,6 +19,10 @@ function distinct<T>(rows: T[], key: (row: T) => string) {
   return new Set(rows.map(key)).size === rows.length
 }
 
+export function costsOf({ costs, skipped = [] }: Pick<MonthEntries, 'costs' | 'skipped'>) {
+  return [...costs, ...skipped]
+}
+
 const noteSchema = z.string().optional()
 const costLine = z.object({
   id: idSchema, name: displayName, category_id: idSchema, amount_cents: centsSchema,
@@ -36,14 +40,15 @@ const repeats = z.object({
 }).strict() satisfies z.ZodType<Repeats>
 const entries = z.object({
   copied_from: monthSchema.optional(),
-  costs: z.array(costLine.extend({ note: noteSchema })).refine(rows => distinct(rows, row => row.id), 'Each cost needs its own id in a month'),
+  costs: z.array(costLine.extend({ note: noteSchema })),
+  skipped: z.array(costLine.extend({ note: noteSchema })).optional(),
   pockets: z.array(z.object({ pocket_id: idSchema, amount_cents: centsSchema, day: daySchema.optional(), note: noteSchema }).strict())
     .refine(rows => distinct(rows, row => row.pocket_id), 'Use one line per pocket in a month'),
   wealth: z.array(z.object({ asset_id: idSchema, amount_cents: centsSchema, day: daySchema.optional(), note: noteSchema }).strict())
     .refine(rows => distinct(rows, row => row.asset_id), 'Use one line per asset or debt in a month'),
   income_days: z.record(idSchema, daySchema).optional(),
   income_notes: z.record(idSchema, z.string()).optional(),
-}).strict() satisfies z.ZodType<MonthEntries>
+}).strict().refine(month => distinct(costsOf(month), row => row.id), { path: ['costs'], message: 'Each cost needs its own id in a month' }) satisfies z.ZodType<MonthEntries>
 
 const pocket = z.object({
   id: idSchema, name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(),

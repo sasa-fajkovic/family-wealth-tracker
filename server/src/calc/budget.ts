@@ -1,8 +1,8 @@
 import type {
-  BudgetMonth, BudgetOverview, BudgetTotals, CostRow, ExpectedRow, IncomeRow, LedgerEnd, LedgerLine, MonthSummary, PocketHistory, UpcomingRow, WealthRow,
+  BudgetMonth, BudgetOverview, BudgetTotals, CostRow, IncomeRow, LedgerEnd, LedgerLine, MonthSummary, PocketHistory, UpcomingRow, WealthRow,
 } from '../../../contracts/budget.js'
-import type { Movement } from '../models/budget.js'
-import { contentOf, dated, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData } from './budgetData.js'
+import { costsOf, type Movement } from '../models/budget.js'
+import { contentOf, dated, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { pocketRows } from './pockets.js'
 import { carriedMonth, costMonths, earlierMonth, hasBegun, incomeMonths, isAwaited, laterRows } from './repeats.js'
 import { adjacentMonth } from './utils.js'
@@ -24,9 +24,9 @@ function incomeRows(data: BudgetData, month: string, { entries, income } = conte
   })
 }
 
-function costRows(data: BudgetData, month: string, { entries } = contentOf(data, month)): CostRow[] {
-  const previous = new Map(entriesOf(data, lastFilled(data, month) ?? '').costs.map(line => [line.id, line.amount_cents]))
-  const inMonths = (months: string[]) => new Set(months.flatMap(key => entriesOf(data, key).costs.map(line => line.id)))
+function costRows(data: BudgetData, month: string, { entries }: Pick<MonthContent, 'entries'> = contentOf(data, month)): CostRow[] {
+  const previous = new Map(costsOf(entriesOf(data, lastFilled(data, month) ?? '')).map(line => [line.id, line.amount_cents]))
+  const inMonths = (months: string[]) => new Set(months.flatMap(key => costsOf(entriesOf(data, key)).map(line => line.id)))
   const begun = inMonths(data.filled.filter(key => key < month))
   const continued = inMonths(data.filled.filter(key => key > month))
   const repeats = new Map(data.budget.repeats?.costs.map(repeat => [repeat.id, repeat]))
@@ -130,17 +130,20 @@ function unbalanced(data: BudgetData) {
 }
 
 export function budgetMonth(data: BudgetData, month: string): BudgetMonth {
-  const { copied_from } = entriesOf(data, month)
+  const { copied_from, skipped = [] } = entriesOf(data, month)
   const copy_from = lastFilled(data, month) ?? data.filled.find(other => other > month)
   const later = laterRows(data, month)
   const rows = {
     income: incomeRows(data, month), costs: costRows(data, month),
     pockets: pocketRows(data, month, later.costs), wealth: wealthRows(data, month),
   }
+  const awaited = isAwaited(data, month) ? expectedContent(data, month) : undefined
+  const left = awaited ? awaited.entries.skipped ?? [] : skipped
   return {
     revision: data.revision, month, filled: data.filled.includes(month), ...(copied_from && { copied_from, uncopied_moves_cents: uncopiedMoves(data, copied_from) }), ...(copy_from && { copy_from }),
     filled_months: data.filled, unbalanced_months: unbalanced(data), totals: monthTotals(data, month), ...rows, ledger: monthLedger(data, month, rows),
-    later, ...(isAwaited(data, month) && { expected: expectedRows(data, month) }),
+    ...(left.length && { skipped: costRows(data, month, { entries: { ...entriesOf(data, month), costs: left } }) }),
+    later, ...(awaited && { expected: { income: incomeRows(data, month, awaited), costs: costRows(data, month, awaited), wealth: wealthRows(data, month, awaited) } }),
   }
 }
 
@@ -171,15 +174,14 @@ export function payments(data: BudgetData, month: string, content = contentOf(da
   ]
 }
 
-function expectedRows(data: BudgetData, month: string): ExpectedRow[] {
+function expectedContent(data: BudgetData, month: string): MonthContent {
   const { entries, income } = carriedMonth(data, month)
   const recorded = data.income.get(month)
-  return payments(data, month, { entries, income: new Map([...income].filter(([id]) => !recorded?.has(id))) })
-    .map(({ category: _category, ...row }) => row)
+  return { entries, income: new Map([...income].filter(([id]) => !recorded?.has(id))) }
 }
 
 function upcoming(data: BudgetData, month: string): UpcomingRow[] {
-  return [...payments(data, month), ...isAwaited(data, month) ? expectedRows(data, month) : []]
+  return [...payments(data, month), ...isAwaited(data, month) ? payments(data, month, expectedContent(data, month)) : []]
     .flatMap(({ id, kind, label, detail, date, amount_cents, icon }) => date ? [{ id, kind, label, detail, date, amount_cents, icon }] : [])
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6)
 }

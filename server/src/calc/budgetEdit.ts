@@ -3,7 +3,7 @@ import type {
   CostEdit, CostLine, CostRepeat, IncomeEdit, IncomeRepeat, MonthEdit, MovementInput, PocketEdit, PocketLine, RepeatEdit, Repeats, WealthEdit, WealthLine,
 } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
-import { emptyBudget, type Budget, type Pocket } from '../models/budget.js'
+import { costsOf, emptyBudget, type Budget, type Pocket } from '../models/budget.js'
 import { acceptsMonthlyEntry, isActiveInMonth } from '../shared/household.js'
 import { toSlug } from '../shared/slug.js'
 import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
@@ -86,6 +86,19 @@ function entriesIn({ months }: Budget, month: string) {
   return months[month] ??= { costs: [], pockets: [], wealth: [] }
 }
 
+function skipCost({ db, points, budget, month, current }: Draft, id: string, skip: boolean) {
+  const entries = entriesIn(budget, month)
+  const { costs, skipped = [] } = entries
+  const data = { ...readBudget(db, points, current), budget, filled: filledMonths(budget.months) }
+  const find = (rows: CostLine[]) => rows.find(row => row.id === id)
+  const expected = () => isAwaited(data, month) ? find(carriedMonth(data, month).entries.costs) : undefined
+  const line = skip ? find(costs) ?? expected() : find(skipped)
+  if (!line) throw new RangeError(skip ? 'Choose a cost of this month to skip.' : 'This cost is not skipped in this month.')
+  entries.costs = costs.filter(row => row !== line)
+  entries.skipped = skip ? [...skipped, line] : skipped.filter(row => row !== line)
+  if (!skip && !expected()) entries.costs.push(line)
+}
+
 function checkFirst({ every, first }: RepeatEdit, month: string) {
   const last = adjacentMonth(month, every - 1) ?? '9999-12'
   if (every > 1 && (!first || first < month || first > last)) throw new RangeError(`Choose the next due month from ${month} to ${last}.`)
@@ -166,15 +179,27 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, note, repeat: s
 
 function editCost(draft: Draft, edit: CostEdit) {
   const { db, budget, repeats, month, later } = draft
-  const { id, name, amount_cents, category, category_id, day, icon, property_id, pocket_id, pocket, repeat: schedule, later: stop } = edit
+  const { id, name, amount_cents, category, category_id, day, icon, property_id, pocket_id, pocket, repeat: schedule, later: stop, skip } = edit
+  if (id && skip !== undefined) {
+    skipCost(draft, id, skip)
+    return
+  }
   const lineIn = (key: string) => budget.months[key]?.costs.find(line => line.id === id)
+  const plannedIn = (key: string) => costsOf(entriesIn(budget, key)).find(line => line.id === id)
+  const drop = (key: string) => {
+    const entries = entriesIn(budget, key)
+    entries.costs = entries.costs.filter(row => row.id !== id)
+    entries.skipped = entries.skipped?.filter(row => row.id !== id)
+  }
   const line = lineIn(month)
   const saved = repeats.costs.find(row => row.id === id)
   const repeat = saved && line && !hasBegun(saved, month) ? undefined : saved
   if (amount_cents === null) {
     if (!id) throw new RangeError('Choose the cost to remove.')
-    for (const key of stop ? [month, ...later] : [month]) remove(entriesIn(budget, key).costs, lineIn(key))
-    if (stop) remove(repeats.costs, saved)
+    if (stop) {
+      Object.keys(budget.months).filter(key => key >= month).forEach(drop)
+      remove(repeats.costs, saved)
+    } else remove(entriesIn(budget, month).costs, line)
     return
   }
   if (!line && !repeat && (!name || amount_cents === undefined || !(category_id ?? category))) {
@@ -186,12 +211,13 @@ function editCost(draft: Draft, edit: CostEdit) {
   if (from?.archived && from.id !== line?.pocket_id) throw new RangeError(`Restore the pocket "${from.name}" before changing its money.`)
   const values = { name, category_id: group, amount_cents, day, icon, property_id, pocket_id: from?.id ?? pocket_id }
   const created = { id: id ?? randomUUID(), name: name!, category_id: group!, amount_cents: amount_cents! }
-  const continued = later.some(lineIn)
+  const continued = later.some(plannedIn)
   const returns = !line && schedule?.first === month && !isAwaited(draft, month)
   if (schedule) checkFirst(schedule, month)
   if (line) change<CostLine>(line, values)
   if (!schedule || (isSameSchedule(repeat, schedule) && (line ? schedule.first === month : continued || !returns))) {
     if (!line && (!repeat || returns)) {
+      drop(month)
       entriesIn(budget, month).costs.push(change<ScheduledLine>({ ...repeat ?? created }, { ...values, first: null, since: null }))
     }
     if (repeat && !(continued && (line || returns))) change<CostLine>(repeat, values)
@@ -202,14 +228,13 @@ function editCost(draft: Draft, edit: CostEdit) {
   const next = change<ScheduledLine>({ ...latest ?? created }, { ...values, every: every === 1 ? null : every, note: null, first: null, since: null })
   const expected = every > 1 && !!repeat && isAwaited(draft, month)
   for (const key of [month, ...later]) {
-    const { costs } = entriesIn(budget, key)
-    const current = lineIn(key)
-    if (!(every > 1 ? isDue(schedule, key) : key === month || (every && current))) remove(costs, current)
+    const current = plannedIn(key)
+    if (!(every > 1 ? isDue(schedule, key) : key === month || (every && current))) drop(key)
     else if (current) change(current, { every: next.every ?? null })
-    else if (key !== month || !expected) costs.push({ ...next })
+    else if (key !== month || !expected) entriesIn(budget, key).costs.push({ ...next })
   }
   if (every && every !== 1) {
-    const monthlyBefore = Object.keys(budget.months).some(key => key < month && budget.months[key].costs.some(row => row.id === id && row.every === undefined))
+    const monthlyBefore = Object.keys(budget.months).some(key => key < month && costsOf(budget.months[key]).some(row => row.id === id && row.every === undefined))
     put(repeats.costs, saved, change<CostRepeat>({ ...next, every, first: first! }, { since: sinceMonth(saved, month, monthlyBefore) }))
   } else remove(repeats.costs, saved)
   return created.id
@@ -302,7 +327,7 @@ export function copyMonth({ db, points }: Household, month: string, from: string
 }
 
 export function clearMonth(db: Database, month: string): Database {
-  return withBudget(db, ({ months: { [month]: _cleared, ...months } }) => ({ months }))
+  return withBudget(db, ({ months }) => ({ months: { ...months, [month]: { costs: [], skipped: months[month]?.skipped, pockets: [], wealth: [] } } }))
 }
 
 export function checkMove(db: Database, { date, from, to }: MovementInput) {
