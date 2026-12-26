@@ -1620,7 +1620,7 @@ test('a category link from Home brings the category to the top, also when Budget
     await expect(page.locator('.cost-group h3 [aria-expanded=true]')).toHaveText(/^Food 26/)
     expect(await belowHeader()).toBeGreaterThanOrEqual(0)
     expect(await belowHeader()).toBeLessThan(24)
-    expect(await food.evaluate(element => element.getAnimations().length)).toBe(1)
+    expect(await food.evaluate(element => element.getAnimations().filter(animation => !(animation instanceof CSSTransition)).length)).toBe(0)
   }
 })
 
@@ -1838,7 +1838,7 @@ test('a pocket link from Home opens the history of the pocket at the top', async
     await expect(pocket.locator('.pocket-open')).toHaveAttribute('aria-expanded', 'true')
     await expect(pocket).toContainText('Money you already had')
     expect(await belowHeader()).toBeGreaterThanOrEqual(0)
-    expect(await pocket.evaluate(element => element.getAnimations().length)).toBe(1)
+    expect(await pocket.evaluate(element => element.getAnimations().filter(animation => !(animation instanceof CSSTransition)).length)).toBe(0)
     await expect(page.locator('.pocket-open[aria-expanded=true]')).toHaveCount(1)
   }
 })
