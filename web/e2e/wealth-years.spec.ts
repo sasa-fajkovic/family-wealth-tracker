@@ -67,6 +67,7 @@ test('the label over the net worth line opens that month in the history', async 
   }
   await expect(page.locator('.month-list .track')).toHaveCount(0)
 
+  await page.mouse.move(0, 0)
   await chart(page).focus()
   await page.keyboard.press('Home')
   await expect(label).toContainText(formatMonth(monthFromNow(-26)))
