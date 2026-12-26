@@ -32,6 +32,23 @@ function withoutNote<T extends { note?: string }>({ note: _note, ...line }: T) {
   return line
 }
 
+function changesOf({ budget }: BudgetData, id: string) {
+  return (budget.changes ?? []).filter(change => change.id === id).sort((a, b) => a.from.localeCompare(b.from))
+}
+
+function withChange<T extends CostLine>(data: BudgetData, line: T, from: string, month: string): T[] {
+  const changes = changesOf(data, line.id).filter(change => change.from > from && change.from <= month)
+  if (changes.some(change => change.amount_cents === null)) return []
+  return [{ ...line, amount_cents: changes.at(-1)?.amount_cents ?? line.amount_cents }]
+}
+
+export function nextChange(data: BudgetData, { id, every, amount_cents }: CostLine, month: string) {
+  if (every !== undefined || data.budget.repeats?.costs.some(repeat => repeat.id === id)) return
+  const filled = data.filled.find(key => key > month) ?? '9999-99'
+  const change = changesOf(data, id).find(change => change.from > month && change.from < filled && change.amount_cents !== amount_cents)
+  return change && { next_change: { from: change.from, amount_cents: change.amount_cents } }
+}
+
 export function carriedMonth(data: BudgetData, month: string, from = lastFilled(data, month) ?? ''): MonthContent {
   const { entries, income } = contentOf(data, from)
   const repeats = data.budget.repeats ?? { costs: [], income: [] }
@@ -42,7 +59,7 @@ export function carriedMonth(data: BudgetData, month: string, from = lastFilled(
   const planned = new Set(repeats.income.filter(replaces).map(repeat => repeat.asset_id))
   const left = new Set(skippedCosts(data, month).map(line => line.id))
   const costs = [
-    ...costsOf(entries).filter(line => line.every === undefined && !repeated.has(line.id)).map(withoutNote),
+    ...costsOf(entries).filter(line => line.every === undefined && !repeated.has(line.id)).flatMap(line => withChange(data, withoutNote(line), from, month)),
     ...repeats.costs.filter(repeat => isDue(repeat, month)).map(({ first: _first, since: _since, ...line }) => line),
   ].map(({ pocket_id, ...line }) => ({ ...line, ...(pocket_id && !archived.has(pocket_id) && { pocket_id }) }))
   const skipped = costs.filter(line => left.has(line.id))

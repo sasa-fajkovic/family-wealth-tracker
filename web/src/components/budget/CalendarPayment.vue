@@ -1,25 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Repeat } from '@lucide/vue'
+import type { RouteLocationRaw } from 'vue-router'
 import type { PlanLine } from '../../design/plan'
 import { tr } from '../../i18n'
 import { budgetMoney } from '../../utils/budget'
 import { formatDay } from '../../utils/format'
 
-const props = defineProps<{ line: PlanLine; expanded: boolean }>()
-defineEmits<{ edit: [opener: HTMLElement] }>()
+const props = defineProps<{ line: PlanLine; to: RouteLocationRaw; expanded: boolean }>()
 const kinds = { income: tr('income'), cost: tr('cost'), pocket: tr('pocket'), wealth: tr('investingAndLoans') }
 const amount = computed(() => budgetMoney(props.line.cents))
 </script>
 
 <template>
-  <button type="button" class="calendar-payment" :class="{ 'calendar-income': line.kind === 'income', expected: line.expected }" :style="{ '--tint': line.kind === 'income' ? 'var(--chart-in)' : line.color }"
+  <RouterLink :to="to" class="calendar-payment" :class="{ 'calendar-income': line.kind === 'income', expected: line.expected }" :style="{ '--tint': line.kind === 'income' ? 'var(--chart-in)' : line.color }"
     :title="[line.name, amount, kinds[line.kind]].join(' · ')" :aria-label="`${line.name} ${line.date ? formatDay(line.date, true) : $t('noDay')}, ${kinds[line.kind]} ${amount}${line.repeats ? `, ${$t('repeats')}` : ''}`"
-    :data-line="line.key" @click="$emit('edit', $event.currentTarget as HTMLElement)">
+    :data-line="line.key">
     <span :class="{ 'md:truncate': !expanded }">{{ line.name }}</span>
     <Repeat v-if="line.repeats" aria-hidden="true" />
     <b>{{ amount }}</b>
-  </button>
+  </RouterLink>
 </template>
 
 <style scoped>

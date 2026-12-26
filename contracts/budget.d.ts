@@ -31,6 +31,11 @@ export interface Repeats {
   costs: CostRepeat[]
   income: IncomeRepeat[]
 }
+export interface CostChange {
+  id: string
+  from: string
+  amount_cents: number | null
+}
 export interface PocketLine {
   pocket_id: string
   amount_cents: number
@@ -85,6 +90,7 @@ export interface Budget {
   pockets: Pocket[]
   movements: Movement[]
   repeats?: Repeats
+  changes?: CostChange[]
 }
 export interface BudgetState {
   revision: string
@@ -122,6 +128,7 @@ export interface CostRow extends CostLine, Dated, Compared {
   ended?: true
   continued?: true
   earlier?: string
+  next_change?: Omit<CostChange, 'id'>
 }
 export interface RepeatRow {
   id: string

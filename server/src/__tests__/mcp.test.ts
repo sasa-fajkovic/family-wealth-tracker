@@ -571,7 +571,7 @@ describe('MCP write tools', () => {
   })
 
   test('a key with the budget permission plans, copies and stops a repeating bill', async () => {
-    type Month = { revision: string; costs: { id: string; every?: number; pocket?: string }[]; later: { costs: { id: string; next: string }[] }; expected?: { costs: { id: string; every?: number }[] }; skipped?: { id: string }[]; pockets: { id: string; amount_cents: number; needed_cents?: number }[] }
+    type Month = { revision: string; costs: { id: string; every?: number; pocket?: string }[]; later: { costs: { id: string; next: string }[] }; expected?: { costs: { id: string; every?: number; amount_cents: number }[] }; skipped?: { id: string }[]; pockets: { id: string; amount_cents: number; needed_cents?: number }[] }
     const repeat = { every: 3, first: '2026-07' }
     const refusedKey = await app.request(`${BASE}/api/v1/budget/months/2026-05`, { method: 'PATCH',
       headers: { Authorization: `Bearer ${balancesKey.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ costs: [{ id: 'rent', repeat }] }) })
@@ -593,8 +593,10 @@ describe('MCP write tools', () => {
     const without = data<Month>(await call(client, 'update_budget_month', { month: '2026-07', costs: [{ id: 'garage', skip: true }] }))
     assert.deepEqual([without.costs.map(row => row.id), without.skipped?.map(row => row.id)], [['fee'], ['garage']])
     assert.deepEqual(data<Month>(await call(client, 'update_budget_month', { month: '2026-07', costs: [{ id: 'garage', skip: false }] })).costs.map(row => row.id), ['fee', 'garage'])
-    const { budget } = data<{ budget: { repeats?: { costs: { id: string; first: string }[] } } }>(await call(client, 'get_budget_plan', { from: '2026-05', to: '2026-05' }))
-    assert.deepEqual(budget.repeats?.costs.map(row => [row.id, row.first]), [['fee', '2026-07']])
+    const dearer = data<Month>(await call(client, 'update_budget_month', { month: next, costs: [{ id: 'rent', amount_cents: 7000, later: true }] }))
+    assert.deepEqual(dearer.expected?.costs.filter(row => row.id === 'rent').map(row => row.amount_cents), [7000])
+    const { budget } = data<{ budget: { changes?: { id: string }[]; repeats?: { costs: { id: string; first: string }[] } } }>(await call(client, 'get_budget_plan', { from: '2026-05', to: '2026-05' }))
+    assert.deepEqual([budget.repeats?.costs.map(row => [row.id, row.first]), budget.changes], [[['fee', '2026-07']], [{ id: 'rent', from: next, amount_cents: 7000 }]])
     assert.match(errorText(await call(client, 'update_budget_month', { month: '2026-05', costs: [{ id: 'garage', repeat: { every: 3, first: '2026-08' } }] })), /Choose the next due month from 2026-05 to 2026-07/)
 
     const stopped = data<Month>(await call(client, 'update_budget_month', { month: '2026-05', costs: [{ id: 'fee', amount_cents: null, later: true }] }))

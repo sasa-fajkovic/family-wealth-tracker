@@ -657,3 +657,68 @@ test('only a cost of the month can be skipped, and only a skipped one can come b
   assert.throws(() => skip(skip(plan, '2026-12'), '2026-12'), /Choose a cost of this month to skip/)
   assert.throws(() => skip(plan, '2026-12', 'choir', false), /This cost is not skipped in this month/)
 })
+
+const changeFrom = (source: Household, key: string, amount_cents: number | null, id = 'choir') => edit(source, key, { costs: [{ id, amount_cents, later: true }] })
+const costIn = (source: Household, key: string, id = 'choir') => { const { costs, expected } = show(source, key); return [...costs, ...expected?.costs ?? []].find(row => row.id === id) }
+const priceIn = (source: Household, key: string) => costIn(source, key)?.amount_cents
+const upcomingChange = (source: Household, key: string) => costIn(source, key)?.next_change
+
+test('a monthly cost gets a new price from a month that is not filled yet, and earlier months keep the old one', () => {
+  const plan = household({ months: filled(['2026-11', '2026-12'], [rent, choir]) })
+  const august = changeFrom(plan, '2027-08', 12000)
+  assert.deepEqual(august.db.budget!.changes, [{ id: 'choir', from: '2027-08', amount_cents: 12000 }])
+  assert.deepEqual([show(august, '2027-08').filled, show(august, '2027-08').filled_months, august.db.budget!.months], [false, ['2026-11', '2026-12'], plan.db.budget!.months])
+  assert.deepEqual(['2026-12', '2027-07', '2027-08', '2028-01'].map(key => priceIn(august, key)), [9500, 9500, 12000, 12000])
+  assert.deepEqual(['2026-11', '2026-12', '2027-07', '2027-08'].map(key => upcomingChange(august, key)), [undefined, { from: '2027-08', amount_cents: 12000 }, { from: '2027-08', amount_cents: 12000 }, undefined])
+  assert.equal(costIn(august, '2027-08')?.previous_cents, 9500)
+
+  const copies = ['2027-07', '2027-08', '2027-09'].reduce((source, key, index) => copyMonth(source, key, index ? ['2027-07', '2027-08'][index - 1] : '2026-12'), august)
+  assert.deepEqual(['2027-07', '2027-08', '2027-09', '2027-10'].map(key => priceIn(copies, key)), [9500, 12000, 12000, 12000])
+  const cleared = { ...copies, db: clearMonth(clearMonth(copies.db, '2027-08'), '2027-09') }
+  assert.deepEqual([priceIn(cleared, '2027-08'), priceIn(cleared, '2027-10')], [12000, 12000])
+})
+
+test('a planned price follows a later rename and can be changed again or taken back', () => {
+  const plan = household({ months: filled(['2026-12'], [rent, choir]) })
+  let later = changeFrom(changeFrom(plan, '2027-08', 12000), '2028-02', 13000)
+  assert.deepEqual(['2027-07', '2027-08', '2028-01', '2028-02'].map(key => priceIn(later, key)), [9500, 12000, 12000, 13000])
+  later = edit(later, '2026-12', { costs: [{ id: 'choir', name: 'Choir and piano', amount_cents: 9800, day: 7, repeat: { every: 1 } }] })
+  assert.deepEqual(['2027-07', '2027-08'].map(key => { const row = costIn(later, key)!; return [row.name, row.amount_cents, row.date] }), [['Choir and piano', 9800, '2027-07-07'], ['Choir and piano', 12000, '2027-08-07']])
+  const again = changeFrom(later, '2027-08', 11000)
+  assert.deepEqual(again.db.budget!.changes?.map(change => [change.from, change.amount_cents]), [['2027-08', 11000], ['2028-02', 13000]])
+  const back = changeFrom(again, '2027-08', 9800)
+  assert.deepEqual([back.db.budget!.changes?.map(change => change.from), priceIn(back, '2027-08'), upcomingChange(back, '2027-01')], [['2028-02'], 9800, { from: '2028-02', amount_cents: 13000 }])
+  assert.equal(changeFrom(back, '2028-02', 9800).db.budget!.changes, undefined)
+})
+
+test('a monthly cost can end from a month that is not filled yet, and go on again', () => {
+  const plan = skip(changeFrom(household({ months: filled(['2026-12'], [rent, choir]) }), '2027-08', 12000), '2027-06')
+  const ended = changeFrom(plan, '2027-05', null)
+  assert.deepEqual(['2027-04', '2027-05', '2027-06', '2027-08'].map(key => priceIn(ended, key)), [9500, undefined, undefined, undefined])
+  assert.deepEqual([show(ended, '2027-05').filled, skipped(ended, '2027-06'), upcomingChange(ended, '2027-01')], [false, undefined, { from: '2027-05', amount_cents: null }])
+  assert.deepEqual(ids(copyMonth(ended, '2027-05', '2026-12'), '2027-05'), ['rent'])
+  assert.deepEqual(changeFrom(ended, '2027-05', 9500).db, plan.db)
+})
+
+test('in a filled month a stop also ends the planned changes, and another schedule replaces them', () => {
+  const plan = changeFrom(changeFrom(household({ months: filled(['2026-11', '2026-12'], [rent, choir]) }), '2027-02', 12000), '2027-08', null)
+  const other = changeFrom(plan, '2027-03', 90000, 'rent')
+  assert.deepEqual(changeFrom(other, '2026-12', null).db.budget!.changes, [{ id: 'rent', from: '2027-03', amount_cents: 90000 }])
+  assert.equal(edit(plan, '2026-12', { costs: [{ id: 'choir', amount_cents: 9500, repeat: { every: 0 }, later: true }] }).db.budget!.changes, undefined)
+  const quarterly = edit(plan, '2026-12', { costs: [{ id: 'choir', repeat: { every: 3, first: '2026-12' } }] })
+  assert.deepEqual([quarterly.db.budget!.changes, priceIn(quarterly, '2027-03')], [undefined, 9500])
+  assert.deepEqual(changeFrom(plan, '2026-12', 9900).db.budget!.changes, plan.db.budget!.changes)
+  assert.equal(priceIn(changeFrom(plan, '2026-12', 9900), '2027-01'), 9900)
+  assert.deepEqual(edit(plan, '2026-12', { costs: [{ id: 'choir', amount_cents: null }] }).db.budget!.changes, plan.db.budget!.changes)
+})
+
+test('a planned price counts in the pocket that pays it, and a repeating cost keeps its own amount', () => {
+  const months = { '2026-12': month({ costs: [{ ...choir, pocket_id: 'bills' }], pockets: [{ pocket_id: 'bills', amount_cents: 9500 }] }) }
+  const plan = changeFrom(household({ months }), '2027-08', 12000)
+  const pocket = (key: string) => show(plan, key).pockets[0]
+  assert.deepEqual([pocket('2026-12').short, pocket('2027-07').needed_cents, pocket('2027-08').needed_cents, pocket('2027-08').bills?.[0].amount_cents], [{ month: '2027-08', amount_cents: 42500 }, 9500, 12000, 12000])
+  const repeating = schedule(household({ months: filled(['2026-12']) }), '2026-12', { every: 3, first: '2027-01' })
+  const dearer = changeFrom(repeating, '2027-04', 6000, 'fee')
+  assert.deepEqual([dearer.db.budget!.changes, dearer.db.budget!.repeats!.costs[0].amount_cents], [undefined, 6000])
+  assert.throws(() => changeFrom(plan, '2027-08', 1, 'sofa'), /Enter a name, a category and an amount/)
+})

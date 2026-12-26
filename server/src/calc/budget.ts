@@ -4,7 +4,7 @@ import type {
 import { costsOf, type Movement } from '../models/budget.js'
 import { contentOf, dated, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { pocketRows } from './pockets.js'
-import { carriedMonth, costMonths, earlierMonth, hasBegun, incomeMonths, isAwaited, laterRows } from './repeats.js'
+import { carriedMonth, costMonths, earlierMonth, hasBegun, incomeMonths, isAwaited, laterRows, nextChange } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
 function incomeRows(data: BudgetData, month: string, { entries, income } = contentOf(data, month)): IncomeRow[] {
@@ -36,6 +36,7 @@ function costRows(data: BudgetData, month: string, { entries }: Pick<MonthConten
       ...line, category: category.name, color: category.color, ...(category.icon && { category_icon: category.icon }),
       ...pocketName(data, line.pocket_id), previous_cents: previous.get(line.id) ?? null, ...dated(month, line.day),
       ...((line.every || (line.every === 0 && begun.has(line.id) && !continued.has(line.id))) && !repeats.has(line.id) && { ended: true }), ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
+      ...nextChange(data, line, month),
     }
   })
 }

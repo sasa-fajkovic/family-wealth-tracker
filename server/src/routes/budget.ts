@@ -27,6 +27,9 @@ const later = z.literal(true).optional()
 function changesSchedule({ amount_cents, repeat, later }: Pick<CostEdit, 'amount_cents' | 'repeat' | 'later'>) {
   return amount_cents === null ? !repeat : !later || repeat?.every === 0
 }
+function changesAmount(edit: CostEdit) {
+  return edit.later && typeof edit.amount_cents === 'number' && edit.id !== undefined && Object.keys(edit).length === 3
+}
 const wrongSchedule = 'Use later only to remove or stop a line, and repeat only to keep it.'
 
 export const monthEdit = z.object({
@@ -36,7 +39,7 @@ export const monthEdit = z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
     amount_cents: amount.optional(), day, note, icon: iconSchema.nullable().optional(), property_id: idSchema.nullable().optional(),
     repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later, skip: z.boolean().optional(),
-  }).strict().refine(changesSchedule, wrongSchedule)
+  }).strict().refine(row => changesSchedule(row) || changesAmount(row), 'Use later only to remove or stop a cost or with only its id and a new amount, and repeat only to keep it.')
     .refine(row => row.skip === undefined || (row.id && Object.keys(row).length === 2), 'Use skip only together with the id of a cost.')).optional(),
   pockets: z.array(z.object({ pocket_id: idSchema.optional(), pocket: displayName.optional(), amount_cents: amount.optional(), day, note }).strict()).optional(),
   wealth: z.array(z.object({ asset_id: idSchema, amount_cents: amount.optional(), day, note }).strict()).optional(),

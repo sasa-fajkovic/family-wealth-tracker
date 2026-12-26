@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changedMonths, dueMonths, everyLabel, everyText, intervals, isRunning, nextDue, removeLabel, repeatEdit, repeatText } from '../src/utils/repeats.ts'
+import { changedMonths, dueMonths, everyLabel, everyText, intervals, isRunning, nextDue, planEnd, plannedPrice, removeLabel, repeatEdit, repeatText } from '../src/utils/repeats.ts'
 
 const data = { month: '2026-12', filled: true, filled_months: ['2026-11', '2026-12'] }
 const quarterly = { every: 3, next: '2027-01' }
@@ -84,6 +84,14 @@ test('a monthly item runs once another month has it, and ends with its last mont
   assert.equal(changedMonths(data, last, monthly), 'This keeps it in December 2026 and removes it from later months.')
   assert.deepEqual([{}, { every: 0 }, { every: 0, ended: true }, { every: 3, ended: true }].map(row => repeatText(row, '2026-12')), [undefined, 'just once', 'ends after December 2026', 'every 3 months'])
   assert.deepEqual([removeLabel(monthly), removeLabel(monthly, true), removeLabel(last, true), removeLabel(quarterly)], ['Remove', 'Stop or remove…', 'Remove', 'Stop or remove…'])
+})
+
+test('a planned price or end of a monthly item is told with its month', () => {
+  const dearer = { next_change: { from: '2027-08', amount_cents: 5000 } }
+  const ends = { next_change: { from: '2027-01', amount_cents: null } }
+  assert.deepEqual([dearer, ends].map(row => repeatText(row, '2026-12')), ['50,00\u00a0€ from August 2027', 'ends after December 2026'])
+  assert.deepEqual([dearer, ends, {}].map(planEnd), [undefined, '2026-12', undefined])
+  assert.deepEqual([dearer, ends, {}].map(plannedPrice), ['50,00\u00a0€ from August 2027', undefined, undefined])
 })
 
 test('the hint names an earlier month that is not filled when it changes too', () => {
