@@ -1583,6 +1583,22 @@ test('links from elsewhere open the right form once', async ({ page, request }) 
   await expect(page).toHaveURL('/budget?month=2031-01')
 })
 
+test('the buttons at the top of the plan go to their card without coloring it', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
+  await page.setViewportSize({ width: 390, height: 760 })
+  await page.goto('/budget?month=2031-01')
+  for (const [part, title] of [['income', 'Income'], ['costs', 'Costs'], ['pockets', 'Pockets'], ['wealth', 'Investing & loans']]) {
+    await page.locator('button.plan-tile', { hasText: title }).click()
+    const card = page.locator('#plan-' + part)
+    await expect(card.getByRole('heading', { level: 2 })).toBeFocused()
+    await expect(card).toBeInViewport()
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)))
+    expect(await card.evaluate(element => element.getAnimations().length)).toBe(0)
+  }
+})
+
 test('a category link from Home brings the category to the top, also when Budget was open before', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })

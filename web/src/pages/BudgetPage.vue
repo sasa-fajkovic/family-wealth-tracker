@@ -28,7 +28,7 @@ import type { CostRow } from '../types/budget'
 import { budgetMoney, currentMonth, monthName } from '../utils/budget'
 import { costGroups, lineKey, sumCents, type LineKey } from '../utils/budgetAmounts'
 import { focusMonth, moveBetweenAmounts } from '../utils/budgetInput'
-import { highlight, revealElement } from '../utils/reveal'
+import { goToElement, highlight, revealElement } from '../utils/reveal'
 import { startsWords } from '../utils/search'
 
 const searchable = 15
@@ -171,7 +171,7 @@ function focusHeading(part: PlanPart) {
 }
 function jump(part: PlanPart) {
   const section = document.getElementById('plan-' + part)
-  if (section) void revealElement(section, { focus: section.querySelector('h2') })
+  if (section) void goToElement(section, { focus: section.querySelector('h2') })
 }
 async function reveal(target: string) {
   await nextTick()
