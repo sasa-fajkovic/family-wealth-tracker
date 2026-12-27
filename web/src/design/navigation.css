@@ -28,9 +28,12 @@ html[data-swipe] .page-beside { visibility: visible; }
   border-radius: var(--wt-radius);
 }
 .house-nav nav a { padding-inline: clamp(.62rem, 1.2vw, 1.25rem); }
-.house-nav nav a:hover:not(.chosen), .house-nav-tools :is(a, button):hover { background: var(--wt-hover); color: var(--wt-text); }
+.house-nav nav a:hover:not(.chosen) { background: var(--wt-hover); color: var(--wt-text); }
+@media (hover: hover) {
+  .house-nav-tools :is(a, button):hover { background: var(--wt-hover); color: var(--wt-text); }
+}
 .house-nav nav a.chosen { background: var(--wt-selected); color: var(--wt-accent); font-weight: 650; }
-.house-nav-tools a.chosen, .house-nav-tools a.chosen:hover { background: var(--wt-selected); color: var(--wt-accent); }
+.house-nav-tools a.chosen { color: var(--wt-accent); }
 .house-nav-tools { display: flex; align-items: center; justify-content: center; gap: .2rem; order: 4; }
 .house-nav-tools :is(a, button) { width: 2.55rem; }
 .house-dock { display: none; }
