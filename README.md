@@ -15,7 +15,7 @@ These six screens show the fictional household in the [local demo walkthrough](#
 
 | Pockets | Ledger |
 |---|---|
-| ![Six pockets with their balances and a chart of all of them](docs/demo/pockets.png) | ![December ledger listing every plan line and money move from and to](docs/demo/ledger.png) |
+| ![Six pockets with their balances, from the largest to the smallest](docs/demo/pockets.png) | ![December ledger listing every plan line and money move from and to](docs/demo/ledger.png) |
 
 | Payment calendar | Projections by year |
 |---|---|
@@ -210,7 +210,7 @@ Open [the demo on localhost](http://127.0.0.1:8081) and create an account for th
 1. In **Budget › Plan**, open **Food** and change **Groceries** from €620 to €600. **Income left** shows €20. Open the menu of **Holiday** and choose **Add the rest**, and it is back to zero. Both amounts are marked until you press **Save**.
 2. Open **Memberships** and click **Cloudstep gym** to see its page. Press **Edit**, change **Day** from 12 to 13 and save. **Calendar** shows the new date.
 3. Go to the next month in **Plan**. It is not filled yet and shows in grey what comes next. Choose **Copy** with the name of the demo month. Your monthly lines are there with your changes. The quarterly broadcast fee is due and paid from **Bills**, and the new dishwasher was planned just once. €45 is left because the school trip was a move, and moves are not copied. The month after that is already filled: the gym costs €35 and Lantern Works pays €3,320.
-4. In **Budget › Pockets** of the demo month, choose **Spent** next to **Holiday** and enter €150. The balance goes down, **Ledger** lists the move and the plan stays the same.
+4. In **Household › Pockets**, open **Holiday**, choose **Spent** and enter €150. The balance goes down, **Ledger** lists the move and the plan stays the same.
 
 The generated `samples` directory contains fictional N26 and Trade Republic statements for the [statement API](docs/review-contract.md).
 
@@ -262,7 +262,7 @@ WealthTrack uses the Willow interface on desktop and mobile. Choose light or dar
 2. Add accounts, income sources or debts under **Household**. A debt with an expected end falls to zero by that month in the projections. To keep a loan, rent or a cost together with an asset, such as a home or a car, choose the asset under **Belongs to**. Click an item to see its whole history and to add a value for any month.
 3. Choose a month under **Budget › Plan**. Enter your income and give every euro a purpose: a cost, a pocket, an investment or a debt payment. Changed amounts are marked until you press **Save**, and **Discard** takes them back. Click a name to open its page with every month, or a card's title, such as **Costs**, to see that part large with a chart of all months.
 4. Start the next month with **Copy** and change what is different. Every month has its own amounts, so earlier months stay as they are. A bill or income that repeats every few months or years is added when it is due. A month that is not filled yet already shows all of this in grey. To leave a cost out of one month only, for example a course in the summer break, open its menu and choose **Skip** with the name of the month. When the month is already filled, it is under **Stop or remove…**. The cost comes back in the next month. When a monthly cost gets a new price or ends later in the year, open that month, choose the cost and **Edit**: the new amount counts from there on and earlier months keep the old one. **Stop or remove…** in the same place ends it. See [planned changes](docs/budget-contract.md#planned-changes) and [copy or clear one month](docs/budget-contract.md#copy-or-clear-one-month).
-5. Under **Budget › Pockets**, add the pockets that costs can be paid from, see what you have set aside, move money and record what you spent. Choose an investment as the destination to buy: the pocket goes down and the investment goes up. Selling is the same move back. **Household › Ledger** lists the whole month. Click a line to change it or add a note.
+5. Under **Household › Pockets**, add the pockets that costs can be paid from and see what you have set aside. Click a pocket to see its history, move money and record what you spent. Choose an investment as the destination to buy: the pocket goes down and the investment goes up. Selling is the same move back. **Household › Ledger** lists the whole month. Click a line to change it or add a note.
 6. Under **Wealth**, update balances, review history and open projections.
 
 Press **⌘ K** or **Ctrl K** for quick entry. In **Budget › Plan** and **Wealth › Update balances**, press **⌘ S** or **Ctrl S** to save changes.

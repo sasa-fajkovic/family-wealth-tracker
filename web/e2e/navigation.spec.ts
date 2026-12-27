@@ -7,10 +7,10 @@ test('page headings and the first card on Home stay aligned across navigation', 
   await page.goto('/admin?view=assets')
   for (const [width, height] of [[1440, 810], [1440, 900], [820, 1180], [480, 800], [390, 844]]) {
     await page.setViewportSize({ width, height })
-    await expect(title).toHaveText('Assets')
+    await expect(title).toHaveText('Assets & debts')
     await page.evaluate(() => document.fonts.ready)
     const start = await title.boundingBox()
-    for (const [link, heading] of [['Budget', 'Budget'], ['Wealth', 'Wealth'], ['Home', 'Home'], ['Household', 'Assets']]) {
+    for (const [link, heading] of [['Budget', 'Budget'], ['Wealth', 'Wealth'], ['Home', 'Home'], ['Household', 'Assets & debts']]) {
       await (link === 'Household' ? page.locator('.house-nav') : nav).getByRole('link', { name: link, exact: true }).click()
       await expect(title).toHaveText(heading)
       if (width < 768 && link === 'Budget') continue

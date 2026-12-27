@@ -97,14 +97,12 @@ test.describe('Data Points page', () => {
 })
 
 test.describe('Admin page', () => {
-  test('renders tab list with Assets, Categories, People', async ({ page }) => {
+  test('renders tab list with Assets & debts, Pockets, Categories, People', async ({ page }) => {
     await page.goto('/admin')
     await expect(page).toHaveTitle('Household — WealthTrack')
-    await expect(page.getByRole('heading', { name: 'Assets', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Assets & debts', level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: 'History', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: /^Assets \d+/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^Categories \d+/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /^People \d+/ })).toBeVisible()
+    await expect(page.locator('.house-manage a')).toHaveText([/^Assets & debts\s*\d+$/, /^Pockets\s*\d+$/, /^Income\s*\d+$/, /^Categories\s*\d+$/, /^People\s*\d+$/, 'Ledger', 'Settings'])
   })
 
   for (const [item, view, title] of [['Asset', 'assets', 'Add asset'], ['Debt', 'debts', 'Add debt'], ['Income source', 'income', 'Add income source']]) {
@@ -116,10 +114,10 @@ test.describe('Admin page', () => {
     })
   }
 
-  test('Debts tab is accessible', async ({ page }) => {
-    await page.goto('/admin')
-    await page.getByRole('link', { name: /^Debts \d+/ }).click()
-    await expect(page.getByRole('heading', { name: 'Debts', level: 1 })).toBeVisible()
+  test('the old address of the debts opens the page with assets and debts', async ({ page }) => {
+    await page.goto('/admin?view=debts')
+    await expect(page.getByRole('heading', { name: 'Assets & debts', level: 1 })).toBeVisible()
+    await expect(page.locator('.house-manage [aria-current=page]')).toHaveText(/^Assets & debts/)
   })
 
   test('validates liability data points and shows the amount owed', async ({ page, request }) => {
@@ -589,7 +587,7 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     })
 
     await page.goto('/admin')
-    await page.getByRole('link', { name: /^Assets \d+/ }).click()
+    await page.getByRole('link', { name: /^Assets & debts \d+/ }).click()
     await expect(page.getByRole('button', { name: `Edit asset ${assetName}` })).toBeVisible()
     await expect(page.getByRole('button', { name: `Delete asset ${assetName}` })).toBeVisible()
   })

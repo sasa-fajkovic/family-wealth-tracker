@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
 import { isActiveItem } from '../utils/household'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocation } from 'vue-router'
-import { Banknote, BookText, CreditCard, Landmark, Settings2, Tags, Users } from '@lucide/vue'
+import { Banknote, BookText, Landmark, PiggyBank, Settings2, Tags, Users } from '@lucide/vue'
+import { getPockets } from '../api/client'
 import { useMonthLink } from '../composables/chosenMonth'
+import { budgetVersion } from '../composables/useBudgetMonth'
 import { provideInventory } from '../composables/useInventory'
+import type { Pocket } from '../types/budget'
 import { currentMonth } from '../utils/budget'
 import Button from 'primevue/button'
 import HouseholdBackup from '../components/admin/HouseholdBackup.vue'
@@ -13,6 +16,7 @@ import AssetsTab from '../components/admin/AssetsTab.vue'
 import CategoriesTab from '../components/admin/CategoriesTab.vue'
 import LedgerTab from '../components/admin/LedgerTab.vue'
 import PeopleTab from '../components/admin/PeopleTab.vue'
+import PocketsTab from '../components/admin/PocketsTab.vue'
 import HouseholdPreferences from '../design/HouseholdPreferences.vue'
 import AccountTab from '../components/admin/AccountTab.vue'
 import ImportDialog from '../components/admin/ImportDialog.vue'
@@ -28,26 +32,33 @@ const router = useRouter()
 const monthLink = useMonthLink()
 const inventory = provideInventory(ref(currentMonth()))
 const counts = computed(() => {
-  const kinds = new Map(inventory.categories.value.map(row => [row.id, row.type]))
-  const total = { asset: 0, 'cash-inflow': 0, liability: 0, category: inventory.categories.value.length, person: inventory.people.value.length }
-  for (const item of inventory.items.value) {
-    const kind = kinds.get(item.category_id)
-    if (kind && kind !== 'expense' && (kind === 'asset' || isActiveItem(item, inventory.month.value))) total[kind]++
-  }
-  return total
+  const income = new Set(inventory.categories.value.filter(({ type }) => type === 'cash-inflow').map(({ id }) => id))
+  const active = inventory.items.value.filter(item => isActiveItem(item, inventory.month.value))
+  const sources = active.filter(item => income.has(item.category_id)).length
+  return { income: sources, wealth: active.length - sources, category: inventory.categories.value.length, person: inventory.people.value.length }
 })
+const pockets = shallowRef<Pocket[]>()
+watch(budgetVersion, (_, __, invalidate) => {
+  let current = true
+  invalidate(() => { current = false })
+  getPockets().show(result => { if (current) pockets.value = result }).catch(() => undefined)
+}, { immediate: true })
 const tab = ref<{ openCreate: () => void }>()
 
 const areas = computed(() => [
-  { view: 'assets', title: tr('assets'), label: '', icon: Landmark, count: counts.value.asset, help: tr('accountsInvestmentsAndPropertyYouOwn') },
-  { view: 'debts', title: tr('debts'), label: '', icon: CreditCard, count: counts.value.liability, help: tr('loansMortgagesAndCreditCardsYouRePaying') },
-  { view: 'income', title: tr('income'), label: '', icon: Banknote, count: counts.value['cash-inflow'], help: tr('incomeSourcesHelp') },
+  { view: 'assets', title: tr('assetsAndDebts'), label: '', icon: Landmark, count: counts.value.wealth, help: tr('assetsAndDebtsHelp') },
+  { view: 'pockets', title: tr('pockets'), label: tr('addPocket'), icon: PiggyBank, count: pockets.value?.filter(pocket => !pocket.archived).length ?? null, help: tr('pocketsHelp') },
+  { view: 'income', title: tr('income'), label: '', icon: Banknote, count: counts.value.income, help: tr('incomeSourcesHelp') },
   { view: 'categories', title: tr('categories'), label: tr('addCategoryLabel'), icon: Tags, count: counts.value.category, help: tr('groupItemsByTypeTrySalaryUnderIncome') },
   { view: 'people', title: tr('people'), label: tr('addPerson'), icon: Users, count: counts.value.person, help: tr('seeWhoOwnsEachItemAndUpdateTheir') },
   { view: 'ledger', title: tr('ledger'), label: '', icon: BookText, count: null, help: tr('everyAmountAndMove') },
   { view: 'account', title: tr('settings'), label: '', icon: Settings2, count: null, help: tr('appearanceBackupsAndAccountAccess') },
 ])
-const areaOf = (page?: Pick<RouteLocation, 'path' | 'query'>) => areas.value.find(({ view }) => view === (page?.path === '/ledger' ? 'ledger' : page?.query.view))
+const ownPage: Record<string, string> = { pockets: '/pockets', ledger: '/ledger' }
+const areaOf = (page?: Pick<RouteLocation, 'path' | 'query'>) => {
+  const wanted = Object.keys(ownPage).find(view => ownPage[view] === page?.path) ?? page?.query.view
+  return areas.value.find(({ view }) => view === (wanted === 'debts' ? 'assets' : wanted))
+}
 const area = computed(() => areaOf(route) ?? areas.value[0])
 const view = computed(() => area.value.view)
 const chosen = computed(() => areaOf(aimed.value)?.view ?? view.value)
@@ -87,7 +98,7 @@ function onImported() {
       <Button v-if="area.label" :label="area.label" icon="pi pi-plus" severity="secondary" outlined @click="openCreateDialog" />
     </header>
     <nav class="house-manage" :aria-label="$t('householdManagement')">
-      <PageLink v-for="item in areas" :key="item.title" :to="item.view === 'ledger' ? monthLink('/ledger') : {path:'/admin', query:{ view:item.view }}" :current="view === item.view" :chosen="chosen === item.view">
+      <PageLink v-for="item in areas" :key="item.title" :to="ownPage[item.view] ? monthLink(ownPage[item.view]) : {path:'/admin', query:{ view:item.view }}" :current="view === item.view" :chosen="chosen === item.view">
         <component :is="item.icon" aria-hidden="true" />
         <span>{{ item.title }}</span><b v-if="item.count !== null">{{ item.count }}</b>
       </PageLink>
@@ -96,9 +107,9 @@ function onImported() {
       <HouseholdBackup @legacy="importSingleFile" @imported="onImported" />
     </HouseholdPreferences>
     <div :key="view" class="min-w-0 py-4">
-      <AssetsTab v-if="view === 'assets'" ref="tab" category-type="asset" />
-      <AssetsTab v-else-if="view === 'debts'" ref="tab" category-type="liability" />
-      <AssetsTab v-else-if="view === 'income'" ref="tab" category-type="cash-inflow" />
+      <AssetsTab v-if="view === 'assets'" ref="tab" />
+      <PocketsTab v-else-if="view === 'pockets'" ref="tab" :pockets="pockets" />
+      <AssetsTab v-else-if="view === 'income'" ref="tab" income />
       <CategoriesTab v-else-if="view === 'categories'" ref="tab" />
       <PeopleTab v-else-if="view === 'people'" ref="tab" />
       <LedgerTab v-else-if="view === 'ledger'" />

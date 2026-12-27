@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { create, editMonth, monthFromNow, openPlan, willowHousehold } from './budget-household'
+import { addPocket, create, editMonth, monthFromNow, openPlan, willowHousehold } from './budget-household'
 import { expect, test } from './household-fixture'
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
@@ -99,12 +99,14 @@ test('a tap turns the page once and a finger that slides away does nothing', asy
   expect(await steps()).toBe(before + 1)
 })
 
-test('a swipe on a page inside Budget goes to the pages beside Budget', async ({ page }) => {
-  await page.goto('/pockets?month=2031-03')
+test('a swipe on a page of a pocket goes to the pages beside Budget', async ({ page, request }) => {
+  await willowHousehold(request)
+  const { id } = await addPocket(request, { name: 'Holidays' })
+  await page.goto('/pocket?month=2031-03&item=' + id)
   await left(page)
   await expect(page).toHaveURL(/\/analytics\?month=2031-03$/)
   await page.goBack()
-  await expect(page).toHaveURL(/\/pockets\?month=2031-03$/)
+  await expect(page).toHaveURL(/\/pocket\?month=2031-03&item=/)
   await atRest(page)
   await right(page)
   await expect(page).toHaveURL(/\/\?month=2031-03$/)

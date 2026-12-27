@@ -44,8 +44,6 @@ test('every page and tab shows its content before the server has answered again'
 
   await section(page, 'Budget')
   await expect(page.getByRole('button', { name: /Housing/ }).first()).toBeVisible()
-  await tab(page, 'Pockets')
-  await expect(page.locator('.pocket')).toContainText('Holidays')
   await tab(page, 'Calendar')
   await expect(page.getByText('Rent', { exact: true }).first()).toBeVisible()
   await tab(page, 'Insights')
@@ -62,7 +60,9 @@ test('every page and tab shows its content before the server has answered again'
   await expect(page.locator('.wealth-amount')).toBeVisible()
 
   await section(page, 'Household')
-  await expect(page.locator('.inventory-item')).toContainText('1.200,00 €')
+  await expect(page.locator('.inventory-item').filter({ hasText: 'Index fund' })).toContainText('1.200,00 €')
+  await page.locator('.house-manage').getByRole('link', { name: 'Pockets' }).click()
+  await expect(page.locator('.pocket')).toContainText('Holidays')
   await page.locator('.house-manage').getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByText('0 keys.')).toBeVisible()
   await section(page, 'Home')

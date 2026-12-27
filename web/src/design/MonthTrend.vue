@@ -10,7 +10,7 @@ import RangeTabs from './wealth/RangeTabs.vue'
 import WealthFigure from './wealth/WealthFigure.vue'
 import WideChart from './wealth/WideChart.vue'
 
-const props = defineProps<{ label: string; name: string; month: string; cents: number; recorded?: Amounts; error?: string; costs?: boolean; averaged?: boolean }>()
+const props = defineProps<{ label: string; name: string; month: string; cents: number; recorded?: Amounts; error?: string; costs?: boolean }>()
 defineEmits<{ select: [month: string] }>()
 const { range } = useSharedFilters()
 
@@ -25,7 +25,7 @@ const chart = computed(() => {
   const { months, values, today, marked } = trend.value
   return { months, values, today, marked }
 })
-const average = computed(() => props.averaged ? trend.value?.average ?? undefined : undefined)
+const average = computed(() => trend.value?.average ?? undefined)
 const change = computed(() => {
   const before = amounts.value?.get(shiftMonth(props.month, -1))
   return before === undefined || !amounts.value?.has(props.month) ? undefined : (props.cents - before) / 100

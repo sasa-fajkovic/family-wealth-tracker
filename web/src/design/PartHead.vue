@@ -29,7 +29,7 @@ watch([() => props.part, () => props.month, budgetVersion], async ([part], _, in
 </script>
 
 <template>
-  <MonthTrend class="part-top" :label="$t(partLabels[part]) + ' · ' + formatMonth(month)" :name="$t(partLabels[part])" :month="month" :cents="cents" :recorded="recorded" :error="error" :costs="part === 'costs'" averaged @select="$emit('select', $event)">
+  <MonthTrend class="part-top" :label="$t(partLabels[part]) + ' · ' + formatMonth(month)" :name="$t(partLabels[part])" :month="month" :cents="cents" :recorded="recorded" :error="error" :costs="part === 'costs'" @select="$emit('select', $event)">
     <BackLink :to="{ path: '/budget', query: { month, focus: part } }" :label="$t('plan')" />
   </MonthTrend>
 </template>

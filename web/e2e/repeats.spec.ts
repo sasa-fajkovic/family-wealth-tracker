@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { addPocket, copyMonth, editMonth, getMonth, monthFromNow, openCosts, openPlan, willowHousehold, willowMonth } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
+import { formatMonth } from '../src/utils/format'
 import en from '../src/locales/en.json' with { type: 'json' }
 import de from '../src/locales/de.json' with { type: 'json' }
 import hr from '../src/locales/hr.json' with { type: 'json' }
@@ -510,25 +511,26 @@ test('a cost for one month stays there and a yearly income comes back on its own
 })
 
 test('a pocket says what its bills need and when it runs short', async ({ page, request }) => {
-  const { housing } = await household(request)
-  await addFee(request, housing, '2031-03', 9000)
-  await page.goto('/budget?month=2031-01')
+  const [month, due] = [monthFromNow(0), monthFromNow(2)]
+  const { housing } = await household(request, month)
+  await addFee(request, housing, due, 9000, month)
+  await page.goto('/budget?month=' + month)
   const bills = line(page, 'Bills')
   await expect(bills).toContainText('Now 18,36 € · bills need 30,00 €')
-  await expect(bills.locator('.short')).toHaveText('Add 11,64 € by March 2031')
-  await page.goto('/pockets?month=2031-01')
+  await expect(bills.locator('.short')).toHaveText(`Add 11,64 € by ${formatMonth(due)}`)
+  await page.goto('/pockets')
   const pocket = page.locator('[data-pocket]').filter({ hasText: 'Bills' })
-  await expect(pocket.locator('small')).toHaveText(['+18,36 € this month Add 11,64 € by March 2031', 'Next: Broadcast fee, March 2031, 90,00 €'])
-  await page.goto('/budget?month=2031-01')
+  await expect(pocket.locator('small')).toHaveText([`+18,36 € this month Add 11,64 € by ${formatMonth(due)}`, `Next: Broadcast fee, ${formatMonth(due)}, 90,00 €`])
+  await page.goto('/budget?month=' + month)
   await menu(page, 'Bills', 'Set to 30,00 €')
   await expect(page.getByRole('textbox', { name: 'Bills (€)' })).toHaveValue('30,00')
   await expect(bills.locator('.short')).toHaveCount(0)
   await expect(bills).not.toContainText('bills need')
 
-  await page.goto('/pockets?month=2031-01')
+  await page.goto('/pockets')
   await page.getByRole('link', { name: /^Bills/ }).click()
   const list = page.getByRole('region', { name: 'Bills from this pocket' })
-  await expect(list.getByRole('listitem')).toHaveText('Broadcast feeevery 3 months, next March 203190,00 €30,00 € a month')
+  await expect(list.getByRole('listitem')).toHaveText(`Broadcast feeevery 3 months, next ${formatMonth(due)}90,00 €30,00 € a month`)
   await expect(list).toContainText('Total a month30,00 €')
   await list.getByRole('button', { name: 'Edit Broadcast fee' }).click()
   await dialog(page, 'Edit Broadcast fee').getByLabel('Amount (€)').fill('60')
@@ -550,7 +552,7 @@ test('the start page looks into a month that is not filled yet', async ({ page, 
 
 test('the keyboard comes back to where a repeating item was opened', async ({ page, request }) => {
   const { housing } = await household(request)
-  const { fee: id } = await addFee(request, housing, '2031-02')
+  const { fee: id, bills } = await addFee(request, housing, '2031-02')
   const form = dialog(page, 'Edit Broadcast fee')
   const open = async (opener: Locator) => {
     await opener.focus()
@@ -563,8 +565,7 @@ test('the keyboard comes back to where a repeating item was opened', async ({ pa
     await expect(form).toBeHidden()
     await expect(opener).toBeFocused()
   }
-  await page.goto('/pockets?month=2031-01')
-  await page.getByRole('link', { name: /^Bills/ }).click()
+  await page.goto('/pocket?month=2031-01&item=' + bills)
   const fee = page.getByRole('region', { name: 'Bills from this pocket' }).getByRole('button', { name: 'Edit Broadcast fee' })
   await openAndClose(fee)
 
@@ -623,8 +624,7 @@ test('on a phone a yearly bill joins a pocket and opens from anywhere in its row
     await page.mouse.click(x + width - 4, y + height / 2)
     await expect(edit).toBeVisible()
   }
-  await page.goto('/pockets?month=2031-01')
-  await page.getByRole('link', { name: /^Holidays/ }).click()
+  await page.goto('/pocket?month=2031-01&item=holidays')
   const bill = page.getByRole('region', { name: 'Bills from this pocket' }).getByRole('listitem')
   await expect(bill).toContainText('every year, next June 2031')
   await tap(bill)
@@ -695,8 +695,8 @@ test('a yearly income can stop and a pocket with bills stays open', async ({ pag
   await copy(page, '2031-02')
   await expect(line(page, 'Child support')).toHaveCount(0)
 
-  await page.goto('/pockets?month=2031-01')
-  await page.getByRole('button', { name: 'Edit Bills', exact: true }).click()
+  await page.goto('/pocket?month=2031-01&item=bills')
+  await page.locator('.item-actions').getByRole('button', { name: /^Edit/ }).click()
   const pocket = dialog(page, 'Edit Bills')
   await pocket.getByRole('button', { name: 'Remove', exact: true }).click()
   await confirmation(page).getByRole('button', { name: 'Remove', exact: true }).click()
@@ -718,7 +718,7 @@ for (const [language, text] of Object.entries({ en, de, hr })) {
   test(`repeating items fit a phone in ${language}`, async ({ page, request }) => {
     const formatted = (month: string) => new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + '-01')).replace(/\.$/, '')
     const { housing } = await household(request)
-    const { fee } = await addFee(request, housing, '2031-01')
+    const { fee, bills } = await addFee(request, housing, '2031-01')
     await page.addInitScript(value => localStorage.setItem('willow-language', value), language)
     await page.setViewportSize({ width: 390, height: 844 })
     const overflow = () => page.evaluate(() => [...document.querySelectorAll('.wt-sheet, .danger-confirm, .bills, .plan, .calendar-frame')]
@@ -734,8 +734,7 @@ for (const [language, text] of Object.entries({ en, de, hr })) {
     await expect(confirmation(page)).toContainText(text.stopName.replace('{name}', 'Broadcast fee'))
     expect(await overflow()).toEqual([])
     await confirmation(page).getByRole('button', { name: text.cancel }).click()
-    await page.goto('/pockets?month=2031-01')
-    await page.getByRole('link', { name: /^Bills/ }).click()
+    await page.goto('/pocket?month=2031-01&item=' + bills)
     await expect(page.locator('.bills')).toContainText(text.billsTotal)
     expect(await overflow()).toEqual([])
     for (const [path, note] of [['/calendar?month=2031-02', '.copy-note'], ['/budget?month=2031-02', '.empty-month']]) {

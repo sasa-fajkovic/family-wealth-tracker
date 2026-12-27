@@ -221,8 +221,9 @@ test('a pocket form changes the amount, day and note of its month and sends only
   await expect(row(page, 'Coast').first()).toBeVisible()
   expect(sent.splice(0)).toEqual([{ path: 'pockets/' + holidays, body: { name: 'Coast' } }])
 
-  await page.goto('/pockets?month=2031-01')
-  await page.getByRole('button', { name: 'Edit Repairs', exact: true }).click()
+  const editRepairs = page.locator('.item-actions').getByRole('button', { name: 'Edit', exact: true })
+  await page.goto('/pocket?month=2031-01&item=' + repairs)
+  await editRepairs.click()
   const empty = dialog(page, 'Edit Repairs')
   await expect(amount(empty)).toHaveValue('0,00')
   await amount(empty).fill('50')
@@ -238,8 +239,8 @@ test('a pocket form changes the amount, day and note of its month and sends only
   expect(pockets.find(({ id }) => id === holidays)).toMatchObject({ name: 'Coast', amount_cents: 40000, day: 26, note: 'Coast house:\ndeposit' })
   expect(pockets.find(({ id }) => id === repairs)).toMatchObject({ amount_cents: 5000, note: 'Boiler', balance_cents: 5000 })
 
-  await page.goto('/pockets?month=2031-05')
-  await page.getByRole('button', { name: 'Edit Repairs', exact: true }).click()
+  await page.goto('/pocket?month=2031-05&item=' + repairs)
+  await editRepairs.click()
   await expect(empty.getByLabel('Name', { exact: true })).toHaveValue('Repairs')
   await expect(amount(empty)).toHaveCount(0)
   await expect(note(empty)).toHaveCount(0)

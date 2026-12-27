@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { incomeByMonth, partTrend, plannedByMonth, pocketsByMonth } from '../src/design/partTrend.ts'
+import { incomeByMonth, partTrend, plannedByMonth } from '../src/design/partTrend.ts'
 
 const amounts = new Map(Array.from({ length: 30 }, (_, i) => [`${2022 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`, 1000 * (i + 1)]))
 
@@ -21,18 +21,6 @@ test('costs leave out what a pocket pays', () => {
   assert.deepEqual([...plannedByMonth(months, 'costs')], [['2024-02', 500]])
   assert.deepEqual([...plannedByMonth(months, 'pockets')], [['2024-02', 70]])
   assert.deepEqual([...plannedByMonth(months, 'wealth')], [['2024-02', 0]])
-})
-
-test('pockets add up from the first to the last month in which one changed', () => {
-  const months = ['2024-01', '2024-02', '2024-03', '2024-04', '2024-05']
-  const row = (category_id, values, observed) => ({ category_id, values, observation_status: months.map(month => observed.includes(month) ? 'observed' : 'carried') })
-  const summary = { months, asset_series: [
-    row('budget:pockets', [0, 10.5, 10.5, 40, 40], ['2024-02', '2024-04']),
-    row('budget:pockets', [0, 0, 5, 5, 5], ['2024-03']),
-    row('cars', [900, 900, 900, 900, 900], months),
-  ] }
-  assert.deepEqual([...pocketsByMonth(summary)], [['2024-02', 1050], ['2024-03', 1550], ['2024-04', 4500]])
-  assert.equal(pocketsByMonth({ months, asset_series: summary.asset_series.slice(2) }).size, 0)
 })
 
 test('a trend ends with the last recorded month and averages as many months as asked for up to today', () => {
