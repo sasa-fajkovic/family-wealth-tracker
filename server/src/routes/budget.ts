@@ -10,7 +10,7 @@ import { checkMove, clearMonth, copyMonth, newPocket, patchMonth, withBudget, ty
 import { budgetState } from '../calc/budgetState.js'
 import { movesItem } from '../calc/moveBalances.js'
 import { pocketBalances } from '../calc/pockets.js'
-import { centsSchema, costsOf, dateSchema, daySchema, emptyBudget, movementInput } from '../models/budget.js'
+import { centsSchema, costsOf, dateSchema, daySchema, emptyBudget, movementInput, paymentSchema } from '../models/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
 import { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints } from '../storage/index.js'
 import { created } from '../util/responses.js'
@@ -39,7 +39,7 @@ export const monthEdit = z.object({
   income: z.array(z.object({ asset_id: idSchema, amount_cents: amount, day, note, repeat, later }).strict().refine(changesSchedule, wrongSchedule)).optional(),
   costs: z.array(z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
-    amount_cents: amount.optional(), day, note, icon: iconSchema.nullable().optional(), property_id: idSchema.nullable().optional(),
+    amount_cents: amount.optional(), day, note, icon: iconSchema.nullable().optional(), property_id: idSchema.nullable().optional(), payment: paymentSchema.nullable().optional(),
     repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later, skip: z.boolean().optional(),
   }).strict().refine(row => changesSchedule(row) || changesAmount(row), 'Use later only to remove or stop a cost or with only its id and a new amount, and repeat only to keep it.')
     .refine(row => row.skip === undefined || (row.id && Object.keys(row).length === 2), 'Use skip only together with the id of a cost.')).optional(),

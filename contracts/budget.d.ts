@@ -1,6 +1,7 @@
 import type { IconId } from '../server/src/shared/icons.js'
 
 export type Every = 2 | 3 | 6 | 12 | 24
+export type Payment = 'direct-debit' | 'manual'
 
 export interface CostLine {
   id: string
@@ -10,6 +11,7 @@ export interface CostLine {
   day?: number
   icon?: IconId
   property_id?: string
+  payment?: Payment
   every?: 0 | Every
   pocket_id?: string
   note?: string
@@ -146,6 +148,7 @@ export interface RepeatRow {
   category_icon?: IconId
   icon_color?: string
   property_id?: string
+  payment?: Payment
   pocket_id?: string
   pocket?: string
 }
@@ -238,6 +241,7 @@ export interface CostEdit {
   note?: string | null
   icon?: IconId | null
   property_id?: string | null
+  payment?: Payment | null
   repeat?: RepeatEdit
   pocket_id?: string | null
   pocket?: string
@@ -299,6 +303,7 @@ export interface UpcomingRow {
   date: string
   amount_cents: number
   icon?: IconId
+  payment?: Payment
 }
 export interface BudgetOverview {
   month: BudgetMonth

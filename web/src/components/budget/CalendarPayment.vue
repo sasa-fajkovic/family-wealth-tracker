@@ -4,19 +4,22 @@ import { Repeat } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { PlanLine } from '../../design/plan'
 import { tr } from '../../i18n'
-import { budgetMoney } from '../../utils/budget'
+import { budgetMoney, paymentLabels } from '../../utils/budget'
 import { formatDay } from '../../utils/format'
+import PaymentMark from './PaymentMark.vue'
 
 const props = defineProps<{ line: PlanLine; to: RouteLocationRaw; expanded: boolean }>()
 const kinds = { income: tr('income'), cost: tr('cost'), pocket: tr('pocket'), wealth: tr('investingAndLoans') }
 const amount = computed(() => budgetMoney(props.line.cents))
+const payment = computed(() => props.line.payment && tr(paymentLabels[props.line.payment]))
 </script>
 
 <template>
   <RouterLink :to="to" class="calendar-payment" :class="{ 'calendar-income': line.kind === 'income', expected: line.expected }" :style="{ '--tint': line.kind === 'income' ? 'var(--chart-in)' : line.color }"
-    :title="[line.name, amount, kinds[line.kind]].join(' · ')" :aria-label="`${line.name} ${line.date ? formatDay(line.date, true) : $t('noDay')}, ${kinds[line.kind]} ${amount}${line.repeats ? `, ${$t('repeats')}` : ''}`"
+    :title="[line.name, amount, kinds[line.kind], payment].filter(Boolean).join(' · ')" :aria-label="`${line.name} ${line.date ? formatDay(line.date, true) : $t('noDay')}, ${kinds[line.kind]} ${amount}${payment ? `, ${payment}` : ''}${line.repeats ? `, ${$t('repeats')}` : ''}`"
     :data-line="line.key">
     <span :class="{ 'md:truncate': !expanded }">{{ line.name }}</span>
+    <PaymentMark :payment="line.payment" />
     <Repeat v-if="line.repeats" aria-hidden="true" />
     <b>{{ amount }}</b>
   </RouterLink>

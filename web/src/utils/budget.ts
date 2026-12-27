@@ -2,6 +2,8 @@ import { language, locale } from '../i18n.ts'
 import { formatMonth } from './format.ts'
 import { eurFmt } from './formatters.ts'
 
+export const paymentLabels = { 'direct-debit': 'directDebit', manual: 'manualPayment' } as const
+
 export function amountInput(cents: number) {
   return (cents / 100).toFixed(2).replace('.', ',')
 }

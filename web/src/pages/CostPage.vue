@@ -7,6 +7,7 @@ import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
 import { getBudgetMonth, getBudgetState } from '../api/client'
 import PageShell from '../components/ui/PageShell.vue'
+import PaymentMark from '../components/budget/PaymentMark.vue'
 import { useActionDialog } from '../composables/useActionDialog'
 import { budgetVersion, editMonth, refreshBudget } from '../composables/useBudgetMonth'
 import Glyph from '../design/Glyph.vue'
@@ -151,6 +152,7 @@ async function goOn() {
             <h2>{{ formatMonth(cost.month!) }}</h2>
             <dl>
               <div v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+              <div v-if="line.payment"><dt>{{ $t('payment') }}</dt><dd><PaymentMark :payment="line.payment" worded /></dd></div>
               <div v-if="owner"><dt>{{ $t('belongsTo') }}</dt><dd><RouterLink :to="{ path: '/data-points', query: { asset: owner.id } }">{{ owner.name }}</RouterLink></dd></div>
             </dl>
             <template v-if="line.note"><h3>{{ $t('note') }}</h3><p class="note-text">{{ line.note }}</p></template>

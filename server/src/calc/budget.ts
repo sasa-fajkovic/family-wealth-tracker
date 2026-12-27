@@ -1,5 +1,5 @@
 import type {
-  BudgetMonth, BudgetOverview, BudgetTotals, CostRow, IncomeRow, LedgerEnd, LedgerLine, MonthSummary, PocketHistory, UpcomingRow, WealthRow,
+  BudgetMonth, BudgetOverview, BudgetTotals, CostRow, IncomeRow, LedgerEnd, LedgerLine, MonthSummary, Payment, PocketHistory, UpcomingRow, WealthRow,
 } from '../../../contracts/budget.js'
 import { costsOf, type Movement } from '../models/budget.js'
 import { contentOf, dated, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
@@ -164,12 +164,13 @@ function summarize(data: BudgetData, month: string): MonthSummary {
 }
 
 export function payments(data: BudgetData, month: string, content = contentOf(data, month)) {
-  const key = (kind: UpcomingRow['kind'], item_id: string, every?: number) => ({ id: `${kind}:${item_id}:${month}`, kind, item_id, repeats: !!every })
+  const key = (kind: UpcomingRow['kind'], item_id: string, every?: number, payment?: Payment) =>
+    ({ id: `${kind}:${item_id}:${month}`, kind, item_id, repeats: !!every, ...(payment && { payment }) })
   return [
     ...incomeRows(data, month, content).map(({ asset_id, every, name, category, owner, date, day, amount_cents, color, icon }) =>
       ({ ...key('income', asset_id, every), label: name, category, detail: owner, date, day, amount_cents, color, icon })),
-    ...costRows(data, month, content).map(({ id, every, name, category, date, day, amount_cents, color, icon, category_icon }) =>
-      ({ ...key('cost', id, every), label: name, category, detail: category, date, day, amount_cents, color, icon: icon ?? category_icon })),
+    ...costRows(data, month, content).map(({ id, every, name, category, date, day, amount_cents, color, icon, category_icon, payment }) =>
+      ({ ...key('cost', id, every, payment), label: name, category, detail: category, date, day, amount_cents, color, icon: icon ?? category_icon })),
     ...wealthRows(data, month, content).map(({ asset_id, name, owner, date, day, amount_cents, color, icon }) =>
       ({ ...key('wealth', asset_id), label: name, category: data.items.get(asset_id)!.category.name, detail: owner, date, day, amount_cents, color, icon })),
   ]
@@ -183,7 +184,7 @@ function expectedContent(data: BudgetData, month: string): MonthContent {
 
 function upcoming(data: BudgetData, month: string): UpcomingRow[] {
   return [...payments(data, month), ...isAwaited(data, month) ? payments(data, month, expectedContent(data, month)) : []]
-    .flatMap(({ id, kind, label, detail, date, amount_cents, icon }) => date ? [{ id, kind, label, detail, date, amount_cents, icon }] : [])
+    .flatMap(({ id, kind, label, detail, date, amount_cents, icon, payment }) => date ? [{ id, kind, label, detail, date, amount_cents, icon, ...(payment && { payment }) }] : [])
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6)
 }
 

@@ -1,5 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { BudgetMonth, CostRow, IncomeRow, MonthEdit, PocketRow, WealthRow } from '../types/budget'
+import type { BudgetMonth, CostRow, IncomeRow, MonthEdit, Payment, PocketRow, WealthRow } from '../types/budget'
 import type { IconId } from '../types'
 import { tr } from '../i18n.ts'
 import { budgetMoney } from '../utils/budget.ts'
@@ -30,6 +30,7 @@ export interface PlanLine {
   running?: boolean
   continued?: boolean
   pocket?: string
+  payment?: Payment
   earlier?: string
   last?: string
   expected?: boolean
@@ -59,12 +60,12 @@ export function incomeLine(row: IncomeRow): PlanLine {
 }
 
 export function costLine(row: CostRow, month: string): PlanLine {
-  const { id, name, category_id, icon, category_icon, color, date, day, property_id, amount_cents, previous_cents, every, ended, pocket_id, pocket, continued, earlier, note } = row
+  const { id, name, category_id, icon, category_icon, color, date, day, property_id, payment, amount_cents, previous_cents, every, ended, pocket_id, pocket, continued, earlier, note } = row
   const next = ended ? 0 : every
   return {
     key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), repeatText(row, month)), type: 'costs', icon: icon ?? category_icon, color, date,
-    cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, running: isRunning(row), continued, pocket, earlier, last: planEnd(row),
-    restore: next ? undefined : amount_cents => ({ costs: [{ id, name, category_id, amount_cents, day, note, icon, property_id, pocket_id, repeat: next === 0 ? { every: next } : undefined }] }),
+    cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, running: isRunning(row), continued, pocket, payment, earlier, last: planEnd(row),
+    restore: next ? undefined : amount_cents => ({ costs: [{ id, name, category_id, amount_cents, day, note, icon, property_id, payment, pocket_id, repeat: next === 0 ? { every: next } : undefined }] }),
   }
 }
 
