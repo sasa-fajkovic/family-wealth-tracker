@@ -41,7 +41,7 @@ const change = computed(() => {
         <template v-if="average !== undefined"><template v-if="change !== undefined"> · </template>{{ $t('monthlyAverage') }} <b>{{ formatWholeEur(average) }}</b></template>
       </WealthFigure>
     </template>
-    <template #tools><RangeTabs v-model="range" /></template>
+    <template #tools><RangeTabs v-model="range" :spans="spans" /></template>
     <template #default="{ covers }">
       <p v-if="error" role="alert" class="trend-error">{{ error }}</p>
       <WideChart v-if="chart" :label="name" v-bind="chart" :tone="costs ? 'out' : 'main'" :covers="covers" joined bridged from-zero @open="$emit('select', $event)" />

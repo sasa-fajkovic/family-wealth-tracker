@@ -112,7 +112,7 @@ const describe = (line: LedgerLine) => `${endLabel(line.from)} ${tr('movedTo')} 
 .ledger-filters button[aria-pressed=true] { background: var(--wt-selected); border-color: transparent; color: var(--wt-accent); font-weight: 650; }
 .ledger-filter { position: relative; width: 2.75rem; border: 0; background: none; }
 .ledger-filter :deep(.p-select-label) { position: absolute; inset: 0; width: auto; opacity: 0; }
-.ledger-filter :deep(.p-select-dropdown) { width: 100%; }
+.ledger-filter :deep(.p-select-dropdown) { justify-content: center; width: 100%; padding: 0; }
 .ledger-filter.filtered :deep(.p-select-dropdown) { color: var(--wt-accent); }
 .ledger-filter.filtered::after { content: ''; position: absolute; top: .55rem; right: .5rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--wt-action); pointer-events: none; }
 .ledger { --row-pad: .7rem; padding: .3rem calc(var(--panel-pad) - var(--row-pad)) .6rem; }

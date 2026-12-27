@@ -1,12 +1,19 @@
-import { ref, watch } from 'vue'
+import { ref, watch, type Ref } from 'vue'
 
 export const spans = { '1y': 12, '3y': 36, '5y': 60, max: Infinity }
-export type Span = keyof typeof spans
+export const moneySpans = { '6m': 6, ...spans }
+type Span = keyof typeof spans
 const replaced: Record<string, Span> = { ytd: '1y', '6m': '1y', '2y': '3y', '10y': 'max' }
 
-const storedRange = localStorage.getItem('wealthtrack-range') ?? ''
-const range = ref<Span>(storedRange in spans ? storedRange as Span : replaced[storedRange] ?? '1y')
+function remembered<Key extends string>(name: string, known: Record<Key, number>, usual: (stored: string) => Key) {
+  const stored = localStorage.getItem(name) ?? ''
+  const chosen = ref(stored in known ? stored : usual(stored)) as Ref<Key>
+  watch(chosen, value => localStorage.setItem(name, value))
+  return chosen
+}
+
+const range = remembered('wealthtrack-range', spans, stored => replaced[stored] ?? '1y')
+const moneyRange = remembered('wealthtrack-insights-range', moneySpans, () => 'max')
 const person = ref<string | null>(localStorage.getItem('wealthtrack-person') || null)
-watch(range, value => localStorage.setItem('wealthtrack-range', value))
 watch(person, value => value ? localStorage.setItem('wealthtrack-person', value) : localStorage.removeItem('wealthtrack-person'))
-export function useSharedFilters() { return { range, person } }
+export function useSharedFilters() { return { range, moneyRange, person } }

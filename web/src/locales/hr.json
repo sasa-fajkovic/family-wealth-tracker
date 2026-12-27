@@ -693,6 +693,7 @@
   "settings": "Postavke",
   "setup": "Postavljanje",
   "shopping": "Kupovina",
+  "shortMonths": "{count}M",
   "shortYears": "{count}G",
   "shortfall": "Manjak",
   "show": "Prikaži",
@@ -876,7 +877,6 @@
   "nothingOnThisDay": "Ništa na ovaj dan.",
   "insights": "Uvidi",
   "groupBy": "Grupiraj po",
-  "allYears": "Sve godine",
   "nothingSelected": "Ništa nije odabrano",
   "nothingIn": "Ništa u {period}",
   "showAllCount": "Prikaži svih {count}"

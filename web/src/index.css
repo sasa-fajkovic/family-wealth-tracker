@@ -514,6 +514,8 @@ body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
   pointer-events: none;
 }
 .p-select {
+  --select-pad: .75rem;
+  --select-arrow: 1.75rem;
   min-width: 0;
   max-width: 100%;
   font-size: 1rem;
@@ -521,14 +523,16 @@ body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
   line-height: 1.5rem;
 }
 .p-select { align-items: center; min-height: 44px; }
-.p-select-label { min-width: 0; padding: .5rem 0 .5rem .75rem; }
+.p-select-label { min-width: 0; padding: .5rem 0 .5rem var(--select-pad); }
 .p-dialog .p-select-label { white-space: normal; overflow-wrap: anywhere; }
 .p-select-label.p-placeholder { color: var(--wt-text-muted); }
 .p-select-label:focus-visible { outline: none; }
-.p-select-clear-icon { color: var(--wt-text-muted); margin-inline-start: .25rem; }
+.p-select-clear-icon { right: calc(var(--select-pad) + var(--select-arrow)); color: var(--wt-text-muted); margin-inline-start: .25rem; }
 .p-select-clear-icon:hover { color: var(--wt-danger); }
 .p-select-dropdown {
-  width: 2.5rem;
+  justify-content: flex-end;
+  width: calc(var(--select-pad) + var(--select-arrow));
+  padding-right: var(--select-pad);
   flex: none;
   color: var(--wt-text-muted);
   background: transparent;
@@ -536,8 +540,7 @@ body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
 }
 .p-select:not(.p-disabled, :has(.p-select-clear-icon:hover)):hover .p-select-dropdown { color: var(--wt-accent); }
 @media (max-width: 359px) {
-  .p-select-label { padding-left: .5rem; }
-  .p-select-dropdown { width: 1.75rem; }
+  .p-select { --select-pad: .5rem; --select-arrow: 1.25rem; }
 }
 .p-select-overlay {
   max-width: calc(100vw - 1.5rem);
