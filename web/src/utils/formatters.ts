@@ -6,7 +6,7 @@ const euroFormat = new Intl.NumberFormat(moneyLocale, { style: 'currency', curre
 export const eurFmt = { format: (value: number) => euroFormat.format(value).replace('-', '−') }
 const wholeEuros = new Intl.NumberFormat(moneyLocale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
 export const formatWholeEur = (value: number | null) => value === null ? '—' : wholeEuros.format(value).replace('-', '−')
-export const signedWhole = (value: number | null) => (value !== null && value >= .5 ? '+' : '') + formatWholeEur(value)
+export const signedWhole = (value: number | null) => (value !== null && value > 0 ? '+' : '') + (value && Math.abs(value) < .5 ? eurFmt.format(value) : formatWholeEur(value))
 export const pctFmt = new Intl.NumberFormat(moneyLocale, { style: 'percent', maximumFractionDigits: 1 })
 
 export const rateFmt = new Intl.NumberFormat(moneyLocale, { style: 'percent', maximumFractionDigits: 2 })

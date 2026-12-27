@@ -52,7 +52,7 @@ test('planned income stands on the same line and counts in the total', async ({ 
   ] })
   await page.goto('/insights')
   await expect(page.locator('.wealth-amount')).toHaveText('1.000,00 €')
-  await expect(page.locator('.wealth-line')).toHaveText('+700 € vs last month · Monthly average 600 €')
+  await expect(page.locator('.wealth-line')).toHaveText('+700 € vs last month · Monthly average 650 €')
   await expect(totalOf(page)).toHaveText(new RegExp(`^Total ${formatMonth(monthFromNow(-1), 'short')} – ${formatMonth(monthFromNow(3), 'short')} ?1\\.800,00\\s€$`))
   expect(await shownMonths(page)).toEqual([told(-1, 300), told(0, 1000), told(1, 'No data'), told(2, 'No data'), told(3, 500)])
 })

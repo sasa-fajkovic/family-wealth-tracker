@@ -36,7 +36,7 @@ const shown = computed(() => {
   if (values[today] === null) return
   const start = Math.max(firstMonth(values), today - spans[range.value])
   return {
-    chart: { months: timeline.months.slice(start), values: values.slice(start), today: timeline.months.length - 1 - start, marked: today - start },
+    chart: { months: timeline.months.slice(start), values: values.slice(start), today: today - start, marked: today - start },
     now: values[today],
     since: today > start ? difference(values[today], values[start]) : null,
     month: today - start > 1 ? difference(values[today], values[today - 1]) || null : null,
@@ -58,7 +58,7 @@ const shown = computed(() => {
           <template v-if="shown">
             <i18n-t v-if="shown.since !== null" keypath="changeSinceMonth" scope="global"><template #change><Change :value="shown.since" /></template><template #month>{{ formatMonth(shown.chart.months[0]) }}</template></i18n-t>
             <template v-if="shown.month !== null"> · <i18n-t keypath="changeInMonth" scope="global"><template #change><Change :value="shown.month" /></template><template #month>{{ shown.name }}</template></i18n-t></template>
-            <template v-if="missing"> · <RouterLink class="wealth-missing" :to="{ path: '/monthly-update', query: { month: summary!.current_month, missing: '1' } }">{{ missing.observed }} {{ $t('of') }} {{ missing.total }} {{ $t('recordedEnterMissing') }}</RouterLink></template>
+            <template v-if="missing"> · <RouterLink class="wealth-missing" :to="{ path: '/monthly-update', query: { month: summary!.current_month, person: person ?? undefined, missing: '1' } }">{{ missing.observed }} {{ $t('of') }} {{ missing.total }} {{ $t('recordedEnterMissing') }}</RouterLink></template>
           </template>
         </WealthFigure>
       </template>
@@ -67,7 +67,7 @@ const shown = computed(() => {
         <PersonSelect v-model="person" :people="people" />
       </template>
       <template #default="{ covers }">
-        <WideChart v-if="shown && !error" :label="$t('netWorthTrendChart')" v-bind="shown.chart" :covers="covers" @open="router.push({ path: '/data-points', query: { focus: $event } })" />
+        <WideChart v-if="shown && !error" :label="$t('netWorthTrendChart')" v-bind="shown.chart" :covers="covers" joined @open="router.push({ path: '/data-points', query: { focus: $event } })" />
       </template>
     </ChartTop>
     <div v-if="error" class="wealth-wait">

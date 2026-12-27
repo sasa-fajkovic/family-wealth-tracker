@@ -17,6 +17,11 @@
   .wt-month-trigger .wt-month-short { display: inline; }
   .wt-month-trigger .wt-month-full { display: none; }
 }
+@container (max-width: 21rem) {
+  .budget-toolbar .wt-month-trigger { min-width: 6rem; }
+  .budget-toolbar .wt-month-short { display: inline; }
+  .budget-toolbar .wt-month-full { display: none; }
+}
 
 .wide-page > .wt-page-inner { display: flex; flex-direction: column; max-width: none; min-height: inherit; padding-inline: 0; padding-bottom: 0; }
 .wide-top { margin-inline: var(--page-inset); }

@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import { useQuery } from '../../composables/useQuery'
 import { useSharedFilters } from '../../composables/useSharedFilters'
 import { tr } from '../../i18n'
 import type { Category, DataPoint, Person } from '../../types'
@@ -24,10 +25,7 @@ const open = defineModel<Set<string>>('open', { required: true })
 const route = useRoute()
 const router = useRouter()
 const { person } = useSharedFilters()
-const query = (name: string) => computed({
-  get: () => route.query[name] ? String(route.query[name]) : null,
-  set: value => void router.replace({ query: { ...route.query, [name]: value ?? undefined } }),
-})
+const query = useQuery()
 const category = query('category')
 const picked = query('year')
 
@@ -37,9 +35,9 @@ const history = computed(() => wealthHistory(shown.value, props.points))
 const title = computed(() => props.categories.find(({ id }) => id === category.value)?.name ?? tr(history.value?.debt ? 'amountOwed' : history.value?.outside ? 'amountLabel' : 'netWorthLabel'))
 const chart = computed(() => {
   if (!history.value) return
-  const { months, amounts, first } = history.value
+  const { months, amounts, first, now } = history.value
   if (first < 0) return
-  return { months: months.slice(first), values: amounts.slice(first), today: months.length - 1 - first }
+  return { months: months.slice(first), values: amounts.slice(first), today: Math.max(0, now - first) }
 })
 const spans = computed(() => chart.value ? yearSpans(chart.value.months) : [])
 const span = computed(() => spans.value.find(({ year }) => year === (picked.value ?? currentMonth().slice(0, 4))) ?? spans.value[spans.value.length - 1])
@@ -61,7 +59,7 @@ async function go(chosen: string) {
   const month = history.value?.rows.filter(row => row.month <= chosen).pop()?.month ?? chosen
   await router.replace({ query: { ...route.query, year: month.slice(0, 4), focus: undefined } })
   await nextTick()
-  await list.value?.reveal(month)
+  await list.value?.reveal(chosen)
 }
 watch(() => route.query.focus, focus => { if (isMonth(focus)) void go(focus) }, { immediate: true })
 </script>
@@ -82,7 +80,7 @@ watch(() => route.query.focus, focus => { if (isMonth(focus)) void go(focus) }, 
       <CategorySelect v-model="category" :categories="categories" />
     </template>
     <template #default="{ covers }">
-      <WideChart v-if="chart" :label="title" v-bind="chart" :covers="covers" :years="spans.map(({ year }) => year)" :tint="[span.from, span.to]" :marked="at" :year="span.year" @update:year="picked = $event ?? null" @open="go" />
+      <WideChart v-if="chart" :label="title" v-bind="chart" :covers="covers" joined :years="spans.map(({ year }) => year)" :tint="[span.from, span.to]" :marked="at" :year="span.year" @update:year="picked = $event ?? null" @open="go" />
     </template>
   </ChartTop>
   <div class="wide-field">

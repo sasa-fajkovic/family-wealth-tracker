@@ -38,7 +38,7 @@ const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id)
           <strong>{{ row.value ? formatEur(row.value) : '—' }}</strong>
           <ChevronRight aria-hidden="true" />
         </summary>
-        <RouterLink v-for="item in row.items" :key="item.id" class="item" :to="balancePage(item.id, 'overview')">
+        <RouterLink v-for="item in row.items" :key="item.id" class="item" :to="balancePage(item.id, 'overview', { query: $route.query })">
           <Glyph :name="item.tint ? item.name : item.name + ' ' + row.name" :icon="item.icon" :type="item.tint ? 'pocket' : item.debt ? 'liability' : 'asset'" :color="item.tint ?? item.color" :item-color="item.iconColor" />
           <span class="name">{{ item.name }}<em v-if="row.owners.length > 1">{{ whose(item) }}</em></span>
           <Change v-if="item.change" class="moved" :value="item.change" :debt="item.debt" /><span v-else class="moved" />
@@ -69,7 +69,7 @@ em { display: block; color: var(--wt-text-muted); font-size: .8rem; font-style: 
 strong { font-weight: 640; text-align: right; white-space: nowrap; }
 .gone { opacity: .45; }
 @media (min-width: 1100px) {
-  .groups { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(var(--panel-pad) * 2); align-items: start; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr)); column-gap: calc(var(--panel-pad) * 2); align-items: start; }
   .group:nth-child(2) { border-top: 0; }
 }
 .line > svg { width: 1rem; height: 1rem; color: var(--wt-text-muted); }

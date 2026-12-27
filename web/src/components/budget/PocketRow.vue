@@ -56,6 +56,9 @@ function openForm(request: Omit<BudgetAction, 'kind' | 'month'>, opener: EventTa
 .pocket-actions { display: flex; gap: .4rem; }
 .pocket-actions button { min-height: 2.2rem; padding: .3rem .85rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; color: var(--wt-text); font-size: .83rem; font-weight: 600; white-space: nowrap; }
 .pocket-actions button:hover { background: var(--wt-hover); }
+@media (pointer: coarse) {
+  .pocket-actions button { min-height: 2.6rem; }
+}
 @media (max-width: 767px) {
   .pocket-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .1rem .6rem; padding-block: .6rem; }
   .pocket-row > strong { min-width: 0; }

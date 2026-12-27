@@ -246,7 +246,7 @@ test('the chart of a debt falls from the first entry to zero in its expected end
   await page.reload()
   await expect(card.locator('.trace-period')).toHaveText(`${short(-3)} – ${short(2)}`)
   await expect(card.locator('.house-spark path[stroke]')).toHaveCount(2)
-  await expect(trace).toHaveAttribute('aria-valuetext', short(0) + ', ' + formatEur(600))
+  await expect(trace).toHaveAttribute('aria-valuetext', short(0) + ', No entry')
   for (const [key, text] of [['Home', short(-3) + ', ' + formatEur(900)], ['ArrowRight', short(-2) + ', No entry'], ['End', short(2) + ', expected, ' + formatEur(0)], ['ArrowLeft', short(1) + ', expected, ' + formatEur(300)]] as const) {
     await trace.press(key)
     await expect(trace).toHaveAttribute('aria-valuetext', text)

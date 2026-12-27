@@ -1,4 +1,4 @@
-import type { RouteLocationRaw } from 'vue-router'
+import type { LocationQuery, RouteLocationRaw } from 'vue-router'
 import { tr } from '../i18n.ts'
 import type { Category, DataPoint, SummaryResponse } from '../types'
 import { currentMonth } from './budget.ts'
@@ -8,15 +8,19 @@ const mark = 'pocket:'
 export const pocketOf = (id: string) => id.startsWith(mark) ? id.slice(mark.length) : undefined
 export const groupName = (id: string, name: string) => id === pocketGroup ? tr('pockets') : name
 
-export function balancePage(id: string, from: string, month = currentMonth()): RouteLocationRaw {
+const place = ['asset', 'item', 'from', 'month', 'focus']
+const view = (query: LocationQuery) => Object.fromEntries(Object.entries(query).filter(([name]) => !place.includes(name)))
+
+export function balancePage(id: string, from: string, { month = currentMonth(), query = {} }: { month?: string; query?: LocationQuery } = {}): RouteLocationRaw {
   const item = pocketOf(id)
-  return item ? { path: '/pocket', query: { month, item, from } } : { path: '/data-points', query: { asset: id, from } }
+  return item ? { path: '/pocket', query: { ...view(query), month, item, from } } : { path: '/data-points', query: { ...view(query), asset: id, from } }
 }
 
-export function origin(from: unknown) {
-  if (from === 'overview') return { to: '/analytics', label: tr('overview') }
-  if (from === 'projections') return { to: '/projections', label: tr('projections') }
-  if (from === 'history') return { to: '/data-points', label: tr('allHistory') }
+export function origin(query: LocationQuery) {
+  const back = (path: string, label: string) => ({ to: { path, query: view(query) }, label })
+  if (query.from === 'overview') return back('/analytics', tr('overview'))
+  if (query.from === 'projections') return back('/projections', tr('projections'))
+  if (query.from === 'history') return back('/data-points', tr('allHistory'))
 }
 
 export function pocketEntries({ asset_series, months }: Pick<SummaryResponse, 'asset_series' | 'months'>) {

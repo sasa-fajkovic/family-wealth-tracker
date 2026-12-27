@@ -35,6 +35,10 @@ html[data-design] .house-admin :is(h2,.member-face) { font-family: var(--type); 
 .house-swatches { display: flex; flex-wrap: wrap; gap: .35rem; }
 .house-swatches button { border-radius: 50%; width: 1.45rem; height: 1.45rem; }
 .house-swatches button:is(:hover,[aria-pressed=true]) { outline: 2px solid var(--wt-text); outline-offset: 1px; }
+@media (pointer: coarse) {
+  .house-swatches { max-width: 10.1rem; }
+  .house-swatches button { width: 2.25rem; height: 2.25rem; }
+}
 .house-settings { grid-template-columns: minmax(0, .9fr) minmax(0, 1.4fr); gap: var(--panel-gap); }
 .house-settings > :is(div, section:first-of-type) { grid-column: 1 / -1; }
 .house-settings > section > form { max-width: 36rem; }

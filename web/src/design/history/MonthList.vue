@@ -44,7 +44,7 @@ async function reveal(month: string, block?: 'nearest') {
   if (!props.single) open.value = new Set(open.value).add(row.month)
   await nextTick()
   const element = list.value?.querySelector<HTMLElement>(`[data-month="${row.month}"]`)
-  if (element) await (props.single ? revealElement : goToElement)(element, { focus: element.querySelector<HTMLElement>('.month-line'), block })
+  if (element) await (props.single ? revealElement : goToElement)(element, { focus: row.month === month ? element.querySelector<HTMLElement>('.month-line') : null, block })
 }
 defineExpose({ reveal })
 </script>

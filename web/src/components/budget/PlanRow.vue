@@ -29,9 +29,10 @@ const details = computed(() => {
       <small v-if="details" :class="{ changed }">{{ details }}</small>
       <small v-if="line.warning" class="short">{{ line.warning }}</small>
     </div>
-    <component :is="line.skipped ? 's' : 'span'" v-if="line.expected || line.skipped" class="plan-amount">{{ budgetMoney(line.cents) }}</component>
+    <component :is="line.skipped ? 's' : 'span'" v-if="line.expected || line.skipped || line.fixed" class="plan-amount">{{ budgetMoney(line.cents) }}</component>
     <AmountCell v-else :label="line.name" :cents="line.cents" :draft="typed.get(line.key)" :invalid="invalid(line.key)" :changed="changed"
       @type="type(line.key, $event)" @leave="leave(line.key)" @escape="escape(line.key, $event)" />
-    <BudgetActions :name="line.name" :actions="actions" />
+    <i v-if="line.fixed" class="line-menu" />
+    <BudgetActions v-else :name="line.name" :actions="actions" />
   </li>
 </template>

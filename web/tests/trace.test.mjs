@@ -14,14 +14,15 @@ test('a debt is the amount owed, without a minus even at zero', () => {
 
 test('a trace starts at the first entry and carries the last value to now', () => {
   assert.deepEqual(balanceTrace({ months, values: [null, 100, null, 120, null] }), {
-    months: months.slice(1), values: [100, null, 120, 120], now: 3,
+    months: months.slice(1), values: [100, null, 120, 120], now: 3, last: 2,
   })
   assert.equal(balanceTrace({ months, values: [null, null, null, null, null] }), undefined)
   assert.equal(balanceTrace({ months: [], values: [] }), undefined)
 })
 
 test('income is never carried into a month without an entry', () => {
-  assert.deepEqual(balanceTrace({ months, values: [null, 100, null, 120, null], income: true }).values, [100, null, 120, null])
+  const { values, last } = balanceTrace({ months, values: [null, 100, null, 120, null], income: true })
+  assert.deepEqual([values, last], [[100, null, 120, null], 2])
 })
 
 test('a debt falls to zero and does not change the recorded values', () => {
@@ -34,7 +35,7 @@ test('an expected end continues a debt in a straight line down to zero', () => {
   const debt = { months: months.slice(2), values: [-1000, null, null], debt: true }
   assert.deepEqual(balanceTrace({ ...debt, end: '2027-03' }), {
     months: ['2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03'],
-    values: [1000, 1000, 1000, 666.67, 333.33, 0], now: 2,
+    values: [1000, 1000, 1000, 666.67, 333.33, 0], now: 2, last: 0,
   })
   assert.deepEqual(balanceTrace({ ...debt, end: '2027-04', planned: [{ year_month: '2027-02', value: -400 }] }).values, [1000, 1000, 1000, 700, 400, 200, 0])
   assert.deepEqual(balanceTrace({ ...debt, end: '2027-01', planned: [{ year_month: '2027-02', value: -400 }] }).values, [1000, 1000, 1000, 700, 400])

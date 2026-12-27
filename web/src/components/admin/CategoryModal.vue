@@ -3,6 +3,7 @@ import { tr } from '../../i18n'
 import { ref, computed, watch } from 'vue'
 import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import { categoryOptions, sectionOfType } from './householdCategories'
+import { useEdited } from '../../composables/useEdited'
 import { palette } from '../../utils/palette'
 import { hasKeyboard } from '../../utils/keyboard'
 import { toSlug } from '../../../../server/src/shared/slug'
@@ -48,6 +49,7 @@ watch(categoryType, type => {
 const includeCurrent = ref(props.item?.include_in_current_wealth ?? true)
 const includeProjection = ref(props.item?.include_in_projections ?? true)
 const validationError = ref<string | null>(null)
+const edited = useEdited(() => [icon.value, name.value, rateInput.value, color.value, categoryType.value, includeCurrent.value, includeProjection.value])
 
 const slugPreview = computed(() => props.mode === 'create' ? toSlug(name.value) : props.item!.id)
 const slugConflict = computed(() => {
@@ -100,7 +102,7 @@ function handleSubmit() {
     :style="{ width: '100%', maxWidth: '32rem' }"
     :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     modal
-    :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
+    :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving && !edited" :draggable="false"
   >
     <form id="category-form" v-return-focus class="item-form" novalidate @submit.prevent="handleSubmit">
       <fieldset class="form-field" :disabled="saving">

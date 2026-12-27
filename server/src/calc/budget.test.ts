@@ -153,14 +153,14 @@ test('pocket balances run across months and years, including copied months and a
   assert.deepEqual(balances({ ...plan, db: clearMonth(plan.db, '2023-12') }, '2024-02'), { holiday: -2000, car: 6500 })
 })
 
-test('an archived pocket is shown only in the months that touched it', () => {
+test('an archived pocket is shown in the months that touched it or in which it still held money', () => {
   const plan = household({
     pockets: [{ ...pockets[0], archived: true }, pockets[1]],
     months: { '2024-01': month({ pockets: [{ pocket_id: 'holiday', amount_cents: 500 }] }) },
     movements: [move('out', '2024-03-02', holiday, available, 500)],
   })
   assert.deepEqual(['2023-12', '2024-01', '2024-02', '2024-03', '2024-04'].map(key => show(plan, key).pockets.map(row => row.id)),
-    [['car'], ['holiday', 'car'], ['car'], ['holiday', 'car'], ['car']])
+    [['car'], ['holiday', 'car'], ['holiday', 'car'], ['holiday', 'car'], ['car']])
 })
 
 test('day 31 stays 31 when it is copied through February and is shown clamped', () => {

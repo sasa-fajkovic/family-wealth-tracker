@@ -73,7 +73,7 @@ const chart = computed(() => {
   const start = year.value ? 0 : Math.max(0, span.value.findIndex(month => shown.value.some(({ first }) => first && month >= first)))
   const split = against || main.rows.length > 8 ? undefined : main.rows.filter(({ state }) => state !== 'off')
   return {
-    label: against ? names.income + ', ' + names.costs : main.name, names: shown.value.map(({ name }) => name), months: span.value.slice(start), today: span.value.length - 1 - start, marked: (end.value || span.value.length) - 1 - start,
+    label: against ? names.income + ', ' + names.costs : main.name, names: shown.value.map(({ name }) => name), months: span.value.slice(start), today: end.value - 1 - start, marked: Math.max(0, (end.value || span.value.length) - 1 - start),
     values: main.values.slice(start), against: against?.values.slice(start), tone: main.tone,
     split: split?.map(row => ({ ...row, values: row.values.slice(start) })), years: year.value ? undefined : yearSpans(span.value.slice(start)).map(({ year }) => year),
   }

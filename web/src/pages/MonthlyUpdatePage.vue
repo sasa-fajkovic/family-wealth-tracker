@@ -28,16 +28,30 @@ const persons = ref<BalanceMonth['persons']>([])
 const rows = ref<MonthlyRow[]>([])
 const rowsMonth = ref(selectedMonth.value)
 
-const filterPersonId = ref<string | null>(null)
-const filterCategoryId = ref<string | null>(null)
-const filterType = ref<MonthlyRow['categoryType'] | null>(null)
-const filterMissingOnly = ref(false)
-const assetFilter = ref('')
+const filterPersonId = computed({
+  get: () => persons.value.find(({ id }) => id === route.query.person)?.id ?? null,
+  set: person => filter({ person }),
+})
+const filterCategoryId = computed({
+  get: () => categories.value.find(({ id }) => id === route.query.category)?.id ?? null,
+  set: category => filter({ category }),
+})
+const filterType = computed({
+  get: () => (['asset', 'liability'] as const).find(type => type === route.query.type) ?? null,
+  set: type => filter({ type }),
+})
+const filterMissingOnly = computed({
+  get: () => route.query.missing === '1',
+  set: missing => filter({ missing: missing ? '1' : null }),
+})
+const assetFilter = computed({
+  get: () => rows.value.find(({ assetId }) => assetId === route.query.asset)?.assetId ?? '',
+  set: asset => filter({ asset }),
+})
 const search = ref('')
 const queryText = computed(() => search.value.toLowerCase().trim())
 
 const initLoading = ref(true)
-let queryApplied = false
 const loading = ref(false)
 const error = ref<string | null>(null)
 const saving = ref(false)
@@ -94,13 +108,9 @@ onBeforeRouteUpdate(to => {
   const month = chosenMonth(to.query.month)
   if (isSupportedMonth(month) && month !== selectedMonth.value) return allowLeave()
 })
-watch(() => route.query, (next, prev) => {
-  const month = chosenMonth(next.month)
+watch(() => route.query.month, asked => {
+  const month = chosenMonth(asked)
   if (isSupportedMonth(month)) selectedMonth.value = month
-  if (next.asset !== prev.asset || next.person !== prev.person || next.type !== prev.type || next.category !== prev.category || next.missing !== prev.missing) {
-    clearFilters()
-    if (queryApplied) applyQuery()
-  }
 })
 function beforeUnload(event: BeforeUnloadEvent) {
   if (dirty.value || saving.value) { event.preventDefault(); event.returnValue = '' }
@@ -127,10 +137,6 @@ async function loadMonthData(): Promise<void> {
       rowsMonth.value = month
       initLoading.value = false
       loading.value = false
-      if (!queryApplied) {
-        queryApplied = true
-        applyQuery()
-      }
     })
   } catch (e) {
     if (obsolete()) return
@@ -141,26 +147,6 @@ async function loadMonthData(): Promise<void> {
       loading.value = false
     }
   }
-}
-
-function applyQuery() {
-  const item = readQueryString('asset')
-  if (item && rows.value.some(row => row.assetId === item)) assetFilter.value = item
-  const queryPerson = readQueryString('person')
-  if (queryPerson && persons.value.some(p => p.id === queryPerson)) {
-    filterPersonId.value = queryPerson
-  }
-  const queryCategory = readQueryString('category')
-  if (queryCategory && categories.value.some(c => c.id === queryCategory)) {
-    filterCategoryId.value = queryCategory
-  }
-  const queryMissing = readQueryString('missing')
-  filterMissingOnly.value = queryMissing === '1'
-  const queryType = readQueryString('type')
-  if (queryType === 'asset' || queryType === 'liability') {
-    filterType.value = queryType
-  }
-
 }
 
 function retryLoad() {
@@ -181,13 +167,13 @@ watch([referenceDataVersion, dataPointsVersion], () => {
 
 // ── Actions ────────────────────────────────────────────────────────────────────
 
+function filter(chosen: Partial<Record<'person' | 'category' | 'type' | 'missing' | 'asset', string | null>>) {
+  const query = Object.fromEntries(Object.entries(chosen).map(([name, value]) => [name, value || undefined]))
+  void router.replace({ query: { ...route.query, ...query } })
+}
 function clearFilters(): void {
   search.value = ''
-  assetFilter.value = ''
-  filterPersonId.value = null
-  filterCategoryId.value = null
-  filterType.value = null
-  filterMissingOnly.value = false
+  filter({ person: null, category: null, type: null, missing: null, asset: null })
 }
 
 function copyForward(): void {

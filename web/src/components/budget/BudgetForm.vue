@@ -14,6 +14,7 @@ const saving = ref(false)
 const changed = ref(false)
 const error = ref('')
 provide('choicesLocked', saving)
+provide('choiceMade', () => { changed.value = true })
 
 async function focusChoice() {
   await nextTick()
@@ -46,6 +47,7 @@ async function run(task?: Task) {
   }
   await nextTick()
   focused?.focus()
+  if (error.value) document.getElementById(id)?.querySelector(':scope > [role=alert]')?.scrollIntoView({ block: 'nearest' })
 }
 </script>
 

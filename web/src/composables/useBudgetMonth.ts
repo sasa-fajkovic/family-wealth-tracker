@@ -4,6 +4,7 @@ import { ApiError, copyBudgetMonth, editBudgetMonth, getBudgetMonth } from '../a
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import type { LineKey } from '../utils/budgetAmounts'
+import type { Undo } from '../design/plan'
 import { isMonth } from '../utils/budget'
 import { chosenMonth } from './chosenMonth'
 import { useDataRefresh } from './useDataRefresh'
@@ -17,6 +18,7 @@ export interface Saved {
   key?: LineKey
   note?: string
   movedIn?: string
+  undo?: Undo
 }
 export const lastSaved = shallowRef<Saved>()
 const loaded = shallowRef<BudgetMonth>()

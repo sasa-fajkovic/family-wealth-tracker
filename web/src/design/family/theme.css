@@ -10,5 +10,5 @@ html[data-family] .house-glyph { border-radius: 50%; }
   html[data-family=willow] .house-nav nav a.chosen { color: var(--wt-on-action); background: var(--wt-action); }
 }
 @media (max-width: 949px) {
-  html[data-family] .house-nav :is(.house-add,.house-nav-tools :is(a, button)) { min-height: 2.65rem; }
+  html[data-family] .house-nav :is(.house-add,.house-nav-tools :is(a, button)) { min-height: min(2.65rem, 11.3vw); }
 }

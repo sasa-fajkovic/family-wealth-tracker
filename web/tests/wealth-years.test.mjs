@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { firstMonth, forecastTimeline, lineOf, notCounted, recordedTimeline, rowsAt } from '../src/design/wealth/timeline.ts'
 import { monthLabels, wideChart, yearLabels, yearSpans } from '../src/design/wealth/wide.ts'
+import { signedWhole } from '../src/utils/formatters.ts'
 
 const months = ['2029-11', '2029-12', '2030-01']
 const series = (asset_id, person_id, category_id, values, more = {}) => ({
@@ -101,10 +102,32 @@ test('what has no value in the chosen month is named, a whole category by its ow
   assert.deepEqual(notCounted(timeline, 2, reference), ['plans'])
 })
 
+test('a change of a few cents is not rounded away', () => {
+  assert.deepEqual([-.25, .25, 0, null, .5, -1.4, 12.6].map(value => signedWhole(value).replaceAll('\u00a0', ' ')), ['−0,25 €', '+0,25 €', '0 €', '—', '+1 €', '−1 €', '+13 €'])
+})
+
 const long = Array.from({ length: 48 }, (_, i) => `${2027 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`)
 const from = line => Number(line.match(/^M([\d.]+)/)[1]).toFixed(2)
 const end = line => line.split(',').at(-2)
 const draw = (values, more) => wideChart({ months: long, values, today: 23, width: 1000, height: 300, edge: 50, ...more })
+
+test('the line turns dashed at today also when the months around today have no value', () => {
+  const values = long.map((_, i) => i < 21 ? 1000 + i * 10 : i === 30 ? 1500 : null)
+  const { parts, points } = draw(values, { bridged: true })
+  assert.deepEqual(parts.map(({ next }) => next), [false, true])
+  assert.deepEqual([end(parts[0].line), from(parts[1].line)].map(Number), [points[23].x, points[23].x].map(x => +x.toFixed(2)))
+  assert.equal(points[23].value, null)
+  assert.deepEqual(draw(values.map((value, i) => i > 25 ? null : value), { bridged: true }).parts.map(({ next }) => next), [false])
+  assert.deepEqual(draw(values.map((value, i) => i < 25 ? null : value), { bridged: true }).parts.map(({ line }) => line), [''])
+})
+
+test('larger text gets more room for the scale and fewer labels', () => {
+  const values = long.map((_, i) => 100000 + i * 1000)
+  const [plain, large] = [1, 2].map(text => draw(values, { edge: 10, width: 500, text }))
+  assert.equal(large.left - 20, 2 * (plain.left - 20))
+  assert.ok(monthLabels(large, 23).length < monthLabels(plain, 23).length)
+  assert.ok(yearLabels({ ...large, spacing: 5 }, long).length < yearLabels({ ...plain, spacing: 5 }, long).length)
+})
 
 test('the wide line is solid until today, dashed after it and runs from the first to the last month, the field to both edges', () => {
   const chart = draw(long.map((_, i) => 1000 + i * 10))
@@ -148,15 +171,15 @@ test('a bridged line runs through the recorded months only', () => {
   assert.match(chart.parts[0].land, /,1000,[\d.]+ V300 /)
 })
 
-test('a bridged line is dashed from the last recorded month to the planned ones', () => {
+test('a bridged line is dashed from today to the planned months', () => {
   const chart = draw(long.map((_, i) => i % 9 ? null : 500), { bridged: true })
   assert.deepEqual(chart.parts.map(({ next }) => next), [false, true])
-  assert.equal(chart.parts[0].line.split(',').at(-2), String(Math.round(chart.points[18].x * 100) / 100))
-  assert.equal(from(chart.parts[1].line), chart.points[18].x.toFixed(2))
+  assert.equal(chart.parts[0].line.split(',').at(-2), String(Math.round(chart.points[23].x * 100) / 100))
+  assert.equal(from(chart.parts[1].line), chart.points[23].x.toFixed(2))
   assert.equal(Number(end(chart.parts[1].line)), Math.round(chart.points[45].x * 100) / 100)
   const once = draw(long.map((_, i) => i && i !== 40 ? null : 500), { bridged: true })
-  assert.equal(once.parts[0].line, '')
-  assert.equal(from(once.parts[1].line), once.points[0].x.toFixed(2))
+  assert.equal(from(once.parts[0].line), once.points[0].x.toFixed(2))
+  assert.equal(from(once.parts[1].line), once.points[23].x.toFixed(2))
 })
 
 test('a line from zero keeps small changes small', () => {

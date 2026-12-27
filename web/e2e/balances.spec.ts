@@ -90,7 +90,7 @@ test('a debt is entered, copied and drawn as the amount owed over its whole peri
   await slider.press('Home')
   await expect(slider).toHaveAttribute('aria-valuetext', /Jan 2026, 400,00/)
   await slider.press('End')
-  await expect(slider).toHaveAttribute('aria-valuetext', /Apr 2026, 250,50/)
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Apr 2026, No entry')
   const line = await drawnLine(row)
   expect(line[0].y).toBe(4)
   expect(new Set(line.filter(({ x }) => x > 58).map(({ y }) => y))).toEqual(new Set([30]))

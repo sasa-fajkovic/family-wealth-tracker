@@ -5,6 +5,7 @@ import type { Asset, Category, Person, CreateAssetPayload, UpdateAssetPayload } 
 import CategoryOption from '../ui/CategoryOption.vue'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
+import { useEdited } from '../../composables/useEdited'
 import { currentMonth, isMonth } from '../../utils/budget'
 import { assetsIn, resolveInclusion } from '../../utils/household'
 import { formatEur, formatMonth, parseAmount } from '../../utils/format'
@@ -80,6 +81,10 @@ const firstMonth = ref(isMonth(props.preferredMonth) ? props.preferredMonth : cu
 const closeMonth = ref(props.item?.closed_at ?? currentMonth())
 const validationError = ref<string | null>(null)
 
+const edited = useEdited(() => [
+  icon.value, iconColor.value, name.value, categoryId.value, personId.value, amount.value, firstMonth.value, rateInput.value, counts, ownerId.value,
+  notes.value, showFrom.value, showUntil.value, expectedEnd.value, isClosed.value, closeMonth.value,
+])
 const personOptions = computed(() => props.persons ?? [])
 
 watch(() => props.categories, (list) => {
@@ -153,7 +158,7 @@ function handleSubmit() {
     :style="{ width: '100%', maxWidth: '32rem' }"
     :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"
     modal
-    :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving" :draggable="false"
+    :closable="!saving" :close-on-escape="!saving" :dismissable-mask="!saving && !edited" :draggable="false"
   >
     <form id="item-form" v-return-focus class="item-form" novalidate @submit.prevent="handleSubmit">
       <div class="name-pair">
