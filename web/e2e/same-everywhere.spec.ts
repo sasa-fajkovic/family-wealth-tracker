@@ -422,3 +422,21 @@ test('the month picked on the Overview is in view below the bar in History', asy
     return box!.y >= bar!.y + bar!.height && box!.y < 600
   }).toBe(true)
 })
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 393, height: 852 } })
+
+  test('no icon at the top right stays grey after a tap', async ({ page }) => {
+    await page.goto('/')
+    const tools = page.locator('.house-nav-tools')
+    const household = tools.getByRole('link', { name: 'Household', exact: true })
+    await household.tap()
+    await expect(household).toHaveAttribute('aria-current', 'page')
+    await expect(household).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    const theme = tools.getByRole('button').first()
+    await theme.tap()
+    await expect(page.locator('html')).toHaveClass(/p-dark/)
+    await expect(theme).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(household).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  })
+})
