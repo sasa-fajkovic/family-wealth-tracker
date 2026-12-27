@@ -37,7 +37,7 @@ test('admin distinguishes annual debt assumptions, unused income rates, and mont
   const loan = await create(request, 'assets', { name: `Copy loan ${suffix}`, person_id: person.id, category_id: debt.id, projected_yearly_growth: null })
   const salary = await create(request, 'assets', { name: `Copy salary ${suffix}`, person_id: person.id, category_id: income.id, projected_yearly_growth: null })
   await page.goto('/admin')
-  await page.getByRole('link', { name: /^Debts / }).click()
+  await page.getByRole('link', { name: /^Assets & debts / }).click()
   await page.getByRole('button', { name: `Edit debt ${loan.name}`, exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('spinbutton', { name: /Annual projection rate/ })).toHaveCount(0)

@@ -16,7 +16,7 @@ function whole(field: EventTarget | null) {
 }
 
 export function focusMonth() {
-  const triggers = document.querySelectorAll<HTMLElement>('[data-month-trigger], .months [aria-current]')
+  const triggers = document.querySelectorAll<HTMLElement>('[data-month-trigger], .months [aria-current], .house-manage [aria-current]')
   ;[...triggers].find(trigger => trigger.checkVisibility())?.focus({ preventScroll: true })
 }
 

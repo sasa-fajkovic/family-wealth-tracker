@@ -137,7 +137,7 @@ test.describe('Willow', () => {
     const bike = await debt('Bike', [[-2, -50], [-1, 0]], monthFromNow(-1))
     const sofa = await debt('Sofa', [[-2, -90], [0, 0]], monthFromNow(0))
     await page.goto('/admin?view=debts')
-    const active = page.getByRole('region', { name: 'Active debts' })
+    const active = page.getByRole('region', { name: 'Debts', exact: true })
     const closed = page.getByRole('region', { name: 'Closed debts' })
     const carCard = active.getByRole('article').filter({ hasText: car })
     const value = carCard.locator('.inventory-value b')
@@ -453,12 +453,12 @@ test.describe('Willow', () => {
     }
     for (const month of [monthFromNow(2), '2018-01']) {
       await page.goto('/admin?view=debts&month=' + month)
-      const active = page.getByRole('region', { name: 'Active debts' })
+      const active = page.getByRole('region', { name: 'Debts', exact: true })
       const closed = page.getByRole('region', { name: 'Closed debts' })
       await expect(active).toContainText('Active loan')
       await expect(closed).toContainText('Paid loan')
       await expect(active).toContainText('Last instalment')
-      const count = await active.locator('.inventory-name').count()
+      const count = await page.locator('.inventory-item:not(.is-closed)').count()
       await expect(page.locator('.house-manage a[aria-current="page"] b')).toHaveText(String(count))
     }
   })

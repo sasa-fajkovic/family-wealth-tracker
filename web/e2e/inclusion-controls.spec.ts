@@ -29,7 +29,7 @@ test('category defaults and asset overrides control current wealth and planned p
   expect(category.include_in_current_wealth).toBe(false)
   expect(category.include_in_projections).toBe(true)
 
-  await page.getByRole('link', { name: /^Assets \d+/ }).click()
+  await page.getByRole('link', { name: /^Assets & debts \d+/ }).click()
   await page.getByRole('button', { name: 'Add Asset' }).first().click()
   dialog = page.getByRole('dialog', { name: 'Add Asset' })
   const plannedName = `Future planned ${suffix}`

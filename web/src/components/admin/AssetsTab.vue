@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { inventoryKey } from '../../composables/useInventory'
 import Inventory from '../../design/Inventory.vue'
 import { setIncomeArchived, countDataPoints, deleteAsset, ApiError } from '../../api/client'
-import type { Asset } from '../../types/index'
+import type { Asset, Category } from '../../types/index'
 import CreateItemDialog from './CreateItemDialog.vue'
 import { refreshBudget } from '../../composables/useBudgetMonth'
 import EditItemDialog from './EditItemDialog.vue'
@@ -15,9 +15,9 @@ import Skeleton from 'primevue/skeleton'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 
-const props = defineProps<{
-  categoryType: 'asset' | 'cash-inflow' | 'liability'
-}>()
+type Kind = Exclude<Category['type'], 'expense'>
+type Row = Asset & { kind: Kind }
+const props = defineProps<{ income?: boolean }>()
 
 const route = useRoute()
 const inventory = inject(inventoryKey)!
@@ -25,7 +25,7 @@ const rows = inventory.items
 const categories = inventory.categories
 const persons = inventory.people
 const { loading, error } = inventory
-const creating = ref(false)
+const creating = ref<Kind>()
 const editing = ref<Asset>()
 const archiveError = ref('')
 const archiving = ref(false)
@@ -37,24 +37,23 @@ const { notifyReferenceDataChanged, notifyDataPointsChanged } = useDataRefresh()
 const categoryMap = computed(() => Object.fromEntries(categories.value.map(c => [c.id, c])))
 const personMap = computed(() => Object.fromEntries(persons.value.map(p => [p.id, p])))
 
-// Only categories matching the current tab type
-const filteredCategories = computed(() =>
-  categories.value.filter(c => c.type === props.categoryType),
-)
-const filteredCategoryIds = computed(() => new Set(filteredCategories.value.map(c => c.id)))
+const kinds = computed<string[]>(() => props.income ? ['cash-inflow'] : ['asset', 'liability'])
+const filteredCategories = computed(() => categories.value.filter(({ type }) => kinds.value.includes(type)))
+const kindOf = computed(() => new Map(filteredCategories.value.map(({ id, type }) => [id, type as Kind])))
 
 const displayRows = computed(() =>
   rows.value
-    .filter(asset => filteredCategoryIds.value.has(asset.category_id))
+    .filter(asset => kindOf.value.has(asset.category_id))
     .map(asset => ({
       ...asset,
+      kind: kindOf.value.get(asset.category_id)!,
       categoryName: categoryMap.value[asset.category_id]?.name ?? asset.category_id,
       personName: personMap.value[asset.person_id ?? '']?.name ?? '—',
     }))
 )
 
 async function toggleArchive(item: Asset) {
-  if (archiving.value || props.categoryType !== 'cash-inflow') return
+  if (archiving.value) return
   archiveError.value = ''
   archiving.value = true
   try {
@@ -68,15 +67,15 @@ async function toggleArchive(item: Asset) {
   }
 }
 
-async function handleDeleteClick(row: Asset) {
+async function handleDeleteClick(row: Row) {
   if (deleting.value) return
   deleting.value = true
   deleteError.value = ''
   try {
     const total = await countDataPoints(row.id)
-    const noun = props.categoryType === 'cash-inflow' ? tr('incomeSource') : props.categoryType === 'liability' ? tr('debtNoun') : tr('assetNoun')
+    const noun = tr(({ asset: 'assetNoun', liability: 'debtNoun', 'cash-inflow': 'incomeSource' } as const)[row.kind])
     const history = total === 1 ? tr('1RecordedEntry') : tr('historyEntries', { total })
-    const alternative = props.categoryType === 'cash-inflow' && !row.archived ? ' ' + tr('youCanArchiveItToKeepItsHistory') : ''
+    const alternative = props.income && !row.archived ? ' ' + tr('youCanArchiveItToKeepItsHistory') : ''
     if (!await confirmDanger({
       title: tr('deleteNamed', { name: row.name }),
       review: tr('reviewHistory', { noun, history, alternative }),
@@ -99,7 +98,7 @@ async function handleDeleteClick(row: Asset) {
 }
 
 function openCreate() {
-  creating.value = true
+  creating.value = props.income ? 'cash-inflow' : route.query.view === 'debts' ? 'liability' : 'asset'
 }
 
 defineExpose({ openCreate })
@@ -121,10 +120,10 @@ defineExpose({ openCreate })
     <Inventory
       v-else-if="!error"
       :rows="displayRows"
-      :kind="categoryType"
+      :income="income"
       :people="persons"
       :categories="filteredCategories"
-      @create="openCreate"
+      @create="creating = $event"
       @edit="editing = $event"
       :archiving="archiving"
       @archive="toggleArchive"
@@ -132,8 +131,8 @@ defineExpose({ openCreate })
     />
 
     <CreateItemDialog v-if="creating"
-      :action="{ kind: categoryType, month: inventory.month.value, category: String(route.query.category ?? ''), person: String(route.query.person ?? '') }"
-      @close="creating = false" />
+      :action="{ kind: creating, month: inventory.month.value, category: String(route.query.category ?? ''), person: String(route.query.person ?? '') }"
+      @close="creating = undefined" />
     <EditItemDialog v-if="editing" :item="editing" @close="editing = undefined" />
   </div>
 </template>

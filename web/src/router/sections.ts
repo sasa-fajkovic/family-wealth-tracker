@@ -21,7 +21,6 @@ export const sections: Section[] = [
     tabs: [
       { label: tr('plan'), path: '/budget' },
       { label: tr('calendar'), path: '/calendar' },
-      { label: tr('pockets'), path: '/pockets' },
       { label: tr('insights'), path: '/insights', anyMonth: true },
     ],
     inside: ['/costs', '/pocket'],
@@ -36,7 +35,7 @@ export const sections: Section[] = [
       { label: tr('projections'), path: '/projections' },
     ],
   },
-  { label: tr('household'), path: '/admin', tabs: [], inside: ['/ledger'] },
+  { label: tr('household'), path: '/admin', tabs: [], inside: ['/pockets', '/ledger'] },
 ]
 
 export function sectionOf(path: string) {

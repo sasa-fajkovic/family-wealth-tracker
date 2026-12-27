@@ -11,7 +11,7 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   const asset = await create(request, 'assets', { name: `Closure liability ${suffix}`, category_id: category.id, person_id: person.id, projected_yearly_growth: -0.01, include_in_current_wealth: true, include_in_projections: true, notes: 'Retain synthetic note' })
   await create(request, 'data-points', { asset_id: asset.id, year_month: monthFromNow(-2), value: -500 })
   await page.goto('/admin')
-  await page.getByRole('link', { name: /^Debts \d+/ }).click()
+  await page.getByRole('link', { name: /^Assets & debts \d+/ }).click()
   await page.getByRole('button', { name: `Edit debt ${asset.name}` }).click()
   let dialog = page.getByRole('dialog', { name: 'Edit debt' })
   const closed = dialog.getByRole('checkbox', { name: 'Closed', exact: true })
@@ -52,7 +52,7 @@ test('closing a liability requires an explicit zero, preserves history, and can 
   await expect(page.locator(`[data-month="${monthFromNow(-2)}"]`)).toContainText('500,00')
 
   await page.goto('/admin')
-  await page.getByRole('link', { name: /^Debts \d+/ }).click()
+  await page.getByRole('link', { name: /^Assets & debts \d+/ }).click()
   await page.getByRole('button', { name: `Edit debt ${asset.name}` }).click()
   dialog = page.getByRole('dialog', { name: 'Edit debt' })
   await expect(dialog.getByLabel('Closing month')).toHaveValue(monthFromNow(-1))
@@ -85,7 +85,7 @@ test('future closure remains active through its month and income may close with 
     { asset_id: income.id, year_month: monthFromNow(0), value: 200 },
   ] })
   await page.goto('/admin')
-  await page.getByRole('link', { name: /^Assets \d+/ }).click()
+  await page.getByRole('link', { name: /^Assets & debts \d+/ }).click()
   await page.getByRole('button', { name: `Edit asset ${asset.name}` }).click()
   let dialog = page.getByRole('dialog', { name: 'Edit Asset' })
   await dialog.getByRole('checkbox', { name: 'Closed', exact: true }).check()

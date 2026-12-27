@@ -35,7 +35,7 @@ test('a property connects balances and monthly expenses without counting the loa
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   await page.goto('/admin?view=assets')
-  await page.getByRole('link', { name: home.name, exact: true }).click()
+  await page.getByRole('region', { name: 'Assets', exact: true }).getByRole('link', { name: home.name, exact: true }).click()
   const money = page.locator('.linked-money')
   await expect(money.locator('.line')).toHaveText([
     'Value250.000,00 €', 'Garden apartmentLoan left−150.000,00 €', 'Equity100.000,00 €',

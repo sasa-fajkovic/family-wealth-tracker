@@ -41,7 +41,7 @@ const pages: Record<string, View> = {
   cost: ['/costs?item=studio-upkeep'],
   projections: ['/projections'],
   'projections-open': ['/projections', click('.own-row')],
-  ...Object.fromEntries(['assets', 'debts', 'income', 'categories', 'people', 'account'].map((view): [string, View] => ['household-' + view, ['/admin?view=' + view]])),
+  ...Object.fromEntries(['assets', 'income', 'categories', 'people', 'account'].map((view): [string, View] => ['household-' + view, ['/admin?view=' + view]])),
 }
 
 const dialogs: Record<string, View> = {
@@ -56,7 +56,7 @@ const dialogs: Record<string, View> = {
   'edit-wealth': ['/budget?item=wealth:aster-holdings'],
   move: ['/budget?add=move'],
   copy: ['/budget?copy=1'],
-  'unsaved-changes': ['/budget', inTurn(changed, click('.wt-section-tabs a[href^="/pockets"]'))],
+  'unsaved-changes': ['/budget', inTurn(changed, click('.wt-section-tabs a[href^="/calendar"]'))],
   'clear-month': ['/budget', button('Clear month')],
   'choose-month': ['/budget', click('[data-month-trigger]')],
   'remove-income': ['/budget', menu('Lantern Works', 'Remove')],

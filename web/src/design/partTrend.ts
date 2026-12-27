@@ -1,7 +1,6 @@
 import type { SummaryResponse } from '../types'
 import type { Budget } from '../types/budget'
 import { currentMonth, shiftMonth } from '../utils/budget.ts'
-import { pocketGroup } from '../utils/pocketWealth.ts'
 import { monthsBetween } from './history/history.ts'
 import type { PlanPart } from './plan'
 
@@ -22,14 +21,6 @@ export function plannedByMonth(months: Budget['months'], part: Exclude<PlanPart,
     const lines = part === 'costs' ? entries.costs.filter(({ pocket_id }) => !pocket_id) : entries[part]
     return [month, lines.reduce((sum, { amount_cents }) => sum + amount_cents, 0)]
   }))
-}
-
-export function pocketsByMonth({ asset_series, months }: Pick<SummaryResponse, 'asset_series' | 'months'>): Amounts {
-  const pockets = asset_series.filter(({ category_id }) => category_id === pocketGroup)
-  const seen = months.map((_, i) => pockets.some(({ observation_status }) => observation_status[i] === 'observed'))
-  const first = seen.indexOf(true)
-  return new Map(first < 0 ? [] : months.slice(first, seen.lastIndexOf(true) + 1).map((month, i) =>
-    [month, pockets.reduce((sum, { values }) => sum + Math.round(values[first + i] * 100), 0)]))
 }
 
 export function partTrend(amounts: Amounts, chosen: string, span: number, today = currentMonth()) {
