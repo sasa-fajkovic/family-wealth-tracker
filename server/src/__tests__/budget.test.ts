@@ -342,6 +342,24 @@ test('buying and selling change the value of the item, never what was typed in',
   assert.deepEqual([await value('2024-02'), await value('2024-04')], [9900, 10200])
 })
 
+test('an item that moves have emptied can be closed and stays at zero', async () => {
+  await withPocket('Investing', 100)
+  const sell: MovementInput = { date: '2024-02-10', from: { kind: 'wealth', id: 'fund' }, to: { kind: 'pocket', id: 'investing' }, amount_cents: 900000 }
+  await ok(addMove(sell), 201)
+  await ok(send('PATCH', '/assets/fund', { closed_at: '2024-02' }))
+  await ok(addMove({ ...sell, date: '2024-01-20', amount_cents: 5000 }), 201)
+  const values = (await ok<DataPoint[]>(get('/data-points?asset_id=fund&order=asc'))).map(({ year_month, value, derived }) => [year_month, value, derived])
+  assert.deepEqual(values, [['2024-01', 8950, undefined], ['2024-02', 0, undefined]])
+})
+
+test('a balance that only changes its month keeps the value that was shown', async () => {
+  await withPocket('Investing', 500000)
+  await ok(addMove({ date: '2024-01-10', from: { kind: 'pocket', id: 'investing' }, to: { kind: 'wealth', id: 'fund' }, amount_cents: 10000 }), 201)
+  const [january] = await ok<DataPoint[]>(get('/data-points?asset_id=fund'))
+  const moved = await ok<DataPoint>(send('PATCH', '/data-points/' + january.id, { year_month: '2024-02' }))
+  assert.deepEqual([january.value, moved.value], [9100, 9100])
+})
+
 test('a move saved before this counted leaves the value alone, also after a change', async () => {
   const old: Movement = { id: 'old', date: '2024-02-10', from: { kind: 'wealth', id: 'fund' }, to: { kind: 'available' }, amount_cents: 5000, note: '' }
   await reset({ ...willow, budget: { version: 2, months: {}, pockets: [], movements: [old] } })

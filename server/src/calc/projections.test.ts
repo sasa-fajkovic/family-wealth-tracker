@@ -428,6 +428,27 @@ describe('projected values per item', () => {
   })
 })
 
+describe('moves in later months', () => {
+  const later = (assetId: string, month: string, value: number) => ({ ...makeDP(assetId, month, value), derived: true as const })
+  const run = (points: DataPoint[], growth: number, type: Category['type'] = 'asset') =>
+    buildProjection([makeAsset('a1')], [{ ...makeCategory('cat1', growth), type }], points, 2, 1, '2024-01').series[0].values.map(value => Math.round(value))
+
+  test('a purchase adds to the grown value and keeps growing', () => {
+    const values = run([makeDP('a1', '2024-01', 10000), later('a1', '2025-01', 10100)], 0.07)
+    assert.deepEqual([values[10], values[11], values[23]], [10640, 10800, 11556])
+  })
+
+  test('a purchase on the way to a planned value starts from the raised value', () => {
+    const values = run([makeDP('a1', '2024-01', 1000), later('a1', '2024-03', 1100), makeDP('a1', '2024-05', 1500)], 0)
+    assert.deepEqual(values.slice(0, 5), [1125, 1350, 1425, 1500, 1500])
+  })
+
+  test('the first purchase of a new item starts its line, a payment never overshoots a debt', () => {
+    assert.deepEqual(run([later('a1', '2024-03', 200)], 0).slice(0, 3), [0, 200, 200])
+    assert.deepEqual(run([makeDP('a1', '2024-01', -100), later('a1', '2024-02', -40), later('a1', '2024-03', 0)], 0, 'liability').slice(0, 3), [-40, 0, 0])
+  })
+})
+
 describe('projection numeric and timestamp integrity', () => {
   test('rejects overflow while accumulating assets within a category', () => {
     const assets = [makeAsset('a1'), makeAsset('a2')]

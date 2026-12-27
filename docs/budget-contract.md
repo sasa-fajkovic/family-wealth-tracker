@@ -60,7 +60,7 @@ The value of an item in a month is its last recorded balance up to that month pl
 - moves of a later month than that balance
 - moves of the same or an earlier month that were booked after the balance was last saved
 
-So buying for €250 raises the fund by €250 from that month on, also in later months that already have a balance. A balance recorded after that replaces the result. A payment to a debt brings it closer to zero, never above. A changed or deleted move changes the value again.
+So buying for €250 raises the fund by €250 from that month on, also in later months that already have a balance. A balance recorded after that replaces the result. A payment to a debt brings it closer to zero, never above. A closed item keeps the zero of its closing month, and closing an item that moves have emptied records that zero. A changed or deleted move changes the value again.
 
 No balance is written for this. Every view of balances, the summary and the projections add the moves when they read: a month without a recorded balance then has a data point with `derived: true` and an id that starts with `moves:`. It counts as recorded and cannot be deleted, only its move can. Exports and backups hold the recorded balances and the moves separately.
 

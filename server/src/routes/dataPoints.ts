@@ -198,7 +198,7 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
     const existing = points.find(p => p.id === id)
     if (!existing) throw new HTTPException(404, { message: 'Data point not found' })
     const change = c.req.valid('json')
-    const shown = change.year_month && change.year_month !== existing.year_month ? existing : withMoves(db, points).find(p => p.id === id)!
+    const shown = withMoves(db, points).find(p => p.id === id)!
     updated = { ...shown, ...change, updated_at: new Date().toISOString() }
     const asset = db.assets.find(a => a.id === existing.asset_id)
     if (!asset) throw new HTTPException(409, { message: 'Asset not found' })

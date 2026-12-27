@@ -93,5 +93,5 @@ watch(() => route.query.focus, focus => { if (isMonth(focus)) void go(focus) }, 
       <MonthList ref="list" v-model:open="open" :rows="history.rows" :debt="history.debt" :year="span?.year" @edit="(line, month) => entry = { line, month }" />
     </template>
   </div>
-  <AmountDialog v-if="entry" :item="entry.line.item" :month="entry.month" :debt="entry.line.item.debt" :value="entry.line.amount" :entry="entry.line.entry?.id" @close="entry = undefined" />
+  <AmountDialog v-if="entry" :item="entry.line.item" :month="entry.month" :debt="entry.line.item.debt" :value="entry.line.amount" :entry="entry.line.entry?.derived ? undefined : entry.line.entry?.id" @close="entry = undefined" />
 </template>
