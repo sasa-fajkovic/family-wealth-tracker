@@ -731,7 +731,7 @@
   "thisItemIsNoLongerInTheBudget": "Eintrag nicht mehr im Budget.",
   "thisItemRemainsActiveThroughTheClosingMonth": "Der Eintrag bleibt bis Ende des Abschlussmonats aktiv.",
   "thisMonth": "Dieser Monat",
-  "thisMonthsIncome": "Einnahmen dieses Monats",
+  "thisMonthsBudget": "Budget dieses Monats",
   "thisReplacesAllHouseholdDataACopyIs": "Alle Haushaltsdaten werden nach einer Sicherung ersetzt. Anmeldung und API-Schlüssel bleiben gleich.",
   "through": "Bis",
   "toGetStarted": "für den Einstieg.",

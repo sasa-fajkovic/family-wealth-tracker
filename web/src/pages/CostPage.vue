@@ -112,7 +112,7 @@ const facts = computed(() => {
     { label: tr('repeats'), value: end ? endLabel(end) : everyLabel(every) },
     ...(price ? [{ label: tr('newPrice'), value: price }] : []),
     ...(next ? [{ label: tr('nextDue'), value: formatMonth(next) }] : []),
-    { label: tr('paidFrom'), value: pocket ?? tr('thisMonthsIncome') },
+    { label: tr('paidFrom'), value: pocket ?? tr('thisMonthsBudget') },
   ]
 })
 function edit(event: Event) {

@@ -731,7 +731,7 @@
   "thisItemIsNoLongerInTheBudget": "Stavka više nije u budžetu.",
   "thisItemRemainsActiveThroughTheClosingMonth": "Stavka ostaje aktivna do kraja mjeseca zatvaranja.",
   "thisMonth": "Ovaj mjesec",
-  "thisMonthsIncome": "Prihodi ovog mjeseca",
+  "thisMonthsBudget": "Budžet ovog mjeseca",
   "thisReplacesAllHouseholdDataACopyIs": "Nakon izrade kopije svi podaci kućanstva bit će zamijenjeni. Prijava i API ključevi ostaju isti.",
   "through": "Do",
   "toGetStarted": "za početak.",

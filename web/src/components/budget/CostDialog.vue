@@ -51,7 +51,7 @@ const group = computed(() => categories.find(({ id }) => id === category.value))
 const owners = [{ value: '', label: tr('noAsset') }, ...assets.map(({ id, name }) => ({ value: id, label: name }))]
 
 const ways = [{ value: '' as const, label: tr('notSet') }, ...(['direct-debit', 'manual'] as const).map(value => ({ value, label: tr(paymentLabels[value]) }))]
-const payers = [{ value: '', label: tr('thisMonthsIncome') },
+const payers = [{ value: '', label: tr('thisMonthsBudget') },
   ...pockets.filter(({ id, archived }) => !archived || id === row?.pocket_id).map(({ id, name }) => ({ value: id, label: name }))]
 const pocket = computed(() => pockets.find(({ id }) => id === paidFrom.value))
 const share = computed(() => {

@@ -26,7 +26,7 @@ test('the name of a cost opens its page, where it is changed month by month', as
   await expect(page.locator('.cost-facts h2')).toHaveText(formatMonth(month))
   await expect(fact(page, 'Day')).toContainText(/(28|29|30|31)(st|th)$/)
   await expect(fact(page, 'Repeats')).toContainText('Every month')
-  await expect(fact(page, 'Paid from')).toContainText('This month’s income')
+  await expect(fact(page, 'Paid from')).toContainText('This month’s budget')
   await expect(page.locator('.cost-facts')).toContainText('New contract')
   await expect(page.locator('.month-line')).toHaveCount(4)
 
