@@ -103,7 +103,7 @@ header button { pointer-events: auto; }
 span, .moved { display: flex; align-items: center; gap: .45rem; }
 button { text-align: left; }
 button:hover span, .funnel:has(.entry:hover) .income span, .moved:hover { text-decoration: underline; text-underline-offset: .22em; }
-.income span { font-size: clamp(1.05rem, 1.5vw, 1.32rem); font-weight: 570; }
+.income span { font-size: var(--step-size); font-weight: 570; }
 .income strong { display: block; font-size: clamp(2rem, 3vw, 2.6rem); font-weight: 680; letter-spacing: -.055em; line-height: 1.13; white-space: nowrap; }
 .moved { min-height: 2.75rem; font-size: .9rem; }
 .moved svg:first-child, .out { color: var(--chart-gold); }
