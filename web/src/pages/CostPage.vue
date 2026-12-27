@@ -153,7 +153,7 @@ async function goOn() {
             <dl>
               <div v-for="fact in facts" :key="fact.label"><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
               <div v-if="line.payment"><dt>{{ $t('payment') }}</dt><dd><PaymentMark :payment="line.payment" worded /></dd></div>
-              <div v-if="owner"><dt>{{ $t('belongsTo') }}</dt><dd><RouterLink :to="{ path: '/data-points', query: { asset: owner.id } }">{{ owner.name }}</RouterLink></dd></div>
+              <div v-if="owner"><dt>{{ $t('linkedTo') }}</dt><dd><RouterLink :to="{ path: '/data-points', query: { asset: owner.id } }">{{ owner.name }}</RouterLink></dd></div>
             </dl>
             <template v-if="line.note"><h3>{{ $t('note') }}</h3><p class="note-text">{{ line.note }}</p></template>
           </section>

@@ -72,7 +72,7 @@ test('a bill every three months is saved for each month, paid from its pocket an
   const [amountAndDay, repeatsAndDue] = await columns(form)
   expect(repeatsAndDue).toEqual(amountAndDay)
   await field(form, 'Paid from').click()
-  await expect(page.getByRole('option')).toHaveText(['This month’s budget', 'Bills', 'Holidays'])
+  await expect(page.getByRole('option')).toHaveText(['Budget', 'This month’s budget', 'Pockets', 'Bills', 'Holidays'])
   await page.keyboard.type('Bil')
   await page.keyboard.press('Enter')
   await expect(field(form, 'Paid from')).toHaveText('Bills')
@@ -670,7 +670,7 @@ test('an archived pocket stays on its old cost and is not offered for a new one'
   await expect(line(page, 'Hedge trimmer')).toContainText('from Garden')
   await page.locator('#plan-costs').getByRole('button', { name: 'Add cost', exact: true }).click()
   await field(dialog(page, 'Add cost'), 'Paid from').click()
-  await expect(page.getByRole('option')).toHaveText(['This month’s budget', 'Holidays'])
+  await expect(page.getByRole('option')).toHaveText(['Budget', 'This month’s budget', 'Pockets', 'Holidays'])
 })
 
 test('a yearly income can stop and a pocket with bills stays open', async ({ page, request }) => {

@@ -193,7 +193,7 @@ function handleSubmit() {
         <label class="form-field">{{ $t('month') }}<input v-model="firstMonth" class="wt-field" type="month" /></label>
       </div>
       <div v-if="kind !== 'asset' && owners.length" class="reference-field">
-        <label id="item-owner-label">{{ $t('belongsToOptional') }}</label>
+        <label id="item-owner-label">{{ $t('linkedToOptional') }}</label>
         <Select v-model="ownerId" :placeholder="$t('noAsset')" aria-labelledby="item-owner-label" :options="owners" option-label="name" option-value="id" show-clear />
       </div>
       <NoteField v-model="notes" class="form-field" :label="$t('notesOptional')" />
