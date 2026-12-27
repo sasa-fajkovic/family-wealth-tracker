@@ -355,7 +355,7 @@ test('every way back is as large as the way in', async ({ page, request }) => {
     await page.goto('/budget?month=2031-01')
     const way = await size('.funnel .income span')
     for (const [address, label] of [
-      ['/budget?month=2031-01&card=income', 'Plan'], ['/pocket?month=2031-01&item=' + holidays.id, 'Pockets'], ['/data-points?asset=' + ids.fund, 'History'],
+      ['/budget?month=2031-01&card=income', 'Plan'], ['/pocket?month=2031-01&item=' + holidays.id, 'Pockets'], ['/data-points?asset=' + ids.fund, 'All history'],
     ]) {
       await page.goto(address)
       await expect(page.locator('main .back')).toHaveText(label)
