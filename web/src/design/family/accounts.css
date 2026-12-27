@@ -1,6 +1,5 @@
 html[data-family] .entry-book .wt-section-tabs { margin: 0 auto 0 0; }
 html[data-family] .entry-book .wt-link-button { font-size: .88rem; padding: .5rem .85rem; }
-.entry-planned { color: var(--wt-text-muted); font-size: .8rem; }
 .balance-kinds { display: flex; align-items: center; gap: .25rem; }
 .balance-kinds button {
   padding: .4rem .82rem;
@@ -17,7 +16,7 @@ html[data-family] .entry-progress { padding-block: .65rem; }
 .balance-group {
   display: grid;
   min-width: 0;
-  gap: .8rem;
+  gap: var(--panel-gap);
   align-content: start;
 }
 .balance-group > header {
@@ -85,10 +84,10 @@ html[data-family=willow] .balance-amount { font-size: 1.17rem; }
   .balance-kinds { justify-content: space-between; }
   .balance-kinds button { flex: 1; padding-inline: .5rem; }
 }
-html[data-family=willow] .balance-group { grid-template-columns: repeat(auto-fill,minmax(min(100%,21rem),1fr)); }
+html[data-family=willow] .balance-group { grid-template-columns: repeat(auto-fill,minmax(min(100%,var(--card-width)),1fr)); }
 html[data-family=willow] .balance-group .entry-row {
   grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto;
-  grid-template-areas: 'name name actions' 'trace old old' 'cell cell cell';
+  grid-template-areas: 'name name name' 'trace old old' 'cell cell actions';
   align-content: space-between;
   gap: .6rem;
   padding: .95rem;

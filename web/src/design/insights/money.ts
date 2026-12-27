@@ -1,0 +1,125 @@
+import { reactive } from 'vue'
+import type { Asset, Category, Person, SummaryResponse } from '../../types'
+import type { Budget } from '../../types/budget'
+import { isActiveItem } from '../../utils/household.ts'
+import { byName } from '../../utils/sorting.ts'
+
+type Amount = number | null
+export type Grouping = 'person' | 'category' | 'source'
+
+export interface Entry {
+  id: string
+  ended?: boolean
+  groups: Partial<Record<Grouping, { id: string; name: string }>>
+  amounts: Map<string, number>
+}
+
+export interface MoneyRow {
+  id: string
+  name: string
+  entries: string[]
+  values: Amount[]
+  total: Amount
+  share: number | null
+  state: 'on' | 'part' | 'off'
+}
+
+export const crossedOut = reactive({ income: new Set<string>(), costs: new Set<string>() })
+
+export function incomeEntries(summary: SummaryResponse, people: Pick<Person, 'id' | 'name'>[], sources: Pick<Asset, 'id' | 'archived' | 'closed_at' | 'show_until'>[], now: string): Entry[] {
+  const names = new Map(people.map(({ id, name }) => [id, name]))
+  const ended = new Set(sources.filter(source => !isActiveItem(source, now) || (source.show_until ?? now) < now).map(({ id }) => id))
+  return summary.asset_series.map(source => {
+    const person = names.get(source.person_id)
+    return {
+      id: source.asset_id, ended: ended.has(source.asset_id),
+      groups: {
+        person: { id: source.person_id, name: person ?? source.person_id },
+        category: { id: source.category_id, name: source.category_name },
+        source: { id: source.asset_id, name: person ? source.asset_name + ' · ' + person : source.asset_name },
+      },
+      amounts: new Map(summary.months.flatMap((month, i): [string, number][] =>
+        source.observation_status[i] === 'observed' ? [[month, Math.round(source.values[i] * 100)]] : [])),
+    }
+  }).filter(({ amounts }) => amounts.size)
+}
+
+export function costEntries(months: Budget['months'], categories: Pick<Category, 'id' | 'name'>[]): Entry[] {
+  const names = new Map(categories.map(({ id, name }) => [id, name]))
+  const entries = new Map<string, Entry>()
+  for (const month of Object.keys(months).sort()) {
+    for (const { category_id: id, amount_cents, pocket_id } of months[month].costs) {
+      if (pocket_id) continue
+      const entry = entries.get(id) ?? { id, groups: { category: { id, name: names.get(id) ?? id } }, amounts: new Map() }
+      entry.amounts.set(month, (entry.amounts.get(month) ?? 0) + amount_cents)
+      entries.set(id, entry)
+    }
+  }
+  return [...entries.values()]
+}
+
+export function monthsOf(entries: Entry[]) {
+  const months = entries.flatMap(({ amounts }) => [...amounts.keys()]).sort()
+  return { first: months[0] as string | undefined, last: months[months.length - 1] as string | undefined }
+}
+
+function sum(amounts: (number | null | undefined)[]): Amount {
+  const known = amounts.filter(amount => amount !== null && amount !== undefined)
+  return known.length ? known.reduce((total, amount) => total + amount, 0) : null
+}
+const euros = (cents: Amount) => cents === null ? null : cents / 100
+
+function stateOf(entries: Entry[], hidden: ReadonlySet<string>): MoneyRow['state'] {
+  const on = entries.filter(({ id }) => !hidden.has(id)).length
+  return !on ? 'off' : on < entries.length ? 'part' : 'on'
+}
+
+interface View {
+  months: string[]
+  end: number
+  grouping: Grouping
+  hidden: ReadonlySet<string>
+}
+
+export function moneyView(entries: Entry[], { months, end, grouping, hidden }: View) {
+  const monthly = (rows: Entry[]) => months.map(month => sum(rows.map(({ amounts }) => amounts.get(month))))
+  const shown = entries.filter(({ id }) => !hidden.has(id))
+  const values = monthly(shown)
+  const total = sum(values)
+  const filled = (amounts: Amount[]) => amounts.filter(amount => amount !== null).length
+  const groups = new Map<string, { id: string; name: string; entries: Entry[] }>()
+  for (const entry of entries) {
+    const group = entry.groups[grouping]
+    if (!group) continue
+    groups.set(group.id, { ...group, entries: [...groups.get(group.id)?.entries ?? [], entry] })
+  }
+  const rows = [...groups.values()].flatMap((group): (Omit<MoneyRow, 'share'>)[] => {
+    const here = group.entries.filter(({ amounts }) => months.some(month => amounts.has(month)))
+    if (!here.length) return []
+    const on = here.filter(({ id }) => !hidden.has(id))
+    const amounts = monthly(on.length ? on : here)
+    return [{
+      id: group.id, name: group.name, entries: group.entries.map(({ id }) => id),
+      values: amounts.map(euros), total: sum(amounts),
+      state: stateOf(here, hidden),
+    }]
+  })
+  const { first } = monthsOf(entries)
+  return {
+    values: values.map(euros),
+    total: euros(total),
+    average: total === null ? null : euros(total / filled(values)),
+    latest: euros(values[end - 1] ?? null),
+    previous: euros(values[end - 2] ?? null),
+    recorded: filled(values.slice(0, end)), first,
+    expected: first ? months.slice(0, end).filter(month => month >= first).length : 0,
+    nothing: rows.every(({ state }) => state === 'off'),
+    state: stateOf(entries, hidden),
+    rows: byName(rows.map((row): MoneyRow => ({
+      ...row, total: euros(row.total),
+      share: row.state === 'off' || row.total === null || !total ? null : row.total / total,
+    }))),
+  }
+}
+
+export type MoneyView = ReturnType<typeof moneyView>

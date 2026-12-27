@@ -1,16 +1,20 @@
+<script lang="ts">
+const opened = reactive(new Set<string>())
+</script>
+
 <script setup lang="ts">
-import { computed } from 'vue'
-import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import { computed, reactive } from 'vue'
+import { RouterLink } from 'vue-router'
 import { ChevronRight } from '@lucide/vue'
-import { formatEur } from '../../utils/format'
 import { formatShare, formatWholeEur } from '../../utils/formatters'
+import { balancePage, pocketGroup } from '../../utils/pocketWealth'
 import Change from './Change.vue'
 import type { Row } from './timeline'
 
-const props = defineProps<{ title: string; note?: string; rows: Row[]; later?: boolean; to?: (row: Row) => RouteLocationRaw }>()
+const props = defineProps<{ title: string; note?: string; rows: Row[] }>()
 const owned = computed(() => props.rows.filter(row => row.share))
 const largest = computed(() => Math.max(1, ...props.rows.map(row => Math.abs(row.value))))
-const amount = (value: number) => props.later ? formatWholeEur(value) : formatEur(value)
+const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id) : opened.delete(id)
 </script>
 
 <template>
@@ -22,23 +26,22 @@ const amount = (value: number) => props.later ? formatWholeEur(value) : formatEu
     <div v-if="owned.length > 1" class="own-mix" aria-hidden="true">
       <i v-for="row in owned" :key="row.id" :style="{ flexGrow: row.share!, background: row.color }" />
     </div>
-    <component :is="to ? 'div' : 'details'" v-for="row in rows" :key="row.id" class="own-group" :style="{ '--tint': row.color }">
-      <component :is="to ? RouterLink : 'summary'" :to="to?.(row)" class="own-row">
+    <details v-for="row in rows" :key="row.id" class="own-group" :open="opened.has(row.id)" :style="{ '--tint': row.color }" @toggle="keep(row.id, $event.currentTarget as HTMLDetailsElement)">
+      <summary class="own-row">
         <i class="own-dot" aria-hidden="true" />
         <span class="own-name">{{ row.name }}<small><template v-if="row.debt">{{ $t('owed') }}</template><template v-else-if="row.share">{{ formatShare(row.share) }} {{ $t('ofAssets') }}</template><template v-if="row.note"> · {{ row.note }}</template></small></span>
         <span class="own-bar" aria-hidden="true"><i v-if="row.value" :style="{ width: Math.abs(row.value) / largest * 100 + '%' }" /></span>
         <Change v-if="row.change" class="own-change" :value="row.change" :debt="row.debt" /><span v-else class="own-change" />
-        <strong>{{ amount(row.value) }}</strong>
+        <strong>{{ formatWholeEur(row.value) }}</strong>
         <ChevronRight aria-hidden="true" />
-      </component>
-      <template v-if="!to">
-        <RouterLink v-for="item in row.items" :key="item.id" class="own-item" :to="{ path: '/data-points', query: { asset: item.id } }">
-          <span>{{ item.name }}<small>{{ item.note }}</small></span>
-          <Change v-if="item.change" class="own-change" :value="item.change" :debt="item.debt" /><span v-else class="own-change" />
-          <strong>{{ amount(item.value) }}</strong>
-        </RouterLink>
-      </template>
-    </component>
+      </summary>
+      <RouterLink v-for="item in row.items" :key="item.id" class="own-item" :to="balancePage(item.id, 'projections')">
+        <span>{{ item.name }}<small>{{ item.note }}</small></span>
+        <Change v-if="item.change" class="own-change" :value="item.change" :debt="item.debt" /><span v-else class="own-change" />
+        <strong>{{ formatWholeEur(item.value) }}</strong>
+      </RouterLink>
+      <RouterLink v-if="row.id === pocketGroup" class="own-item own-all" to="/pockets">{{ $t('openPockets') }}</RouterLink>
+    </details>
     <slot />
   </section>
 </template>
@@ -64,6 +67,8 @@ strong { font-weight: 640; text-align: right; }
 svg { width: 1rem; height: 1rem; color: var(--wt-text-muted); }
 details[open] svg { transform: rotate(90deg); }
 .own-item { display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem 8.5rem; gap: .9rem; align-items: center; min-height: 2.9rem; margin-left: .75rem; padding: .4rem 1.9rem .4rem 1rem; border-left: 2px solid var(--tint); font-size: .86rem; }
+.own-all { color: var(--wt-text-muted); font-weight: 560; }
+.own-all:hover { color: var(--wt-text); }
 details[open] { padding-bottom: .5rem; }
 .own-item span { min-width: 0; overflow-wrap: anywhere; }
 .own-item strong { font-weight: 560; }

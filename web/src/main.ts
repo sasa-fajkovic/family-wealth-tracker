@@ -11,9 +11,11 @@ import App from './App.vue'
 import router from './router'
 import { vReturnFocus } from './directives/returnFocus'
 import { lockPageBehindPopups } from './utils/pageLock'
+import { hideFocusRingAfterPress } from './utils/pressed'
 
 if (matchMedia('(display-mode: standalone)').matches) document.querySelector<HTMLMetaElement>('meta[name=viewport]')!.content += ', viewport-fit=cover'
 installNumericFields(document)
+hideFocusRingAfterPress(document.documentElement)
 PrimeVueStyles.clearLoadedStyleNames = () => {}
 document.documentElement.lang = language
 const app = createApp(App)

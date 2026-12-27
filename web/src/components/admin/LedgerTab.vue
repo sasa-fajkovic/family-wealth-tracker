@@ -4,20 +4,20 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeftRight, ArrowRight, ListFilter } from '@lucide/vue'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
-import { deleteMovement } from '../api/client'
-import BudgetLayout from '../components/budget/BudgetLayout.vue'
-import { useActionDialog } from '../composables/useActionDialog'
-import { refreshBudget, useBudgetMonth } from '../composables/useBudgetMonth'
-import { useDangerConfirm } from '../composables/useDangerConfirm'
-import BudgetActions, { type LineAction } from '../design/family/BudgetActions.vue'
-import { partLabels, planParts, type PlanPart } from '../design/plan'
-import PlanIcon from '../design/PlanIcon.vue'
-import { onPhone } from '../design/size'
-import { tr } from '../i18n'
-import type { LedgerLine } from '../types/budget'
-import { budgetMoney, monthName } from '../utils/budget'
-import { endLabel, lineForm } from '../utils/budgetMoves'
-import { formatDay } from '../utils/format'
+import { deleteMovement } from '../../api/client'
+import BudgetLayout from '../budget/BudgetLayout.vue'
+import { useActionDialog } from '../../composables/useActionDialog'
+import { refreshBudget, useBudgetMonth } from '../../composables/useBudgetMonth'
+import { useDangerConfirm } from '../../composables/useDangerConfirm'
+import BudgetActions, { type LineAction } from '../../design/family/BudgetActions.vue'
+import { partLabels, planParts, type PlanPart } from '../../design/plan'
+import PlanIcon from '../../design/PlanIcon.vue'
+import { onPhone } from '../../design/size'
+import { tr } from '../../i18n'
+import type { LedgerLine } from '../../types/budget'
+import { budgetMoney, monthName } from '../../utils/budget'
+import { endLabel, lineForm } from '../../utils/budgetMoves'
+import { formatDay } from '../../utils/format'
 
 const filters = ['all', ...planParts, 'moves'] as const
 const labels = { all: 'all', ...partLabels, moves: 'moves' } as const
@@ -65,18 +65,18 @@ const describe = (line: LedgerLine) => `${endLabel(line.from)} ${tr('movedTo')} 
 </script>
 
 <template>
-  <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
-    <template v-if="data && onPhone" #tools>
-      <Select class="ledger-filter" :class="{ filtered: filter !== 'all' }" :model-value="filter" :options="choices" option-value="name" option-label="label" :aria-label="$t('show')" scroll-height="none" @update:model-value="choose">
+  <BudgetLayout inside :month="month" :switching="switching" :data="data" @select="selectMonth">
+    <template v-if="data" #tools>
+      <div v-if="!onPhone" class="ledger-filters" role="group" :aria-label="$t('show')">
+        <button v-for="name in filters" :key="name" type="button" :aria-pressed="filter === name" @click="choose(name)">{{ $t(labels[name]) }}</button>
+      </div>
+      <Select v-else class="ledger-filter" :class="{ filtered: filter !== 'all' }" :model-value="filter" :options="choices" option-value="name" option-label="label" :aria-label="$t('show')" scroll-height="none" @update:model-value="choose">
         <template #dropdownicon><ListFilter aria-hidden="true" /></template>
       </Select>
     </template>
     <p v-if="error || problem" role="alert" class="plan-error">{{ error || problem }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
     <p v-if="!data && !error" role="status">{{ $t('loadingBudget') }}</p>
     <template v-if="data">
-      <div v-if="!onPhone" class="ledger-filters" role="group" :aria-label="$t('show')">
-        <button v-for="name in filters" :key="name" type="button" :aria-pressed="filter === name" @click="choose(name)">{{ $t(labels[name]) }}</button>
-      </div>
       <section class="wt-card ledger">
         <p v-if="!lines.length" class="wt-empty">{{ $t('nothingHereIn', { month: monthName(data.month) }) }}</p>
         <table v-else>
@@ -106,7 +106,7 @@ const describe = (line: LedgerLine) => `${endLabel(line.from)} ${tr('movedTo')} 
 </template>
 
 <style scoped>
-.ledger-filters { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: var(--budget-gap); }
+.ledger-filters { display: flex; flex-wrap: wrap; gap: .4rem; }
 .ledger-filters button { min-height: 2.2rem; padding: .3rem .95rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; background: var(--wt-surface); color: var(--wt-control-text); font-size: .85rem; font-weight: 570; }
 .ledger-filters button:hover { border-color: var(--wt-accent); }
 .ledger-filters button[aria-pressed=true] { background: var(--wt-selected); border-color: transparent; color: var(--wt-accent); font-weight: 650; }

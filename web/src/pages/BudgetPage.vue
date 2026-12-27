@@ -1,33 +1,34 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Copy, Search } from '@lucide/vue'
+import { Search } from '@lucide/vue'
 import Button from 'primevue/button'
 import { clearBudgetMonth } from '../api/client'
 import BudgetLayout from '../components/budget/BudgetLayout.vue'
 import CostGroup from '../components/budget/CostGroup.vue'
 import EmptyMonth from '../components/budget/EmptyMonth.vue'
 import MonthMoves from '../components/budget/MonthMoves.vue'
+import MonthTools from '../components/budget/MonthTools.vue'
 import PlanBar from '../components/budget/PlanBar.vue'
 import PlanRow from '../components/budget/PlanRow.vue'
 import PlanSection from '../components/budget/PlanSection.vue'
-import PlanTiles from '../components/budget/PlanTiles.vue'
 import UnsavedDialog from '../components/ui/UnsavedDialog.vue'
 import { useActionDialog, type BudgetAction } from '../composables/useActionDialog'
 import { useBudgetEdits } from '../composables/useBudgetEdits'
 import { changeBudgetMonth, expectedIn, isEmptyMonth, lastSaved, startedMonths, useBudgetMonth } from '../composables/useBudgetMonth'
 import { useDangerConfirm } from '../composables/useDangerConfirm'
 import { useRemoval } from '../composables/useRemoval'
-import BudgetActions, { type LineAction } from '../design/family/BudgetActions.vue'
-import BudgetFlow from '../design/BudgetFlow.vue'
-import { costLine, expectedLines, incomeLine, linePage, planParts, pocketLine, wealthLine, type PlanLine, type PlanPart } from '../design/plan'
+import type { LineAction } from '../design/family/BudgetActions.vue'
+import BudgetFunnel from '../design/BudgetFunnel.vue'
+import PartHead from '../design/PartHead.vue'
+import { costLine, expectedLines, incomeLine, linePage, partLabels, planParts, pocketLine, wealthLine, type PlanLine, type PlanPart } from '../design/plan'
 import { pocketColors } from '../design/planColors'
-import { onPhone } from '../design/size'
 import { tr } from '../i18n'
 import type { CostRow } from '../types/budget'
 import { budgetMoney, currentMonth, monthName } from '../utils/budget'
 import { costGroups, lineKey, sumCents, type LineKey } from '../utils/budgetAmounts'
 import { focusMonth, moveBetweenAmounts } from '../utils/budgetInput'
+import { formatMonth } from '../utils/format'
 import { goToElement, highlight, revealElement } from '../utils/reveal'
 import { startsWords } from '../utils/search'
 
@@ -42,20 +43,30 @@ const edits = useBudgetEdits(month, data)
 const { view, status, undo } = edits
 const bar = ref<InstanceType<typeof PlanBar>>()
 const query = ref('')
+const card = computed(() => planParts.find(part => part === route.query.card))
+const shows = (part: PlanPart) => !card.value || card.value === part
+const cardPage = (part: PlanPart) => ({ path: '/budget', query: { month: month.value, card: part } })
 
 const planned = computed(() => !!view.value && !isEmptyMonth(view.value))
 const waiting = computed(() => view.value && expectedIn(view.value))
 const grey = computed(() => waiting.value && expectedLines(waiting.value, view.value!.month))
 const started = computed(() => !!view.value && (planned.value || !!waiting.value || view.value.income.length > 0 || view.value.ledger.length > 0))
 const pocketColor = computed(() => pocketColors(view.value?.pockets ?? []))
-const income = computed(() => [...view.value?.income.map(row => incomeLine(row)) ?? [], ...grey.value?.income ?? []])
+const saved = ({ key, cents, expected, skipped }: PlanLine) => expected || skipped ? cents : edits.recorded(key)
+const ordered = (lines: PlanLine[]) => [...lines].sort((a, b) => saved(b) - saved(a))
+const income = computed(() => ordered([...view.value?.income.map(row => incomeLine(row)) ?? [], ...grey.value?.income ?? []]))
 const pockets = computed(() => {
   const { month = '', pockets = [] } = view.value ?? {}
-  if (!waiting.value) return pockets.map(row => pocketLine(row, pocketColor.value(row), month))
-  return pockets.flatMap(({ previous_cents, ...row }): PlanLine[] => previous_cents === null || row.archived ? []
-    : [{ ...pocketLine({ ...row, previous_cents }, pocketColor.value(row), month), cents: previous_cents, detail: undefined, warning: undefined, expected: true }])
+  if (!waiting.value) return ordered(pockets.map(row => pocketLine(row, pocketColor.value(row), month)))
+  return ordered(pockets.flatMap(({ previous_cents, ...row }): PlanLine[] => previous_cents === null || row.archived ? []
+    : [{ ...pocketLine({ ...row, previous_cents }, pocketColor.value(row), month), cents: previous_cents, detail: undefined, warning: undefined, expected: true }]))
 })
-const wealth = computed(() => grey.value?.wealth ?? view.value?.wealth.map(wealthLine) ?? [])
+const wealth = computed(() => ordered(grey.value?.wealth ?? view.value?.wealth.map(wealthLine) ?? []))
+const blocked = computed(() => {
+  if (!view.value || edits.balanced.value) return
+  const left = view.value.totals.left_cents
+  return `${tr(left < 0 ? 'morePlannedThanIncome' : 'incomeLeft')}: ${budgetMoney(left)}. ${tr('youCanSaveAt', { amount: budgetMoney(0) })}.`
+})
 const totalOf = (lines: PlanLine[]) => lines.reduce((sum, { cents }) => sum + cents, 0)
 const allCosts = computed((): (CostRow & { skipped?: boolean })[] => {
   const { filled, costs = [], skipped = [] } = view.value ?? {}
@@ -69,22 +80,25 @@ const costs = computed(() => {
 })
 const groups = computed(() => {
   const paid = costs.value.filter(row => row.pocket_id)
+  const own = costGroups(costs.value.filter(row => !row.pocket_id))
+  const size = (group: Group) => linesOf(group).reduce((sum, line) => sum + saved(line), 0)
   return [
-    ...costGroups(costs.value.filter(row => !row.pocket_id)),
+    ...own.sort((a, b) => size(b) - size(a)),
     ...paid.length ? [{ id: '', name: tr('paidFromPockets'), color: 'var(--chart-fund)', rows: paid, total: sumCents(paid) }] : [],
   ]
 })
-type Group = typeof groups.value[number]
+type Group = ReturnType<typeof costGroups<CostRow & { skipped?: boolean }>>[number]
 function linesOf({ rows }: Group): PlanLine[] {
-  return rows.map(({ skipped, ...row }) => ({ ...costLine(row, view.value!.month), skipped, expected: !skipped && !!waiting.value }))
+  return ordered(rows.map(({ skipped, ...row }) => ({ ...costLine(row, view.value!.month), skipped, expected: !skipped && !!waiting.value })))
 }
+const spread = computed(() => searching.value || !!card.value)
 const opened = reactive(new Set<string>())
 const shut = reactive(new Set<string>())
 const unsaved = ({ rows }: Group) => rows.some(row => edits.changed(lineKey('cost', row.id)))
-const isOpen = (group: Group) => unsaved(group) || (searching.value ? !shut.has(group.id) : opened.has(group.id))
+const isOpen = (group: Group) => unsaved(group) || (spread.value ? !shut.has(group.id) : opened.has(group.id))
 function setOpen(group: Group, open: boolean) {
-  if (open) return searching.value ? shut.delete(group.id) : opened.add(group.id)
-  if (!unsaved(group)) return searching.value ? shut.add(group.id) : opened.delete(group.id)
+  if (open) return spread.value ? shut.delete(group.id) : opened.add(group.id)
+  if (!unsaved(group)) return spread.value ? shut.add(group.id) : opened.delete(group.id)
 }
 const allOpen = computed(() => groups.value.every(isOpen))
 function toggleAll() {
@@ -92,6 +106,12 @@ function toggleAll() {
   for (const group of groups.value) setOpen(group, open)
 }
 
+const partTotals = computed(() => ({
+  income: totalOf(income.value), costs: sumCents(allCosts.value.filter(row => !row.pocket_id)), pockets: totalOf(pockets.value), wealth: totalOf(wealth.value),
+}))
+const head = (part: PlanPart) => card.value ? { part, title: formatMonth(month.value) }
+  : { part, title: tr(partLabels[part]), total: partTotals.value[part], to: cardPage(part) }
+const page = (line: PlanLine) => linePage(line, month.value, card.value)
 const forms = { income: 'income', costs: 'cost', pockets: 'pocket', wealth: 'wealth' } as const
 const parts = { income: 'income', cost: 'costs', pocket: 'pockets', wealth: 'wealth' } as const
 function openForm(request: Omit<BudgetAction, 'kind' | 'month'>, opener: HTMLElement) {
@@ -134,7 +154,7 @@ function actions(line: PlanLine): LineAction[] {
   const change = { label: tr(line.kind === 'pocket' ? 'editPocket' : 'edit'), icon: 'pencil', run: (opener: HTMLElement) => edit(line, opener) }
   const back = edits.changed(line.key) ? [{ label: tr('backTo', { amount: budgetMoney(edits.recorded(line.key)) }), icon: 'undo', run: () => edits.cancel(line.key) }] : []
   const left = view.value?.totals.left_cents ?? 0
-  const balance = ['pocket', 'wealth'].includes(line.kind) && left && line.cents + left >= 0
+  const balance = line.kind !== 'income' && !line.pocket && left && line.cents + left >= 0
     ? [{ label: tr(left > 0 ? 'addTheRest' : 'takeOff', { amount: budgetMoney(Math.abs(left)) }), icon: left > 0 ? 'plus' : 'minus', run: () => edits.setAmount(line.key, line.cents + left) }] : []
   if (line.kind !== 'pocket') return [...back, ...balance, ...goOn(line), change, { label: tr(line.repeats || (line.running && line.every !== 0) ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
   const needed = view.value?.pockets.find(({ id }) => id === line.id)?.needed_cents ?? 0
@@ -147,10 +167,7 @@ function actions(line: PlanLine): LineAction[] {
   ]
 }
 const copyMonth = (opener: HTMLElement) => openForm({ form: 'copy' }, opener)
-const monthActions = computed<LineAction[]>(() => [
-  ...(onPhone.value ? [{ label: tr('copyFromAnotherMonth'), icon: 'copy', run: copyMonth }] : []),
-  { label: tr('clearMonth'), icon: 'trash', danger: true, disabled: !data.value?.filled && !startedMonths.has(month.value), run: () => void clear() },
-])
+const clearable = computed(() => !!data.value?.filled || startedMonths.has(month.value))
 const clearError = ref('')
 async function clear() {
   const period = month.value
@@ -169,6 +186,10 @@ async function clear() {
 function focusHeading(part: PlanPart) {
   document.querySelector<HTMLElement>(`#plan-${part} h2`)?.focus({ preventScroll: true })
 }
+function openPart(target: PlanPart | 'moves') {
+  if (target === 'moves') void reveal(target)
+  else void router.push(cardPage(target))
+}
 function jump(part: PlanPart) {
   const section = document.getElementById('plan-' + part)
   if (section) void goToElement(section, { focus: section.querySelector('h2') })
@@ -177,8 +198,8 @@ async function reveal(target: string) {
   await nextTick()
   const part = planParts.find(name => name === target)
   if (part) return jump(part)
-  const flow = document.querySelector<HTMLElement>(`.flow-row[data-line="${CSS.escape(target)}"]`)
-  if (flow) return goToElement(flow, { block: 'center' })
+  const moves = target === 'moves' && document.getElementById('moves-title')?.closest('section')
+  if (moves) return goToElement(moves)
   const row = await findRow(target)
   if (row) void (row.dataset.group ? goToElement : revealElement)(row, { focus: row.querySelector('a, button') })
 }
@@ -208,70 +229,70 @@ watch([() => route.fullPath, () => !!view.value && !switching.value], ([path, re
   if (!ready) return
   const { add: form, item, copy, focus } = route.query
   if (![form, item, copy, focus].some(Boolean)) return
-  void router.replace({ query: { month: month.value } })
+  void router.replace({ query: { month: month.value, card: card.value } })
   if (!open(path) && typeof focus === 'string') void reveal(focus)
 }, { immediate: true, flush: 'post' })
-watch(query, () => shut.clear())
+watch([query, card], () => shut.clear())
+watch(card, part => { if (part) void nextTick(() => focusHeading(part)) })
 watch(month, () => { query.value = ''; clearError.value = '' })
 </script>
 
 <template>
   <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
     <template v-if="data && !isEmptyMonth(data)" #tools>
-      <Button v-if="!onPhone" severity="secondary" outlined @click="copyMonth($event.currentTarget as HTMLElement)">
-        <Copy aria-hidden="true" /><span>{{ $t('copyFromAnotherMonth') }}</span>
-      </Button>
-      <BudgetActions :name="monthName(month)" :actions="monthActions" />
+      <MonthTools :clearable="clearable" @copy="copyMonth" @clear="clear" />
     </template>
-    <p v-if="error || clearError" role="alert" class="plan-error">{{ error || clearError }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
-    <p v-if="!view && !error" role="status">{{ $t('loadingBudget') }}</p>
-    <template v-if="view">
-      <EmptyMonth v-if="!planned" :data="view" />
-      <div v-if="started" class="plan" @keydown="moveBetweenAmounts">
-        <template v-if="planned">
-          <PlanTiles :data="view" @select="jump" />
-          <BudgetFlow :data="view" :pocket-color="pocketColor" @select="jump" />
-        </template>
-        <div class="plan-columns" :class="{ single: !planned && !waiting }">
-          <div class="plan-column">
-            <PlanSection part="income" :title="$t('income')" :total="totalOf(income)" :add-label="$t('addIncome')" @add="add('income', $event)">
-              <ul v-if="income.length">
-                <PlanRow v-for="line in income" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="linePage(line, month)" />
-              </ul>
-              <p v-else>{{ $t('noIncomeYet') }}</p>
-            </PlanSection>
-            <PlanSection v-if="planned || (waiting && allCosts.length)" part="costs" :class="{ grey: waiting }" :title="$t('costs')" :total="sumCents(allCosts.filter(row => !row.pocket_id))" :add-label="waiting ? undefined : $t('addCost')" @add="add('costs', $event)">
-              <div v-if="long || groups.length > 1" class="cost-tools">
-                <label v-if="long" class="plan-search">
-                  <Search aria-hidden="true" /><input v-model="query" type="search" :placeholder="$t('findACost')" :aria-label="$t('findACost')" @keydown.esc="query = ''">
-                </label>
-                <button type="button" :disabled="groups.length < 2" @click="toggleAll">{{ $t(allOpen ? 'closeAll' : 'openAll') }}</button>
-              </div>
-              <CostGroup v-for="group in groups" :key="group.id" :group="group" :open="isOpen(group)" :fixed="!!waiting" @toggle="setOpen(group, !isOpen(group))" @add="add('costs', $event, group.id)">
-                <PlanRow v-for="line in linesOf(group)" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="linePage(line, month)" />
-              </CostGroup>
-              <p v-if="!costs.length" role="status">{{ searching ? $t('noCostMatches') : $t('noCostsYet') }}</p>
-            </PlanSection>
-          </div>
-          <div class="plan-column">
-            <PlanSection v-if="planned || (waiting && pockets.length)" part="pockets" :class="{ grey: waiting }" :title="$t('pockets')" :total="totalOf(pockets)" :add-label="waiting ? undefined : $t('addPocket')" @add="add('pockets', $event)">
-              <ul v-if="pockets.length">
-                <PlanRow v-for="line in pockets" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="linePage(line, month)" />
-              </ul>
-              <p v-else>{{ $t('noPocketsYet') }}</p>
-            </PlanSection>
-            <PlanSection v-if="planned || (waiting && wealth.length)" part="wealth" :class="{ grey: waiting }" :title="$t('investingAndLoans')" :total="totalOf(wealth)" :add-label="waiting ? undefined : $t('addInvestmentOrPayment')" @add="add('wealth', $event)">
-              <ul v-if="wealth.length">
-                <PlanRow v-for="line in wealth" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="linePage(line, month)" />
-              </ul>
-              <p v-else>{{ $t('noWealthLinesYet') }}</p>
-            </PlanSection>
-            <MonthMoves :data="view" />
+    <PartHead v-if="view && card" :key="card" :part="card" :month="view.month" :cents="partTotals[card]" @select="selectMonth" />
+    <BudgetFunnel v-else-if="view && planned" :totals="view.totals" @select="openPart" />
+    <div class="wide-field">
+      <p v-if="error || clearError" role="alert" class="plan-error">{{ error || clearError }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
+      <p v-if="!view && !error" role="status">{{ $t('loadingBudget') }}</p>
+      <template v-if="view">
+        <EmptyMonth v-if="!planned" :data="view" />
+        <div v-if="started" class="plan" @keydown="moveBetweenAmounts">
+          <div class="plan-columns" :class="{ single: card || (!planned && !waiting), big: card }">
+            <div class="plan-column">
+              <PlanSection v-if="shows('income')" v-bind="head('income')" :class="{ grey: waiting && !view.income.length }" :add-label="$t('addIncome')" @add="add('income', $event)">
+                <ul v-if="income.length">
+                  <PlanRow v-for="line in income" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                </ul>
+                <p v-else>{{ $t('noIncomeYet') }}</p>
+              </PlanSection>
+              <PlanSection v-if="shows('costs') && (planned || (waiting && allCosts.length))" v-bind="head('costs')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addCost')" @add="add('costs', $event)">
+                <div v-if="long || groups.length > 1" class="cost-tools">
+                  <label v-if="long" class="plan-search">
+                    <Search aria-hidden="true" /><input v-model="query" type="search" :placeholder="$t('findACost')" :aria-label="$t('findACost')" @keydown.esc="query = ''; ($event.target as HTMLElement).blur()">
+                  </label>
+                  <button type="button" :disabled="groups.length < 2" @click="toggleAll">{{ $t(allOpen ? 'closeAll' : 'openAll') }}</button>
+                </div>
+                <div class="cost-groups">
+                  <CostGroup v-for="group in groups" :key="group.id" :group="group" :open="isOpen(group)" :fixed="!!waiting" @toggle="setOpen(group, !isOpen(group))" @add="add('costs', $event, group.id)">
+                    <PlanRow v-for="line in linesOf(group)" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                  </CostGroup>
+                </div>
+                <p v-if="!costs.length" role="status">{{ searching ? $t('noCostMatches') : $t('noCostsYet') }}</p>
+              </PlanSection>
+            </div>
+            <div class="plan-column">
+              <PlanSection v-if="shows('pockets') && (planned || (waiting && pockets.length))" v-bind="head('pockets')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addPocket')" @add="add('pockets', $event)">
+                <ul v-if="pockets.length">
+                  <PlanRow v-for="line in pockets" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                </ul>
+                <p v-else>{{ $t('noPocketsYet') }}</p>
+              </PlanSection>
+              <PlanSection v-if="shows('wealth') && (planned || (waiting && wealth.length))" v-bind="head('wealth')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addInvestmentOrPayment')" @add="add('wealth', $event)">
+                <ul v-if="wealth.length">
+                  <PlanRow v-for="line in wealth" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                </ul>
+                <p v-else>{{ $t('noWealthLinesYet') }}</p>
+              </PlanSection>
+              <MonthMoves v-if="!card" :data="view" />
+            </div>
           </div>
         </div>
-      </div>
-      <PlanBar v-if="planned || status !== 'idle' || undo" ref="bar" :month="view.month" :totals="planned ? view.totals : undefined" :edits="edits" @restored="findRow" />
-      <UnsavedDialog :visible="edits.asking.value" @choose="edits.choose" />
-    </template>
+        <PlanBar v-if="planned || status !== 'idle' || undo" ref="bar" :month="view.month" :totals="planned ? view.totals : undefined" :edits="edits" @restored="findRow" />
+        <UnsavedDialog :visible="edits.asking.value" :blocked="blocked" @choose="edits.choose" />
+      </template>
+    </div>
   </BudgetLayout>
 </template>

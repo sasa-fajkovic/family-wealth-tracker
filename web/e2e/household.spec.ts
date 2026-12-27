@@ -188,13 +188,13 @@ test.describe('Willow', () => {
     await page.getByRole('combobox', { name: 'Filter by person' }).click()
     await page.getByRole('option', { name: person, exact: true }).click()
     await expect(page.locator('.wealth-amount')).toHaveText('420,25 €')
-    const row = page.locator('.own-row')
+    const row = page.locator('.rows .line')
     await expect(row).toHaveText([new RegExp(examples[0].category + '.*\\+320\\s€420,25\\s€$')])
     await row.click()
-    const latest = page.locator(`[data-month="${months[1]}"]`)
-    await latest.getByRole('button').click()
-    await expect(latest).toContainText(new RegExp(examples[0].item + '.*\\+319,75.*420,25'))
     await expect(page.locator('main')).not.toContainText(examples[1].item)
+    await page.locator('.rows .item').click()
+    await expect(page.getByRole('heading', { name: examples[0].item, level: 1 })).toBeVisible()
+    await expect(page.locator(`[data-month="${months[1]}"]`)).toContainText(/\+319,75.*420,25/)
   })
 
   test('household charts, people and missing balances show the current month', async ({ page, request }) => {
@@ -291,7 +291,7 @@ test.describe('Willow', () => {
       }
       await page.goto('/' + screen + '?month=2018-01')
       const body = page.locator('.month-body')
-      const months = page.getByRole('navigation', { name: 'Budget months' }).getByRole('button')
+      const chosen = page.locator('[data-month-trigger]')
       const next = page.getByRole('button', { name: 'Next month', exact: true })
       await expect(body).toContainText('Cinema 01')
       const height = await body.evaluate((node: HTMLElement) => node.offsetHeight)
@@ -302,8 +302,7 @@ test.describe('Willow', () => {
       const pending = page.waitForRequest(february)
       await next.click()
       await pending
-      await expect(months.nth(3)).toHaveAttribute('aria-label', /^February 2018/)
-      await expect(months.nth(3)).toHaveAttribute('aria-current', 'date')
+      await expect(chosen).toHaveAttribute('aria-label', 'Budget month: February 2018')
       await expect(body).toHaveJSProperty('inert', true)
       await expect(page.locator('.budget-tools')).toHaveJSProperty('inert', true)
       expect(await body.evaluate((node: HTMLElement) => node.offsetHeight)).toBe(height)
@@ -313,14 +312,14 @@ test.describe('Willow', () => {
       await expect(body).toContainText('Cinema 03')
       resume()
       await expect(body).toHaveJSProperty('inert', false)
-      await expect(months.nth(3)).toHaveAttribute('aria-label', /^March 2018/)
+      await expect(chosen).toHaveAttribute('aria-label', 'Budget month: March 2018')
       await expect(body).toContainText('Cinema 03')
       await page.route('**/budget/months/2018-04', route =>
         route.fulfill({ status: 503, json: { error: 'Could not load April.' } }), { times: 1 })
       await next.click()
       await expect(body.getByRole('alert')).toBeVisible()
       await expect(body).not.toContainText('Cinema 03')
-      await expect(months.nth(3)).toHaveAttribute('aria-label', 'April 2018')
+      await expect(chosen).toHaveAttribute('aria-label', 'Budget month: April 2018')
       await body.getByRole('button', { name: 'Retry' }).click()
       await expect(body).toContainText('Cinema 04')
     })
@@ -485,8 +484,8 @@ test.describe('Willow', () => {
     await page.getByRole('link', { name, exact: true }).click()
     await expect(page).toHaveURL('/data-points?asset=' + source.id)
     await expect(page.getByRole('main')).toContainText('Archived')
-    await page.goto('/income')
-    await page.getByRole('group', { name: 'Group income by' }).getByRole('button', { name: 'Source' }).click()
+    await page.goto('/insights?year=' + monthFromNow(0).slice(0, 4))
+    await page.getByRole('group', { name: 'Income: Group by' }).getByRole('button', { name: 'Source' }).click()
     await expect(page.getByRole('main')).toContainText(name)
     expect(await values()).toEqual(before)
     await page.goto(url)
@@ -583,7 +582,7 @@ test.describe('Willow', () => {
     await page.getByRole('option', { name: 'Housing', exact: true }).click()
     await page.getByRole('button', { name: 'Continue', exact: true }).click()
     await page.getByRole('button', { name: 'Delete & reassign' }).click()
-    await expect(costs).toHaveText(['Rent', 'Groceries'])
+    await expect(costs).toHaveText(['Groceries', 'Rent'])
   })
 
   test('Willow saves cost and category icons independently', async ({ page, request }) => {
@@ -674,39 +673,37 @@ test.describe('Willow', () => {
     }
   })
 
-  test('a click beside the line reads the month on Wealth and Income', async ({ page, request }) => {
+  test('a click beside the line reads the month on Wealth and Insights', async ({ page, request }) => {
     const summary = await request.get('/api/v1/summary?range=1y')
     expect(summary.ok()).toBe(true)
     const { months } = await summary.json() as { months: string[] }
     await addItems(request, ['asset', 'cash-inflow'], months)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1280, height: 800 })
-    for (const [path, name] of [['/analytics', 'Net worth trend chart'], ['/income', 'Monthly income']]) {
+    for (const [path, name] of [['/analytics', 'Net worth trend chart'], ['/insights', 'Income']]) {
       await page.goto(path)
       const chart = page.getByRole('slider', { name })
       await expect(chart).toBeVisible()
-      const position = await chart.evaluate(el => ({ x: el.clientWidth * .57, y: el.clientHeight * .15 }))
+      const position = await chart.evaluate(el => ({ x: el.clientWidth * .57, y: el.clientHeight * .8 }))
       await chart.click({ position })
       await expect(page.locator('.chart-label')).toHaveText(/^\w+ \d{4}.*€$/)
       await expect(page).toHaveURL(path)
     }
   })
 
-  test('Willow uses flat time range buttons for both Wealth and Income', async ({ page }) => {
+  test('Willow uses flat time range buttons on Wealth', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    for (const path of ['/analytics', '/income']) {
-      await page.goto(path)
-      const range = page.getByRole('group', { name: 'Chart time range' })
-      for (const name of ['5Y', '1Y']) {
-        const button = range.getByRole('button', { name, exact: true })
-        await button.click()
-        await expect(button).toHaveAttribute('aria-pressed', 'true')
-        await expect(range.locator('[aria-pressed=true]')).toHaveCount(1)
-        const surface = button.locator('.p-togglebutton-content')
-        await expect(surface).toHaveCSS('box-shadow', 'none')
-        await expect(surface).toHaveCSS('border-bottom-width', '0px')
-        await expect(surface).toHaveCSS('transition-duration', '0s')
-      }
+    await page.goto('/analytics')
+    const range = page.getByRole('group', { name: 'Chart time range' })
+    for (const name of ['5Y', '1Y']) {
+      const button = range.getByRole('button', { name, exact: true })
+      await button.click()
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+      await expect(range.locator('[aria-pressed=true]')).toHaveCount(1)
+      const surface = button.locator('.p-togglebutton-content')
+      await expect(surface).toHaveCSS('box-shadow', 'none')
+      await expect(surface).toHaveCSS('border-bottom-width', '0px')
+      await expect(surface).toHaveCSS('transition-duration', '0s')
     }
   })
 
@@ -747,15 +744,15 @@ test.describe('Willow', () => {
 
   test('a single navigation keeps the active section across subpages', async ({ page }) => {
     const main = page.getByRole('navigation', { name: 'Primary', exact: true })
-    await expect(main.getByRole('link')).toHaveText(['Home', 'Budget', 'Wealth', 'Household'])
+    await expect(main.getByRole('link')).toHaveText(['Home', 'Budget', 'Wealth'])
     await page.goto('/calendar?month=2027-04')
     await expect(main.locator('[aria-current]')).toHaveText('Budget')
     const views = page.getByRole('navigation', { name: 'Budget views' })
-    await views.getByRole('link', { name: 'Income' }).click()
-    await expect(page).toHaveURL('/income')
+    await views.getByRole('link', { name: 'Insights' }).click()
+    await expect(page).toHaveURL('/insights')
     await expect(main.locator('[aria-current]')).toHaveText('Budget')
     await page.goto('/calendar?month=2027-04')
-    await main.getByRole('link', { name: 'Household', exact: true }).click()
+    await page.locator('.house-nav').getByRole('link', { name: 'Household', exact: true }).click()
     await expect(page).toHaveURL(/month=2027-04/)
     await page.locator('.house-manage').getByText('Categories', { exact: true }).click()
     await expect(page).toHaveURL('/admin?view=categories')
@@ -777,7 +774,8 @@ test.describe('Willow', () => {
   test('the top navigation becomes a bottom bar on phones and keeps the selected month', async ({ page }) => {
     const nav = page.getByRole('navigation', { name: 'Primary', exact: true })
     await page.setViewportSize({ width: 1366, height: 768 })
-    await expect(nav.getByRole('link', { name: 'Household' })).toBeVisible()
+    const household = page.locator('.house-nav').getByRole('link', { name: 'Household' })
+    await expect(household).toBeVisible()
     await nav.getByRole('link', { name: 'Budget', exact: true }).click()
     await page.setViewportSize({ width: 950, height: 720 })
     const tabs = page.locator('.budget-toolbar .wt-section-tabs')
@@ -785,7 +783,7 @@ test.describe('Willow', () => {
     expect(await tabs.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     await page.setViewportSize({ width: 360, height: 800 })
     await expect(nav).toHaveClass(/house-dock/)
-    await expect(nav.getByRole('link', { name: 'Household' })).toHaveAttribute('href', '/admin?month=2027-01')
+    await expect(household).toHaveAttribute('href', '/admin?month=2027-01')
     await page.reload()
     await expect(nav.locator('[aria-current]')).toHaveText('Budget')
     await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 360)
@@ -829,7 +827,7 @@ test.describe('Willow', () => {
       return money.format((await response.json()).current_total)
     }
     await page.goto('/?month=2018-02')
-    const value = page.getByTestId('home-net-worth')
+    const value = page.getByTestId('home-net-worth').locator('.wealth-amount')
     const february = await worth('2018-02')
     const march = await worth('2018-03')
     expect(february).not.toEqual(march)

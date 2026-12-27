@@ -41,6 +41,8 @@
   --shadow: 0 2px 3px #3c301105, 0 5px 16px #33302003;
   --wt-radius: .8rem;
   --card-radius: 1.35rem;
+  --card-width: 16.25rem;
+  --chart-height: clamp(13rem, 30vh, 17rem);
   --panel-pad: clamp(1.05rem, 1.65vw, 1.45rem);
   --panel-gap: clamp(.85rem, 1.35vw, 1.35rem);
   --wt-gutter: clamp(1rem, 2.45vw, 2.75rem);
@@ -62,7 +64,7 @@
 }
 
 @media (max-width: 949px) {
-  :root { --nav-height: 3.8rem; }
+  :root { --chart-height: 10rem; --nav-height: 3.8rem; }
 }
 @media (max-width: 767px) {
   :root { --wt-bottom-bar: calc(60px + env(safe-area-inset-bottom)); }
@@ -160,6 +162,8 @@
   outline: 2px solid var(--wt-accent);
   outline-offset: 2px;
 }
+[data-pressed] :is(button, a, summary, h2, [tabindex]):not(input, textarea):focus-visible { outline: none !important; }
+summary { user-select: none; }
 
 .wt-card {
   min-width: 0;
@@ -282,6 +286,7 @@
 .wt-month-panel-year { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; font-variant-numeric: tabular-nums; }
 .wt-month-panel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
 .wt-month-panel-grid button {
+  position: relative;
   min-height: 44px;
   border-radius: 22px;
   font-size: .875rem;
@@ -291,6 +296,20 @@
 .wt-month-panel-grid button.is-today:not([aria-current]) { box-shadow: inset 0 0 0 1px var(--wt-field-border); }
 .wt-month-panel-grid button[aria-current="true"] { background: var(--wt-selected); color: var(--wt-accent); font-weight: 700; }
 .wt-month-panel-grid button:disabled { opacity: .4; }
+.wt-month-panel-grid button:is(.filled, .rest, .over)::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: .4rem;
+  width: .28rem;
+  height: .28rem;
+  border-radius: 1rem;
+  background: var(--wt-accent);
+  transform: translateX(-50%);
+}
+.wt-month-panel-grid button:is(.rest, .over)::after { width: .62rem; }
+.wt-month-panel-grid button.rest::after { background: var(--chart-gold); }
+.wt-month-panel-grid button.over::after { background: var(--wt-danger); }
 .wt-section-tabs { display: flex; }
 .wt-section-tabs a {
   display: inline-flex;
@@ -330,20 +349,6 @@
   summary { min-height: 44px; padding-block: .625rem; }
   .wt-section-tabs a { min-width: 44px; justify-content: center; }
 }
-
-.wt-visibility {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  gap: .45rem;
-  border: 0;
-  background: transparent;
-  color: var(--wt-control-text);
-  font-size: .8125rem;
-  font-weight: 500;
-}
-.wt-visibility:hover:not(:disabled) { color: var(--wt-text); text-decoration: underline; text-underline-offset: .2em; }
-.wt-visibility:disabled { opacity: .5; }
 
 /* ── Empty / error state ─────────────────────────────────────────────────── */
 
@@ -504,7 +509,7 @@ body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
   opacity: 0;
   pointer-events: none;
 }
-.p-select, .p-autocomplete {
+.p-select {
   min-width: 0;
   max-width: 100%;
   font-size: 1rem;
@@ -518,27 +523,24 @@ body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
 .p-select-label:focus-visible { outline: none; }
 .p-select-clear-icon { color: var(--wt-text-muted); margin-inline-start: .25rem; }
 .p-select-clear-icon:hover { color: var(--wt-danger); }
-.p-select-dropdown, .p-autocomplete-dropdown {
+.p-select-dropdown {
   width: 2.5rem;
   flex: none;
   color: var(--wt-text-muted);
   background: transparent;
   border: none;
 }
-.p-autocomplete:has(.p-autocomplete-dropdown) .p-autocomplete-input { padding-right: 2.5rem; }
-.p-autocomplete-dropdown { position: absolute; inset: 1px 1px 1px auto; }
-.p-autocomplete-dropdown:enabled:hover,
 .p-select:not(.p-disabled, :has(.p-select-clear-icon:hover)):hover .p-select-dropdown { color: var(--wt-accent); }
 @media (max-width: 359px) {
   .p-select-label { padding-left: .5rem; }
   .p-select-dropdown { width: 1.75rem; }
 }
-.p-select-overlay, .p-autocomplete-overlay {
+.p-select-overlay {
   max-width: calc(100vw - 1.5rem);
   border: 1px solid var(--wt-field-border);
   border-radius: 6px;
 }
-.p-select-option, .p-autocomplete-option {
+.p-select-option {
   min-height: 2.5rem;
   padding: .5rem .75rem;
   border-radius: var(--wt-radius);
@@ -548,17 +550,17 @@ body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
   font-size: 1rem;
   line-height: 1.4;
 }
-:is(.p-select-option, .p-autocomplete-option)[aria-selected="true"] {
+.p-select-option[aria-selected="true"] {
   color: var(--wt-accent);
   background: var(--wt-selected);
   font-weight: 600;
 }
-:is(.p-select-option, .p-autocomplete-option):is(.p-focus, :hover):not(.p-disabled, [aria-selected="true"]) {
+.p-select-option:is(.p-focus, :hover):not(.p-disabled, [aria-selected="true"]) {
   color: var(--wt-text);
   background: var(--wt-hover);
 }
-body:has(.p-select-label:focus-visible, .p-autocomplete-input:focus-visible)
-  :is(.p-select-option, .p-autocomplete-option).p-focus:not(.p-disabled, :hover) {
+body:has(.p-select-label:focus-visible)
+  .p-select-option.p-focus:not(.p-disabled, :hover) {
   outline: 1px solid var(--wt-accent);
   outline-offset: -1px;
 }

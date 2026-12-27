@@ -4,7 +4,6 @@ import { HTTPException } from 'hono/http-exception'
 import { z } from 'zod'
 import type { HouseholdContents, RestoreChange, RestorePreview } from '../../../contracts/backup.js'
 import type { DataPoint, Database } from '../models/index.js'
-import { validateRentSource } from '../models/planning.js'
 import { duplicateKeys, pointSchema, validateDatabase, validatePoints } from '../models/validation.js'
 import { currentMonth } from '../calc/utils.js'
 import { validationException } from '../util/validationException.js'
@@ -33,7 +32,6 @@ export function checkedHousehold(database: unknown, recorded: DataPoint[]): Hous
   try {
     const { db: upgraded, points } = upgradeHousehold(database, recorded, currentMonth())
     const db = validateDatabase(upgraded)
-    if (db.planning) validateRentSource(db.planning, db)
     validatePoints(points, db)
     if (duplicateKeys(points).length) throw new RangeError('Two entries refer to the same item and month.')
     if (Buffer.byteLength(encodeDatabase(db)) > MAX_YAML_BYTES || Buffer.byteLength(encodeDataPoints(points)) > MAX_CSV_BYTES) {
@@ -83,7 +81,6 @@ export function contents({ db, points }: Household): HouseholdContents {
     entries: points.length,
     first_month: first,
     last_month: last,
-    has_scenario: Boolean(db.planning),
   }
 }
 
@@ -122,7 +119,6 @@ export function previewRestore(current: Household, incoming: Household, raw: str
   const before = plans(current.db)
   const after = plans(incoming.db)
   const other_changes: RestorePreview['other_changes'] = []
-  if (!isDeepStrictEqual(current.db.planning, incoming.db.planning)) other_changes.push('scenario')
   if (!isDeepStrictEqual(current.db.review, incoming.db.review)) other_changes.push('activity')
   return {
     current: contents(current), incoming: contents(incoming), created_at,

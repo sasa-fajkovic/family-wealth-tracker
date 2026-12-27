@@ -1,5 +1,20 @@
 import { hasKeyboard } from './keyboard'
 
+let entered: EventTarget | null = null
+export const wholeOnFirstClick = {
+  focus: ({ target }: Event) => whole(target),
+  mousedown: ({ target }: Event) => { entered = document.activeElement === target ? null : target },
+  mouseup: (event: Event) => {
+    if (entered !== event.target) return
+    entered = null
+    event.preventDefault()
+    whole(event.target)
+  },
+}
+function whole(field: EventTarget | null) {
+  if (field instanceof HTMLInputElement && field.ariaInvalid !== 'true') field.select()
+}
+
 export function focusMonth() {
   const triggers = document.querySelectorAll<HTMLElement>('[data-month-trigger], .months [aria-current]')
   ;[...triggers].find(trigger => trigger.checkVisibility())?.focus({ preventScroll: true })

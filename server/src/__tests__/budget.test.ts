@@ -7,6 +7,8 @@ import { Hono } from 'hono'
 import { parse, stringify } from 'yaml'
 import type { RestorePreview, RestoreResult } from '../../../contracts/backup.js'
 import type { BudgetMonth, BudgetOverview, BudgetState, MonthEdit, Movement, MovementInput, Pocket, PocketHistory } from '../../../contracts/budget.js'
+import type { BalanceMonth } from '../../../contracts/household.js'
+import type { SummaryResponse } from '../../../contracts/insights.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 
 const root = await mkdtemp(join(tmpdir(), 'wealth-budget-'))
@@ -17,7 +19,6 @@ process.env.DATA_POINTS_FILE = csv
 process.env.LOGS_DIR = join(root, 'logs')
 const { encodeDataPoints } = await import('../storage/csv.js')
 const { api, handleError } = await import('../api.js')
-const { defaultPlanning } = await import('../models/planning.js')
 const { currentMonth } = await import('../calc/utils.js')
 const app = new Hono()
 app.onError(handleError)
@@ -289,16 +290,18 @@ test('moves are added, replaced and deleted', async () => {
   assert.equal(move.note, 'Picnic')
   assert.deepEqual([(await month('2024-02')).pockets[0].balance_cents, (await month('2024-02')).totals.spent_cents], [3000, 2000])
   const replaced = await ok<Movement>(send('PUT', '/budget/movements/' + move.id, { date: '2024-03-01', from: { kind: 'available' }, to: { kind: 'wealth', id: 'fund' }, amount_cents: 10 }))
-  assert.deepEqual(replaced, { id: move.id, date: '2024-03-01', from: { kind: 'available' }, to: { kind: 'wealth', id: 'fund' }, amount_cents: 10, note: '' })
+  const { booked_at, ...rest } = replaced
+  assert.ok(Date.now() - Date.parse(booked_at!) < 60_000)
+  assert.deepEqual(rest, { id: move.id, date: '2024-03-01', from: { kind: 'available' }, to: { kind: 'wealth', id: 'fund' }, amount_cents: 10, note: '' })
   assert.deepEqual([(await month('2024-02')).pockets[0].balance_cents, (await month('2024-03')).totals.moved_out_cents], [5000, 10])
   const invested = await ok<Movement>(send('PUT', '/budget/movements/' + move.id, { date: '2024-03-01', from: { kind: 'pocket', id: 'holiday' }, to: { kind: 'wealth' }, amount_cents: 40, note: 'Shares' }))
-  assert.deepEqual(invested.to, { kind: 'wealth' })
+  assert.deepEqual([invested.to, 'booked_at' in invested], [{ kind: 'wealth' }, false])
   const march = await month('2024-03')
   assert.deepEqual([march.totals.spent_cents, march.pockets[0].balance_cents, march.ledger[0].to, march.ledger[0].note], [0, 4960, { kind: 'wealth' }, 'Shares'])
   assert.equal((await send('DELETE', '/budget/movements/' + move.id)).status, 204)
   assert.equal((await state()).budget.movements.length, 1)
   await refused(send('DELETE', '/budget/movements/' + move.id), 404, /Move not found/)
-  await refused(send('PUT', '/budget/movements/' + move.id, { ...replaced, id: undefined }), 404, /Move not found/)
+  await refused(send('PUT', '/budget/movements/' + move.id, { ...rest, id: undefined }), 404, /Move not found/)
   const base = { date: '2024-02-10', amount_cents: 1 }
   await refused(addMove({ ...base, from: { kind: 'pocket', id: 'holiday' }, to: { kind: 'pocket', id: 'holiday' } }), 400, /two different places/)
   await refused(addMove({ ...base, from: { kind: 'wealth', id: 'fund' }, to: { kind: 'wealth' } }), 400, /two different places/)
@@ -310,14 +313,52 @@ test('moves are added, replaced and deleted', async () => {
   }
 })
 
+test('buying and selling change the value of the item, never what was typed in', async () => {
+  await withPocket('Investing', 500000)
+  await writeFile(csv, encodeDataPoints([...points, point('fund', '2024-04', 9500)]))
+  const value = async (month: string) => (await ok<BalanceMonth>(get('/data-points/months/' + month))).entries.find(row => row.asset_id === 'fund')!.value
+  const worth = async () => (await ok<SummaryResponse>(get('/summary?range=max&as_of=2024-05'))).totals.slice(1)
+  const [before, typed] = [await worth(), (await files())[1]]
+  const buy: MovementInput = { date: '2024-02-10', from: { kind: 'pocket', id: 'investing' }, to: { kind: 'wealth', id: 'fund' }, amount_cents: 280050 }
+  const move = await ok<Movement>(addMove(buy), 201)
+  assert.deepEqual([await value('2024-01'), await value('2024-02'), await value('2024-03'), await value('2024-04')], [9000, 11800.5, null, 12300.5])
+  assert.deepEqual(await worth(), before)
+  assert.equal((await month('2024-02')).ledger.find(line => line.id === move.id)?.booked, true)
+  assert.equal((await month('2024-02')).pockets[0].balance_cents, 219950)
+
+  const edited = await ok<Movement>(send('PUT', '/budget/movements/' + move.id, { ...buy, amount_cents: 100000 }))
+  assert.deepEqual([edited.booked_at, await value('2024-02'), await value('2024-04')], [move.booked_at, 10000, 10500])
+  await ok(addMove({ ...buy, from: buy.to as MovementInput['from'], to: buy.from as MovementInput['to'], amount_cents: 30000 }), 201)
+  assert.deepEqual([await value('2024-02'), await value('2024-04'), await worth()], [9700, 10200, before])
+  assert.equal((await files())[1], typed)
+
+  await ok(send('POST', '/data-points/batch', { items: [{ asset_id: 'fund', year_month: '2024-02', value: 9900 }] }))
+  assert.deepEqual([await value('2024-02'), await value('2024-04')], [9900, 10200])
+  const april = (await ok<DataPoint[]>(get('/data-points?asset_id=fund&year_month=2024-04')))[0]
+  await ok(send('PATCH', '/data-points/' + april.id, { notes: 'checked' }))
+  assert.equal((parse((await files())[0]) as Database).budget!.movements.length, 3)
+  assert.deepEqual([await value('2024-04'), (await files())[1].includes('10200')], [10200, true])
+  assert.equal((await send('DELETE', '/budget/movements/' + move.id)).status, 204)
+  assert.deepEqual([await value('2024-02'), await value('2024-04')], [9900, 10200])
+})
+
+test('a move saved before this counted leaves the value alone, also after a change', async () => {
+  const old: Movement = { id: 'old', date: '2024-02-10', from: { kind: 'wealth', id: 'fund' }, to: { kind: 'available' }, amount_cents: 5000, note: '' }
+  await reset({ ...willow, budget: { version: 2, months: {}, pockets: [], movements: [old] } })
+  const recorded = async () => (await ok<DataPoint[]>(get('/data-points?asset_id=fund'))).map(({ year_month, value }) => [year_month, value])
+  const { id, ...input } = old
+  const changed = await ok<Movement>(send('PUT', '/budget/movements/' + id, { ...input, amount_cents: 7000 }))
+  assert.deepEqual([changed, await recorded(), (await month('2024-02')).ledger[0].booked], [{ ...old, amount_cents: 7000 }, [['2024-01', 9000]], undefined])
+})
+
 test('pockets have unique names, optional starting money and guarded endings', async () => {
-  const holiday = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Holiday', icon: 'beach', icon_color: '#be8119', kept_in: 'Envelope', starting: { date: '2024-01-05', amount_cents: 900 } }), 201)
-  assert.deepEqual(holiday, { id: 'holiday', name: 'Holiday', icon: 'beach', icon_color: '#be8119', kept_in: 'Envelope' })
+  const holiday = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Holiday', icon: 'beach', icon_color: '#be8119', starting: { date: '2024-01-05', amount_cents: 900 } }), 201)
+  assert.deepEqual(holiday, { id: 'holiday', name: 'Holiday', icon: 'beach', icon_color: '#be8119' })
   await refused(send('POST', '/budget/pockets', { name: 'HOLIDAY' }), 409, /already exists/)
   const car = await withPocket('Car')
   await refused(send('PATCH', '/budget/pockets/car', { name: 'holiday' }), 409, /already exists/)
-  assert.deepEqual(await ok(send('PATCH', '/budget/pockets/holiday', { icon: null, kept_in: null, name: 'Trips' })), { id: 'holiday', name: 'Trips', icon_color: '#be8119' })
-  assert.equal((await send('PATCH', '/budget/pockets/holiday', { kept_in: 'x'.repeat(81) })).status, 400)
+  assert.deepEqual(await ok(send('PATCH', '/budget/pockets/holiday', { icon: null, name: 'Trips' })), { id: 'holiday', name: 'Trips', icon_color: '#be8119' })
+  assert.equal((await send('PATCH', '/budget/pockets/holiday', { kept_in: 'Envelope' })).status, 400)
 
   await refused(send('PATCH', '/budget/pockets/holiday', { archived: true }), 400, /Move the money out of this pocket first\./)
   await refused(send('DELETE', '/budget/pockets/holiday'), 409, /Archive this pocket instead\. It has budget history\./)
@@ -350,7 +391,7 @@ test('items used in the budget cannot be deleted, income sources take their days
   assert.deepEqual((await state()).budget.months['2024-01'], { costs: [], pockets: [], wealth: [{ asset_id: 'loan', amount_cents: 0 }] })
   await edited('2024-01', { wealth: [{ asset_id: 'loan', amount_cents: null }] })
   assert.equal((await send('DELETE', '/assets/loan?force=true')).status, 204)
-  assert.deepEqual((await readPoints()).map(p => p.asset_id).sort(), ['fund', 'shop', 'studio'])
+  assert.deepEqual((await readPoints()).map(p => p.asset_id).sort(), ['fund', 'fund', 'shop', 'studio'])
   await edited('2024-06', { income: [{ asset_id: 'studio', amount_cents: 5 }] })
   await refused(send('PATCH', '/assets/studio', { closed_at: '2024-05' }), 400, /amount in 2024-06/)
 })
@@ -554,27 +595,13 @@ test('a balances file that moves an income amount keeps its payment day and note
   assert.deepEqual(income.map(row => [row.asset_id, row.day, row.note]).sort(), [['lantern', undefined, undefined], ['studio', undefined, undefined]])
 })
 
-test('an income source used as rent leaves the scenario when it is deleted or becomes an asset', async () => {
-  const plan = defaultPlanning('2024-01')
-  const linked = { ...willow, planning: { ...plan, property: { ...plan.property, rent_asset_id: 'studio', monthly_rent_cents: 65000 } } }
-  for (const [method, path, body] of [['DELETE', '/assets/studio?force=true', undefined], ['PATCH', '/assets/studio', { category_id: 'funds' }]] as const) {
-    await reset(linked, method === 'DELETE' ? points : points.filter(p => p.asset_id !== 'studio'))
-    assert.ok((await send(method, path, body)).ok)
-    const { planning } = parse((await files())[0]) as Database
-    assert.deepEqual([planning?.property.rent_asset_id, planning?.property.monthly_rent_cents], [null, 65000])
-    const backup = await ok<object>(get('/export/household'))
-    await ok(send('POST', '/import/household?preview=true', backup))
-    await ok(send('POST', '/projection-plan/preview', { plan: planning }))
-  }
-})
-
-test('a broken rent link of the current household does not block a restore', async () => {
-  const backup = await ok<object>(get('/export/household'))
-  const plan = defaultPlanning('2024-01')
-  await reset({ ...willow, planning: { ...plan, property: { ...plan.property, rent_asset_id: 'gone' } } })
-  const { revision } = await ok<RestorePreview>(send('POST', '/import/household?preview=true', backup))
-  await ok(app.request('/api/v1/import/household', { method: 'POST', headers: { 'content-type': 'application/json', 'If-Match': `"${revision}"` }, body: JSON.stringify(backup) }))
-  assert.equal((parse((await files())[0]) as Database).planning, undefined)
+test('a backup with a plan of the removed "What if?" page can be restored', async () => {
+  const backup = await ok<{ database: object }>(get('/export/household'))
+  const old = { ...backup, database: { ...backup.database, planning: { as_of: '2024-01', years: 5 } } }
+  const { identical, revision } = await ok<RestorePreview>(send('POST', '/import/household?preview=true', old))
+  assert.equal(identical, true)
+  await ok(app.request('/api/v1/import/household', { method: 'POST', headers: { 'content-type': 'application/json', 'If-Match': `"${revision}"` }, body: JSON.stringify(old) }))
+  assert.ok(!('planning' in parse((await files())[0])))
 })
 
 test('an item with amounts stays on its side of income and wealth', async () => {

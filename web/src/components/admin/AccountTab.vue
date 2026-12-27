@@ -2,6 +2,7 @@
 import { tr, translateApiError } from '../../i18n'
 import { MIN_PASSWORD_LENGTH, passwordProblem } from '../../../../server/src/shared/password'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
+import { useUnsavedChoice } from '../../composables/useUnsavedChoice'
 import { computed, ref } from 'vue'
 import { KeyRound, Lock } from '@lucide/vue'
 import Button from 'primevue/button'
@@ -16,6 +17,7 @@ import type { ApiKeyAccess, ApiKeyGroup, ApiKeySummary, AppConnection } from '..
 import { formatDateTime } from '../../utils/format'
 import { hasKeyboard } from '../../utils/keyboard'
 import EmptyState from '../ui/EmptyState.vue'
+import UnsavedDialog from '../ui/UnsavedDialog.vue'
 import ConnectedApps from './ConnectedApps.vue'
 
 const confirmDanger = useDangerConfirm()
@@ -30,14 +32,12 @@ const groupLabels: Record<ApiKeyGroup, string> = {
   setup: tr('setup'),
   budget: tr('budget'),
   review: tr('review'),
-  planning: tr('planning'),
 }
 const groupOptions: { value: ApiKeyGroup; description: string }[] = [
   { value: 'balances', description: tr('recordCorrectAndDeleteMonthlyBalances') },
   { value: 'setup', description: tr('addChangeAndDeletePeopleCategoriesAndAssets') },
   { value: 'budget', description: tr('editTheBudgetPlan') },
   { value: 'review', description: tr('editTheMonthReviewAndImportBankStatements') },
-  { value: 'planning', description: tr('saveThePlanningScenario') },
 ]
 
 const username = ref('')
@@ -63,6 +63,18 @@ function togglePassword() {
   passwordChanged.value = false
   passwordError.value = null
   editingPassword.value = !editingPassword.value
+}
+
+const { asking, choose, leaveField } = useUnsavedChoice()
+const passwordForm = ref<HTMLFormElement>()
+const passwordTyped = () => !!(currentPassword.value || newPassword.value || repeatPassword.value)
+async function leavePassword(event: KeyboardEvent) {
+  await leaveField(event.target as HTMLElement, {
+    left: passwordTyped,
+    save: () => passwordForm.value?.requestSubmit(),
+    discard: togglePassword,
+  })
+  if (editingPassword.value && !passwordTyped()) togglePassword()
 }
 
 const createVisible = ref(false)
@@ -209,6 +221,7 @@ void load()
 
 <template>
   <div class="house-settings">
+    <UnsavedDialog :visible="asking" @choose="choose" />
     <div v-if="loadError">
       <Message severity="error" class="w-full">{{ $t('couldNotLoadTheAccount') }} {{ loadError }}</Message>
       <Button :label="$t('retry')" text size="small" class="mt-2" @click="load" />
@@ -224,20 +237,20 @@ void load()
         <template v-if="username">{{ $t('signedInAs') }} <strong>{{ username }}</strong>.</template>
         <template v-if="editingPassword"> {{ $t('changingThePasswordSignsOutYourOtherDevices') }}</template>
       </p>
-      <form v-if="editingPassword" class="flex flex-col gap-3" @submit.prevent="submitPassword">
+      <form v-if="editingPassword" ref="passwordForm" class="flex flex-col gap-3" @submit.prevent="submitPassword">
         <input type="text" name="username" autocomplete="username" :value="username" hidden readonly />
         <div>
           <label for="current-password" class="mb-1 block">{{ $t('currentPassword') }}</label>
-          <InputText id="current-password" v-model="currentPassword" type="password" autocomplete="current-password" class="w-full" required />
+          <InputText id="current-password" v-model="currentPassword" @keydown.esc="currentPassword = ''; leavePassword($event)" type="password" autocomplete="current-password" class="w-full" required />
         </div>
         <div>
           <label for="new-password" class="mb-1 block">{{ $t('newPassword') }}</label>
-          <InputText id="new-password" v-model="newPassword" type="password" autocomplete="new-password" class="w-full" required />
+          <InputText id="new-password" v-model="newPassword" @keydown.esc="newPassword = ''; leavePassword($event)" type="password" autocomplete="new-password" class="w-full" required />
           <p class="text-xs text-gray-500 dark:text-zinc-400 mt-1">{{ $t('atLeast') }} {{ MIN_PASSWORD_LENGTH }} {{ $t('characters') }}</p>
         </div>
         <div>
           <label for="repeat-password" class="mb-1 block">{{ $t('repeatNewPassword') }}</label>
-          <InputText id="repeat-password" v-model="repeatPassword" type="password" autocomplete="new-password" class="w-full" required />
+          <InputText id="repeat-password" v-model="repeatPassword" @keydown.esc="repeatPassword = ''; leavePassword($event)" type="password" autocomplete="new-password" class="w-full" required />
         </div>
         <p v-if="passwordError" role="alert" class="text-xs text-red-600">{{ passwordError }}</p>
         <Message v-if="passwordChanged" severity="success" class="w-full">{{ $t('passwordChangedYourOtherDevicesAreSignedOut') }}</Message>

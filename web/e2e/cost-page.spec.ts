@@ -28,8 +28,6 @@ test('the name of a cost opens its page, where it is changed month by month', as
   await expect(fact(page, 'Repeats')).toContainText('Every month')
   await expect(fact(page, 'Paid from')).toContainText('This month’s income')
   await expect(page.locator('.cost-facts')).toContainText('New contract')
-  await expect(page.locator('.month-line')).toHaveCount(3)
-  await page.getByRole('button', { name: 'Planned 1' }).click()
   await expect(page.locator('.month-line')).toHaveCount(4)
 
   const form = page.getByRole('dialog', { name: 'Edit Rent' })
@@ -77,7 +75,7 @@ test('income, investments and pockets open their own pages from the plan', async
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
   await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
-  for (const [text, key] of [['Lantern Works', 'income:' + ids.salary], ['Index fund', 'wealth:' + ids.fund]]) {
+  for (const [text, key] of [['Lantern Works', 'income:' + ids.salary], ['Index fund', 'wealth:' + ids.fund], ['Holidays', 'pocket:' + holidays.id]]) {
     await openPlan(page, '2031-01')
     await name(page, text).click()
     await expect(page.getByRole('heading', { name: text, level: 1 })).toBeVisible()
@@ -87,9 +85,6 @@ test('income, investments and pockets open their own pages from the plan', async
     await expect(page).toHaveURL('/budget?month=2031-01')
     await expect(name(page, text)).toBeFocused()
   }
-  await name(page, 'Holidays').click()
-  await expect(page).toHaveURL('/pockets?month=2031-01')
-  await expect(page.locator(`[data-pocket="${holidays.id}"] .pocket-open`)).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('the label over the line of a cost goes to that month in its list', async ({ page, request }) => {

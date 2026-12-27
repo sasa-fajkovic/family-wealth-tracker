@@ -1,6 +1,7 @@
 import type { BudgetMonth, BudgetTotals, CostRow, MonthEdit, PocketRow } from '../types/budget'
 import { tr } from '../i18n.ts'
 import { budgetMoney, monthName } from './budget.ts'
+import { byName } from './sorting.ts'
 import { amountCents } from './typedAmount.ts'
 
 export type LineKind = 'income' | 'cost' | 'pocket' | 'wealth'
@@ -115,13 +116,5 @@ export function costGroups<T extends { category_id: string; category: string; co
     if (group) group.rows.push(row)
     else groups.set(row.category_id, { id: row.category_id, name: row.category, color: row.color, rows: [row] })
   }
-  return [...groups.values()].map(group => ({ ...group, total: sumCents(group.rows) }))
-}
-
-export function pocketPlaces<T extends { kept_in?: string; balance_cents: number }>(pockets: T[]) {
-  const places = new Map<string, T[]>()
-  for (const row of pockets) places.set(row.kept_in ?? '', [...places.get(row.kept_in ?? '') ?? [], row])
-  return [...places]
-    .sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b))
-    .map(([name, rows]) => ({ name, rows, total: rows.reduce((sum, row) => sum + row.balance_cents, 0) }))
+  return byName([...groups.values()]).map(group => ({ ...group, total: sumCents(group.rows) }))
 }

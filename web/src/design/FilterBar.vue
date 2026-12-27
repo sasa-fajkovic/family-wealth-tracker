@@ -11,7 +11,7 @@ const id = useId()
 <template>
   <div class="house-tools filter-bar">
     <label class="house-search">
-      <Search /><input v-model="search" type="search" :aria-label="label" :placeholder="placeholder" />
+      <Search /><input v-model="search" type="search" @keydown.esc="search = ''; ($event.target as HTMLElement).blur()" :aria-label="label" :placeholder="placeholder" />
     </label>
     <button class="filter-toggle" :class="{ active: open || applied }" type="button" :aria-controls="id" :aria-expanded="open" @click="open = !open">
       <SlidersHorizontal /> {{ $t('filters') }}<span v-if="applied"> ({{ applied }})</span>

@@ -3,6 +3,7 @@ import { shiftMonth } from '../utils/budget'
 import { amountText } from '../utils/format'
 import { itemColor } from '../utils/itemColor'
 import { owed } from '../utils/debts'
+import { sortedBy } from '../utils/sorting'
 
 export interface MonthlyRow {
   assetId: string
@@ -30,9 +31,14 @@ export interface NetWorth {
   change: number | null
 }
 
+export interface SavedAmount {
+  row: MonthlyRow
+  before: number | null
+  after: number
+}
+
 export interface SaveSummary {
-  created: number
-  updated: number
+  saved: SavedAmount[]
   failed: number
 }
 
@@ -44,12 +50,10 @@ export function balanceText(row: Pick<MonthlyRow, 'categoryType'>, value: number
   return amountText(shownAmount(row, value))
 }
 
-const nameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
-
 export function monthlyRows(snapshot: BalanceMonth): MonthlyRow[] {
   const people = new Map(snapshot.persons.map(person => [person.id, person.name]))
   const categories = new Map(snapshot.categories.map(category => [category.id, category]))
-  return snapshot.entries.map<MonthlyRow>(entry => {
+  return sortedBy(snapshot.entries.map((entry): MonthlyRow => {
     const category = categories.get(entry.category_id)
     const categoryType = category?.type ?? 'asset'
     return {
@@ -72,11 +76,7 @@ export function monthlyRows(snapshot: BalanceMonth): MonthlyRow[] {
       active: entry.active,
       span: entry.span,
     }
-  }).sort((a, b) =>
-    nameOrder.compare(a.assetName, b.assetName) ||
-    nameOrder.compare(a.categoryName, b.categoryName) ||
-    nameOrder.compare(a.personName, b.personName),
-  )
+  }), row => row.assetName, row => row.categoryName, row => row.personName)
 }
 
 export function isChanged(row: MonthlyRow) {

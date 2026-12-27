@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { tr, translateApiError } from '../i18n.ts'
+import { byName, sortedHousehold, sortedMonth } from '../utils/sorting.ts'
 import type { Account, ApiKeyGroup, ApiKeySummary, AppConnection } from '../../../contracts/account'
 import type { ImportSummary, OrphanReport, RestorePreview, RestoreResult } from '../../../contracts/backup'
 // web/src/api/client.ts
@@ -113,7 +114,7 @@ function forgetAnswers() {
   writes.value++
 }
 
-function answerTo<T>(path: string): Answer<T> {
+function answerTo<T>(path: string, arrange = (data: T) => data): Answer<T> {
   const answer: Answer<T> = {
     get known() { return answers.get(path)?.data as T | undefined },
     async load(signal) {
@@ -123,7 +124,7 @@ function answerTo<T>(path: string): Answer<T> {
       if (begun !== writes.value) return answer.load(signal)
       const last = answers.get(path)
       if (last?.text === text) return last.data as T
-      const data = JSON.parse(text) as T
+      const data = arrange(JSON.parse(text))
       answers.set(path, { text, data })
       return data
     },
@@ -198,7 +199,7 @@ export async function countDataPoints(assetId: string): Promise<number> {
 }
 
 export function getHouseholdMonth(month: string): Answer<HouseholdMonth> {
-  return answerTo(`/data-points/months/${encodeURIComponent(month)}?include=household`)
+  return answerTo(`/data-points/months/${encodeURIComponent(month)}?include=household`, sortedHousehold)
 }
 
 export function getBalanceMonth(month: string): Answer<BalanceMonth> {
@@ -250,12 +251,8 @@ export function getProjectionComparison(years: number): Answer<ProjectionCompari
 
 // ── Persons ─────────────────────────────────────────────────────────────────
 
-export function getPerson(id: string): Promise<Person> {
-  return apiFetch('/persons/' + encodeURIComponent(id))
-}
-
 export function getPersons(): Answer<Person[]> {
-  return answerTo('/persons')
+  return answerTo('/persons', byName)
 }
 
 export function createPerson(data: CreatePersonPayload): Promise<Person> {
@@ -324,7 +321,7 @@ export function getBudgetState(): Answer<BudgetState> {
 }
 
 export function getBudgetMonth(month: string): Answer<BudgetMonth> {
-  return answerTo(budgetPath(month))
+  return answerTo(budgetPath(month), sortedMonth)
 }
 
 export function getBudgetOverview(month: string): Answer<BudgetOverview> {
@@ -332,15 +329,15 @@ export function getBudgetOverview(month: string): Answer<BudgetOverview> {
 }
 
 export function editBudgetMonth(month: string, edit: MonthEdit): Promise<BudgetMonth> {
-  return apiFetch(budgetPath(month), { method: 'PATCH', body: JSON.stringify(edit) })
+  return apiFetch<BudgetMonth>(budgetPath(month), { method: 'PATCH', body: JSON.stringify(edit) }).then(sortedMonth)
 }
 
 export function copyBudgetMonth(month: string, copy: MonthCopy): Promise<BudgetMonth> {
-  return apiFetch(budgetPath(month) + '/copy', { method: 'POST', body: JSON.stringify(copy) })
+  return apiFetch<BudgetMonth>(budgetPath(month) + '/copy', { method: 'POST', body: JSON.stringify(copy) }).then(sortedMonth)
 }
 
 export function clearBudgetMonth(month: string, revision: string): Promise<BudgetMonth> {
-  return apiFetch(budgetPath(month) + '/clear', { method: 'POST', body: JSON.stringify({ revision }) })
+  return apiFetch<BudgetMonth>(budgetPath(month) + '/clear', { method: 'POST', body: JSON.stringify({ revision }) }).then(sortedMonth)
 }
 
 export function saveMovement(move: MovementInput, id?: string): Promise<Movement> {
@@ -352,7 +349,7 @@ export function deleteMovement(id: string): Promise<void> {
 }
 
 export function getPockets(): Answer<Pocket[]> {
-  return answerTo('/budget/pockets')
+  return answerTo('/budget/pockets', byName)
 }
 
 export function createPocket(pocket: PocketInput): Promise<Pocket> {
@@ -367,8 +364,8 @@ export function deletePocket(id: string): Promise<void> {
   return apiFetch('/budget/pockets/' + id, { method: 'DELETE' })
 }
 
-export function getPocketHistory(id: string): Promise<PocketHistory> {
-  return apiFetch(`/budget/pockets/${id}/history`)
+export function getPocketHistory(id: string): Answer<PocketHistory> {
+  return answerTo(`/budget/pockets/${encodeURIComponent(id)}/history`)
 }
 
 export type ApiKeyRequest = { scope: 'read' | 'write' } | { groups: ApiKeyGroup[] }
@@ -382,7 +379,7 @@ export function changePassword(currentPassword: string, newPassword: string): Pr
 }
 
 export function getApiKeys(): Answer<ApiKeySummary[]> {
-  return answerTo('/account/api-keys')
+  return answerTo('/account/api-keys', byName)
 }
 
 export function createApiKey(name: string, access: ApiKeyRequest): Promise<{ key: string; api_key: ApiKeySummary }> {
@@ -394,7 +391,7 @@ export function revokeApiKey(id: string): Promise<void> {
 }
 
 export function getConnections(): Answer<AppConnection[]> {
-  return answerTo('/account/connections')
+  return answerTo('/account/connections', byName)
 }
 
 export function disconnectApp(id: string): Promise<void> {

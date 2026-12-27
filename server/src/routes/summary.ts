@@ -2,12 +2,13 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { readDbAndDataPoints } from '../storage/index.js'
+import { readBalances } from '../storage/balances.js'
 import { resolveInclusion } from '../shared/household.js'
 import { monthRange } from '../calc/utils.js'
 import { rangeStart } from '../calc/ranges.js'
 import { ObservationIndex } from '../calc/observations.js'
 import { aggregateSummary, observationCoverage } from '../calc/summary.js'
+import { pocketWealth } from '../calc/pocketWealth.js'
 import { deriveMonthBounds } from '../util/monthBounds.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
 import type { SummaryOptions } from '../../../contracts/insights.js'
@@ -26,15 +27,17 @@ const querySchema = z.object({
   planned: flagSchema,   // true = extend timelines past today to the last planned data point
 }).strict()
 
-export function summarize(db: Database, dataPoints: DataPoint[], { range, person, tracking, planned, asOf }: SummaryOptions) {
+export function summarize(db: Database, balances: DataPoint[], { range, person, tracking, planned, asOf }: SummaryOptions) {
   const trackingMode = tracking === true
+  const pockets = trackingMode || person ? undefined : pocketWealth(db)
+  const dataPoints = [...balances, ...pockets?.dataPoints ?? []]
 
   // Filter categories by tracking mode: wealth view shows asset+liability; cash-inflow view shows only cash-inflow
-  const relevantCategories = db.categories.filter(cat =>
+  const relevantCategories = [...db.categories.filter(cat =>
     trackingMode ? cat.type === 'cash-inflow' : cat.type !== 'cash-inflow' && cat.type !== 'expense',
-  )
+  ), ...pockets?.categories ?? []]
   const categoriesById = new Map(relevantCategories.map(cat => [cat.id, cat]))
-  const filteredAssets = db.assets.filter(asset => {
+  const filteredAssets = [...db.assets, ...pockets?.assets ?? []].filter(asset => {
     const category = categoriesById.get(asset.category_id)
     return category && (!person || asset.person_id === person)
       && (trackingMode || resolveInclusion(asset, category).effective_include_in_current_wealth)
@@ -57,7 +60,7 @@ export function summarize(db: Database, dataPoints: DataPoint[], { range, person
 
 router.get('/', zValidator('query', querySchema, hook), async (c) => {
   const { range, person_id, tracking, planned, as_of } = c.req.valid('query')
-  const { db, dataPoints } = await readDbAndDataPoints()
+  const { db, dataPoints } = await readBalances()
   return c.json(summarize(db, dataPoints, { range, person: person_id, asOf: as_of, tracking, planned }))
 })
 

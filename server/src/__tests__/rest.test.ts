@@ -18,7 +18,7 @@ after(() => rm(root, { recursive: true, force: true }))
 
 const time = '2024-01-01T00:00:00Z'
 const household = {
-  persons: [{ id: 'fern', name: 'Fern', accounts: [{ kind: 'trading', institution: 'Meadow Bank', number: 'M-1' }] }, { id: 'reed', name: 'Reed' }],
+  persons: [{ id: 'fern', name: 'Fern' }, { id: 'reed', name: 'Reed' }],
   categories: [
     { id: 'funds', name: 'Funds', type: 'asset', color: '#387adc', projected_yearly_growth: 0 },
     { id: 'salary', name: 'Salary', type: 'cash-inflow', color: '#387adc', projected_yearly_growth: 0 },
@@ -91,7 +91,7 @@ describe('REST conventions', () => {
     }
     assert.equal((await send('POST', '/import/household?preview=1', {})).status, 400)
     assert.equal((await send('DELETE', '/assets/index-fund?force=1')).status, 400)
-    for (const path of ['/assets?person_id=fern', '/persons?name=Fern', '/categories?type=asset', '/assets/index-fund?month=2024-01', '/budget?month=2024-01', '/budget/months/2024-01?person=fern', '/review?month=2024-01', '/projection-plan?owner_id=fern', '/summary?tracking=TRUE', '/summary?person=fern', '/data-points?person=fern', '/projections?year=5', '/budget/overview?month=2024-01&person=fern']) {
+    for (const path of ['/assets?person_id=fern', '/persons?name=Fern', '/categories?type=asset', '/assets/index-fund?month=2024-01', '/budget?month=2024-01', '/budget/months/2024-01?person=fern', '/review?month=2024-01', '/summary?tracking=TRUE', '/summary?person=fern', '/data-points?person=fern', '/projections?year=5', '/budget/overview?month=2024-01&person=fern']) {
       assert.equal((await send('GET', path)).status, 400, path)
     }
     assert.deepEqual(await (await send('GET', '/summary?tracking=TRUE')).json(), { error: 'must be true or false', issues: [{ field: 'tracking', message: 'must be true or false' }] })

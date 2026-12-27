@@ -4,7 +4,7 @@ const phone = matchMedia('(max-width: 767px)')
 export const onPhone = ref(phone.matches)
 phone.addEventListener('change', () => { onPhone.value = phone.matches })
 
-export function useSize(plot: Ref<HTMLElement | undefined>) {
+export function useSize(plot: Readonly<Ref<HTMLElement | null | undefined>>) {
   const size = ref({ width: 0, height: 0 })
   watch(plot, (node, _, cleanup) => {
     if (!node) return

@@ -1,5 +1,4 @@
 import type { Category, Person, Asset } from '../../../contracts/household.js'
-import type { Planning } from './planning.js'
 import type { Ledger } from './review.js'
 import type { Budget } from '../../../contracts/budget.js'
 
@@ -11,5 +10,4 @@ export interface Database {
   persons: Person[]
   budget?: Budget
   review?: Ledger
-  planning?: Planning
 }

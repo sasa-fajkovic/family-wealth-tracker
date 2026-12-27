@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('page headings and the picture on Home stay aligned across navigation', async ({ page }) => {
+test('page headings and the first card on Home stay aligned across navigation', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const nav = page.getByRole('navigation', { name: 'Primary', exact: true })
   const title = page.locator('main h1')
@@ -11,11 +11,11 @@ test('page headings and the picture on Home stay aligned across navigation', asy
     await page.evaluate(() => document.fonts.ready)
     const start = await title.boundingBox()
     for (const [link, heading] of [['Budget', 'Budget'], ['Wealth', 'Wealth'], ['Home', 'Home'], ['Household', 'Assets']]) {
-      await nav.getByRole('link', { name: link, exact: true }).click()
+      await (link === 'Household' ? page.locator('.house-nav') : nav).getByRole('link', { name: link, exact: true }).click()
       await expect(title).toHaveText(heading)
       if (width < 768 && link === 'Budget') continue
       if (link === 'Home') {
-        expect((await page.locator('.family-welcome > svg').boundingBox())!.x, 'picture at ' + width).toBeCloseTo(start!.x, 1)
+        expect((await page.locator('.family-panel').first().boundingBox())!.x, 'card at ' + width).toBeCloseTo(start!.x, 1)
         continue
       }
       const box = (await title.boundingBox())!

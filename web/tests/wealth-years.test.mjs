@@ -79,6 +79,16 @@ test('a category names the range of its rates or the end its items share, and wh
   assert.deepEqual(rows[0].items.map(({ id, note }) => [id, note]), [['large', 'large rate'], ['small', 'small rate']])
 })
 
+test('archived items are in the line of the past but not in the list of today', () => {
+  const loan = (id, values, more) => series(id, 'sam', 'loans', values, { category_type: 'liability', ...more })
+  const timeline = recordedTimeline({ ...summary, asset_series: [loan('old', [-50, -20, 0], { closed_at: '2030-01' }), loan('new', [null, -90, -80])] })
+  assert.deepEqual(lineOf(timeline).values, [-50, -110, -80])
+  const [row, ...others] = rowsAt(timeline, 2, 0)
+  assert.deepEqual([row.value, row.change, row.items.map(({ id }) => id), others.length], [80, 80, ['new'], 0])
+  const open = recordedTimeline({ ...summary, asset_series: [loan('old', [-50, -20, -20], { closed_at: '2030-01' })] })
+  assert.equal(rowsAt(open, 2, 0)[0].value, 20)
+})
+
 test('what has no value in the chosen month is named, a whole category by its own name', () => {
   const holding = (id, values) => ({ id, values })
   const asset = (id, category_id, closed_at = null) => ({ id, name: id, category_id, closed_at })
@@ -93,13 +103,16 @@ test('what has no value in the chosen month is named, a whole category by its ow
 
 const long = Array.from({ length: 48 }, (_, i) => `${2027 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`)
 const from = line => Number(line.match(/^M([\d.]+)/)[1]).toFixed(2)
+const end = line => line.split(',').at(-2)
 const draw = (values, more) => wideChart({ months: long, values, today: 23, width: 1000, height: 300, edge: 50, ...more })
 
-test('the wide line is solid until today, dashed after it and reaches both edges', () => {
+test('the wide line is solid until today, dashed after it and runs from the first to the last month, the field to both edges', () => {
   const chart = draw(long.map((_, i) => 1000 + i * 10))
   assert.deepEqual(chart.parts.map(({ next }) => next), [false, true])
-  assert.match(chart.parts[0].line, /^M0,/)
-  assert.match(chart.parts[1].line, /,1000,[\d.]+$/)
+  assert.equal(from(chart.parts[0].line), chart.points[0].x.toFixed(2))
+  assert.equal(end(chart.parts[1].line), end(',' + Math.round(chart.points[47].x * 100) / 100 + ',0'))
+  assert.match(chart.parts[0].land, /^M0,/)
+  assert.match(chart.parts[1].land, /,1000,[\d.]+ V300 /)
   assert.equal(from(chart.parts[1].line), chart.points[23].x.toFixed(2))
   const apart = draw(long.map(() => 1000), { joined: false })
   assert.equal(from(apart.parts[1].line), apart.points[24].x.toFixed(2))
@@ -115,6 +128,12 @@ test('the line runs through today without a corner', () => {
   assert.ok(Math.abs(slope(solid.slice(-4)) - slope(dashed)) < .02)
 })
 
+test('a month without neighbours is a dot, not a line', () => {
+  const chart = draw(long.map((_, i) => i === 5 || i === 47 ? 500 : null))
+  assert.deepEqual(chart.single, [5, 47])
+  assert.deepEqual(chart.parts.map(({ line }) => line), [''])
+})
+
 test('missing months split the line and nothing recorded draws nothing', () => {
   assert.equal(draw(long.map(() => null)), null)
   assert.equal(draw(long.map((_, i) => i > 9 && i < 13 ? null : 500), { today: 47 }).parts.length, 2)
@@ -123,9 +142,10 @@ test('missing months split the line and nothing recorded draws nothing', () => {
 test('a bridged line runs through the recorded months only', () => {
   const chart = draw(long.map((_, i) => i % 12 ? null : i * 10), { bridged: true, today: 47 })
   assert.equal(chart.parts.length, 1)
-  assert.equal(from(chart.parts[0].line), '0.00')
+  assert.equal(from(chart.parts[0].line), chart.points[0].x.toFixed(2))
   assert.ok(chart.points[36].y < chart.points[24].y && chart.points[24].y < chart.points[12].y)
-  assert.equal(chart.parts[0].line.split(',').at(-2), '1000')
+  assert.equal(Number(end(chart.parts[0].line)), Math.round(chart.points[36].x * 100) / 100)
+  assert.match(chart.parts[0].land, /,1000,[\d.]+ V300 /)
 })
 
 test('a bridged line is dashed from the last recorded month to the planned ones', () => {
@@ -133,9 +153,10 @@ test('a bridged line is dashed from the last recorded month to the planned ones'
   assert.deepEqual(chart.parts.map(({ next }) => next), [false, true])
   assert.equal(chart.parts[0].line.split(',').at(-2), String(Math.round(chart.points[18].x * 100) / 100))
   assert.equal(from(chart.parts[1].line), chart.points[18].x.toFixed(2))
-  assert.equal(chart.parts[1].line.split(',').at(-2), '1000')
+  assert.equal(Number(end(chart.parts[1].line)), Math.round(chart.points[45].x * 100) / 100)
   const once = draw(long.map((_, i) => i && i !== 40 ? null : 500), { bridged: true })
-  assert.deepEqual(once.parts.map(({ line }) => from(line)), ['0.00', once.points[0].x.toFixed(2)])
+  assert.equal(once.parts[0].line, '')
+  assert.equal(from(once.parts[1].line), once.points[0].x.toFixed(2))
 })
 
 test('a line from zero keeps small changes small', () => {
@@ -153,16 +174,26 @@ test('amounts that change once a year climb without an edge and the dots stay on
   assert.ok(Math.max(...rises) < 45, 'largest step ' + Math.max(...rises))
 })
 
-test('the first and last amounts are met exactly beside the edges', () => {
+test('the first and last amounts are met exactly', () => {
   const values = long.map((_, i) => 1000 + i * 10)
   const { points, parts, ticks } = draw(values, { today: 47 })
   const height = value => (value - 1000) / 470 * (points[47].y - points[0].y) + points[0].y
   assert.ok(points.slice(8, 40).every(({ y, index }) => Math.abs(y - height(values[index])) < 1e-6))
   assert.ok(points.every(({ y }, i) => !i || y < points[i - 1].y))
   assert.ok(ticks.length > 2)
-  assert.deepEqual([from(parts[0].line), parts[0].line.split(',').at(-2)], ['0.00', '1000'])
+  assert.deepEqual([from(parts[0].line), Number(end(parts[0].line))], [points[0].x.toFixed(2), points[47].x])
   const ahead = draw(values, { today: 0 })
-  assert.deepEqual(ahead.parts.map(({ line }) => from(line)), ['0.00', ahead.left.toFixed(2)])
+  assert.deepEqual(ahead.parts.map(({ line }) => line && from(line)), ['', ahead.left.toFixed(2)])
+})
+
+test('the scale moves to the right side when figures lie over the chart', () => {
+  const values = long.map((_, i) => 1000 + i * 10)
+  const covers = [{ from: 0, to: 400, bottom: 90 }]
+  const [plain, laid] = [draw(values, { today: 47, covers: [] }), draw(values, { today: 47, covers })]
+  assert.ok(!plain.onRight && plain.axis < plain.points[0].x)
+  assert.ok(laid.onRight && laid.axis > laid.points[47].x)
+  assert.ok(laid.ticks.length > 1 && laid.ticks.every(({ y }) => Math.abs(y - laid.points[47].y) > 18))
+  assert.ok(laid.points.filter(({ x }) => x < 416).every(({ y }) => y > 90))
 })
 
 test('years keep their months, always name the chosen one and thin out on small screens', () => {

@@ -42,7 +42,7 @@ test('a debt with an expected end falls to zero and stays there', async ({ page,
   await loans.locator('summary').press('Enter')
   const item = loans.getByRole('link', { name: /Garden house loan/ })
   await expect(item).toHaveText(new RegExp(`^Garden house loanuntil ${short(12)}−1\\.200\\s€0\\s€$`))
-  await expect(item).toHaveAttribute('href', '/data-points?asset=' + ids.get('Garden house loan'))
+  await expect(item).toHaveAttribute('href', `/data-points?asset=${ids.get('Garden house loan')}&from=projections`)
   const values = (await wideValues(page)).map(text => text.replace(/\s/g, ' '))
   const today = values.indexOf(`${formatMonth(monthFromNow(0))} 3.800,00 €`)
   expect(values[today + 6]).toBe(`${formatMonth(monthFromNow(6))} 4.400 €`)
@@ -71,7 +71,7 @@ test('a category opens into items that add up to it in the chosen year', async (
   await page.setViewportSize({ width: 320, height: 780 })
   await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 320)
   await funds.getByRole('link', { name: /Lantern Works fund/ }).click()
-  await expect(page).toHaveURL('/data-points?asset=' + ids.get('Lantern Works fund'))
+  await expect(page).toHaveURL(`/data-points?asset=${ids.get('Lantern Works fund')}&from=projections`)
 })
 
 test('past and coming years stand on one line below the chart', async ({ page, request }) => {

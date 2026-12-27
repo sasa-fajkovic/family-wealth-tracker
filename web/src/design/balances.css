@@ -19,9 +19,22 @@
 .entry-item b { font-weight: 600; }
 .entry-item p, .entry-cell small, .entry-previous small { display: block; margin: 0; font-size: .785rem; color: var(--wt-text-muted); }
 .entry-previous small.older { color: color-mix(in srgb,var(--chart-gold) 48%,var(--wt-text)); font-weight: 600; }
-.entry-worth { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin: .3rem 0 0; font-variant-numeric: tabular-nums; }
-.entry-worth span:first-child { font-weight: 650; }
-.entry-worth a { text-decoration: underline; text-underline-offset: .2em; }
+.entry-saved { display: flex; flex-wrap: wrap; align-items: end; gap: .9rem 2rem; padding: 1rem 1.15rem; font-variant-numeric: tabular-nums; }
+.entry-saved > div:first-child { flex: 1 1 18rem; min-width: 0; }
+.entry-saved h2 { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .85rem; font-weight: 600; color: var(--wt-positive); }
+.entry-saved h2 svg { width: 1.05rem; height: 1.05rem; }
+.entry-saved ul { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,17rem),1fr)); gap: .75rem 1.5rem; margin: .7rem 0 0; padding: 0; list-style: none; }
+.entry-saved li { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.entry-saved li > div { min-width: 0; overflow-wrap: anywhere; }
+.entry-saved li b { font-weight: 600; }
+.entry-saved li p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .4rem; margin: 0; font-size: .88rem; color: var(--wt-text-muted); }
+.entry-saved li p svg { width: .9rem; height: .9rem; }
+.entry-saved strong { font-weight: 650; color: var(--wt-text); }
+.entry-failed { margin: .7rem 0 0; font-weight: 600; color: var(--wt-danger); }
+.entry-failed:first-child { margin: 0; }
+.entry-worth { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .9rem; font-size: .88rem; color: var(--wt-text-muted); }
+.entry-worth b { font-size: 1rem; font-weight: 650; color: var(--wt-text); }
+.entry-worth a { color: var(--wt-accent); font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 .entry-previous button { font-size: .86rem; font-weight: 600; display: inline-flex; align-items: center; gap: .55rem; padding: .25rem .55rem; color: var(--wt-control-text); overflow-wrap: anywhere; }
 .entry-previous button:hover { color: var(--wt-accent); background: var(--wt-selected); }
 .entry-previous button svg { color: var(--wt-text-muted); }

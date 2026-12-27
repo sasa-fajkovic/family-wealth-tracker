@@ -62,7 +62,6 @@ export interface Pocket {
   name: string
   icon?: IconId
   icon_color?: string
-  kept_in?: string
   archived?: boolean
 }
 export type MoveFrom =
@@ -83,6 +82,7 @@ export interface MovementInput {
 export interface Movement extends MovementInput {
   id: string
   note: string
+  booked_at?: string
 }
 export interface Budget {
   version: 2
@@ -191,6 +191,7 @@ export interface LedgerLine {
   to: LedgerEnd
   amount_cents: number
   note: string
+  booked?: true
 }
 export type BudgetTotals = Record<
   'income_cents' | 'costs_cents' | 'from_pockets_cents' | 'pockets_cents' | 'wealth_cents' | 'moved_in_cents' | 'moved_out_cents'
@@ -272,14 +273,12 @@ export interface PocketInput {
   name: string
   icon?: IconId
   icon_color?: string
-  kept_in?: string
   starting?: { date: string; amount_cents: number }
 }
 export interface PocketPatch {
   name?: string
   icon?: IconId | null
   icon_color?: string | null
-  kept_in?: string | null
   archived?: boolean
 }
 export interface PocketHistory {

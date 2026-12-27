@@ -18,8 +18,6 @@ const { budgetMonth, pocketHistory } = await import('../calc/budget.js')
 const { readBudget } = await import('../calc/budgetData.js')
 const { monthReview } = await import('../calc/monthReview.js')
 const { plannedRows } = await import('../calc/plannedRows.js')
-const { simulate } = await import('../calc/planning.js')
-const { defaultPlanning } = await import('../models/planning.js')
 const { validateDatabase, validatePoints } = await import('../models/validation.js')
 const { digest } = await import('../util/digest.js')
 const { decodeDataPoints, encodeDataPoints } = await import('./csv.js')
@@ -52,7 +50,6 @@ const loanPayment = {
 }
 loanPayment.id = digest([loanPayment.identity, 1])
 
-const { rent_asset_id: _rent, ...property } = defaultPlanning('2026-08').property
 const willow = {
   persons: [{ id: 'alex', name: 'Alex' }, { id: 'sam', name: 'Sam' }],
   categories: [
@@ -105,7 +102,7 @@ const willow = {
         movements: [{ id: 'bike-first', date: '2026-02-02', amount_cents: 1000, note: '' }] },
     ],
   },
-  planning: { ...defaultPlanning('2026-08'), property: { ...property, rent_rule_id: 'tenant' }, excluded_budget_sources: ['rule:groceries', 'one-off:trip', 'rule:gone'],
+  planning: { as_of: '2026-08', years: 5, property: { enabled: false, owner_id: null as string | null, rent_rule_id: 'tenant' },
     budget_owners: [{ source: 'rule:tenant', owner_id: 'sam' }, { source: 'rule:loan', owner_id: 'alex' }, { source: 'rule:rent', owner_id: null }, { source: 'rule:gone', owner_id: 'sam' }] },
   review: {
     manual: [
@@ -195,19 +192,29 @@ test('pockets keep their balances, notes and history', () => {
   assert.equal(pocketHistory(data, 'car')?.lines[0].balance_cents, 0)
 })
 
-test('the scenario and the review follow their payments to the new ids', () => {
-  const { db, points: all } = upgraded()
-  const { property: home, excluded_budget_sources, budget_owners } = db.planning!
-  assert.equal(home.rent_asset_id, 'garden-flat')
-  assert.deepEqual(excluded_budget_sources, ['cost:groceries', 'cost:trip'])
-  assert.deepEqual(budget_owners, [{ source: 'income:garden-flat', owner_id: 'sam' }, { source: 'wealth:home-loan', owner_id: 'alex' }, { source: 'cost:rent', owner_id: null }])
-  assert.equal(simulate(db, all, { ...db.planning!, years: 1 }).months.length, 12)
+test('the review follows its payments to the new ids', () => {
+  const { db } = upgraded()
+  assert.ok(!('planning' in db))
   assert.deepEqual(db.review!.manual.map(row => [row.id, row.occurrence_id, row.plan_month, row.amount_cents]), [
     ['cost:rent-2:2026-05', 'cost:rent-2:2026-05', '2026-05', 121000], ['cost:groceries:2026-01', 'cost:groceries:2026-01', '2026-01', 8800],
     ['rule-groceries-2026-01-09', undefined, undefined, 9100], ['late-fee', undefined, undefined, 500],
   ])
   assert.deepEqual(db.review!.categories[0].covered_occurrence_ids, ['cost:groceries:2026-01'])
   assert.deepEqual(db.review!.sources[0].matches.map(row => row.occurrence_id), ['wealth:home-loan:2026-03', 'cost:groceries:2026-03'])
+})
+
+test('a plan of the removed "What if?" page is dropped from current data', () => {
+  const { db, points: all } = upgraded()
+  assert.deepEqual(upgradeHousehold({ ...db, planning: willow.planning }, all, NOW), { db, points: all })
+})
+
+test('account details of a person are dropped from current and older data', () => {
+  const accounts = [{ kind: 'trading', number: 'M-1' }]
+  const { db, points: all } = upgraded()
+  const [first, ...others] = db.persons
+  assert.deepEqual(upgradeHousehold({ ...db, persons: [{ ...first, accounts }, ...others] }, all, NOW), { db, points: all })
+  const old = upgraded({ ...willow, persons: willow.persons.map(person => ({ ...person, accounts })) })
+  assert.deepEqual(old.db.persons, db.persons)
 })
 
 test('new, missing and empty budgets need no upgrade', () => {
@@ -279,4 +286,20 @@ test('a save of the older version that was interrupted is finished before the up
   await bootstrapDatabase()
   const { db, dataPoints } = await readDbAndDataPoints()
   assert.equal(budgetMonth(readBudget(db, dataPoints), '2026-02').totals.income_cents, 375050)
+})
+
+test('where a pocket is kept becomes the note of its months from now on, or of its last month', () => {
+  const line = (pocket_id: string, note?: string) => ({ pocket_id, amount_cents: 1000, ...(note && { note }) })
+  const month = (...pockets: ReturnType<typeof line>[]) => ({ costs: [], pockets, wealth: [] })
+  const budget = {
+    version: 2, movements: [],
+    months: { '2026-07': month(line('trip'), line('car')), '2026-08': month(line('trip', 'Tickets')), '2026-09': month(line('trip')) },
+    pockets: [{ id: 'trip', name: 'Trip', kept_in: 'Envelope' }, { id: 'car', name: 'Car', kept_in: 'Comet Bank' }, { id: 'gifts', name: 'Gifts' }],
+  }
+  const { db } = upgradeHousehold({ persons: [], categories: [], assets: [], budget }, [], NOW)
+  assert.deepEqual((db as { budget: unknown }).budget, {
+    ...budget, pockets: [{ id: 'trip', name: 'Trip' }, { id: 'car', name: 'Car' }, { id: 'gifts', name: 'Gifts' }],
+    months: { '2026-07': month(line('trip'), line('car', 'Comet Bank')), '2026-08': month(line('trip', 'Tickets, Envelope')), '2026-09': month(line('trip', 'Envelope')) },
+  })
+  assert.equal(upgradeHousehold(db, [], NOW).db, db)
 })

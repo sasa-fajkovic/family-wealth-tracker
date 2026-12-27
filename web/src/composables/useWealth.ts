@@ -5,20 +5,14 @@ import { ApiError, getPersons, getSummary } from '../api/client'
 import type { Person, SummaryResponse } from '../types'
 import { useDataRefresh } from './useDataRefresh'
 import { useSharedFilters } from './useSharedFilters'
-import { useShowPlanned } from './useShowPlanned'
 
-type View = 'wealth' | 'income'
-const { range, person } = useSharedFilters()
-const { showPlanned } = useShowPlanned()
+const { person } = useSharedFilters()
 
-export function getInsights(view: View) {
-  return getSummary({
-    range: view === 'wealth' ? 'max' : range.value, person: person.value ?? undefined, tracking: view === 'income', planned: showPlanned.value,
-  })
+export function getWealth() {
+  return getSummary({ range: 'max', person: person.value ?? undefined, planned: true })
 }
 
-export function useInsights(view: View) {
-  const period = computed(() => view === 'wealth' ? 'max' : range.value)
+export function useWealth() {
   const { referenceDataVersion, dataPointsVersion } = useDataRefresh()
   const people = shallowRef<Person[]>([])
   const peopleError = ref<string | null>(null)
@@ -53,7 +47,7 @@ export function useInsights(view: View) {
     const owner = person.value
     loading.value = true
     try {
-      await getInsights(view).show(summary => {
+      await getWealth().show(summary => {
         if (id !== summaryRequest) return
         snapshot.value = { owner, summary }
         error.value = null
@@ -69,14 +63,14 @@ export function useInsights(view: View) {
   }
 
   watch(referenceDataVersion, loadPeople, { immediate: true })
-  watch([period, person, showPlanned, referenceDataVersion, dataPointsVersion, budgetVersion], reload, { immediate: true })
+  watch([person, referenceDataVersion, dataPointsVersion, budgetVersion], reload, { immediate: true })
   onScopeDispose(() => {
     peopleRequest++
     summaryRequest++
   })
 
   return {
-    person, people, peopleError, peopleLoading, loadPeople, showPlanned,
+    person, people, peopleError, peopleLoading, loadPeople,
     summary, loading, error, reload,
   }
 }

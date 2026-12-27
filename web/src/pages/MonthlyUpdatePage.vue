@@ -14,7 +14,7 @@ import { useUnsavedChoice } from '../composables/useUnsavedChoice'
 import PageShell from '../components/ui/PageShell.vue'
 import UnsavedDialog from '../components/ui/UnsavedDialog.vue'
 import { parseAmount } from '../utils/format'
-import { balanceText, monthlyRows, canReuse, isChanged, type MonthlyRow, type NetWorth, type SaveSummary } from '../design/balances'
+import { balanceText, monthlyRows, canReuse, isChanged, type MonthlyRow, type NetWorth, type SavedAmount, type SaveSummary } from '../design/balances'
 import EntryBook from '../design/EntryBook.vue'
 
 // ── State ──────────────────────────────────────────────────────────────────────
@@ -74,9 +74,8 @@ const hasFilters = computed(() =>
 const reusableRows = computed(() => filteredRows.value.filter(row => canReuse(row, rowsMonth.value)))
 const itemsToSaveCount = computed(() => rows.value.filter(isChanged).length)
 
-const isPlannedMonth = computed(() => rowsMonth.value > currentMonth())
 const dirty = computed(() => itemsToSaveCount.value > 0)
-const { asking, ask, choose } = useUnsavedChoice()
+const { asking, ask, choose, leaveField } = useUnsavedChoice()
 async function allowLeave(): Promise<boolean> {
   if (saving.value) return false
   if (!dirty.value) return true
@@ -172,9 +171,7 @@ function retryLoad() {
 watch(selectedMonth, () => {
   saveSummary.value = null
   saveError.value = null
-  if (dirty.value) {
-    for (const row of rows.value) updateAmount(row, balanceText(row, row.existingValue))
-  }
+  discard()
   void loadMonthData()
 }, { immediate: true })
 
@@ -211,15 +208,26 @@ function updateAmount(row: MonthlyRow, text: string) {
   saveError.value = null
 }
 
+function restore(row: MonthlyRow) {
+  if (isChanged(row)) updateAmount(row, balanceText(row, row.existingValue))
+}
+
+function discard() {
+  rows.value.forEach(restore)
+}
+
+function escape(row: MonthlyRow, field: HTMLElement) {
+  restore(row)
+  void leaveField(field, { left: () => dirty.value, save: saveAll, discard })
+}
+
 async function showNetWorth(month: string) {
   const saved = saveSummary.value
   try {
-    const summary = await getSummary({ range: '6m', asOf: month }).load()
+    const { months, totals } = await getSummary({ range: '6m', ...(month > currentMonth() ? { planned: true } : { asOf: month }) }).load()
     if (saved !== saveSummary.value) return
-    netWorth.value = {
-      total: summary.current_total,
-      change: summary.monthly_delta_abs,
-    }
+    const at = months.indexOf(month)
+    netWorth.value = { total: totals[at], change: at ? (Math.round(totals[at] * 100) - Math.round(totals[at - 1] * 100)) / 100 : null }
   } catch {
     netWorth.value = null
   }
@@ -255,7 +263,7 @@ async function saveAll(): Promise<void> {
   }
 
   if (batchItems.length === 0) {
-    saveSummary.value = { created: 0, updated: 0, failed: localFailed }
+    saveSummary.value = { saved: [], failed: localFailed }
     return
   }
 
@@ -268,24 +276,21 @@ async function saveAll(): Promise<void> {
       if (row) row.rowError = translateApiError(err.error)
     }
 
-    saveSummary.value = {
-      created: result.created,
-      updated: result.updated,
-      failed: result.failed + localFailed,
-    }
-
     const failedIds = new Set(result.errors.map(err => err.asset_id))
+    const saved: SavedAmount[] = []
     for (const item of batchItems) {
       const row = rows.value.find(r => r.assetId === item.asset_id)
       if (row && !failedIds.has(item.asset_id)) {
+        saved.push({ row, before: row.existingValue ?? row.prevValue, after: item.value })
         row.existingValue = item.value
         row.inputText = balanceText(row, item.value)
         row.span ??= { months: [item.year_month], values: [] }
         row.span.values[row.span.months.indexOf(item.year_month)] = item.value
       }
     }
+    saveSummary.value = { saved, failed: result.failed + localFailed }
     notifyDataPointsChanged()
-    if (result.created + result.updated && !isPlannedMonth.value) void showNetWorth(selectedMonth.value)
+    if (saved.length) void showNetWorth(selectedMonth.value)
   } catch (e) {
     saveError.value = e instanceof ApiError ? e.message : tr('unexpectedErrorDuringSave')
   } finally {
@@ -302,11 +307,11 @@ async function saveAll(): Promise<void> {
       v-model:search="search" v-model:person="filterPersonId" v-model:category="filterCategoryId"
       v-model:kind="filterType" v-model:missing="filterMissingOnly" v-model:asset="assetFilter"
       :people="persons" :categories="categories" :asset-name="selectedAsset" :rows="filteredRows"
-      :month="selectedMonth" :planned="isPlannedMonth" :error="error || saveError" :summary="saveSummary" :net-worth="netWorth"
+      :month="selectedMonth" :error="error || saveError" :summary="saveSummary" :net-worth="netWorth"
       :filtered="hasFilters" :copy-count="reusableRows.length" :changes="itemsToSaveCount"
       :busy="loading || initLoading || rowsMonth !== selectedMonth" :saving="saving" :failed="!!error"
       @clear="clearFilters" @month="requestMonth" @copy="copyForward" @save="saveAll"
-      @input="updateAmount" @retry="retryLoad"
+      @input="updateAmount" @escape="escape" @retry="retryLoad"
     />
   </PageShell>
 </template>

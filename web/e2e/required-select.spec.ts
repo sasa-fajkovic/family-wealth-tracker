@@ -30,17 +30,15 @@ test('required controls retain their selected option when clicked again', async 
     const field = page.getByRole('combobox', { name, exact: true })
     for (let i = 0; i < 2; i++) {
       await choose(field, value)
-      await expect(field).toHaveText(value)
+      await expect(name === 'Filter by person' ? field.locator('.chosen') : field).toHaveText(value)
     }
   }
-  for (const path of ['/analytics', '/income']) {
-    await page.goto(path)
-    await repeat('Chart time range', '1Y')
-    await repeat('Chart time range', '3Y')
-    await repeatSelection('Filter by person', person.name)
-    await repeatSelection('Filter by person', 'Everyone')
-    await expect(page.getByText(/Could not load data/)).toHaveCount(0)
-  }
+  await page.goto('/analytics')
+  await repeat('Chart time range', '1Y')
+  await repeat('Chart time range', '3Y')
+  await repeatSelection('Filter by person', person.name)
+  await repeatSelection('Filter by person', 'Everyone')
+  await expect(page.getByText(/Could not load data/)).toHaveCount(0)
   await page.goto('/projections')
   await repeatSelection('Years ahead', '10 years')
   await repeat('Growth rates', '1.5×')

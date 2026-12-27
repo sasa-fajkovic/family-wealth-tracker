@@ -31,7 +31,7 @@ async function holdAnswers(page: Page) {
   return release
 }
 
-const section = (page: Page, name: string) => page.locator('.house-nav nav').getByRole('link', { name, exact: true }).click()
+const section = (page: Page, name: string) => page.locator('.house-nav').getByRole('link', { name, exact: true }).click()
 const tab = (page: Page, name: string) => page.locator('.wt-section-tabs').getByRole('link', { name, exact: true }).click()
 const amount = (page: Page) => page.getByRole('textbox', { name: 'Index fund amount' })
 
@@ -46,20 +46,18 @@ test('every page and tab shows its content before the server has answered again'
   await expect(page.getByRole('button', { name: /Housing/ }).first()).toBeVisible()
   await tab(page, 'Pockets')
   await expect(page.locator('.pocket')).toContainText('Holidays')
-  await tab(page, 'Ledger')
-  await expect(page.getByText('Rent', { exact: true }).first()).toBeVisible()
   await tab(page, 'Calendar')
   await expect(page.getByText('Rent', { exact: true }).first()).toBeVisible()
-  await tab(page, 'Income')
-  await expect(page.getByRole('slider', { name: 'Monthly income' })).toBeVisible()
+  await tab(page, 'Insights')
+  await expect(page.getByRole('slider', { name: 'Income, Costs' })).toBeVisible()
 
   await section(page, 'Wealth')
-  await expect(page.locator('.wealth-amount')).toHaveText('1.200,00 €')
+  await expect(page.locator('.wealth-amount')).toHaveText('1.600,00 €')
   await expect(page.locator('.wide-field')).toHaveAttribute('aria-busy', 'false')
   await tab(page, 'Update balances')
   await expect(amount(page)).toHaveValue('1200')
   await tab(page, 'History')
-  await expect(page.locator('.history-page').getByRole('button', { name: /1.200,00/ })).toBeVisible()
+  await expect(page.locator('.history-page').getByRole('button', { name: /1.600,00/ })).toBeVisible()
   await tab(page, 'Projections')
   await expect(page.locator('.wealth-amount')).toBeVisible()
 
@@ -79,9 +77,9 @@ test('a change made on another device appears once the server has answered', asy
   await create(request, 'data-points/batch', { items: [{ asset_id: fund, year_month: month, value: 1500 }] })
   const release = await holdAnswers(page)
   await section(page, 'Wealth')
-  await expect(page.locator('.wealth-amount')).toHaveText('1.200,00 €')
+  await expect(page.locator('.wealth-amount')).toHaveText('1.600,00 €')
   release()
-  await expect(page.locator('.wealth-amount')).toHaveText('1.500,00 €')
+  await expect(page.locator('.wealth-amount')).toHaveText('1.900,00 €')
 })
 
 test('an amount from before my own save is never shown again', async ({ page, request }) => {
@@ -93,9 +91,9 @@ test('an amount from before my own save is never shown again', async ({ page, re
   await expect(page.getByText('All changes saved')).toBeVisible()
   await tab(page, 'Overview')
   await expect(page.locator('.wealth-wait')).toBeVisible()
-  await expect(page.locator('.wealth-amount')).not.toContainText('1.200')
+  await expect(page.locator('.wealth-amount')).not.toContainText('1.600')
   release()
-  await expect(page.locator('.wealth-amount')).toHaveText('1.700,00 €')
+  await expect(page.locator('.wealth-amount')).toHaveText('2.100,00 €')
 })
 
 test('an amount typed or saved before the server has answered stays', async ({ page, request }) => {
@@ -103,7 +101,7 @@ test('an amount typed or saved before the server has answered stays', async ({ p
   await openApp(page)
   await create(request, 'data-points/batch', { items: [{ asset_id: fund, year_month: month, value: 1500 }] })
   await section(page, 'Wealth')
-  await expect(page.locator('.wealth-amount')).toHaveText('1.500,00 €')
+  await expect(page.locator('.wealth-amount')).toHaveText('1.900,00 €')
   const release = await holdAnswers(page)
   await tab(page, 'Update balances')
   await expect(amount(page)).toHaveValue('1200')
@@ -128,7 +126,7 @@ test('pressing a link marks it and prepares its page, letting go opens that same
   await page.mouse.down()
   await expect(chosen).toHaveText('Wealth')
   await expect(prepared.locator('.wealth-amount')).toBeHidden()
-  await expect(prepared.locator('.wealth-amount')).toHaveText('1.200,00 €')
+  await expect(prepared.locator('.wealth-amount')).toHaveText('1.600,00 €')
   await expect(page).toHaveURL(/\/$/)
   await expect(page.locator('.house-nav nav [aria-current]')).toHaveText('Home')
   await prepared.evaluate(element => element.setAttribute('data-prepared', ''))
@@ -177,7 +175,7 @@ test('a page seen before opens without touching the style sheets', async ({ page
   const visit = async () => {
     for (const name of ['Budget', 'Wealth', 'Household', 'Home']) {
       await section(page, name)
-      await expect(page.locator('.house-nav nav [aria-current]')).toHaveText(name)
+      await expect(page.locator('.house-nav :is(nav, .house-nav-tools)').getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page')
       await page.waitForLoadState('networkidle')
     }
   }

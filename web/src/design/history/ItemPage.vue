@@ -10,6 +10,7 @@ import { currentMonth } from '../../utils/budget'
 import { lineKey } from '../../utils/budgetAmounts'
 import { formatEur, formatMonth, formatMonthRange } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
+import { origin } from '../../utils/pocketWealth'
 import Glyph from '../Glyph.vue'
 import { lineBack } from '../plan'
 import WideChart from '../wealth/WideChart.vue'
@@ -32,28 +33,33 @@ const income = computed(() => props.item.category?.type === 'cash-inflow')
 const active = computed(() => isActiveItem(asset.value, today))
 const owner = computed(() => items.value.find(({ id }) => id === asset.value.property_id))
 const line = computed(() => lineKey(income.value ? 'income' : 'wealth', props.item.id))
-const back = computed(() => ['plan', 'calendar', 'flow'].includes(String(route.query.from))
+const back = computed(() => origin(route.query.from) ?? (['plan', 'calendar', 'income', 'wealth'].includes(String(route.query.from))
   ? lineBack(line.value, chosenMonth(route.query.month), route.query.from)
   : income.value ? { to: { path: '/admin', query: { view: 'income' } }, label: tr('allIncomeSources') }
-  : { to: { path: '/data-points', query: { ...route.query, asset: undefined } }, label: tr('allHistory') })
+  : { to: { path: '/data-points', query: { ...route.query, asset: undefined } }, label: tr('allHistory') }))
 const status = computed(() => asset.value.archived ? tr('archived')
   : asset.value.closed_at ? tr(active.value ? 'closesAfter' : 'closed') + ' ' + formatMonth(asset.value.closed_at, 'short') : '')
 
 const history = computed(() => wealthHistory([props.item], props.points))
 const rows = computed(() => income.value ? incomeRows(props.points, props.item.id) : history.value?.rows ?? [])
 const entries = computed(() => rows.value.filter(row => !row.lines[0]?.ended))
-const recorded = computed(() => entries.value.filter(row => row.month <= today))
-const planned = computed(() => entries.value.filter(row => row.month > today).map(row => ({ year_month: row.month, value: row.amount })))
+const recorded = computed(() => {
+  const past = entries.value.filter(row => row.month <= today)
+  return past.length ? past : entries.value.slice(0, 1)
+})
 const latest = computed(() => recorded.value[recorded.value.length - 1])
+const until = computed(() => active.value && latest.value.month < today ? today : latest.value.month)
 const end = computed(() => props.item.debt && active.value ? asset.value.expected_end : undefined)
 
 const trace = computed(() => {
   if (!latest.value) return
-  const amounts = new Map(recorded.value.map(row => [row.month, row.amount]))
-  const last = active.value ? today : latest.value.month
-  const months = history.value?.months.filter(month => month <= last) ?? monthsBetween(recorded.value[0].month, last)
-  const shown = balanceTrace({ months, values: months.map(month => amounts.get(month) ?? null), debt: props.item.debt, income: income.value, end: end.value, planned: planned.value })
-  return shown && { months: shown.months, values: shown.values, today: shown.now, marked: income.value ? shown.months.indexOf(latest.value.month) : shown.now }
+  const amounts = new Map(entries.value.map(row => [row.month, row.amount]))
+  const last = [until.value, entries.value[entries.value.length - 1].month].sort().pop()!
+  const months = history.value?.months.filter(month => month <= last) ?? monthsBetween(entries.value[0].month, last)
+  const shown = balanceTrace({ months, values: months.map(month => amounts.get(month) ?? null), debt: props.item.debt, income: income.value, end: end.value })
+  if (!shown) return
+  const at = income.value ? -1 : shown.months.indexOf(until.value)
+  return { months: shown.months, values: shown.values, today: shown.now, marked: (shown.values[at] ?? null) === null ? shown.months.indexOf(latest.value.month) : at }
 })
 
 const figures = computed((): Figure[] => {
@@ -61,10 +67,10 @@ const figures = computed((): Figure[] => {
   if (!row) return []
   const month = formatMonth(row.month, 'short')
   if (income.value) {
-    const { start, total, average } = lastYear(recorded.value, active.value ? today : row.month)
+    const { start, total, average } = lastYear(recorded.value, until.value)
     return [
       { label: month, value: formatEur(row.amount) },
-      { label: tr('last12Months'), value: formatEur(total), extra: formatMonthRange(start, active.value ? today : row.month) },
+      { label: tr('last12Months'), value: formatEur(total), extra: formatMonthRange(start, until.value) },
       { label: tr('monthlyAverage'), value: formatEur(average) },
     ]
   }
@@ -103,10 +109,11 @@ watch(() => props.points, () => {
       <Button severity="secondary" outlined @click="editing = true"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
     </template>
     <template v-if="trace">
-      <Figures :items="figures" />
-      <WideChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" joined bridged :from-zero="income || item.debt" @open="list?.reveal($event)" />
+      <Figures v-slot="{ covers }" :items="figures">
+        <WideChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" :covers="covers" joined bridged :from-zero="income || item.debt" @open="list?.reveal($event)" />
+      </Figures>
     </template>
-    <p v-else class="none">{{ $t(planned.length ? 'onlyPlannedYet' : 'noEntriesYet') }}</p>
+    <p v-else class="none">{{ $t('noEntriesYet') }}</p>
     <template #side>
       <LinkedMoney v-if="!income && !item.debt" :asset="asset" />
       <section v-if="asset.notes" class="wt-card notes">
@@ -120,7 +127,7 @@ watch(() => props.points, () => {
   </ItemFrame>
   <EditItemDialog v-if="editing" :item="asset" @close="editing = false" />
   <AmountDialog v-if="adding" :item="item" :month="active ? today : asset.closed_at ?? today" :debt="item.debt" :points="own" :until="asset.closed_at" @saved="added = $event" @close="adding = false" />
-  <AmountDialog v-if="entry" :item="item" :month="entry.month" :debt="item.debt" :value="entry.line.amount" :entry="entry.line.entry?.id" @close="entry = undefined" />
+  <AmountDialog v-if="entry" :item="item" :month="entry.month" :debt="item.debt" :value="entry.line.amount" :entry="entry.line.entry?.derived ? undefined : entry.line.entry?.id" @close="entry = undefined" />
 </template>
 
 <style scoped>

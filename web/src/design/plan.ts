@@ -64,7 +64,7 @@ export function pocketLine(row: PocketRow, color: string, month: string): PlanLi
   const { id, name, icon, icon_color, amount_cents, previous_cents, balance_cents, needed_cents = 0 } = row
   return {
     key: lineKey('pocket', id), kind: 'pocket', id, name, type: 'pocket', icon, color, itemColor: icon_color, date: null,
-    detail: joined(tr('balanceIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
+    detail: joined(tr('nowIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
     warning: pocketWarning(row, month),
     cents: amount_cents, previous: previous_cents, was: 'lastSetAside',
   }
@@ -83,13 +83,15 @@ export function expectedLines({ income, costs, wealth }: Pick<BudgetMonth, 'inco
   return { income: income.map(row => expected(incomeLine(row))), costs: costs.map(row => expected(costLine(row, month))), wealth: wealth.map(row => expected(wealthLine(row))) }
 }
 
-export function linePage({ kind, id }: Pick<PlanLine, 'kind' | 'id'>, month: string, from: 'plan' | 'calendar' | 'flow' = 'plan'): RouteLocationRaw {
-  if (kind === 'pocket') return { path: '/pockets', query: { month, pocket: id } }
-  if (kind === 'cost') return { path: '/costs', query: { month, item: id, ...(from === 'calendar' && { from }) } }
+export function linePage({ kind, id }: Pick<PlanLine, 'kind' | 'id'>, month: string, from: 'plan' | 'calendar' | PlanPart = 'plan'): RouteLocationRaw {
+  if (kind === 'pocket') return { path: '/pocket', query: { month, item: id, from } }
+  if (kind === 'cost') return { path: '/costs', query: { month, item: id, ...(from !== 'plan' && { from }) } }
   return { path: '/data-points', query: { month, asset: id, from } }
 }
 
 export function lineBack(key: LineKey, month: string, from: unknown) {
+  const part = planParts.find(name => name === from)
+  if (part) return { to: { path: '/budget', query: { month, card: part, focus: key } }, label: tr(partLabels[part]) }
   const calendar = from === 'calendar'
-  return { to: { path: calendar ? '/calendar' : '/budget', query: { month, focus: from === 'flow' ? 'flow:' + key : key } }, label: tr(calendar ? 'calendar' : 'budget') }
+  return { to: { path: calendar ? '/calendar' : '/budget', query: { month, focus: key } }, label: tr(calendar ? 'calendar' : 'budget') }
 }

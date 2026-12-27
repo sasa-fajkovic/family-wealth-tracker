@@ -14,7 +14,7 @@ export function useCalendarCapacity(grid: Ref<HTMLElement | undefined>, demand: 
     const cell = days.querySelector<HTMLElement>('.calendar-day')
     const entry = days.querySelector<HTMLElement>('.calendar-payment')
     const footer = days.parentElement?.nextElementSibling
-    const page = days.closest('.wt-page-inner')
+    const page = days.closest('.wide-field')
     if (!cell || !entry || !heading) return
     const measure = () => {
       if (getComputedStyle(days).display !== 'grid') return

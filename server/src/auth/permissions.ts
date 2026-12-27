@@ -8,12 +8,9 @@ export const GROUP_LABELS: Record<ApiKeyGroup, string> = {
   setup: 'Setup',
   budget: 'Budget',
   review: 'Review',
-  planning: 'Planning',
 }
 
 export const WRITE_ROUTES: Record<string, Requirement> = {
-  'POST /api/v1/projection-plan/preview': 'read',
-  'PUT /api/v1/projection-plan': 'planning',
   'PATCH /api/v1/review': 'review',
   'POST /api/v1/review/statements/preview': 'review',
   'POST /api/v1/review/statements/apply': 'review',
@@ -61,8 +58,7 @@ const ASSET = /^\/api\/v1\/assets\/[^/]+$/
 
 export function requiredAccess(method: string, path: string, search = new URLSearchParams()): Requirement[] {
   if (method === 'GET' || method === 'HEAD') {
-    const privateData = path.startsWith('/api/v1/persons/') || /^\/api\/v1\/export\/(database|household)\/?$/.test(path)
-    return privateData ? ['full'] : ['read']
+    return /^\/api\/v1\/export\/(database|household)\/?$/.test(path) ? ['full'] : ['read']
   }
   const matches = new Set(COMPILED.filter(route => route.method === method && route.pattern.test(path)).map(route => route.requirement))
   if (matches.size !== 1) return ['full']

@@ -41,7 +41,6 @@ const pages: Record<string, View> = {
   cost: ['/costs?item=studio-upkeep'],
   projections: ['/projections'],
   'projections-open': ['/projections', click('.own-row')],
-  'what-if': ['/projections?view=planning'],
   ...Object.fromEntries(['assets', 'debts', 'income', 'categories', 'people', 'account'].map((view): [string, View] => ['household-' + view, ['/admin?view=' + view]])),
 }
 

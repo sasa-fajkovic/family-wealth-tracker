@@ -8,7 +8,7 @@ import { leftState, type LineKey } from '../../utils/budgetAmounts'
 
 const props = defineProps<{ month: string; totals?: BudgetTotals; edits: BudgetEdits }>()
 const emit = defineEmits<{ restored: [key: LineKey] }>()
-const { changes, problem, status, note, undo, invalid, save, discard, restore } = props.edits
+const { changes, balanced, problem, status, note, undo, invalid, save, discard, restore } = props.edits
 const state = computed(() => props.totals ? leftState(props.totals) : 'none')
 const idle = computed(() => status.value === 'idle' && !undo.value)
 watch(idle, hidden => {
@@ -17,7 +17,7 @@ watch(idle, hidden => {
 const undoButton = ref<HTMLButtonElement>()
 const saveButton = ref<HTMLButtonElement>()
 const statusText = ref<HTMLElement>()
-const canSave = computed(() => status.value !== 'saving' && changes.value.length > 0 && !changes.value.some(invalid))
+const canSave = computed(() => status.value !== 'saving' && balanced.value && changes.value.length > 0 && !changes.value.some(invalid))
 
 async function bringBack() {
   const key = undo.value!.key
@@ -65,7 +65,7 @@ defineExpose({ focusUndo: () => undoButton.value?.focus({ preventScroll: true })
       <span v-if="status === 'saving'">{{ $t('saving') }}</span>
       <span v-else-if="status === 'error'" class="bar-error">{{ $t('notSaved') }}<small>{{ problem?.text }}</small></span>
       <span v-else-if="status === 'invalid'" class="bar-error">{{ $t('notSaved') }}<small>{{ $t('invalidMoney') }}</small></span>
-      <span v-else-if="status === 'draft'">{{ changes.length }} {{ $t(changes.length === 1 ? 'unsavedChange' : 'unsavedChanges') }}</span>
+      <span v-else-if="status === 'draft'">{{ changes.length }} {{ $t(changes.length === 1 ? 'unsavedChange' : 'unsavedChanges') }} <small v-if="!balanced">{{ $t('youCanSaveAt', { amount: budgetMoney(0) }) }}</small></span>
       <span v-else-if="status === 'saved'" class="bar-saved"><Check aria-hidden="true" />{{ note || $t('saved') }}</span>
     </p>
     <button v-if="problem?.again" type="button" @mousedown.prevent @click="problem.again()">{{ $t('retry') }}</button>

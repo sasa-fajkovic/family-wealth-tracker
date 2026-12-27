@@ -6,18 +6,20 @@ import { pageTitle } from './sections'
 
 const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior: (to, from, saved) => saved ?? (to.path !== from.path && !behind.value ? { top: 0 } : false),
+  scrollBehavior: (to, from, saved) => saved ?? ((to.path !== from.path || to.query.card !== from.query.card) && !behind.value ? { top: 0 } : false),
   routes: [
     { path: '/',              component: () => import('../pages/HomePage.vue') },
     { path: '/budget',       component: () => import('../pages/BudgetPage.vue') },
     { path: '/costs',        component: () => import('../pages/CostPage.vue') },
     { path: '/pockets',      component: () => import('../pages/PocketsPage.vue') },
-    { path: '/ledger',       component: () => import('../pages/LedgerPage.vue') },
+    { path: '/pocket',       component: () => import('../pages/PocketPage.vue') },
+    { path: '/ledger',       component: () => import('../pages/AdminPage.vue') },
     { path: '/calendar',     component: () => import('../pages/PaymentCalendarPage.vue') },
     { path: '/review',       redirect: '/budget' },
     { path: '/analytics',    component: () => import('../pages/WealthOverviewPage.vue') },
     { path: '/projections',  component: () => import('../pages/ProjectionsPage.vue') },
-    { path: '/income',      component: () => import('../pages/CashInflowPage.vue') },
+    { path: '/insights',     component: () => import('../pages/InsightsPage.vue') },
+    { path: '/income',       redirect: '/insights' },
     { path: '/data-points',  component: () => import('../pages/DataPointsPage.vue') },
     { path: '/monthly-update', component: () => import('../pages/MonthlyUpdatePage.vue') },
     { path: '/admin',        component: () => import('../pages/AdminPage.vue') },

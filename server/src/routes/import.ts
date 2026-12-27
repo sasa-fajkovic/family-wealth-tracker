@@ -17,7 +17,6 @@
 //  7. Audit-log success only after step 6 returns.
 
 import type { ImportSummary, OrphanReport } from '../../../contracts/backup.js'
-import { validateRentSource } from '../models/planning.js'
 import { flagSchema } from '../models/fields.js'
 import { validationException } from '../util/validationException.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
@@ -112,9 +111,7 @@ function validateDatabase(raw: string): Database {
     throw new HTTPException(400, { message: 'This file has a budget from an older version. Restore a full household backup instead.' })
   }
   try {
-    const db = validateDatabaseShape(upgradeHousehold(parsed, [], currentMonth()).db)
-    if (db.planning) validateRentSource(db.planning, db)
-    return db
+    return validateDatabaseShape(upgradeHousehold(parsed, [], currentMonth()).db)
   } catch (error) {
     throw validationException(error, 'Invalid database')
   }
@@ -133,7 +130,6 @@ function replacementCounts(current: { id: string }[], incoming: { id: string }[]
 function databaseCollections(db: Database) {
   return {
     categories: db.categories, assets: db.assets, persons: db.persons,
-    projection_scenarios: db.planning ? [{ id: 'planning' }] : [],
     manual_actuals: db.review?.manual ?? [], category_actuals: (db.review?.categories ?? []).map(c => ({ id: JSON.stringify([c.month, c.category]) })),
     statement_sources: db.review?.sources ?? [], statement_imports: db.review?.imports ?? [],
     budget_months: Object.keys(db.budget?.months ?? {}).map(id => ({ id })),

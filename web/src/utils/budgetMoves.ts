@@ -1,6 +1,9 @@
 import type { BudgetAction, BudgetForm } from '../composables/useActionDialog'
+import type { HouseholdMonth } from '../types'
 import type { BudgetMonth, LedgerEnd, LedgerLine, MoveFrom, MoveTo } from '../types/budget'
 import { tr } from '../i18n.ts'
+import { isActiveItem } from './household.ts'
+import { itemNames } from './itemNames.ts'
 
 type End = Pick<LedgerEnd, 'kind' | 'id'>
 export interface MoveSketch {
@@ -55,8 +58,33 @@ export function withoutMove(data: BudgetMonth, move?: MoveSketch): BudgetMonth {
   }
 }
 
-export function balancePreview(data: BudgetMonth, move: MoveSketch) {
+export interface ItemPlace {
+  value: string
+  name: string
+  cents: number
+  debt: boolean
+}
+
+export function itemPlaces({ assets, categories, persons, balances, month }: HouseholdMonth): ItemPlace[] {
+  const debts = new Map(categories.filter(({ type }) => type === 'asset' || type === 'liability').map(({ id, type }) => [id, type === 'liability']))
+  const values = new Map(balances.map(row => [row.asset_id, row.value ?? row.previous?.value ?? 0]))
+  const name = itemNames({ assets, persons })
+  return assets.filter(asset => debts.has(asset.category_id) && isActiveItem(asset, month)).map(asset => {
+    const debt = debts.get(asset.category_id)!
+    const cents = Math.round((values.get(asset.id) ?? 0) * 100)
+    return { value: endKey({ kind: 'wealth', id: asset.id }), name: name(asset), cents: debt ? Math.max(0, -cents) : cents, debt }
+  })
+}
+
+function itemPreview({ value, name, cents, debt }: ItemPlace, { to, amount }: MoveSketch) {
+  const change = (value === to) === debt ? -amount : amount
+  return { key: value, name, before: cents, after: debt ? Math.max(0, cents + change) : cents + change }
+}
+
+export function balancePreview(data: BudgetMonth, move: MoveSketch, items: ItemPlace[] = []) {
   return [move.from, move.to].flatMap(key => {
+    const item = items.find(({ value }) => value === key)
+    if (item) return [itemPreview(item, move)]
     const pocket = data.pockets.find(row => endKey({ kind: 'pocket', id: row.id }) === key)
     if (!pocket && key !== 'available') return []
     const before = pocket ? pocket.balance_cents : data.totals.left_cents

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { byYear, costRows, costTrace, historyItems, incomeRows, lastYear, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
+import { balancePage, pocketEntries, pocketGroup, pocketOf } from '../src/utils/pocketWealth.ts'
 
 const categories = [
   { id: 'cash', name: 'Cash', type: 'asset' },
@@ -31,7 +32,7 @@ test('amounts carry forward, the newest entry of a month wins and a month withou
   ])
   const [first, second, third, fourth] = history.rows
   assert.deepEqual([first, second, third, fourth].map(row => names(row.lines)), [
-    ['account'], ['savings', 'account'], ['account', 'savings'], ['account', 'savings'],
+    ['account'], ['account', 'savings'], ['account', 'savings'], ['account', 'savings'],
   ])
   assert.equal(third.lines[0].entry, undefined)
   assert.equal(third.lines[0].since, '2026-01')
@@ -44,7 +45,7 @@ test('a debt shows the amount owed on its line and lowers the total', () => {
   const points = [point('account', '2026-01', 1000), point('bike', '2026-01', -600), point('bike', '2026-02', -450)]
   const history = wealthHistory([account, loan], points, { today: '2026-02' })
   assert.deepEqual(history.amounts, [400, 550])
-  assert.deepEqual(history.rows[1].lines.map(line => [line.amount, line.change, line.gain]), [[450, -150, 150], [1000, 0, 0]])
+  assert.deepEqual(history.rows[1].lines.map(line => [line.amount, line.change, line.gain]), [[1000, 0, 0], [450, -150, 150]])
   const own = wealthHistory([loan], points, { today: '2026-02' })
   assert.deepEqual([history.debt, own.debt], [false, true])
   assert.deepEqual(own.rows.map(row => [row.amount, row.change]), [[600, null], [450, -150]])
@@ -68,10 +69,10 @@ test('a closed item counts through its closing month, an archived one keeps coun
   const history = wealthHistory(items(asset('old', 'cash', { closed_at: '2026-02' }), asset('kept', 'cash', { archived: true })), points, { today: '2026-04' })
   assert.deepEqual(history.amounts, [320, 320, 20, 20])
   const closing = history.rows[1]
-  assert.deepEqual([closing.month, closing.change, closing.lines[0].ended, names(closing.lines)], ['2026-03', -300, true, ['old', 'kept']])
+  assert.deepEqual([closing.month, closing.change, closing.lines.map(({ ended }) => ended), names(closing.lines)], ['2026-03', -300, [false, true], ['kept', 'old']])
 })
 
-test('months after today are planned: they follow now in the list and are not part of it', () => {
+test('months after today are listed like the others and the figures stay at now', () => {
   const history = wealthHistory(items(asset('account', 'cash')), [point('account', '2026-01', 10), point('account', '2026-04', 40)], { today: '2026-02' })
   assert.equal(history.months[history.now], '2026-02')
   assert.equal(history.amounts[history.now], 10)
@@ -106,7 +107,7 @@ test('a change since a month has a percentage above zero, and a debt that falls 
   assert.deepEqual(figure(true, 200, 200), ['Since Jan 2026', '0,00 €', '', undefined])
 })
 
-test('a cost has a row for every month it is planned in, with the months between them empty in the chart', () => {
+test('a cost has a row for every month it is in, with the months between them empty in the chart', () => {
   const costs = (...lines) => ({ costs: lines.map(([id, amount_cents]) => ({ id, amount_cents })), pockets: [], wealth: [] })
   const rows = costRows({ '2026-05': costs(['rent', 120050]), '2026-01': costs(['rent', 110000], ['bakery', 500]), '2026-02': costs(['bakery', 500]), '2026-03': costs(['rent', 110000]) }, 'rent')
   assert.deepEqual(rows.map(row => [row.month, row.amount]), [['2026-01', 1100], ['2026-03', 1100], ['2026-05', 1200.5]])
@@ -115,7 +116,29 @@ test('a cost has a row for every month it is planned in, with the months between
   assert.equal(rowNear(rows, '2026-05').month, '2026-05')
   assert.equal(rowNear(rows, '2025-12').month, '2026-01')
   assert.equal(rowNear([], '2026-01'), undefined)
-  assert.deepEqual(costTrace(rows, '2026-04', '2026-04'), { months: ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05'], values: [1100, null, 1100, null, 1200.5], now: 3 })
-  assert.deepEqual(costTrace(rows.slice(2), '2026-05', '2026-04'), { months: ['2026-05'], values: [1200.5], now: -1 })
-  assert.deepEqual(costTrace(rows, '2026-06', '2026-06').months.at(-1), '2026-06')
+  assert.deepEqual(costTrace(rows, '2026-04'), { months: ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05'], values: [1100, null, 1100, null, 1200.5], today: 4 })
+  assert.deepEqual(costTrace(rows.slice(2), '2026-05'), { months: ['2026-05'], values: [1200.5], today: 0 })
+  assert.deepEqual(costTrace(rows, '2026-06').months.at(-1), '2026-06')
+})
+
+test('pockets join the history with the months that changed them', () => {
+  const row = (asset_id, category_id, values, observation_status) => ({ asset_id, asset_name: asset_id, category_id, category_icon: 'savings', color: '#e3aa3d', values, observation_status })
+  const { categories, items, points } = pocketEntries({
+    months: ['2026-01', '2026-02', '2026-03'],
+    asset_series: [
+      row('account', 'cash', [1, 1, 1], ['observed', 'carried', 'carried']),
+      row('pocket:trips', pocketGroup, [100, 100, 40], ['observed', 'carried', 'observed']),
+    ],
+  })
+  assert.deepEqual(categories.map(({ id, type }) => [id, type]), [[pocketGroup, 'asset']])
+  assert.deepEqual(items.map(({ id, debt, counted }) => [id, debt, counted]), [['pocket:trips', false, true]])
+  assert.deepEqual(points.map(({ year_month, value }) => [year_month, value]), [['2026-01', 100], ['2026-03', 40]])
+  assert.deepEqual(wealthHistory(items, points, { today: '2026-03' }).amounts, [100, 100, 40])
+})
+
+test('a pocket opens its own page, everything else its balances', () => {
+  assert.equal(pocketOf('pocket:trips'), 'trips')
+  assert.equal(pocketOf('account'), undefined)
+  assert.deepEqual(balancePage('pocket:trips', 'overview', '2026-03'), { path: '/pocket', query: { month: '2026-03', item: 'trips', from: 'overview' } })
+  assert.deepEqual(balancePage('account', 'overview'), { path: '/data-points', query: { asset: 'account', from: 'overview' } })
 })

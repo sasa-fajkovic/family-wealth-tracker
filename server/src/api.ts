@@ -2,7 +2,6 @@ import { Hono, type ErrorHandler, type Handler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { pathPattern } from './auth/permissions.js'
 import categoriesRouter from './routes/categories.js'
-import planningRouter from './routes/planning.js'
 import reviewRouter from './routes/review.js'
 import budgetRouter from './routes/budget.js'
 import assetsRouter from './routes/assets.js'
@@ -39,7 +38,6 @@ api.use('/api/*', async (c, next) => {
   await next()
   c.header('Cache-Control', 'no-store')
 })
-api.route('/api/v1/projection-plan', planningRouter)
 api.route('/api/v1/review', reviewRouter)
 api.route('/api/v1/budget', budgetRouter)
 api.route('/api/v1/categories', categoriesRouter)

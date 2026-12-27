@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ArrowRight } from '@lucide/vue'
-import { deleteMovement, getBudgetMonth, saveMovement } from '../../api/client'
+import { deleteMovement, getBudgetMonth, getHouseholdMonth, saveMovement } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
+import { useDataRefresh } from '../../composables/useDataRefresh'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, LedgerEnd } from '../../types/budget'
 import { amountInput, budgetMoney, currentMonth, isMonth, today } from '../../utils/budget'
 import { inputCents, typedCents } from '../../utils/budgetAmounts'
-import { balancePreview, endKey, endLabel, moveFrom, moveTo, withoutMove } from '../../utils/budgetMoves'
+import { balancePreview, endKey, endLabel, itemPlaces, moveFrom, moveTo, withoutMove } from '../../utils/budgetMoves'
 import { hasKeyboard } from '../../utils/keyboard'
 import CategoryOption from '../ui/CategoryOption.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
@@ -18,6 +19,7 @@ import BudgetForm from './BudgetForm.vue'
 
 const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: HouseholdMonth }>()
 defineEmits<{ close: [] }>()
+const { notifyDataPointsChanged } = useDataRefresh()
 const { month } = props.data
 const line = props.data.ledger.find(({ id, source }) => source === 'move' && id === props.action.id)
 const old = line && { month, from: endKey(line.from), to: endKey(line.to), amount: line.amount_cents }
@@ -29,56 +31,68 @@ const date = ref(line?.date ?? (month === currentMonth() ? today() : month + '-0
 const note = ref(line?.note ?? '')
 const category = ref(line?.to.kind === 'spent' ? line.to.id ?? '' : '')
 
-const shown = shallowRef(props.data)
-const balances = computed(() => withoutMove(shown.value, old))
+const shown = shallowRef({ data: props.data, household: props.household })
+const balances = computed(() => withoutMove(shown.value.data, old))
 watch(() => date.value.slice(0, 7), async (period, _, invalidate) => {
   let current = true
   invalidate(() => { current = false })
   if (!isMonth(period)) return
-  const next = period === month ? props.data : await getBudgetMonth(period).load().catch(() => props.data)
-  if (current) shown.value = next
+  const next = period === month ? props : await Promise.all([getBudgetMonth(period).load(), getHouseholdMonth(period).load()])
+    .then(([data, household]) => ({ data, household }), () => props)
+  if (current) shown.value = { data: next.data, household: next.household }
 })
 
-const matching = computed(() => shown.value.month === date.value.slice(0, 7))
+const matching = computed(() => shown.value.data.month === date.value.slice(0, 7))
 const withBalance = (name: string, cents: number) => matching.value ? `${name} · ${budgetMoney(cents)}` : name
 const pockets = computed(() => balances.value.pockets
   .filter(({ id, archived }) => !archived || [old?.from, old?.to].includes('pocket:' + id))
-  .map(({ id, name, balance_cents }) => ({ value: endKey({ kind: 'pocket', id }), name, label: withBalance(name, balance_cents) })))
-const itemChoice = (end?: LedgerEnd) => end?.kind === 'wealth' && end.id ? [{ value: endKey(end), label: endLabel(end) }] : []
-const [itemFrom, itemTo] = [itemChoice(line?.from), itemChoice(line?.to)]
-const available = computed(() => ({ value: 'available', label: withBalance(tr('incomeLeft'), balances.value.totals.left_cents) }))
+  .map(({ id, name, balance_cents }) => ({ value: endKey({ kind: 'pocket', id }), name, label: withBalance(name, balance_cents), group: tr('pockets') })))
+const isItem = (end?: LedgerEnd) => end?.kind === 'wealth' && !!end.id
+const uncounted = !!line && !line.booked && (isItem(line.from) || isItem(line.to))
+const places = computed(() => itemPlaces(shown.value.household))
+const items = computed(() => {
+  const listed = places.value.map(place => ({ ...place, label: line ? place.name : withBalance(place.name, place.cents) }))
+  const past = [line?.from, line?.to].flatMap(end => end && isItem(end) && !listed.some(({ value }) => value === endKey(end))
+    ? [{ value: endKey(end), name: endLabel(end), label: endLabel(end), cents: 0, debt: false }] : [])
+  return [...listed, ...past].map(item => ({ ...item, group: tr('wealth') }))
+})
+const available = computed(() => ({ value: 'available', label: withBalance(tr('incomeLeft'), balances.value.totals.left_cents), group: tr('budget') }))
 const samePlace = (source: string, target: string) => source === target || (source.startsWith('wealth:') && target === 'wealth')
-const sources = computed(() => [available.value, ...pockets.value, ...itemFrom, { value: 'existing', label: tr('moneyYouAlreadyHad') }]
+const sources = computed(() => [available.value, { value: 'existing', label: tr('moneyYouAlreadyHad'), group: tr('budget') },
+  ...pockets.value, ...items.value.filter(({ value, cents, debt }) => value === old?.from || (cents > 0 && !debt))]
   .filter(({ value }) => !samePlace(value, to.value)))
-const targets = computed(() => [available.value, ...pockets.value, { value: 'spent', label: tr('spent') }, ...itemTo, { value: 'wealth', label: tr('investingAndLoans') }]
+const targets = computed(() => [available.value, { value: 'spent', label: tr('spent'), group: tr('budget') },
+  ...pockets.value, ...items.value, ...to.value === 'wealth' ? [{ value: 'wealth', label: tr('investingAndLoans'), group: tr('wealth') }] : []]
   .filter(({ value }) => !samePlace(from.value, value)))
 const categories = [{ value: '', label: tr('noCategory') },
   ...props.household.categories.filter(({ type }) => type === 'expense').map(category => ({ value: category.id, label: category.name, category }))]
 
 const cents = computed(() => typedCents(amount.value) ?? 0)
-const preview = computed(() => matching.value ? balancePreview(balances.value, { month: date.value.slice(0, 7), from: from.value, to: to.value, amount: cents.value }) : [])
+const preview = computed(() => matching.value ? balancePreview(balances.value, { month: date.value.slice(0, 7), from: from.value, to: to.value, amount: cents.value }, line ? [] : places.value) : [])
 const all = computed(() => preview.value.find(({ key, before }) => key === from.value && key !== 'available' && before > 0)?.before)
-const itemName = (key: string) => [...itemFrom, ...itemTo].find(({ value }) => value === key)?.label
+const itemName = (key: string) => items.value.find(({ value }) => value === key)?.name
 const place = (key: string) => itemName(key) ?? pockets.value.find(({ value }) => value === key)?.name ?? endLabel({ kind: key as LedgerEnd['kind'] })
 const title = computed(() => {
   if (line) return tr('editMove')
   return to.value === 'spent' && from.value.startsWith('pocket:') ? tr('spentFrom', { name: place(from.value) }) : tr('moveMoney')
 })
 const recorded = computed(() => {
-  const name = itemName(from.value) ?? itemName(to.value)
-  if (name) return tr('wealthStaysNamed', { name })
-  return to.value === 'wealth' ? tr('wealthStays') : ''
+  if (to.value === 'wealth') return tr('wealthStays')
+  const name = uncounted && (itemName(from.value) ?? itemName(to.value))
+  return name ? tr('wealthStaysNamed', { name }) : ''
 })
 
 async function save() {
   const amount_cents = inputCents(amount.value)
   if (!amount_cents) throw new Error(tr('enterANonzeroAmount'))
   await saveMovement({ date: date.value, from: moveFrom(from.value), to: moveTo(to.value, category.value), amount_cents, note: note.value.trim() }, line?.id)
+  notifyDataPointsChanged()
   const moved = line ? undefined : tr('movedFromTo', { amount: budgetMoney(amount_cents), from: place(from.value), to: place(to.value) })
   return { note: moved, movedIn: date.value.slice(0, 7) }
 }
 const remove = line && (async () => {
   await deleteMovement(line.id)
+  notifyDataPointsChanged()
   return { note: tr('moveDeleted') }
 })
 </script>

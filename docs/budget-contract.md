@@ -23,7 +23,7 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
       "income_notes": {"lantern-works": "With overtime"}
     }
   },
-  "pockets": [{"id": "holiday", "name": "Holiday", "icon": "beach", "kept_in": "Comet Bank savings"}, {"id": "bills", "name": "Bills"}],
+  "pockets": [{"id": "holiday", "name": "Holiday", "icon": "beach"}, {"id": "bills", "name": "Bills"}],
   "movements": [{
     "id": "coast", "date": "2024-02-14", "amount_cents": 7800, "note": "Train tickets",
     "from": {"kind": "pocket", "id": "holiday"}, "to": {"kind": "spent", "category_id": "transport"}
@@ -44,12 +44,25 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
 - **Skipped** are the repeating costs that are left out of this month only. They keep their values, count in no total and come back in later months. The same `id` is never in `costs` too.
 - **Repeats** are the costs and income that are not due every month. See [repeating items](#repeating-items).
 - **Changes** are the new amounts of monthly costs from a later month on. See [planned changes](#planned-changes).
-- **Pockets** are money with a purpose. `kept_in` is a free note about where the money is. It is never checked against a balance.
+- **Pockets** are money with a purpose.
 - **Wealth lines** are money to invest or to pay off a debt. They reference an item in an `asset` or `liability` category and never change a recorded balance.
-- **Moves** are dated and have a positive amount. `from` is `available`, `existing`, `pocket` or `wealth`. `to` is `available`, `pocket`, `wealth` or `spent`. `available` is the money of that month without a purpose yet. `existing` is money you already had, so it is not income. `to` of kind `wealth` without an `id` is investing and loans in general: the money is kept, not spent. `from` of kind `wealth` always needs the `id` of an item.
+- **Moves** are dated and have a positive amount. `from` is `available`, `existing`, `pocket` or `wealth`. `to` is `available`, `pocket`, `wealth` or `spent`. `available` is the money of that month without a purpose yet. `existing` is money you already had, so it is not income. `to` of kind `wealth` without an `id` is investing and loans in general: the money is kept, not spent. `from` of kind `wealth` always needs the `id` of an item. A move from or to an item changes its value, see [moves and values](#moves-and-values).
 - `day` is 1 to 31. It is stored as entered and shown on the last day of a shorter month.
 - `note` on a cost, a pocket line or a wealth line, and in `income_notes`, is free text for that month only. A copy or a repeat never brings it along, and an edit of another month never changes it. A removed or replaced line takes its note with it.
 - A month is filled when it has a cost, a pocket line or a wealth line. Income with its days and notes or skipped costs alone do not fill a month. A month without lines, skipped costs, days and notes is removed.
+
+### Moves and values
+
+A move from or to an item gets `booked_at`, the time the server saved it first. An edit keeps it and a request cannot send it. A move without `booked_at` was saved before moves counted and never changes a value, also after an edit.
+
+The value of an item in a month is its last recorded balance up to that month plus these moves up to that month:
+
+- moves of a later month than that balance
+- moves of the same or an earlier month that were booked after the balance was last saved
+
+So buying for €250 raises the fund by €250 from that month on, also in later months that already have a balance. A balance recorded after that replaces the result. A payment to a debt brings it closer to zero, never above. A changed or deleted move changes the value again.
+
+No balance is written for this. Every view of balances, the summary and the projections add the moves when they read: a month without a recorded balance then has a data point with `derived: true` and an id that starts with `moves:`. It counts as recorded and cannot be deleted, only its move can. Exports and backups hold the recorded balances and the moves separately.
 
 ### Repeating items
 
@@ -97,7 +110,6 @@ In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already 
 - `next_change` on a monthly cost is the next entry in `changes` with another amount: the month `from` and the `amount_cents`, null for an end. It is there until the next filled month.
 - A pocket with monthly or repeating costs has `bills`. `amount_cents` is the amount in the month `next`, with the line of that month when it is filled. `share_cents` is the amount of the repeat divided by `every` and rounded up. `needed_cents` is the sum of the shares.
 - `short` says what to add to such a pocket so that it covers all its bills. The balance is followed from the end of the month, or of the last filled month before when the month is not filled, through the next 24 months. Filled months count with their own lines and moves. Months that are not filled count with the bills that a copy brings and with `needed_cents`, or with the carried pocket line when that is larger. `month` is the first month below zero, which can be the shown month itself, and `amount_cents` is the largest amount below zero in all these months.
-- The scenario [What if?](planning-scenario.md) uses the same rules for months that are not filled. A cost paid from a pocket lowers the cash of the household too.
 
 ## API
 
@@ -111,7 +123,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 | `POST /months/YYYY-MM/copy` | `{revision,from}`, returns the new month |
 | `POST /months/YYYY-MM/clear` | `{revision}`, returns the new month |
 | `GET /overview?month=YYYY-MM` | The month, the totals of the last twelve months and the first six dated lines of the next month, expected ones included |
-| `POST /movements`, `PUT` or `DELETE /movements/:id` | Adds, replaces or deletes a move |
+| `POST /movements`, `PUT` or `DELETE /movements/:id` | Adds, replaces or deletes a move, and with it the [value](#moves-and-values) of the items it names |
 | `GET /pockets` | All pockets, archived ones too, without their balances |
 | `POST /pockets`, `PATCH` or `DELETE /pockets/:id` | Adds, changes or deletes a pocket. `starting: {date,amount_cents}` adds a move from `existing` |
 | `GET /pockets/:id/history` | The lines and moves of a pocket with its running balance, newest first |
@@ -171,7 +183,6 @@ Clear removes the costs, pocket lines, wealth lines, days and notes. Income, mov
 - Deleting a cost category needs `reassign_to` when it is in use. All months, moves and repeats follow.
 - An income source with later amounts, or an asset or debt with later budget amounts or moves, can be closed only after those are removed.
 - An item with recorded or repeating amounts cannot move between an income category and an asset or debt category. Add a new item instead.
-- Deleting the income source used as rent in the planning scenario also removes that link.
 
 ## Older data
 

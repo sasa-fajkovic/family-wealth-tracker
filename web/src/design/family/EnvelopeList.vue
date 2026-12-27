@@ -12,24 +12,22 @@ const props = defineProps<{
   rows: { id: string; label: string; amount: number; color: string; icon?: IconId; iconColor?: string }[]
 }>()
 const costs = computed(() => props.part === 'costs')
-const visible = computed(() => [...props.rows].sort((a, b) => b.amount - a.amount).slice(0, 4))
-const largest = computed(() => Math.max(1, ...visible.value.map(row => row.amount)))
+const sorted = computed(() => [...props.rows].sort((a, b) => b.amount - a.amount))
+const largest = computed(() => Math.max(1, ...props.rows.map(row => row.amount)))
 const page = computed(() => costs.value
-  ? { path: '/budget', query: { month: props.month, focus: 'costs' } }
+  ? { path: '/budget', query: { month: props.month, card: 'costs' } }
   : { path: '/pockets', query: { month: props.month } })
-const link = (id: string) => ({ path: page.value.path, query: { month: props.month, [costs.value ? 'focus' : 'pocket']: id } })
+const link = (id: string) => costs.value ? { path: '/budget', query: { month: props.month, focus: id } } : { path: '/pocket', query: { month: props.month, item: id } }
 </script>
 
 <template>
   <section class="wt-card family-panel envelopes" :class="part">
     <header>
       <h2>{{ $t(part) }}</h2>
-      <RouterLink :to="page" :aria-label="costs ? $t('allCosts') : $t('allPockets')">
-        {{ rows.length > visible.length ? $t('all') + ' ' + rows.length : $t('view') }}<ArrowRight />
-      </RouterLink>
+      <RouterLink :to="page">{{ costs ? $t('openCosts') : $t('openPockets') }}<ArrowRight /></RouterLink>
     </header>
-    <div v-if="visible.length" class="envelope-rows">
-      <RouterLink v-for="row in visible" :key="row.id" :style="{ '--color': row.color }" :to="link(row.id)">
+    <div v-if="sorted.length" class="envelope-rows">
+      <RouterLink v-for="row in sorted" :key="row.id" :style="{ '--color': row.color }" :to="link(row.id)">
         <Glyph :icon="row.icon" :color="row.color" :item-color="row.iconColor" :name="row.label" :type="costs ? 'costs' : 'pocket'" />
         <span>{{ row.label }}</span>
         <b :class="{ warning: row.amount < 0 }">{{ budgetMoney(row.amount) }}</b>

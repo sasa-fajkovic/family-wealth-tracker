@@ -71,12 +71,12 @@ BILLS = [
     ("dishwasher", "New dishwasher", "housing", 22, "tools", 38000, "repairs", 0, 0),
 ]
 POCKETS = [
-    ("emergency", "Emergency fund", "emergency", "#387ADC", "Comet Bank savings", None),
-    ("holiday", "Holiday", "beach", "#BE8119", "Comet Bank savings", [350, 350, 350, 350, 400, 400, 400, 400]),
-    ("repairs", "Home repairs", "tools", "#825BCE", "Comet Bank savings", [150] * 8),
-    ("car", "Car", "car", "#2594B6", "Envelope", [120] * 8),
-    ("gifts", "Gifts", "gift", "#C7498D", "Envelope", [60, 60, 60, 120, 60, 60, 60, 60]),
-    ("bills", "Bills", "receipt", "#555AA7", "Comet Bank savings", [52] * 8),
+    ("emergency", "Emergency fund", "emergency", "#387ADC", None),
+    ("holiday", "Holiday", "beach", "#BE8119", [350, 350, 350, 350, 400, 400, 400, 400]),
+    ("repairs", "Home repairs", "tools", "#825BCE", [150] * 8),
+    ("car", "Car", "car", "#2594B6", [120] * 8),
+    ("gifts", "Gifts", "gift", "#C7498D", [60, 60, 60, 120, 60, 60, 60, 60]),
+    ("bills", "Bills", "receipt", "#555AA7", [52] * 8),
 ]
 WEALTH = [("aster-holdings", 26, [500, 500, 500, 400, 500, 500, 500, 500]), ("briar-loan", 5, [650] * 8), ("clover-holdings", None, [25] * 8), ("reed-holdings", None, [25] * 8)]
 MOVES = [
@@ -146,23 +146,13 @@ def create_demo(target, month):
         points.append([str(uuid5(NAMESPACE_URL, f"urn:wealthtrack:demo:observation:{key}:{when(offset)}")), key, when(offset), value, notes, stamp, stamp])
 
     budget = dict(version=2, months=budget_months(when),
-                  pockets=[dict(id=key, name=name, icon=icon, icon_color=color, kept_in=kept_in) for key, name, icon, color, kept_in, _ in POCKETS],
+                  pockets=[dict(id=key, name=name, icon=icon, icon_color=color) for key, name, icon, color, _ in POCKETS],
                   movements=[{"id": str(uuid5(NAMESPACE_URL, f"urn:wealthtrack:demo:move:{month}:{index}")), "date": f"{when(offset)}-{day:02d}",
                               "from": place(source), "to": place(destination), "amount_cents": amount * 100, "note": note}
                              for index, (offset, day, source, destination, amount, note) in enumerate(MOVES)], repeats=repeats(when))
-    property_plan = dict(enabled=True, owner_id="briar", deposit_month=when(1), deposit_cents=200000,
-                         closing_month=when(3), price_cents=4000000, value_cents=4000000, annual_growth_pct=0,
-                         loan_month=when(2), loan_cents=2800000, loan_interest_pct=3, monthly_principal_cents=9000,
-                         rent_month=when(4), monthly_rent_cents=30000, rent_asset_id=None)
-    planning = dict(as_of=when(-1), years=2, include_budget=True, cash_pct=50, investment_pct=0, investment_growth_pct=0,
-                    cash_asset_ids=[row[0] for row in BALANCES if row[3] == "cash"], excluded_budget_sources=[],
-                    budget_owners=[dict(source="cost:" + row[0], owner_id="briar" if row[0] in ("studio-upkeep", "nursery") else "aster") for row in COSTS + BILLS],
-                    property=property_plan, vsop=dict(enabled=False, owner_id="aster", month=when(6), payout_cents=150000),
-                    transfers=[dict(id="clover-demo-transfer", month=when(1), from_owner="aster", to_owner="clover",
-                                    amount_cents=2500, destination="investments")])
     database = dict(persons=[dict(id=k, name=n) for k, n in PEOPLE],
                     categories=[dict(id=k, name=n, type=t, color=c, icon=i, projected_yearly_growth=g) for k, n, t, c, i, g in CATEGORIES],
-                    assets=assets, budget=budget, planning=planning)
+                    assets=assets, budget=budget)
     target.mkdir(mode=0o700)
     data = target / "data"
     samples = target / "samples"
@@ -199,7 +189,7 @@ if __name__ == "__main__":
     except ValueError:
         parser.error("Choose a month in YYYY-MM format between 1001 and 9996.")
     if anchor > date.today().replace(day=1):
-        parser.error("Choose the current month or an earlier month so recorded balances can open the scenario.")
+        parser.error("Choose the current month or an earlier month.")
     try:
         create_demo(args.directory, args.month)
     except FileExistsError:

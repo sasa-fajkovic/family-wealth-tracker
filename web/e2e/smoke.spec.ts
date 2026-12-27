@@ -292,7 +292,7 @@ test.describe('Monthly Update page', () => {
     await input.fill('55.000,50')
 
     await page.getByRole('button', { name: /Save all/ }).click()
-    await expect(page.getByText('1 saved for May 2026')).toBeVisible()
+    await expect(page.locator('.entry-saved')).toContainText(/Saved for May 2026.*55\.000,50\s€/)
     await expect(page.getByText('All changes saved')).toBeVisible()
 
     // Verify data was persisted via API
@@ -328,7 +328,7 @@ test.describe('Monthly Update page', () => {
     await input.fill('1000')
     await page.getByRole('button', { name: /Save all/ }).click()
 
-    await expect(page.getByText('1 saved for June 2026')).toBeVisible()
+    await expect(page.locator('.entry-saved')).toContainText(/Saved for June 2026.*1\.000,00\s€/)
     const entries = await request.get(`/api/v1/data-points?asset_id=${asset.id}`)
     expect(await entries.json()).toContainEqual(expect.objectContaining({ asset_id: asset.id, year_month: '2026-06', value: -1000 }))
   })
@@ -379,8 +379,8 @@ test.describe('Projections page', () => {
   })
 })
 
-test.describe('Income page', () => {
-  test('defaults to total income trend', async ({ page, request }) => {
+test.describe('Insights page', () => {
+  test('shows the income of this month and its trend', async ({ page, request }) => {
     const person = await create(request, 'persons', { name: uniqueName('Trend Income Person') })
     const category = await create(request, 'categories', {
       name: uniqueName('Trend Income'),
@@ -397,13 +397,12 @@ test.describe('Income page', () => {
     await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(0), value: 5000 })
 
     await page.goto('/income')
-    await page.waitForLoadState('networkidle')
-
-    await expect(page.getByRole('slider', { name: 'Monthly income' })).toBeVisible()
+    await expect(page).toHaveURL('/insights')
+    await expect(page.getByRole('slider', { name: 'Income', exact: true })).toBeVisible()
     await expect(page.locator('.wealth-amount')).toHaveText('5.000,00 €')
   })
 
-  test('shows summary cards when income data exists', async ({ page, request }) => {
+  test('shows the total and the monthly average when income exists', async ({ page, request }) => {
     const person = await create(request, 'persons', { name: uniqueName('CI Person') })
     const category = await create(request, 'categories', {
       name: uniqueName('Salary'),
@@ -424,11 +423,11 @@ test.describe('Income page', () => {
     })
 
     await page.goto('/income')
-    await expect(page.getByText('Period total', { exact: true })).toBeVisible()
+    await expect(page.locator('.money-total').first()).toContainText('5.000,00 €')
     await expect(page.locator('.wealth-line')).toHaveText('Monthly average 5.000 €')
   })
 
-  test('groups all income by person and filtered income by source', async ({ page, request }) => {
+  test('groups income by person and by source and leaves out what is switched off', async ({ page, request }) => {
     const personA = await create(request, 'persons', { name: uniqueName('Income Alice') })
     const personB = await create(request, 'persons', { name: uniqueName('Income Bob') })
     const category = await create(request, 'categories', {
@@ -454,13 +453,15 @@ test.describe('Income page', () => {
 
     await page.goto('/income')
     await page.waitForLoadState('networkidle')
-    await expect(page.getByRole('heading', { name: 'Income by person', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: new RegExp(`^${personA.name}.*Show only this person$`) })).toBeVisible()
-    await expect(page.getByRole('button', { name: new RegExp(`^${personB.name}.*Show only this person$`) })).toBeVisible()
-
-    await page.getByRole('button', { name: new RegExp(`^${personA.name}.*Show only this person$`) }).click()
-    await expect(page.getByRole('heading', { name: 'Income sources', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: startsWith(salaryA.name), pressed: true })).toBeVisible()
+    const income = page.locator('.money-list').filter({ has: page.getByRole('heading', { name: 'Income', exact: true }) })
+    const total = income.locator('.money-total')
+    await expect(total).toContainText('9.300,00')
+    await expect(income.getByRole('button', { name: startsWith(personA.name), pressed: true })).toContainText('5.200,00')
+    await income.getByRole('button', { name: startsWith(personB.name), pressed: true }).click()
+    await expect(total).toContainText('5.200,00')
+    await income.getByRole('group', { name: 'Income: Group by' }).getByRole('button', { name: 'Source', exact: true }).click()
+    await expect(income.getByRole('button', { name: startsWith(salaryA.name), pressed: true })).toBeVisible()
+    await expect(income.getByRole('button', { name: startsWith(salaryB.name), pressed: false })).toBeVisible()
   })
 })
 
@@ -554,11 +555,10 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     await logo.focus()
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: 'Quick add' })).toBeFocused()
-    const navLinks = ['Home', 'Budget', 'Wealth', 'Household']
     const nav = page.getByRole('navigation', { name: 'Primary' })
-    await expect(nav.getByRole('link')).toHaveCount(navLinks.length)
-    for (const linkName of navLinks) {
-      const link = nav.getByRole('link', { name: linkName, exact: true })
+    await expect(nav.getByRole('link')).toHaveText(['Home', 'Budget', 'Wealth'])
+    for (const linkName of ['Home', 'Budget', 'Wealth', 'Household']) {
+      const link = page.locator('.house-nav').getByRole('link', { name: linkName, exact: true })
       await page.keyboard.press('Tab')
       await expect(link).toBeFocused()
       await expect(link).toBeVisible()
@@ -594,26 +594,20 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     await expect(page.getByRole('button', { name: `Delete asset ${assetName}` })).toBeVisible()
   })
 
-  test('income chart controls have accessible names', async ({ page, request }) => {
-    await create(request, 'persons', { name: uniqueName('Income Person') })
-    await page.goto('/income')
-    await page.waitForLoadState('networkidle')
-    const range = page.getByRole('group', { name: 'Chart time range' })
-    for (const name of ['1Y', '3Y', '5Y', 'All']) {
-      await expect(range.getByRole('button', { name, exact: true })).toBeVisible()
-    }
-    await expect(page.getByRole('combobox', { name: 'Filter by person' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Show planned' })).toBeVisible()
+  test('the controls of Insights have accessible names', async ({ page, request }) => {
+    const { salary } = await willowHousehold(request)
+    await create(request, 'data-points', { asset_id: salary, year_month: monthFromNow(0), value: 3000 })
+    await page.goto('/insights')
+    const groups = page.getByRole('group', { name: 'Income: Group by' })
+    for (const name of ['Person', 'Category', 'Source']) await expect(groups.getByRole('button', { name, exact: true })).toBeVisible()
+    await expect(page.getByRole('slider', { name: 'Income', exact: true })).toHaveAttribute('aria-valuetext', /3\.000,00\s€$/)
+    await expect(page.getByRole('heading', { name: 'Income', exact: true }).getByRole('button', { pressed: true })).toBeVisible()
   })
 
-  test('Admin page: dialog close/cancel is keyboard reachable', async ({ page, request }) => {
-    const personName = uniqueName('Kbd Person')
-    await create(request, 'persons', { name: personName })
-
+  test('Admin page: dialog close/cancel is keyboard reachable', async ({ page }) => {
     await page.goto('/admin')
     await page.getByRole('link', { name: /^People \d+/ }).click()
-    // Open edit dialog
-    await page.getByRole('button', { name: `Edit person ${personName}` }).click()
+    await page.getByRole('button', { name: 'Add person' }).click()
     // Dialog should be open
     await expect(page.getByRole('dialog')).toBeVisible()
     // Cancel button should be reachable
@@ -659,17 +653,17 @@ test('monthly unsaved changes can be kept, discarded, or saved before navigation
   await page.goto('/monthly-update')
   const input = page.getByRole('textbox', { name: `${asset.name} amount` })
   await input.fill('123')
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Household', exact: true }).click()
+  await page.getByRole('link', { name: 'Household', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible()
   await page.getByRole('button', { name: 'Stay' }).click()
   await expect(input).toHaveValue('123')
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Household', exact: true }).click()
+  await page.getByRole('link', { name: 'Household', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page).toHaveURL(/admin/)
   await page.goto('/monthly-update')
   await expect(input).toHaveValue('123')
   await input.fill('456')
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Household', exact: true }).click()
+  await page.getByRole('link', { name: 'Household', exact: true }).click()
   await page.getByRole('button', { name: 'Discard' }).click()
   await expect(page).toHaveURL(/admin/)
   await page.goto('/monthly-update')
@@ -729,25 +723,20 @@ test('import preview cannot be applied to a different file while awaiting respon
   await expect(dialog.getByRole('button', { name: 'Preview import' })).toBeEnabled()
 })
 
-test('range persists between wealth and income while home stays unfiltered', async ({ page, request }) => {
+test('range and person stay chosen on Wealth while Home stays unfiltered', async ({ page, request }) => {
   const person = await create(request, 'persons', { name: uniqueName('Shared filter person') })
   await page.goto('/analytics')
   const range = page.getByRole('button', { name: '3Y', exact: true })
   const filter = page.getByRole('combobox', { name: 'Filter by person' })
   await range.click()
   await choose(filter, person.name)
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Budget', exact: true }).click()
-  await page.getByRole('navigation', { name: 'Budget views' }).getByRole('link', { name: 'Income', exact: true }).click()
-  await expect(page).toHaveTitle('Budget · Income — WealthTrack')
-  await expect(range).toHaveAttribute('aria-pressed', 'true')
-  await expect(filter).toContainText(person.name)
   await page.getByRole('link', { name: 'Home', exact: true }).click()
   await expect(page.getByTestId('home-net-worth')).toBeVisible()
   await expect(filter).toHaveCount(0)
   await expect(range).toHaveCount(0)
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Wealth', exact: true }).click()
   await expect(range).toHaveAttribute('aria-pressed', 'true')
-  await expect(filter).toContainText(person.name)
+  await expect(filter.locator('.chosen')).toHaveText(person.name)
 })
 
 test('mobile monthly status and navigation expose state', async ({ page, request }) => {
@@ -769,26 +758,21 @@ test('mobile monthly status and navigation expose state', async ({ page, request
   expect(save!.y + save!.height).toBeLessThanOrEqual(bar!.y)
 })
 
-test('income average includes recorded zero and negative months and excludes planned months', async ({ page, request }) => {
+test('the income average includes recorded zero and negative months', async ({ page, request }) => {
   const person = await create(request, 'persons', { name: uniqueName('Observed income person') })
   const category = await create(request, 'categories', { name: uniqueName('Observed income type'), projected_yearly_growth: 0, color: '#14b8a6', type: 'cash-inflow' })
   const source = await create(request, 'assets', { name: uniqueName('Negative income source'), category_id: category.id, projected_yearly_growth: null, person_id: person.id })
   await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(-1), value: 0 })
   await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(0), value: -100 })
-  await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(1), value: 10000 })
-  await page.goto('/income')
-  await page.getByRole('button', { name: '1Y', exact: true }).click()
-  await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  const avg = page.locator('.wealth-line')
-  await expect(avg).toHaveText('−100 € vs last month · Monthly average −50 €')
-  await expect(page.getByRole('button', { name: startsWith(source.name), pressed: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Show planned', exact: true }).click()
-  await expect(avg).toContainText('Monthly average −50 €')
-  await page.getByRole('button', { name: startsWith(source.name), pressed: true }).click()
-  await expect(page.getByText('No sources selected')).toBeVisible()
-  await expect(avg).toHaveText('')
-  await expect(page.locator('.wealth-amount')).toHaveText('—')
-  await expect(page.locator('.source-total')).toHaveText(/Period total\s*—/)
+  await page.goto('/insights')
+  const line = page.locator('.wealth-line')
+  await expect(page.locator('.wealth-amount')).toHaveText('−100,00 €')
+  await expect(line).toHaveText('−100 € vs last month · Monthly average −50 €')
+  await page.getByRole('button', { name: startsWith(person.name), pressed: true }).click()
+  await expect(page.getByText('Nothing selected')).toBeVisible()
+  await expect(line).toHaveText(['', ''])
+  await expect(page.locator('.wealth-amount')).toHaveText(['—', '—'])
+  await expect(page.locator('.money-total').first()).toHaveText(/^Total.*—$/)
 })
 
 test('home balances card counts household balances without income and links to missing ones', async ({ page, request }) => {
@@ -823,7 +807,7 @@ test('unsaved dialog supports keyboard escape to stay', async ({ page, request }
   await page.goto('/monthly-update')
   const input = page.getByRole('textbox', { name: `${asset.name} amount` })
   await input.fill('100')
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Household', exact: true }).click()
+  await page.getByRole('link', { name: 'Household', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Unsaved changes' })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Stay' })).toBeFocused()
@@ -841,8 +825,8 @@ test('mobile bottom navigation remains usable in both themes', async ({ page }) 
   await page.goto('/')
   const nav = page.getByRole('navigation', { name: 'Primary' })
   for (let i = 0; i < 2; i++) {
-    await expect(nav.getByRole('link')).toHaveCount(4)
-    for (const name of ['Home', 'Budget', 'Wealth', 'Household']) {
+    await expect(nav.getByRole('link')).toHaveText(['Home', 'Budget', 'Wealth'])
+    for (const name of ['Home', 'Budget', 'Wealth']) {
       const box = await nav.getByRole('link', { name, exact: true }).boundingBox()
       expect(box!.height).toBeGreaterThanOrEqual(56)
       expect(box!.x).toBeGreaterThanOrEqual(0)

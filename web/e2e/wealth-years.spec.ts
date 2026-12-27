@@ -25,7 +25,8 @@ async function wealth(request: APIRequestContext) {
 
 const head = (page: Page) => page.locator('.wealth-head')
 const chart = (page: Page) => page.locator('.wide-plot')
-const row = (page: Page, name: string) => page.locator('.own-row').filter({ hasText: name })
+const rows = (page: Page) => page.locator('.rows .line')
+const row = (page: Page, name: string) => page.locator('.rows .line, .own-row').filter({ hasText: name })
 const year = (offset: number) => monthFromNow(offset).slice(0, 4)
 
 test('the range and the person drive the net worth chart, the changes and the list', async ({ page, request }) => {
@@ -41,11 +42,11 @@ test('the range and the person drive the net worth chart, the changes and the li
   await expect(page.locator('.chart-label')).toHaveText(formatMonth(monthFromNow(-26)) + '3.000,00 €')
   await page.keyboard.press('Escape')
   await expect(page.locator('.chart-label')).toHaveCount(0)
-  await expect(page.locator('.own-row')).toHaveText([/Funds/, /Cash/, /Loans.*owed/])
+  await expect(rows(page)).toHaveText([/Funds/, /Cash/, /Loans.*owed/])
 
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), 'Alex')
   await expect(head(page)).toContainText('1.400,00 €')
-  await expect(page.locator('.own-row')).toHaveText([/Cash/])
+  await expect(rows(page)).toHaveText([/Cash/])
 })
 
 test('the label over the net worth line opens that month in the history', async ({ page, request }) => {
@@ -93,14 +94,22 @@ test('the label over the line of one item goes to that month in its list', async
   await expect(page.locator('.chart-label svg')).toHaveCount(0)
 })
 
-test('the list opens the history and a year button shows only that year', async ({ page, request }) => {
-  await wealth(request)
+test('the list opens the page of an item and a year button shows only that year', async ({ page, request }) => {
+  const { fund } = await wealth(request)
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await expect(row(page, 'Funds')).toContainText('+2.500 €')
   await expect(row(page, 'Loans')).toContainText('−500 €')
   await row(page, 'Funds').click()
-  await expect(page).toHaveURL(/\/data-points\?category=/)
+  await page.getByRole('link', { name: /^Aster fund/ }).click()
+  await expect(page).toHaveURL('/data-points?asset=' + fund + '&from=overview')
+  await expect(page.getByRole('heading', { level: 1, name: 'Aster fund' })).toBeVisible()
+  await page.locator('.item-head .back').click()
+  await expect(page).toHaveURL(/\/analytics/)
+  await expect(page.getByRole('link', { name: /^Aster fund/ })).toBeVisible()
+
+  await page.locator('.wt-section-tabs').getByRole('link', { name: 'History' }).click()
+  await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Funds')
   await expect(head(page)).toContainText('Funds · ' + formatMonth(monthFromNow(0)))
   await expect(head(page)).toContainText('5.000,00 €')
   const years = page.getByRole('group', { name: 'Pick a year' })
@@ -109,8 +118,6 @@ test('the list opens the history and a year button shows only that year', async 
   await expect(head(page)).toContainText('2.000,00 €')
   await expect(page).toHaveURL(new RegExp('year=' + year(-26)))
   await expect(page.locator('[data-month]')).toHaveCount(1)
-  await page.goBack()
-  await expect(page).toHaveURL(/\/analytics/)
 })
 
 test('a coming year shows what the household would own then', async ({ page, request }) => {
@@ -128,30 +135,12 @@ test('a coming year shows what the household would own then', async ({ page, req
   await expect(page).toHaveURL(/\/admin\?.*view=categories/)
 })
 
-test('What if opens from the top of Projections, leads back to Projections and old links still work', async ({ page, request }) => {
-  await wealth(request)
-  for (const view of ['mix', 'timeline']) {
-    await page.goto('/projections?view=' + view)
-    await expect(chart(page)).toBeVisible()
-  }
-  await page.setViewportSize({ width: 393, height: 760 })
-  const whatIf = page.locator('.wealth-tools').getByRole('link', { name: 'What if?' })
-  await expect(whatIf).toBeInViewport({ ratio: 1 })
-  await whatIf.click()
-  await expect(page).toHaveURL(/view=planning/)
-  await expect(page.getByRole('heading', { name: 'Planning scenario' })).toBeVisible()
-  await expect(chart(page)).toHaveCount(0)
-  await page.locator('.what-if').getByRole('link', { name: 'Projections' }).last().click()
-  await expect(page).not.toHaveURL(/view=/)
-  await expect(chart(page)).toBeVisible()
-})
-
 test('Wealth keeps its title and tabs in one place on every tab', async ({ page, request }) => {
   await wealth(request)
   for (const width of [1440, 820, 402, 320]) {
     await page.setViewportSize({ width, height: 900 })
     const places = new Set<string>()
-    for (const path of ['/analytics', '/monthly-update', '/data-points', '/projections', '/projections?view=planning']) {
+    for (const path of ['/analytics', '/monthly-update', '/data-points', '/projections']) {
       await page.goto(path)
       const title = (await page.getByRole('heading', { name: 'Wealth', exact: true }).boundingBox())!
       const tabs = (await page.locator('.wt-section-tabs').boundingBox())!
@@ -176,7 +165,7 @@ test('a category outside net worth has its own history and stays out of the Over
   await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'All categories')
   await expect(head(page)).toContainText('6.000,00 €')
   await page.locator('.wt-section-tabs').getByRole('link', { name: 'Overview' }).click()
-  await expect(page.locator('.own-row')).toHaveText([/Funds/, /Cash/, /Loans/])
+  await expect(rows(page)).toHaveText([/Funds/, /Cash/, /Loans/])
 })
 
 test('an empty household sees a way to start on every tab', async ({ page }) => {

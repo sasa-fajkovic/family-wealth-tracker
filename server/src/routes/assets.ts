@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { withBudget } from '../calc/budgetEdit.js'
 import { withRecordedDays } from '../calc/budgetState.js'
-import { withoutLostRent } from '../models/planning.js'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -135,7 +134,7 @@ function withAsset(db: Database, idx: number, asset: Asset, points: readonly Dat
   }
   const assets = [...db.assets]
   assets[idx] = asset
-  return withoutLostRent({ ...db, assets })
+  return { ...db, assets }
 }
 
 router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
@@ -177,7 +176,7 @@ router.delete('/:id', zValidator('query', deleteQuery, hook), async (c) => {
     if ((used && !force) || (expected !== undefined && String(removed) !== expected)) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed, error: 'This item has recorded or repeating amounts. Delete them with it with force=true.' }, 409) })
     const next = { ...db, assets: db.assets.filter(a => a.id !== id), ...(budget && { budget: withRecordedDays(budget, left) }) }
     const repeats = budget?.repeats && { ...budget.repeats, income: budget.repeats.income.filter(repeat => repeat.asset_id !== id) }
-    return { db: withoutLostRent(repeats ? withBudget(next, () => ({ repeats })) : next), points: left }
+    return { db: repeats ? withBudget(next, () => ({ repeats })) : next, points: left }
   }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) })
   return c.body(null, 204)
 })

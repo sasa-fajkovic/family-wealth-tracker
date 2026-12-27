@@ -24,11 +24,6 @@ const rows = [
   [tr('pockets'), 'pockets'], [tr('moves'), 'movements'],
 ] as const
 
-const otherChanges = {
-  scenario: tr('whatIfPlan'),
-  activity: tr('recordedActivity'),
-}
-
 function describe({ added, removed, updated }: RestoreChange) {
   return [added && tr('restoreAdded', { added }), updated && tr('restoreUpdated', { updated }), removed && tr('restoreRemoved', { removed })].filter(Boolean).join(' · ')
 }
@@ -102,14 +97,9 @@ onMounted(inspect)
                 <td>{{ preview.current[key] }}</td>
                 <td :class="{ change: describe(preview.changes[key]) }">{{ preview.incoming[key] }}</td>
               </tr>
-              <tr v-if="preview.current.has_scenario || preview.incoming.has_scenario">
-                <th scope="row">{{ $t('whatIfPlanLabel') }}</th>
-                <td>{{ preview.current.has_scenario ? $t('yes') : $t('no') }}</td>
-                <td>{{ preview.incoming.has_scenario ? $t('yes') : $t('no') }}</td>
-              </tr>
             </tbody>
           </table>
-          <p v-if="preview.other_changes.length">{{ $t('includesChangesTo') }} {{ preview.other_changes.map(key => otherChanges[key]).join(', ') }}.</p>
+          <p v-if="preview.other_changes.length">{{ $t('includesChangesTo') }} {{ $t('recordedActivity') }}.</p>
           <p>{{ $t('backupHistory') }} <strong>{{ coverage(preview.incoming) }}</strong></p>
           <Message v-if="preview.identical" severity="success">{{ $t('thisBackupMatchesYourHouseholdNoChangesNeeded') }}</Message>
           <p v-else class="notice">{{ $t('thisReplacesAllHouseholdDataACopyIs') }}</p>

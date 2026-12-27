@@ -29,39 +29,6 @@ test('home ignores an older summary returned after changing month twice', async 
   await expect(page.locator('.worth-change')).toContainText('January 2024')
 })
 
-test('latest range response wins on Income', async ({ page, request }) => {
-  const person = await (await request.post('/api/v1/persons', { data: { name: `Race person ${Date.now()}` } })).json()
-  const category = await (await request.post('/api/v1/categories', { data: { name: `Race category ${Date.now()}`, type: 'cash-inflow', projected_yearly_growth: 0, color: '#14b8a6' } })).json()
-  const asset = await (await request.post('/api/v1/assets', { data: { name: `Race asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
-  const month = monthFromNow(0)
-  await expect(await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: month, value: 100 } })).toBeOK()
-  for (const offset of [-50, -20]) await expect(await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month: monthFromNow(offset), value: 80 } })).toBeOK()
-  await page.goto('/income')
-  const chart = page.getByRole('slider', { name: 'Monthly income' })
-  await expect(chart).toHaveAttribute('aria-valuemax', '1')
-  let release: (() => void) | undefined
-  const gate = new Promise<void>(resolve => { release = resolve })
-  let seen: (() => void) | undefined
-  const started = new Promise<void>(resolve => { seen = resolve })
-  await page.route('**/api/v1/summary?*', async route => {
-    const range = new URL(route.request().url()).searchParams.get('range')
-    const response = await route.fetch()
-    const json = await response.json()
-    if (range === '5y') { seen?.(); await gate }
-    await route.fulfill({ response, json })
-  })
-  await page.getByRole('button', { name: '5Y', exact: true }).click()
-  await started
-  const latest = page.waitForResponse(response => response.url().includes('/summary?range=3y'))
-  await page.getByRole('button', { name: '3Y', exact: true }).click()
-  await latest
-  const earlier = page.waitForResponse(response => response.url().includes('/summary?range=5y'))
-  release?.()
-  await earlier
-  await page.waitForLoadState('networkidle')
-  await expect(chart).toHaveAttribute('aria-valuemax', '21')
-})
-
 test('latest person wins on the Overview, whose filters stay in place meanwhile', async ({ page, request }) => {
   const category = await (await request.post('/api/v1/categories', { data: { name: 'Savings', type: 'asset', projected_yearly_growth: 0, color: '#14b8a6' } })).json()
   const people: string[] = []

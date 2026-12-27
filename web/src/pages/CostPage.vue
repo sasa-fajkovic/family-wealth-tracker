@@ -87,8 +87,8 @@ const until = computed(() => {
 const trace = computed(() => {
   const { rows, month } = cost.value ?? {}
   if (!rows?.length) return
-  const { months, values, now } = costTrace(rows, until.value!)
-  return { months, values, today: now, marked: rows.some(row => row.month === month) ? months.indexOf(month!) : undefined }
+  const trace = costTrace(rows, until.value!)
+  return { ...trace, marked: rows.some(row => row.month === month) ? trace.months.indexOf(month!) : undefined }
 })
 const figures = computed((): Figure[] => {
   if (!line.value) return []
@@ -109,7 +109,7 @@ const facts = computed(() => {
   return [
     ...(date ? [{ label: tr('day'), value: dayLabel(date) }] : []),
     { label: tr('repeats'), value: end ? endLabel(end) : everyLabel(every) },
-    ...(price ? [{ label: tr('plannedLabel'), value: price }] : []),
+    ...(price ? [{ label: tr('newPrice'), value: price }] : []),
     ...(next ? [{ label: tr('nextDue'), value: formatMonth(next) }] : []),
     { label: tr('paidFrom'), value: pocket ?? tr('thisMonthsIncome') },
   ]
@@ -143,8 +143,9 @@ async function goOn() {
           <Button v-if="last" severity="secondary" outlined :label="$t('keepAfter', { month: formatMonth(last) })" @click="goOn" />
           <Button severity="secondary" outlined @click="edit"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
         </template>
-        <Figures :items="figures" />
-        <WideChart v-if="trace" :label="$t('costs') + ' ' + line.name" v-bind="trace" joined bridged from-zero @open="list?.reveal($event)" />
+        <Figures v-slot="{ covers }" :items="figures">
+          <WideChart v-if="trace" :label="$t('costs') + ' ' + line.name" v-bind="trace" :covers="covers" joined bridged from-zero @open="list?.reveal($event)" />
+        </Figures>
         <template #side>
           <section class="wt-card cost-facts">
             <h2>{{ formatMonth(cost.month!) }}</h2>

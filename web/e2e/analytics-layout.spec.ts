@@ -12,15 +12,15 @@ test('long names and many categories fit every screen on the Overview and in Pro
     items.push(...[-24, 0].map(offset => ({ asset_id: asset.id, year_month: monthFromNow(offset), value: (i === 5 ? -1 : 1) * (123456.78 + offset * 1000) })))
   }
   await create(request, 'data-points/batch', { items })
-  for (const path of ['/analytics', '/projections']) {
+  for (const [path, list, row] of [['/analytics', '.rows', '.line'], ['/projections', '.own-list', '.own-row']]) {
     await page.goto(path)
-    const rows = page.locator('.own-row')
+    const rows = page.locator(list + ' ' + row)
     await expect(rows).toHaveCount(6)
-    if (path === '/projections') await rows.filter({ hasText: long }).click()
+    await rows.filter({ hasText: long }).click()
     for (const width of [1440, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 900 })
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      expect(await page.locator('.own-list :is(a, summary) > *').evaluateAll(all => all.filter(part => part.scrollWidth > part.clientWidth + 1 && part.clientWidth).length)).toBe(0)
+      expect(await page.locator(list + ' :is(a, summary) > *').evaluateAll(all => all.filter(part => part.scrollWidth > part.clientWidth + 1 && part.clientWidth).length)).toBe(0)
     }
   }
 })

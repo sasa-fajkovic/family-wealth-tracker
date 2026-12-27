@@ -15,16 +15,9 @@ export interface Category {
   include_in_projections?: boolean
 }
 
-export interface AccountReference {
-  kind: 'iban' | 'trading' | 'depot'
-  institution?: string
-  number: string
-}
-
 export interface Person {
   id: string
   name: string
-  accounts?: AccountReference[]
 }
 
 export interface Asset {
@@ -55,6 +48,7 @@ export interface DataPoint {
   notes?: string
   created_at: string
   updated_at: string
+  derived?: true
 }
 
 export interface MonthlyBalance {

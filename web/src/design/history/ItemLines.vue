@@ -2,6 +2,7 @@
 import { useRoute } from 'vue-router'
 import Glyph from '../Glyph.vue'
 import { formatEur, formatMonth, formatSignedEur } from '../../utils/format'
+import { balancePage, pocketOf } from '../../utils/pocketWealth'
 import type { ItemLine } from './history'
 
 defineProps<{ lines: ItemLine[]; month: string }>()
@@ -12,12 +13,14 @@ const route = useRoute()
 <template>
   <ul class="item-lines">
     <li v-for="line in lines" :key="line.item.id" class="item-line" :class="{ outside: !line.item.counted }">
-      <button v-if="!line.ended" type="button" :aria-label="$t('editAmountFor') + ' ' + line.item.name + ', ' + formatMonth(month)" @click="$emit('edit', line)"></button>
+      <RouterLink v-if="pocketOf(line.item.id)" class="cover" :to="balancePage(line.item.id, 'history', month)" :aria-label="line.item.name + ', ' + formatMonth(month)" />
+      <button v-else-if="!line.ended" type="button" :aria-label="$t('editAmountFor') + ' ' + line.item.name + ', ' + formatMonth(month)" @click="$emit('edit', line)"></button>
       <Glyph :name="line.item.name + ' ' + line.item.category?.name" :icon="line.item.asset.icon ?? line.item.category?.icon"
         :color="line.item.category?.color" :item-color="line.item.asset.icon_color" :type="line.item.debt ? 'liability' : 'asset'" />
       <div class="item-text">
-        <RouterLink :to="{ path: '/data-points', query: { ...route.query, asset: line.item.id } }">{{ line.item.name }}</RouterLink>
-        <p>{{ line.item.category?.name }} · {{ line.item.person }}<template v-if="line.ended"> · {{ $t('closed') }}</template><template v-else-if="!line.entry"> · {{ $t('carriedFrom') }} {{ formatMonth(line.since, 'short') }}</template></p>
+        <b v-if="pocketOf(line.item.id)">{{ line.item.name }}</b>
+        <RouterLink v-else :to="{ path: '/data-points', query: { ...route.query, asset: line.item.id } }">{{ line.item.name }}</RouterLink>
+        <p>{{ line.item.category?.name }} <template v-if="line.item.person"> · {{ line.item.person }}</template><template v-if="line.ended"> · {{ $t('closed') }}</template><template v-else-if="!line.entry"> · {{ $t('carriedFrom') }} {{ formatMonth(line.since, 'short') }}</template></p>
         <p v-if="line.entry?.notes" class="note-text">{{ line.entry.notes }}</p>
       </div>
       <span v-if="!line.item.counted" class="chip">{{ $t('notCounted') }}</span>
@@ -30,12 +33,13 @@ const route = useRoute()
 <style scoped>
 .item-lines { margin: 0; padding: 0; list-style: none; }
 .item-line { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto 8.2rem 8.8rem; gap: .75rem; align-items: center; padding: .55rem 1.15rem .55rem 2.6rem; font-size: .88rem; font-variant-numeric: tabular-nums; }
-.item-line > button { position: absolute; inset: 0; }
-.item-line > button:focus-visible { outline-offset: -2px; }
-.item-line:has(> button:hover) { background: var(--wt-hover); }
-.item-line > :not(button) { pointer-events: none; }
+.item-line > :is(button, .cover) { position: absolute; inset: 0; }
+.item-line > :is(button, .cover):focus-visible { outline-offset: -2px; }
+.item-line:has(> :is(button, .cover):hover) { background: var(--wt-hover); }
+.item-line > :not(button, .cover) { pointer-events: none; }
 .item-line .house-glyph { width: 2.1rem; height: 2.1rem; }
 .item-text { min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
+.item-text b { font-weight: 600; }
 .item-text a { position: relative; pointer-events: auto; font-weight: 600; color: var(--wt-text); }
 .item-text a:hover { color: var(--wt-accent); text-decoration: underline; }
 .item-text p { color: var(--wt-text-muted); font-size: .78rem; }

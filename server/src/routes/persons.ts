@@ -4,7 +4,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Person } from '../models/index.js'
-import { accountsSchema, displayName } from '../models/validation.js'
+import { displayName } from '../models/validation.js'
 import { toSlug } from '../shared/slug.js'
 import { created } from '../util/responses.js'
 import { invalidField, noQuery, zodErrorHook as hook } from '../util/zodHook.js'
@@ -12,7 +12,6 @@ import { invalidField, noQuery, zodErrorHook as hook } from '../util/zodHook.js'
 const router = new Hono()
 
 const createSchema = z.object({
-  accounts: accountsSchema.optional(),
   name: displayName.refine(v => toSlug(v).length > 0, 'name must produce a nonempty id'),
 }).strict()
 
@@ -22,7 +21,7 @@ const deleteQuery = z.object({ reassign_to: z.string().optional(), expected_coun
 // GET /api/v1/persons
 router.get('/', noQuery, async (c) => {
   const db = await readDb()
-  return c.json(db.persons.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)))
+  return c.json([...db.persons].sort((a, b) => a.name.localeCompare(b.name)))
 })
 
 router.get('/:id', noQuery, async c => {
@@ -35,7 +34,7 @@ router.get('/:id', noQuery, async c => {
 router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const body = c.req.valid('json')
   const id = toSlug(body.name)
-  const person: Person = { id, ...body }
+  const person: Person = { id, name: body.name }
   await mutateDb(
     (db) => {
       const existing = db.persons.find(p => p.id === id || toSlug(p.name) === id)
@@ -44,7 +43,7 @@ router.post('/', zValidator('json', createSchema, hook), async (c) => {
     },
     { action: 'person.create', meta: { id: person.id, name: person.name } },
   )
-  return created(c, id, { id, name: person.name })
+  return created(c, id, person)
 })
 
 router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
@@ -60,7 +59,7 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
     },
     { action: 'person.update', meta: () => ({ id, name: updated.name }) },
   )
-  return c.json({ id, name: updated.name })
+  return c.json(updated)
 })
 
 // DELETE /api/v1/persons/:id?reassign_to=<person_id>

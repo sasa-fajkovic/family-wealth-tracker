@@ -13,7 +13,6 @@ export function daysInMonth(month: string) {
 export const centsSchema = z.int().nonnegative()
 export const daySchema = z.int().min(1).max(31)
 export const dateSchema = z.iso.date()
-export const keptInSchema = displayName.max(80)
 
 function distinct<T>(rows: T[], key: (row: T) => string) {
   return new Set(rows.map(key)).size === rows.length
@@ -53,7 +52,7 @@ const entries = z.object({
 
 const pocket = z.object({
   id: idSchema, name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(),
-  kept_in: keptInSchema.optional(), archived: z.boolean().optional(),
+  archived: z.boolean().optional(),
 }).strict()
 
 const movementFields = {
@@ -78,7 +77,7 @@ const samePlace = 'Choose two different places for this move'
 
 export const movementInput = z.object({ ...movementFields, note: z.string().trim().default('') }).strict()
   .refine(changesPlace, samePlace)
-const movement = z.object({ id: idSchema, ...movementFields, note: z.string() }).strict().refine(changesPlace, samePlace)
+const movement = z.object({ id: idSchema, ...movementFields, note: z.string(), booked_at: z.iso.datetime().optional() }).strict().refine(changesPlace, samePlace)
 
 export function plannedCents({ costs, pockets, wealth }: Pick<MonthEntries, 'costs' | 'pockets' | 'wealth'>) {
   return [...costs, ...pockets, ...wealth].reduce((sum, line) => sum + line.amount_cents, 0)
