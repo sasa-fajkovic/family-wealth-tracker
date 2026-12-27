@@ -28,6 +28,7 @@ These six screens show the fictional household in the [local demo walkthrough](#
 - 🔮 Projections with configurable growth rates: what you would own and owe in any coming year
 - 💸 Monthly budget that gives every euro a purpose: costs, savings pockets, investments and debt payments
 - 📋 Copy the last month in one step, then change only what is different
+- 🏦 See for each cost whether it is a direct debit or a payment you make yourself
 - 🔁 Move money between pockets, investments and debts in one step, with a ledger and a payment calendar for every month
 - 🧾 [Statement API](docs/review-contract.md) for importing N26 and Trade Republic CSV files and matching payments
 - 🤖 [Connects to Claude, ChatGPT and other AI apps](#ai-apps-mcp) over MCP, to read or also to change your data

@@ -64,6 +64,10 @@ COSTS = [
     ("streaming", "Lantern streaming", "memberships", 31, "tv", [17] * 8),
     ("pharmacy", "Pharmacy", "health", None, "medicine", [35, 20, 35, 60, 45, 35, 35, 35]),
 ]
+PAYMENTS = {
+    **dict.fromkeys(("rent", "swimming", "studio-upkeep", "home-insurance", "dishwasher"), "manual"),
+    **dict.fromkeys(("electricity", "heating", "internet", "nursery", "car-insurance", "gym", "streaming", "broadcast-fee"), "direct-debit"),
+}
 BILLS = [
     ("broadcast-fee", "Broadcast fee", "housing", 15, "radio", 5508, "bills", 3, -5),
     ("home-insurance", "Home insurance", "housing", 20, "insurance", 40200, "bills", 12, 4),
@@ -96,8 +100,12 @@ def place(text):
     return {"kind": kind, "category_id" if kind == "spent" else "id": key}
 
 
+def paid(key):
+    return dict(payment=PAYMENTS[key]) if key in PAYMENTS else {}
+
+
 def bill(key, name, category, day, icon, amount, pocket, every, _):
-    return dict(id=key, name=name, category_id=category, amount_cents=amount, icon=icon, day=day, pocket_id=pocket, every=every)
+    return dict(id=key, name=name, category_id=category, amount_cents=amount, icon=icon, day=day, pocket_id=pocket, every=every, **paid(key))
 
 
 def bills_due(offset):
@@ -112,7 +120,7 @@ def repeats(when):
 def budget_months(when):
     months = {}
     for index, offset in enumerate(FILLED):
-        costs = [dict(id=key, name=name, category_id=category, amount_cents=amounts[index] * 100, icon=icon, **(dict(day=day) if day else {}))
+        costs = [dict(id=key, name=name, category_id=category, amount_cents=amounts[index] * 100, icon=icon, **(dict(day=day) if day else {}), **paid(key))
                  for key, name, category, day, icon, amounts in COSTS]
         upkeep = next(line for line in costs if line["id"] == "studio-upkeep")
         upkeep["property_id"] = "briar-studio"

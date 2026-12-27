@@ -6,8 +6,8 @@ import { useRemoval } from '../../composables/useRemoval'
 import { costLine, undoOf } from '../../design/plan'
 import { tr } from '../../i18n'
 import type { HouseholdMonth, IconId } from '../../types'
-import type { BudgetMonth } from '../../types/budget'
-import { amountInput, budgetMoney, monthName } from '../../utils/budget'
+import type { BudgetMonth, Payment } from '../../types/budget'
+import { amountInput, budgetMoney, monthName, paymentLabels } from '../../utils/budget'
 import { inputCents, lineKey, removalEdit, typedCents } from '../../utils/budgetAmounts'
 import { assetsIn } from '../../utils/household'
 import { hasKeyboard } from '../../utils/keyboard'
@@ -19,6 +19,7 @@ import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
 import DayField from './DayField.vue'
+import PaymentMark from './PaymentMark.vue'
 import RepeatFields from './RepeatFields.vue'
 import UnfilledNote from './UnfilledNote.vue'
 
@@ -40,6 +41,7 @@ const day = ref(String(row?.day ?? props.action.day ?? ''))
 const note = ref(listed?.note ?? '')
 const icon = ref<IconId | undefined>(row?.icon)
 const owner = ref(row?.property_id ?? '')
+const payment = ref<Payment | ''>(row?.payment ?? '')
 const before: Schedule | undefined = row && { every: listed?.ended ? 0 : row.every ?? 1, next: planned?.next ?? month }
 const running = !!listed && isRunning(listed)
 const schedule = ref<Schedule>(before ?? { every: 1, next: month })
@@ -48,6 +50,7 @@ const saving = ref(true)
 const group = computed(() => categories.find(({ id }) => id === category.value))
 const owners = [{ value: '', label: tr('noAsset') }, ...assets.map(({ id, name }) => ({ value: id, label: name }))]
 
+const ways = [{ value: '' as const, label: tr('notSet') }, ...(['direct-debit', 'manual'] as const).map(value => ({ value, label: tr(paymentLabels[value]) }))]
 const payers = [{ value: '', label: tr('thisMonthsIncome') },
   ...pockets.filter(({ id, archived }) => !archived || id === row?.pocket_id).map(({ id, name }) => ({ value: id, label: name }))]
 const pocket = computed(() => pockets.find(({ id }) => id === paidFrom.value))
@@ -69,7 +72,7 @@ const laterFilled = props.data.filled_months.some(key => key > month)
 async function save() {
   const { costs, later } = await editMonth(month, { costs: [{
     id: row?.id, name: name.value.trim(), category_id: category.value, amount_cents: inputCents(amount.value), day: Number(day.value) || null,
-    icon: icon.value ?? null, property_id: owner.value || null, repeat: repeatEdit(schedule.value, before), pocket_id: paidFrom.value || null,
+    icon: icon.value ?? null, property_id: owner.value || null, payment: payment.value || null, repeat: repeatEdit(schedule.value, before), pocket_id: paidFrom.value || null,
     ...(share.value && saving.value && { share_cents: share.value }), ...(noted.value && { note: note.value.trim() }),
   }] })
   const id = row?.id ?? [...costs, ...later.costs].find(cost => !known.has(cost.id))?.id
@@ -104,6 +107,9 @@ async function remove() {
       <input v-model="saving" type="checkbox">
       <span>{{ $t('putMoreInto', { amount: budgetMoney(share), name: pocket!.name, month: monthName(month), before: budgetMoney(setAside), after: budgetMoney(setAside + share) }) }}<small>{{ $t('copiesKeepIt') }}{{ laterFilled ? ' ' + $t('filledStayAsTheyAre') : '' }}</small></span>
     </label>
+    <ChoiceField v-model="payment" :label="$t('payment')" :options="ways">
+      <template #option="{ option }"><PaymentMark v-if="option.value" :payment="option.value" worded /><template v-else>{{ option.label }}</template></template>
+    </ChoiceField>
     <ChoiceField v-if="assets.length" v-model="owner" :label="$t('belongsToOptional')" :options="owners" />
     <NoteField v-if="noted" v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
     <UnfilledNote v-if="!row" :data="data" />

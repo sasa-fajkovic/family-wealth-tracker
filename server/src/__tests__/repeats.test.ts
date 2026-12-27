@@ -99,6 +99,22 @@ test('one edit adds a repeating bill, paid from its pocket, and the monthly shar
   })
 })
 
+test('how a cost is paid goes along to its copies, its other due months and the next payments', async () => {
+  await planned()
+  await edited(0, { costs: [{ id: 'rent', payment: 'manual' }, { id: 'insurance', payment: 'direct-debit' }, { name: 'Groceries', category_id: 'home', amount_cents: 60000 }] })
+  const paid = (rows: { name: string; payment?: string }[]) => rows.map(row => [row.name, row.payment])
+  assert.deepEqual(paid((await month(0)).later.costs), [['Car insurance', 'direct-debit']])
+  assert.deepEqual(paid((await month(3)).expected!.costs), [['Rent', 'manual'], ['Groceries', undefined], ['Car insurance', 'direct-debit']])
+  assert.deepEqual(paid((await copy(3, 0)).costs), [['Rent', 'manual'], ['Groceries', undefined], ['Car insurance', 'direct-debit']])
+  const { following } = await ok<BudgetOverview>(get('/budget/overview?month=' + at(2)))
+  assert.deepEqual(following.map(row => [row.label, row.payment]), [['Rent', 'manual'], ['Car insurance', 'direct-debit'], ['Lantern Works', undefined]])
+
+  const cleared = await edited(3, { costs: [{ id: 'rent', payment: null }] })
+  assert.ok(!('payment' in cleared.costs[0]))
+  assert.equal((await month(0)).costs[0].payment, 'manual')
+  await refused(patch(0, { costs: [{ id: 'rent', payment: 'cash' as never }] }), 400, /payment|Invalid/)
+})
+
 test('copies bring a repeating bill and income only when they are due', async () => {
   await planned()
   const gift = { name: 'Garden bench', category_id: 'home', amount_cents: 25000, repeat: { every: 0 as const } }

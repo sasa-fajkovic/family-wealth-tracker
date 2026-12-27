@@ -40,7 +40,7 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
 ```
 
 - **Income** amounts are not part of the budget. They are the data points of `cash-inflow` items in `datapoints.csv`. The budget keeps only an optional payment day in `income_days` and an optional note in `income_notes`. A day or a note without a recorded amount in its month is removed. Both move with the amount when its month changes.
-- **Costs** use a category of type `expense`. The `id` is unique in its month and stays the same when a month is copied, so the same `id` in two months is the same cost. `property_id` links a cost to an asset, such as a home or a car. `pocket_id` means the cost is paid from that pocket and not from the income of the month.
+- **Costs** use a category of type `expense`. The `id` is unique in its month and stays the same when a month is copied, so the same `id` in two months is the same cost. `property_id` links a cost to an asset, such as a home or a car. `payment` is `direct-debit` or `manual`, a payment you start yourself; it is left out when it is neither, such as a card payment. `pocket_id` means the cost is paid from that pocket and not from the income of the month.
 - **Skipped** are the repeating costs that are left out of this month only. They keep their values, count in no total and come back in later months. The same `id` is never in `costs` too.
 - **Repeats** are the costs and income that are not due every month. See [repeating items](#repeating-items).
 - **Changes** are the new amounts of monthly costs from a later month on. See [planned changes](#planned-changes).
@@ -145,7 +145,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 ```
 
 - `amount_cents: null` removes the line. For income it deletes the data point.
-- An existing cost, pocket line or wealth line changes only in the given fields. `null` clears `day`, `note`, `icon`, `property_id` and `pocket_id`. An empty `note` clears it too.
+- An existing cost, pocket line or wealth line changes only in the given fields. `null` clears `day`, `note`, `icon`, `property_id`, `payment` and `pocket_id`. An empty `note` clears it too.
 - A `note` belongs to the line of this month, also when the same edit changes later months. It is ignored when the month has no such line after the edit.
 - A new cost needs a name, an amount and `category_id` or `category`. A `category` or `pocket` name is matched ignoring case. Both must exist, an unknown name returns 400.
 - An income amount updates the data point of that month and keeps its id and notes.

@@ -8,6 +8,7 @@ import Glyph from '../../design/Glyph.vue'
 import { tr } from '../../i18n'
 import { budgetMoney, dayLabel } from '../../utils/budget'
 import AmountCell from './AmountCell.vue'
+import PaymentMark from './PaymentMark.vue'
 
 const props = defineProps<{ line: PlanLine; edits: BudgetEdits; actions: LineAction[]; to: RouteLocationRaw }>()
 const { typed, recorded, invalid, type, leave, escape } = props.edits
@@ -26,7 +27,7 @@ const details = computed(() => {
     <Glyph :name="line.name" :icon="line.icon" :type="line.type" :color="line.color" :item-color="line.itemColor" />
     <div class="plan-name">
       <RouterLink :to="to">{{ line.name }}</RouterLink>
-      <small v-if="details" :class="{ changed }">{{ details }}</small>
+      <small v-if="details || line.payment" :class="{ changed }"><PaymentMark :payment="line.payment" /> {{ details }}</small>
       <small v-if="line.warning" class="short">{{ line.warning }}</small>
     </div>
     <component :is="line.skipped ? 's' : 'span'" v-if="line.expected || line.skipped || line.fixed" class="plan-amount">{{ budgetMoney(line.cents) }}</component>

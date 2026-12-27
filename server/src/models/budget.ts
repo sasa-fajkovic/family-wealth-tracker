@@ -13,6 +13,7 @@ export function daysInMonth(month: string) {
 export const centsSchema = z.int().nonnegative()
 export const daySchema = z.int().min(1).max(31)
 export const dateSchema = z.iso.date()
+export const paymentSchema = z.enum(['direct-debit', 'manual'])
 
 function distinct<T>(rows: T[], key: (row: T) => string) {
   return new Set(rows.map(key)).size === rows.length
@@ -25,7 +26,7 @@ export function costsOf({ costs, skipped = [] }: Pick<MonthEntries, 'costs' | 's
 const noteSchema = z.string().optional()
 const costLine = z.object({
   id: idSchema, name: displayName, category_id: idSchema, amount_cents: centsSchema,
-  day: daySchema.optional(), icon: iconSchema.optional(), property_id: idSchema.optional(),
+  day: daySchema.optional(), icon: iconSchema.optional(), property_id: idSchema.optional(), payment: paymentSchema.optional(),
   every: z.literal([0, 2, 3, 6, 12, 24]).optional(), pocket_id: idSchema.optional(),
 }).strict()
 const repeats = z.object({
