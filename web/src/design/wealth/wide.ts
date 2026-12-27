@@ -13,6 +13,7 @@ interface Input {
   width: number
   height: number
   edge: number
+  text?: number
   covers?: Cover[]
 }
 interface Spot { index: number; x: number; y: number }
@@ -61,7 +62,7 @@ function heightAt(points: { x: number; y: number }[], x: number) {
 }
 
 export function wideChart(input: Input) {
-  const { covers = [], height } = input
+  const { covers = [], height, text = 1 } = input
   const plain = draw(input)
   if (!plain || !input.covers) return plain
   const { base } = plain
@@ -73,16 +74,16 @@ export function wideChart(input: Input) {
   const stretch = Math.min(...rises.map(({ rise, room }) => Math.max(room, height * .3) / rise))
   if (!Number.isFinite(stretch)) return plain
   const chart = draw(input, y => base - (base - y) * stretch)!
-  return { ...chart, ticks: chart.ticks.filter(({ y }) => y > coverAt(chart.axis, covers) + 8) }
+  return { ...chart, ticks: chart.ticks.filter(({ y }) => y > coverAt(chart.axis, covers) + 8 * text) }
 }
 
-function draw({ months, values, against, today, joined = true, bridged, fromZero, width, height, edge, covers }: Input, move = (y: number) => y) {
+function draw({ months, values, against, today, joined = true, bridged, fromZero, width, height, edge, text = 1, covers }: Input, move = (y: number) => y) {
   const known = [...values, ...against ?? []].filter(value => value !== null)
   if (!known.length || !width) return null
   const scale = scaleOf(fromZero ? [0, ...known] : known, height)
   const y = (value: number) => move(scale.y(value))
   const ticks = scale.ticks.map(tick => ({ ...tick, y: move(tick.y) }))
-  const beside = Math.max(edge, Math.max(...ticks.map(tick => tick.value.length)) * 7 + 20)
+  const beside = Math.max(edge, Math.max(...ticks.map(tick => tick.value.length)) * 7 * text + 20)
   const onRight = !!covers?.length
   const [left, right] = onRight ? [edge, beside] : [beside, edge]
   const last = months.length - 1
@@ -98,9 +99,11 @@ function draw({ months, values, against, today, joined = true, bridged, fromZero
       const [start, stop] = [shore[0], shore[shore.length - 1]]
       const from = start.index ? start.x : 0
       const to = stop.index === end ? width : stop.x
-      const turn = shore.filter(({ index }) => index <= today).pop()?.x
+      const turn = start.index <= today && stop.index > today ? points[today].x : undefined
       const split = stop.index > today ? turn ?? from : to
-      const { path, at } = smooth(shore, Math.max(10, width * .018), { from, to, turn })
+      const drawn = turn === undefined || shore.some(({ index }) => index === today) ? shore
+        : [...shore.filter(({ index }) => index < today), { x: turn, y: heightAt(shore, turn) }, ...shore.filter(({ index }) => index > today)]
+      const { path, at } = smooth(drawn, Math.max(10, width * .018), { from, to, turn })
       for (const [start, stop, next] of [[from, split, false], [split, to, true]] as const) {
         if (stop <= start) continue
         const [first, last] = [Math.max(start, shore[0].x), Math.min(stop, shore[shore.length - 1].x)]
@@ -126,17 +129,18 @@ function draw({ months, values, against, today, joined = true, bridged, fromZero
     return bridged && onRight ? ordered.find(({ value }) => value !== null)! : ordered[0]
   }).filter(point => point && point.value !== null)
   return {
-    width, height, base: scale.base, left, axis: onRight ? width - right + 12 : left - 12, onRight, spacing, y, points, parts, single, against: second,
-    ticks: ticks.filter(tick => nearest.every(({ y }) => Math.abs(tick.y - y) > (onRight ? 14 : 12))),
+    width, height, text, base: scale.base, left, axis: onRight ? width - right + 12 : left - 12, onRight, spacing, y, points, parts, single, against: second,
+    ticks: ticks.filter(tick => nearest.every(({ y }) => Math.abs(tick.y - y) > (onRight ? 14 : 12) * text)),
   }
 }
 
 export type WideChart = NonNullable<ReturnType<typeof wideChart>>
 
-export function yearLabels(chart: Pick<WideChart, 'points' | 'spacing' | 'width'>, months: string[], chosen?: string, pickable = !!chosen) {
+export function yearLabels(chart: Pick<WideChart, 'points' | 'spacing' | 'width'> & { text?: number }, months: string[], chosen?: string, pickable = !!chosen) {
+  const { text = 1 } = chart
   const room = chart.spacing * 12
-  const short = pickable && room < 48
-  const need = short ? 25 : 46
+  const short = pickable && room < 48 * text
+  const need = (short ? 25 : 46) * text
   const every = Math.max(1, Math.ceil(need / Math.max(1, room)))
   const spans = yearSpans(months).map(span => {
     const start = chart.points[Math.max(0, span.from - 1)].x
@@ -155,14 +159,15 @@ export function yearLabels(chart: Pick<WideChart, 'points' | 'spacing' | 'width'
   return labels
 }
 
-export function monthLabels(chart: Pick<WideChart, 'points' | 'spacing'>, today: number) {
+export function monthLabels(chart: Pick<WideChart, 'points' | 'spacing'> & { text?: number }, today: number) {
+  const { text = 1 } = chart
   if (chart.points.length <= 15) {
-    const every = Math.max(1, Math.ceil(44 / (chart.spacing || 44)))
+    const every = Math.max(1, Math.ceil(44 * text / (chart.spacing || 44)))
     return chart.points.filter(({ index }) => (index - today) % every === 0).map(({ month, x }) => ({ month, x, label: monthLabel(+month.slice(5)) }))
   }
   const room = chart.spacing * 6
-  const every = room < 56 ? 12 : 6
+  const every = room < 56 * text ? 12 : 6
   return chart.points.filter(({ index }) => (index - today) % every === 0).map(({ month, x }) => ({
-    month, x, label: room < 90 ? `${monthLabel(+month.slice(5))} '${month.slice(2, 4)}` : formatMonth(month, 'short'),
+    month, x, label: room < 90 * text ? `${monthLabel(+month.slice(5))} '${month.slice(2, 4)}` : formatMonth(month, 'short'),
   }))
 }

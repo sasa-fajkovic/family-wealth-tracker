@@ -317,7 +317,7 @@ void load()
     </section>
 
     <Dialog
-      v-model:visible="createVisible" :closable="!creating" :close-on-escape="!creating" :dismissable-mask="!creating && !createdKey"
+      v-model:visible="createVisible" :closable="!creating" :close-on-escape="!creating" :dismissable-mask="!creating && !createdKey && !keyName"
       :header="createdKey ? $t('copyYourAPIKey') : $t('createAPIKey')"
       :style="{ width: '100%', maxWidth: '36rem' }"
       :pt="{ mask: { class: 'wt-sheet-mask' }, root: { class: 'wt-sheet' } }"

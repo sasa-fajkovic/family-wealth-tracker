@@ -86,6 +86,8 @@ export function moneyView(entries: Entry[], { months, end, grouping, hidden }: V
   const shown = entries.filter(({ id }) => !hidden.has(id))
   const values = monthly(shown)
   const total = sum(values)
+  const past = end ? values.slice(0, end) : values
+  const counted = sum(past)
   const filled = (amounts: Amount[]) => amounts.filter(amount => amount !== null).length
   const groups = new Map<string, { id: string; name: string; entries: Entry[] }>()
   for (const entry of entries) {
@@ -108,7 +110,7 @@ export function moneyView(entries: Entry[], { months, end, grouping, hidden }: V
   return {
     values: values.map(euros),
     total: euros(total),
-    average: total === null ? null : euros(total / filled(values)),
+    average: counted === null ? null : euros(counted / filled(past)),
     latest: euros(values[end - 1] ?? null),
     previous: euros(values[end - 2] ?? null),
     recorded: filled(values.slice(0, end)), first,

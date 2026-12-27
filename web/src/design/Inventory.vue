@@ -35,7 +35,8 @@ const category = computed({
   set: category => filter({ category }),
 })
 function filter(query: { person?: string | null; category?: string | null }) {
-  void router.replace({ query: { ...route.query, ...query } })
+  const chosen = Object.fromEntries(Object.entries(query).map(([name, value]) => [name, value ?? undefined]))
+  void router.replace({ query: { ...route.query, ...chosen } })
 }
 const sort = ref('name')
 const applied = computed(() => [owner.value, category.value].filter(Boolean).length)
@@ -51,7 +52,7 @@ const sorting = [
 
 function clear() {
   search.value = ''
-  filter({ person: undefined, category: undefined })
+  filter({ person: null, category: null })
 }
 
 const muted = 'var(--wt-text-muted)'

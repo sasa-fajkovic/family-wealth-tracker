@@ -116,14 +116,14 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     }
   }
 
-  const bringBack = (line: PlanLine) => apply(undoOf(line, { skip: true })!.edit)
+  const bringBack = (line: PlanLine) => apply(undoOf(line, month.value, { skip: true })!.edit)
   const goOn = ({ key, cents, last, expected }: PlanLine) => apply(lineEdit(key, expected ? cents : recorded(key), { later: true }), '', undefined, shiftMonth(last!, 1))
 
   async function remove(line: PlanLine, { note: done, ...scope }: Removed) {
     const { key } = line
     const cents = recorded(key)
     cancel(key)
-    await apply(removalEdit(key, cents, scope), done, undoOf(line, scope))
+    await apply(removalEdit(key, cents, scope), done, undoOf({ ...line, cents }, month.value, scope))
   }
 
   function settle(message = '', step?: Undo) {
@@ -136,7 +136,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     if (!step) return
     undo.value = undefined
     problem.value = undefined
-    const reason = await send(step.edit)
+    const reason = await send(step.edit, step.month)
     if (!reason) return
     undo.value = step
     problem.value = { text: reason, again: restore }

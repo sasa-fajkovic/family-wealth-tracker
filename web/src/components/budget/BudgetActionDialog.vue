@@ -6,6 +6,7 @@ import { getHouseholdMonth } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { openBudgetMonth } from '../../composables/useBudgetMonth'
 import { tr } from '../../i18n'
+import { isActiveItem } from '../../utils/household'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth } from '../../types/budget'
 import CopyDialog from './CopyDialog.vue'
@@ -31,8 +32,9 @@ function planned({ later }: BudgetMonth) {
   const rows = form === 'cost' ? later.costs : form === 'income' ? later.income : []
   return rows.find(row => row.id === id)
 }
-function missing(data: BudgetMonth) {
+function missing(data: BudgetMonth, { assets }: HouseholdMonth) {
   if (!id || monthly(data)) return false
+  if (form === 'income' || form === 'wealth') return !planned(data) && ![...data.income, ...data.wealth].some(row => row.asset_id === id) && !assets.some(asset => asset.id === id && isActiveItem(asset, month))
   if (form === 'cost') return !planned(data) && !data.costs.some(row => row.id === id)
   if (form === 'pocket') return !data.pockets.some(row => row.id === id)
   return form === 'move' && !data.ledger.some(line => line.source === 'move' && line.id === id)
@@ -42,7 +44,7 @@ async function load() {
   error.value = ''
   try {
     const [shown, household] = await Promise.all([openBudgetMonth(month), getHouseholdMonth(month).load()])
-    if (missing(shown)) throw new Error(tr('thisItemIsNoLongerInTheBudget'))
+    if (missing(shown, household)) throw new Error(tr('thisItemIsNoLongerInTheBudget'))
     const target = (!monthly(shown) && planned(shown)?.change_in) || month
     ready.value = { data: target === month ? shown : await openBudgetMonth(target), household }
   } catch (cause) {

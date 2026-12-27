@@ -47,6 +47,7 @@ const withBalance = (name: string, cents: number) => matching.value ? `${name} Â
 const pockets = computed(() => balances.value.pockets
   .filter(({ id, archived }) => !archived || [old?.from, old?.to].includes('pocket:' + id))
   .map(({ id, name, balance_cents }) => ({ value: endKey({ kind: 'pocket', id }), name, label: withBalance(name, balance_cents), group: tr('pockets') })))
+const archived = props.data.pockets.find(({ id, archived }) => archived && [old?.from, old?.to].includes('pocket:' + id))
 const isItem = (end?: LedgerEnd) => end?.kind === 'wealth' && !!end.id
 const uncounted = !!line && !line.booked && (isItem(line.from) || isItem(line.to))
 const places = computed(() => itemPlaces(shown.value.household))
@@ -99,6 +100,7 @@ const remove = line && (async () => {
 
 <template>
   <BudgetForm :title="title" :action="line || to === 'spent' ? undefined : $t('move')" :save="save" :remove="remove" @close="$emit('close')">
+    <p v-if="archived">{{ $t('restorePocketFirst', { name: archived.name }) }}</p>
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" :autofocus="hasKeyboard()" />
       <button v-if="all" type="button" class="use-all" @click="amount = amountInput(all)">{{ $t('useAll', { amount: budgetMoney(all) }) }}</button>

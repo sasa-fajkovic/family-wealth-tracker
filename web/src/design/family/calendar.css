@@ -50,6 +50,11 @@ html[data-family] .calendar-map .date-dots i { width: .34rem; }
 @media (min-width: 768px) and (pointer: coarse) {
   html[data-family] :is(.month-calendar:not(.as-agenda) .calendar-day, .unscheduled) { --payment-height: 2.5rem; }
   html[data-family] :is(.month-calendar:not(.as-agenda) .calendar-add, .expand-day) { min-height: 2.5rem; }
+  html[data-family] .agenda-frame .calendar-days :is(.calendar-add, .calendar-payment), html[data-family] .agenda-frame .unscheduled .calendar-payment { min-height: 2.5rem; }
+  html[data-family] .agenda-frame .calendar-map .date-grid { gap: .15rem; }
+}
+@media (min-width: 768px) and (max-width: 1023px) and (pointer: coarse) {
+  html[data-family] .agenda-frame { grid-template-columns: minmax(20rem, 38%) minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
   html[data-family] .calendar-day .day-header { margin-bottom: .25rem; }

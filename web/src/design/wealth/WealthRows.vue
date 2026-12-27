@@ -38,7 +38,7 @@ const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id)
           <strong>{{ row.value ? formatEur(row.value) : '—' }}</strong>
           <ChevronRight aria-hidden="true" />
         </summary>
-        <RouterLink v-for="item in row.items" :key="item.id" class="item" :to="balancePage(item.id, 'overview')">
+        <RouterLink v-for="item in row.items" :key="item.id" class="item" :to="balancePage(item.id, 'overview', { query: $route.query })">
           <Glyph :name="item.tint ? item.name : item.name + ' ' + row.name" :icon="item.icon" :type="item.tint ? 'pocket' : item.debt ? 'liability' : 'asset'" :color="item.tint ?? item.color" :item-color="item.iconColor" />
           <span class="name">{{ item.name }}<em v-if="row.owners.length > 1">{{ whose(item) }}</em></span>
           <Change v-if="item.change" class="moved" :value="item.change" :debt="item.debt" /><span v-else class="moved" />

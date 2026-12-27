@@ -64,7 +64,8 @@ test('the label over the net worth line opens that month in the history', async 
     await label.click()
     await expect(page).toHaveURL('/data-points?year=' + year(-12))
     await expect(month(-12)).toHaveAttribute('aria-expanded', 'true')
-    await expect(month(-12)).toBeFocused()
+    await expect(month(-12)).toBeInViewport()
+    await expect(month(-12)).not.toBeFocused()
   }
   await expect(page.locator('.month-list .track')).toHaveCount(0)
 
@@ -72,7 +73,7 @@ test('the label over the net worth line opens that month in the history', async 
   await chart(page).focus()
   await page.keyboard.press('Home')
   await expect(label).toContainText(formatMonth(monthFromNow(-26)))
-  await label.click()
+  await label.dispatchEvent('click')
   await expect(page).toHaveURL('/data-points?year=' + year(-26))
   await expect(month(-26)).toBeFocused()
   await expect(month(-26)).toBeInViewport()

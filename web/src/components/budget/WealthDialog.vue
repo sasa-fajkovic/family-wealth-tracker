@@ -43,7 +43,7 @@ async function save() {
 }
 const remove = row && (async () => {
   await send({ asset_id: row.asset_id, amount_cents: null })
-  return { note: tr('nameRemoved', { name: row.name }), undo: undoOf(wealthLine(row)) }
+  return { note: tr('nameRemoved', { name: row.name }), undo: undoOf(wealthLine(row), month) }
 })
 </script>
 

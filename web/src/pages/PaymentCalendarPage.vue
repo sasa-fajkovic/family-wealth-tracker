@@ -14,6 +14,7 @@ import EmptyMonth from '../components/budget/EmptyMonth.vue'
 import { useActionDialog } from '../composables/useActionDialog'
 import { expectedIn, isEmptyMonth, useBudgetMonth } from '../composables/useBudgetMonth'
 import { useCalendarCapacity } from '../composables/useCalendarCapacity'
+import { useQuery } from '../composables/useQuery'
 import { costLine, expectedLines, incomeLine, linePage, wealthLine, type PlanLine } from '../design/plan'
 import { locale } from '../i18n'
 import { monthName, today as currentDay } from '../utils/budget'
@@ -37,11 +38,15 @@ const lines = computed<PlanLine[]>(() => {
 const shown = computed(() => data.value?.month ?? month.value)
 const today = currentDay()
 const expanded = reactive(new Set<string>())
-const selected = ref('')
+const asked = useQuery()('day')
+const selected = computed({
+  get: () => asked.value === 'undated' || asked.value?.startsWith(shown.value + '-') ? asked.value : '',
+  set: chosen => { if (chosen || asked.value) asked.value = chosen || null },
+})
 watch(agenda, () => { selected.value = '' })
 watch(shown, () => {
   expanded.clear()
-  selected.value = ''
+  if (!asked.value?.startsWith(shown.value + '-')) selected.value = ''
 })
 watch(lines, (rows, before) => {
   const chosen = (row: PlanLine) => (row.date ?? 'undated') === selected.value

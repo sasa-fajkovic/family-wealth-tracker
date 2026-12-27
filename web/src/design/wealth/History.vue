@@ -59,7 +59,7 @@ async function go(chosen: string) {
   const month = history.value?.rows.filter(row => row.month <= chosen).pop()?.month ?? chosen
   await router.replace({ query: { ...route.query, year: month.slice(0, 4), focus: undefined } })
   await nextTick()
-  await list.value?.reveal(month)
+  await list.value?.reveal(chosen)
 }
 watch(() => route.query.focus, focus => { if (isMonth(focus)) void go(focus) }, { immediate: true })
 </script>

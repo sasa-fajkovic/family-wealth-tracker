@@ -20,7 +20,7 @@ const props = defineProps<{
   joined?: boolean
   bridged?: boolean
   fromZero?: boolean
-  rounded?: boolean
+  known?: { last: number; now: number }
   marked?: number
   tint?: [number, number]
   split?: { name: string; values: (number | null)[] }[]
@@ -38,7 +38,8 @@ const { focus, near, down, drag, leave, onLabel } = useChartPointer(plot, () => 
 const byYear = computed(() => !!props.years || props.months.length > 48)
 const labels = computed(() => !chart.value ? [] : byYear.value ? yearLabels(chart.value, props.months, year.value, !!props.years) : monthLabels(chart.value, props.today))
 const opens = computed(() => !byYear.value && !!props.onOpen)
-const reach = (label: string) => Math.max(22, label.length * 3.9 + 5)
+const half = (label: string) => label.length * 3.9 * size.value.text
+const reach = (label: string) => Math.max(22, half(label) + 8 * size.value.text)
 const pickable = (label: { year?: string }) => !!label.year && !!props.years?.includes(label.year)
 const lines = computed(() => {
   if (!chart.value) return []
@@ -67,10 +68,11 @@ const band = computed(() => {
   const top = Math.max(coverAt(from, props.covers), coverAt(to, props.covers))
   return { x: from, top: top && top + 6, width: Math.max(0, to - from) }
 })
-const money = (value: number, index: number) => props.rounded && index > props.today ? formatWholeEur(value) : formatEur(value)
+const money = (value: number, index: number) => props.known && index > props.known.now ? formatWholeEur(value) : formatEur(value)
 const amount = (index: number, values = props.values) => {
   const value = values[index] ?? null
-  return value === null ? tr('noData') : money(value, index)
+  if (value === null) return tr('noData')
+  return props.known && index > props.known.last && index <= props.known.now ? tr('noEntry') : money(value, index)
 }
 const both = (index: number) => !props.against ? [] : [props.values, props.against].map((values, i) => ({ name: props.names?.[i], tone: i ? 'out' : 'main', amount: amount(index, values) }))
 const spoken = (index: number) => props.against ? both(index).map(({ name, amount }) => name + ' ' + amount).join(', ') : amount(index)
@@ -131,14 +133,14 @@ watch(() => props.months.join(), () => { focus.value = undefined })
           <line v-if="border" class="wide-today" :x1="border.x" :x2="border.x" :y1="borderTop + 6" :y2="chart.height" />
         </svg>
         <span v-for="tick in chart.ticks" :key="tick.y" class="wide-tick" :class="{ right: chart.onRight }" :style="{ top: tick.y + 'px', left: chart.axis + 'px' }">{{ tick.value }}</span>
-        <span v-if="border" class="wide-now" :class="{ before: border.x > chart.width - 90 }" :style="{ left: border.x + 'px', top: borderTop + 'px' }">{{ $t('todayLabel') }}</span>
+        <span v-if="border" class="wide-now" :class="{ before: border.x > chart.width - 90 * chart.text }" :style="{ left: border.x + 'px', top: borderTop + 'px' }">{{ $t('todayLabel') }}</span>
         <i v-if="selected" class="wide-guide" :style="{ left: selected.x + 'px', top: (selected.y ?? 0) + 'px' }" />
         <template v-for="line of lines" :key="line.tone">
           <i v-for="point in line.alone" :key="point.index" class="wide-alone" :class="line.tone" :style="{ left: point.x + 'px', top: point.y + 'px' }" />
           <i v-if="line.dot && line.dot.value !== null" class="wide-point" :class="line.tone" :style="{ left: line.dot.x + 'px', top: line.dot.y + 'px' }" />
         </template>
         <ChartLabel v-if="selected" :month="selected.month" :amount="against ? undefined : amount(selected.index)" :at="{ x: selected.x, y: selected.y ?? chart.height / 2 }" :width="chart.width"
-          :under="selected.y !== undefined && selected.y - coverAt(selected.x, covers) < 90 + (shares.length + (against ? 1 : 0)) * 18" :opens="!!onOpen">
+          :under="selected.y !== undefined && selected.y - coverAt(selected.x, covers) < (90 + (shares.length + (against ? 1 : 0)) * 18) * chart.text" :opens="!!onOpen">
           <span v-for="line in both(selected.index)" :key="line.tone" class="wide-both"><i :class="line.tone" />{{ line.name }} <b>{{ line.amount }}</b></span>
           <span v-for="share in shares" :key="share.name" class="wide-share"><span>{{ share.name }}</span> {{ money(share.value, selected.index) }}</span>
         </ChartLabel>
@@ -148,7 +150,7 @@ watch(() => props.months.join(), () => { focus.value = undefined })
       <template v-for="mark in labels" :key="'month' in mark ? mark.month : mark.year">
         <button v-if="'year' in mark && pickable(mark)" type="button" :aria-pressed="mark.year === year" :aria-label="mark.year" :style="{ left: mark.x + 'px', '--room': Math.max(25, mark.wide) + 'px' }" @click="year = mark.year"><b>{{ mark.label }}</b></button>
         <button v-else-if="'month' in mark && opens" type="button" :aria-label="formatMonth(mark.month)" :style="{ left: Math.min(mark.x, chart!.width - reach(mark.label)) + 'px', '--room': reach(mark.label) * 2 + 'px' }" @click="onOpen?.(mark.month)"><b>{{ mark.label }}</b></button>
-        <span v-else :style="{ left: ('year' in mark ? mark.x : Math.min(mark.x, chart!.width - mark.label.length * 3.9)) + 'px' }">{{ mark.label }}</span>
+        <span v-else :style="{ left: ('year' in mark ? mark.x : Math.min(mark.x, chart!.width - half(mark.label))) + 'px' }">{{ mark.label }}</span>
       </template>
     </div>
   </div>

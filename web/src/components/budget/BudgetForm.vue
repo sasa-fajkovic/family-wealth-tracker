@@ -47,6 +47,7 @@ async function run(task?: Task) {
   }
   await nextTick()
   focused?.focus()
+  if (error.value) document.getElementById(id)?.querySelector(':scope > [role=alert]')?.scrollIntoView({ block: 'nearest' })
 }
 </script>
 

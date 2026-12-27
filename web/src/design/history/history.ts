@@ -167,10 +167,10 @@ export function reached(months: string[], today: string) {
 export function pocketTrace(rows: MonthRow[], marked: string, today = currentMonth()) {
   if (!rows.length) return
   const balances = new Map(rows.map(row => [row.month, row.amount]))
-  const months = monthsBetween(rows[0].month, [today, marked, rows[rows.length - 1].month].sort().pop()!)
+  const months = monthsBetween(rows[0].month, [today, rows[rows.length - 1].month].sort().pop()!)
   let balance = 0
   const values = months.map(month => balance = balances.get(month) ?? balance)
-  return { months, values, today: reached(months, today), marked: Math.max(0, months.indexOf(marked)) }
+  return { months, values, today: reached(months, today), marked: reached(months, marked) }
 }
 
 export function rowNear(rows: MonthRow[], month: string): MonthRow | undefined {

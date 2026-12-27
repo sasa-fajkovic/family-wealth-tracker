@@ -4,6 +4,7 @@ import Button from 'primevue/button'
 import { useActionDialog, type BudgetAction } from '../../composables/useActionDialog'
 import { editMonth } from '../../composables/useBudgetMonth'
 import { useRemoval } from '../../composables/useRemoval'
+import { undoOf } from '../../design/plan'
 import { tr } from '../../i18n'
 import type { BudgetMonth } from '../../types/budget'
 import { amountInput, monthName, shiftMonth } from '../../utils/budget'
@@ -35,10 +36,10 @@ async function save() {
 async function remove() {
   const removed = await removal({ name, month, listed: true, running: true })
   if (!removed) return false
-  const { note, skip, repeat } = removed
+  const { note, skip, later, repeat } = removed
   if (skip) await editMonth(month, lineEdit(key, null, { skip }))
   else await plan(repeat ? shiftMonth(month, 1) : month, null)
-  return { note }
+  return { note, undo: undoOf({ key, id, cents: amount_cents }, month, { skip, later }) }
 }
 async function editSource() {
   emit('close')

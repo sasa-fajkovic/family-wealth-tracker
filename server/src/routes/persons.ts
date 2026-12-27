@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Person } from '../models/index.js'
 import { displayName } from '../models/validation.js'
+import { uniqueId } from '../calc/categories.js'
 import { toSlug } from '../shared/slug.js'
 import { created } from '../util/responses.js'
 import { invalidField, noQuery, zodErrorHook as hook } from '../util/zodHook.js'
@@ -33,17 +34,17 @@ router.get('/:id', noQuery, async c => {
 // POST /api/v1/persons
 router.post('/', zValidator('json', createSchema, hook), async (c) => {
   const body = c.req.valid('json')
-  const id = toSlug(body.name)
-  const person: Person = { id, name: body.name }
+  const slug = toSlug(body.name)
+  let person!: Person
   await mutateDb(
     (db) => {
-      const existing = db.persons.find(p => p.id === id || toSlug(p.name) === id)
-      if (existing) throw new HTTPException(409, { message: `Person with id '${existing.id}' already exists` })
+      if (db.persons.some(p => toSlug(p.name) === slug)) throw new HTTPException(409, { message: 'A person with this name already exists.' })
+      person = { id: uniqueId(slug, new Set(db.persons.map(p => p.id))), name: body.name }
       return { ...db, persons: [...db.persons, person] }
     },
-    { action: 'person.create', meta: { id: person.id, name: person.name } },
+    { action: 'person.create', meta: () => ({ ...person }) },
   )
-  return created(c, id, person)
+  return created(c, person.id, person)
 })
 
 router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {

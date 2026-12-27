@@ -95,7 +95,7 @@ async function remove() {
   if (!removed) return false
   const { note, ...scope } = removed
   await send(removalEdit(lineKey('income', id), amount_cents, scope))
-  return { note, undo: listed && undoOf(incomeLine(listed), scope) }
+  return { note, undo: listed && undoOf(incomeLine(listed), month, scope) }
 }
 </script>
 

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { tr } from '../../i18n'
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Pencil, Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import EditItemDialog from '../../components/admin/EditItemDialog.vue'
+import { getBudgetMonth } from '../../api/client'
+import { budgetVersion } from '../../composables/useBudgetMonth'
 import type { DataPoint } from '../../types'
-import { currentMonth } from '../../utils/budget'
+import { currentMonth, isMonth } from '../../utils/budget'
 import { lineKey } from '../../utils/budgetAmounts'
 import { formatEur, formatMonth, formatMonthRange } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
@@ -22,7 +24,7 @@ import Figures, { type Figure } from './Figures.vue'
 import ItemFrame from './ItemFrame.vue'
 import LinkedMoney from './LinkedMoney.vue'
 import MonthList from './MonthList.vue'
-import { incomeRows, lastYear, monthsBetween, reached, sinceFigure, wealthHistory, type HistoryItem, type ItemLine } from './history'
+import { incomeRows, lastYear, monthsBetween, reached, sinceFigure, wealthHistory, type HistoryItem, type ItemLine, type MonthRow } from './history'
 
 const props = defineProps<{ item: HistoryItem; points: DataPoint[] }>()
 const { items } = inject(inventoryKey)!
@@ -33,7 +35,7 @@ const income = computed(() => props.item.category?.type === 'cash-inflow')
 const active = computed(() => isActiveItem(asset.value, today))
 const owner = computed(() => items.value.find(({ id }) => id === asset.value.property_id))
 const line = computed(() => lineKey(income.value ? 'income' : 'wealth', props.item.id))
-const back = computed(() => origin(route.query.from) ?? (['plan', 'calendar', 'income', 'wealth'].includes(String(route.query.from))
+const back = computed(() => origin(route.query) ?? (['plan', 'calendar', 'income', 'wealth'].includes(String(route.query.from))
   ? lineBack(line.value, chosenMonth(route.query.month), route.query.from)
   : income.value ? { to: { path: '/admin', query: { view: 'income' } }, label: tr('allIncomeSources') }
   : { to: { path: '/data-points', query: { ...route.query, asset: undefined } }, label: tr('allHistory') }))
@@ -48,7 +50,17 @@ const recorded = computed(() => {
   return past.length ? past : entries.value.slice(0, 1)
 })
 const latest = computed(() => recorded.value[recorded.value.length - 1])
-const chosen = computed(() => income.value ? entries.value.find(row => row.month === route.query.month) ?? latest.value : latest.value)
+const expected = shallowRef<MonthRow>()
+const chosen = computed(() => income.value ? entries.value.find(row => row.month === route.query.month) ?? expected.value ?? latest.value : latest.value)
+watch([() => route.query.month, budgetVersion], async ([month], _, invalidate) => {
+  if (!income.value || !isMonth(month) || entries.value.some(row => row.month === month)) return
+  let current = true
+  invalidate(() => { current = false })
+  await getBudgetMonth(month).show(plan => {
+    const row = plan.expected?.income.find(({ asset_id }) => asset_id === props.item.id)
+    if (current) expected.value = row && { month, amount: row.amount_cents / 100, change: null, lines: [] }
+  }).catch(() => undefined)
+}, { immediate: true })
 const until = computed(() => active.value && latest.value.month < today ? today : latest.value.month)
 const end = computed(() => props.item.debt && active.value ? asset.value.expected_end : undefined)
 
@@ -59,10 +71,11 @@ const trace = computed(() => {
   const months = history.value?.months.filter(month => month <= last) ?? monthsBetween(entries.value[0].month, last)
   const shown = balanceTrace({ months, values: months.map(month => amounts.get(month) ?? null), debt: props.item.debt, income: income.value, end: end.value })
   if (!shown) return
-  const at = income.value ? -1 : shown.months.indexOf(until.value)
+  const at = shown.months.indexOf(income.value ? chosen.value.month : until.value)
   return {
     months: shown.months, values: shown.values, today: Math.min(shown.now, reached(shown.months, today)),
-    marked: (shown.values[at] ?? null) === null ? shown.months.indexOf(chosen.value.month) : at,
+    known: { last: shown.last, now: shown.now },
+    marked: at < 0 ? undefined : shown.values[at] === null ? shown.months.indexOf(chosen.value.month) : at,
   }
 })
 
@@ -114,7 +127,7 @@ watch(() => props.points, () => {
     </template>
     <template v-if="trace">
       <Figures v-slot="{ covers }" :items="figures">
-        <WideChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" :covers="covers" joined bridged :rounded="!!end" :from-zero="income || item.debt" @open="list?.reveal($event)" />
+        <WideChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" :covers="covers" joined bridged :from-zero="income || item.debt" @open="list?.reveal($event)" />
       </Figures>
     </template>
     <p v-else class="none">{{ $t('noEntriesYet') }}</p>

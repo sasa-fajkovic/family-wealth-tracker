@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { byYear, costRows, costTrace, historyItems, incomeRows, lastYear, pocketTrace, reached, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
-import { balancePage, pocketEntries, pocketGroup, pocketOf } from '../src/utils/pocketWealth.ts'
+import { balancePage, origin, pocketEntries, pocketGroup, pocketOf } from '../src/utils/pocketWealth.ts'
 
 const categories = [
   { id: 'cash', name: 'Cash', type: 'asset' },
@@ -127,6 +127,7 @@ test('only the months up to today are reached, months after it stay ahead', () =
   assert.equal(costTrace(rows, '2026-04', '2026-02').today, 1)
   assert.deepEqual(pocketTrace(rows, '2026-03', '2026-02'), { months: ['2026-01', '2026-02', '2026-03', '2026-04'], values: [100, 100, 100, 150], today: 1, marked: 2 })
   assert.deepEqual(pocketTrace(rows, '2026-01', '2026-05').values, [100, 100, 100, 150, 150])
+  assert.deepEqual([pocketTrace(rows, '2026-08', '2026-02'), pocketTrace(rows, '2025-12', '2026-02')].map(({ months, marked }) => [months.at(-1), marked]), [['2026-04', 3], ['2026-04', 0]])
 })
 
 test('pockets join the history with the months that changed them', () => {
@@ -147,6 +148,10 @@ test('pockets join the history with the months that changed them', () => {
 test('a pocket opens its own page, everything else its balances', () => {
   assert.equal(pocketOf('pocket:trips'), 'trips')
   assert.equal(pocketOf('account'), undefined)
-  assert.deepEqual(balancePage('pocket:trips', 'overview', '2026-03'), { path: '/pocket', query: { month: '2026-03', item: 'trips', from: 'overview' } })
+  assert.deepEqual(balancePage('pocket:trips', 'overview', { month: '2026-03' }), { path: '/pocket', query: { month: '2026-03', item: 'trips', from: 'overview' } })
   assert.deepEqual(balancePage('account', 'overview'), { path: '/data-points', query: { asset: 'account', from: 'overview' } })
+  const query = { years: '5', year: '2029', month: '2026-03', focus: '2026-01' }
+  assert.deepEqual(balancePage('account', 'projections', { query }), { path: '/data-points', query: { years: '5', year: '2029', asset: 'account', from: 'projections' } })
+  assert.deepEqual(origin({ ...query, asset: 'account', from: 'projections' }), { to: { path: '/projections', query: { years: '5', year: '2029' } }, label: 'Projections' })
+  assert.equal(origin({ from: 'plan' }), undefined)
 })

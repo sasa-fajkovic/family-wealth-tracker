@@ -116,14 +116,15 @@ test('costs are grouped by category ID in the order of their names', () => {
 
 test('a removed line comes back with everything it had, a skipped one only gets its month back', () => {
   const row = { id: 'c9', name: 'Bakery', category_id: 'food', color: '#0f8a6c', amount_cents: 1200, day: 4, note: 'Bread', previous_cents: null, date: '2026-11-04' }
-  const single = undoOf(costLine(row, '2026-11'))
-  assert.equal(single.key, 'cost:c9')
+  const single = undoOf(costLine(row, '2026-11'), '2026-11')
+  assert.deepEqual([single.key, single.month], ['cost:c9', '2026-11'])
   assert.deepEqual(JSON.parse(JSON.stringify(single.edit)), { costs: [{ id: 'c9', name: 'Bakery', category_id: 'food', amount_cents: 1200, day: 4, note: 'Bread' }] })
   const monthly = costLine({ ...row, every: 1 }, '2026-11')
-  assert.equal(undoOf(monthly), undefined)
-  assert.deepEqual(undoOf(monthly, { skip: true }), { key: 'cost:c9', edit: { costs: [{ id: 'c9', skip: false }] } })
-  assert.equal(undoOf(costLine(row, '2026-11'), { later: true }), undefined)
-  assert.deepEqual(undoOf(incomeLine({ asset_id: 'lantern', name: 'Lantern', owner: 'Fern', color: '#0f8a6c', amount_cents: 300000, previous_cents: null, day: 1 })).edit.income[0].amount_cents, 300000)
+  assert.equal(undoOf(monthly, '2026-11'), undefined)
+  assert.deepEqual(undoOf(monthly, '2026-11', { skip: true }), { key: 'cost:c9', month: '2026-11', edit: { costs: [{ id: 'c9', skip: false }] } })
+  assert.equal(undoOf(costLine(row, '2026-11'), '2026-11', { later: true }), undefined)
+  assert.equal(undoOf({ ...costLine(row, '2026-11'), cents: 900 }, '2026-11').edit.costs[0].amount_cents, 900)
+  assert.deepEqual(undoOf(incomeLine({ asset_id: 'lantern', name: 'Lantern', owner: 'Fern', color: '#0f8a6c', amount_cents: 300000, previous_cents: null, day: 1 }), '2026-11').edit.income[0].amount_cents, 300000)
 })
 
 test('a short pocket says how much to add and by when', () => {

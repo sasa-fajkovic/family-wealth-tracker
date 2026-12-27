@@ -71,7 +71,7 @@ test('a category opens into items that add up to it in the chosen year', async (
   await page.setViewportSize({ width: 320, height: 780 })
   await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 320)
   await funds.getByRole('link', { name: /Lantern Works fund/ }).click()
-  await expect(page).toHaveURL(`/data-points?asset=${ids.get('Lantern Works fund')}&from=projections`)
+  await expect(page).toHaveURL(`/data-points?year=${monthFromNow(12).slice(0, 4)}&asset=${ids.get('Lantern Works fund')}&from=projections`)
 })
 
 test('past and coming years stand on one line below the chart', async ({ page, request }) => {

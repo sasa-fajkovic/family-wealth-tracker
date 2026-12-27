@@ -35,14 +35,14 @@ export interface PlanLine {
   expected?: boolean
   skipped?: boolean
   fixed?: boolean
-  restore?: MonthEdit
+  restore?: (amount_cents: number) => MonthEdit
 }
 
-export type Undo = { key: LineKey; edit: MonthEdit }
+export type Undo = { key: LineKey; month: string; edit: MonthEdit }
 
-export function undoOf({ key, id, restore }: Pick<PlanLine, 'key' | 'id' | 'restore'>, { skip, later }: LineScope = {}): Undo | undefined {
-  const edit = skip ? { costs: [{ id, skip: false }] } : later ? undefined : restore
-  return edit && { key, edit }
+export function undoOf({ key, id, cents, restore }: Pick<PlanLine, 'key' | 'id' | 'cents' | 'restore'>, month: string, { skip, later }: LineScope = {}): Undo | undefined {
+  const edit = skip ? { costs: [{ id, skip: false }] } : later ? undefined : restore?.(cents)
+  return edit && { key, month, edit }
 }
 
 function joined(...parts: (string | false | undefined)[]) {
@@ -54,7 +54,7 @@ export function incomeLine(row: IncomeRow): PlanLine {
   return {
     key: lineKey('income', asset_id), kind: 'income', id: asset_id, name, detail: joined(owner, every !== undefined && everyText(every)), type: 'income', icon, color, itemColor: icon_color, date,
     cents: amount_cents, previous: previous_cents, repeats: !!every, every, earlier,
-    restore: every ? undefined : { income: [{ asset_id, amount_cents, day, note, repeat: every === 0 ? { every } : undefined }] },
+    restore: every ? undefined : amount_cents => ({ income: [{ asset_id, amount_cents, day, note, repeat: every === 0 ? { every } : undefined }] }),
   }
 }
 
@@ -64,7 +64,7 @@ export function costLine(row: CostRow, month: string): PlanLine {
   return {
     key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), repeatText(row, month)), type: 'costs', icon: icon ?? category_icon, color, date,
     cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, running: isRunning(row), continued, pocket, earlier, last: planEnd(row),
-    restore: next ? undefined : { costs: [{ id, name, category_id, amount_cents, day, note, icon, property_id, pocket_id, repeat: next === 0 ? { every: next } : undefined }] },
+    restore: next ? undefined : amount_cents => ({ costs: [{ id, name, category_id, amount_cents, day, note, icon, property_id, pocket_id, repeat: next === 0 ? { every: next } : undefined }] }),
   }
 }
 
@@ -82,7 +82,7 @@ export function wealthLine(row: WealthRow): PlanLine {
   const { asset_id, name, owner, kind, icon, color, icon_color, date, day, amount_cents, previous_cents, note } = row
   return {
     key: lineKey('wealth', asset_id), kind: 'wealth', id: asset_id, name, detail: owner, type: kind, icon, color, itemColor: icon_color, date,
-    cents: amount_cents, previous: previous_cents, restore: { wealth: [{ asset_id, amount_cents, day, note }] },
+    cents: amount_cents, previous: previous_cents, restore: amount_cents => ({ wealth: [{ asset_id, amount_cents, day, note }] }),
   }
 }
 

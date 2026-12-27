@@ -35,7 +35,7 @@ const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id)
         <strong>{{ formatWholeEur(row.value) }}</strong>
         <ChevronRight aria-hidden="true" />
       </summary>
-      <RouterLink v-for="item in row.items" :key="item.id" class="own-item" :to="balancePage(item.id, 'projections')">
+      <RouterLink v-for="item in row.items" :key="item.id" class="own-item" :to="balancePage(item.id, 'projections', { query: $route.query })">
         <span>{{ item.name }}<small>{{ item.note }}</small></span>
         <Change v-if="item.change" class="own-change" :value="item.change" :debt="item.debt" /><span v-else class="own-change" />
         <strong>{{ formatWholeEur(item.value) }}</strong>

@@ -13,7 +13,7 @@ const route = useRoute()
 <template>
   <ul class="item-lines">
     <li v-for="line in lines" :key="line.item.id" class="item-line" :class="{ outside: !line.item.counted }">
-      <RouterLink v-if="pocketOf(line.item.id)" class="cover" :to="balancePage(line.item.id, 'history', month)" :aria-label="line.item.name + ', ' + formatMonth(month)" />
+      <RouterLink v-if="pocketOf(line.item.id)" class="cover" :to="balancePage(line.item.id, 'history', { month, query: $route.query })" :aria-label="line.item.name + ', ' + formatMonth(month)" />
       <button v-else-if="!line.ended" type="button" :aria-label="$t('editAmountFor') + ' ' + line.item.name + ', ' + formatMonth(month)" @click="$emit('edit', line)"></button>
       <Glyph :name="line.item.name + ' ' + line.item.category?.name" :icon="line.item.asset.icon ?? line.item.category?.icon"
         :color="line.item.category?.color" :item-color="line.item.asset.icon_color" :type="line.item.debt ? 'liability' : 'asset'" />

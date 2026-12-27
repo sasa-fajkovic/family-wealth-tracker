@@ -119,6 +119,6 @@ defineExpose({ openCreate })
     </div>
 
     <DeleteReference v-if="removing" :target="removing" @close="removing = undefined" />
-    <PersonModal v-if="adding" :existing-ids="rows.map(p => p.id)" :saving="saving" :save-error="saveError" @save="add" @close="adding = false" />
+    <PersonModal v-if="adding" :names="rows.map(({ name }) => name)" :saving="saving" :save-error="saveError" @save="add" @close="adding = false" />
   </div>
 </template>

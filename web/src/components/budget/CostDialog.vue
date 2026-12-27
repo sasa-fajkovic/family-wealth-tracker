@@ -82,7 +82,7 @@ async function remove() {
   if (!removed) return false
   const { note, ...scope } = removed
   await editMonth(scope.skip ? next : month, removalEdit(lineKey('cost', id), amount_cents, scope))
-  return { note, undo: listed && undoOf(costLine(listed, month), scope) }
+  return { note, undo: listed && undoOf(costLine(listed, month), month, scope) }
 }
 </script>
 

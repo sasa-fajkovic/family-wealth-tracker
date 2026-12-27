@@ -20,10 +20,10 @@ const income = incomeEntries({ months, asset_series: [
 const view = (entries, change = {}) => moneyView(entries, { months, end: 3, grouping: 'person', hidden: new Set(), ...change })
 const rows = ({ rows }) => rows.map(({ id, total, state }) => [id, total, state])
 
-test('income keeps cents, signed amounts and months without an entry apart', () => {
+test('income keeps cents, signed amounts and months without an entry apart, and averages only the months up to now', () => {
   const all = view(income)
   assert.deepEqual(all.values, [15.3, null, -1.02, 50])
-  assert.deepEqual([all.total, all.average, all.latest, all.previous], [64.28, 21.426666666666666, -1.02, null])
+  assert.deepEqual([all.total, all.average, all.latest, all.previous], [64.28, 7.14, -1.02, null])
   assert.deepEqual([all.recorded, all.expected], [2, 3])
   assert.deepEqual(rows(all), [['a', 59.28, 'on'], ['b', 5, 'on']])
   assert.deepEqual(monthsOf(income), { first: '2026-10', last: '2027-01' })

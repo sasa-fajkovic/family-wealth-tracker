@@ -82,7 +82,7 @@ const costs = computed(() => {
 const groups = computed(() => {
   const paid = costs.value.filter(row => row.pocket_id)
   const own = costGroups(costs.value.filter(row => !row.pocket_id))
-  const size = (group: Group) => linesOf(group).reduce((sum, line) => sum + saved(line), 0)
+  const size = (group: Group) => linesOf(group).reduce((sum, line) => line.skipped ? sum : sum + saved(line), 0)
   return [
     ...own.sort((a, b) => size(b) - size(a)),
     ...paid.length ? [{ id: '', name: tr('paidFromPockets'), color: 'var(--chart-fund)', rows: paid, total: sumCents(paid) }] : [],

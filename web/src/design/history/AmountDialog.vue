@@ -6,6 +6,7 @@ import Button from 'primevue/button'
 import { deleteDataPoint } from '../../api/client'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
+import { useEdited } from '../../composables/useEdited'
 import type { DataPoint } from '../../types'
 import { isMonth } from '../../utils/budget'
 import { wholeOnFirstClick } from '../../utils/budgetInput'
@@ -36,6 +37,7 @@ const text = ref(filled.value)
 watch(filled, (next, before) => { if (text.value === before) text.value = next })
 const field = ref<HTMLInputElement>()
 watch(text, () => checkAmount(field.value), { flush: 'post' })
+const typed = useEdited(() => [chosen.value, text.value === filled.value])
 const issue = ref('')
 const saving = ref(false)
 
@@ -82,7 +84,7 @@ async function remove() {
 </script>
 
 <template>
-  <Dialog visible modal :draggable="false" :header="item.name" :style="{ width: '26rem' }" :closable="!saving" :dismissable-mask="!saving" @update:visible="$emit('close')">
+  <Dialog visible modal :draggable="false" :header="item.name" :style="{ width: '26rem' }" :closable="!saving" :dismissable-mask="!saving && !typed" @update:visible="$emit('close')">
     <form id="amount-form" v-return-focus class="amount-popup" @submit.prevent="submit">
       <label v-if="points" class="form-field">{{ $t('month') }}<input v-model="chosen" class="wt-field" type="month" required :max="until ?? undefined" /></label>
       <label for="item-amount">{{ $t(debt ? 'amountOwed' : 'amountLabel') }}{{ points ? '' : ' · ' + formatMonth(month) }}</label>

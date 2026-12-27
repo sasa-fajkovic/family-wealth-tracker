@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
 import { ArrowRight } from '@lucide/vue'
@@ -43,6 +43,7 @@ const shown = computed(() => {
     out: notCounted(timeline.value, at, answer.value), apart: timeline.value.holdings.filter(holding => !holding.joined).map(({ name }) => name),
   }
 })
+watch(() => shown.value?.years, years => { if (years && picked.value && !years.includes(picked.value)) picked.value = null })
 </script>
 
 <template>
@@ -61,7 +62,7 @@ const shown = computed(() => {
           <RateTabs v-model="scenario" :alternatives="answer.alternatives" />
         </template>
         <template #default="{ covers }">
-          <WideChart v-if="shown" rounded :covers="covers" :label="$t('netWorthLabel') + ' ' + $t('byMonth')" :months="shown.months" :values="shown.values" :today="shown.today" :joined="shown.joined" :marked="shown.marked" :tint="shown.tint" :years="shown.years" :year="shown.year" @update:year="picked = $event ?? null" />
+          <WideChart v-if="shown" :known="{ last: shown.today, now: shown.today }" :covers="covers" :label="$t('netWorthLabel') + ' ' + $t('byMonth')" :months="shown.months" :values="shown.values" :today="shown.today" :joined="shown.joined" :marked="shown.marked" :tint="shown.tint" :years="shown.years" :year="shown.year" @update:year="picked = $event ?? null" />
         </template>
       </ChartTop>
       <div class="wide-field" :aria-busy="loading">

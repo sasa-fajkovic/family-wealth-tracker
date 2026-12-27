@@ -25,7 +25,7 @@ defineProps<{ name: string; back: { to: RouteLocationRaw; label: string } }>()
 </template>
 
 <style scoped>
-.item-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem .9rem; align-items: center; margin-bottom: 1.2rem; }
+.item-head { container-type: inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem .9rem; align-items: center; margin-bottom: 1.2rem; }
 .item-head .back { grid-column: 1/-1; display: flex; align-items: center; gap: .4rem; width: fit-content; padding-block: .3rem; font-size: .86rem; font-weight: 600; color: var(--wt-accent); }
 .back:hover { text-decoration: underline; }
 .item-head :deep(.house-glyph) { width: 3rem; height: 3rem; }
@@ -34,9 +34,13 @@ defineProps<{ name: string; back: { to: RouteLocationRaw; label: string } }>()
 .item-head p :deep(a) { color: var(--wt-accent); }
 .item-head p :deep(a:hover) { text-decoration: underline; }
 .item-actions { display: flex; gap: .5rem; }
-@media (max-width: 640px) {
-  .item-actions:has(> :nth-child(2)) { grid-column: 1/-1; margin-top: .35rem; }
-  .item-actions:has(> :nth-child(2)) > :deep(*) { flex: 1; }
+@container (max-width: 38rem) {
+  .item-actions:has(> :nth-child(2)) { grid-column: 1/-1; flex-wrap: wrap; margin-top: .35rem; }
+  .item-actions:has(> :nth-child(2)) > :deep(*) { flex: 1; min-width: min-content; }
+}
+@container (max-width: 19rem) {
+  .item-actions { grid-column: 1/-1; margin-top: .35rem; }
+  .item-actions > :deep(*) { flex: 1; }
 }
 .item-rows { display: grid; gap: var(--panel-gap); grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 1024px) {
