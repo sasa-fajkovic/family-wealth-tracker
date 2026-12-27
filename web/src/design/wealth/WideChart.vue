@@ -20,6 +20,7 @@ const props = defineProps<{
   joined?: boolean
   bridged?: boolean
   fromZero?: boolean
+  rounded?: boolean
   marked?: number
   tint?: [number, number]
   split?: { name: string; values: (number | null)[] }[]
@@ -66,7 +67,7 @@ const band = computed(() => {
   const top = Math.max(coverAt(from, props.covers), coverAt(to, props.covers))
   return { x: from, top: top && top + 6, width: Math.max(0, to - from) }
 })
-const money = (value: number, index: number) => index > props.today ? formatWholeEur(value) : formatEur(value)
+const money = (value: number, index: number) => props.rounded && index > props.today ? formatWholeEur(value) : formatEur(value)
 const amount = (index: number, values = props.values) => {
   const value = values[index] ?? null
   return value === null ? tr('noData') : money(value, index)
@@ -121,7 +122,7 @@ watch(() => props.months.join(), () => { focus.value = undefined })
           </template>
           <template v-if="band">
             <clipPath :id="gradient + 'band'"><rect :x="band.x" y="0" :width="band.width" :height="chart.height" /></clipPath>
-            <rect class="wide-band" :x="band.x" :y="band.top" :width="band.width" :height="chart.height - band.top" />
+            <rect class="wide-band" :x="band.x" :y="band.top" :width="band.width" :height="Math.max(0, chart.height - band.top)" />
             <g :clip-path="`url(#${gradient}band)`"><path v-for="part of chart.parts" :key="part.land" class="wide-marked" :d="part.land" /></g>
           </template>
           <template v-for="line of lines" :key="line.tone">

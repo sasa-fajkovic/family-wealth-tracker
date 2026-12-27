@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import Select from 'primevue/select'
 import Skeleton from 'primevue/skeleton'
 import { ArrowRight } from '@lucide/vue'
@@ -8,7 +8,8 @@ import { formatMonth } from '../utils/format'
 import { formatWholeEur } from '../utils/formatters'
 import { useMonthLink } from '../composables/chosenMonth'
 import { difference } from '../design/projections/model'
-import { useForecasts } from '../composables/useForecasts'
+import { horizons, useForecasts } from '../composables/useForecasts'
+import { useQuery } from '../composables/useQuery'
 import '../design/projections/forecast.css'
 import Change from '../design/wealth/Change.vue'
 import ChartTop from '../design/wealth/ChartTop.vue'
@@ -22,8 +23,8 @@ import WideChart from '../design/wealth/WideChart.vue'
 
 const monthLink = useMonthLink()
 const { years, scenario, answer, forecast, issues, loading, error, retry } = useForecasts()
-const horizons = Array.from({ length: 30 }, (_, i) => ({ value: i + 1, label: formatYears(i + 1) }))
-const picked = ref<string>()
+const choices = horizons.map(value => ({ value, label: formatYears(value) }))
+const picked = useQuery()('year')
 const timeline = computed(() => answer.value && forecast.value && forecastTimeline(forecast.value, answer.value))
 const shown = computed(() => {
   if (!timeline.value || !answer.value) return
@@ -56,11 +57,11 @@ const shown = computed(() => {
           </WealthFigure>
         </template>
         <template #tools>
-          <Select v-model="years" class="years" :options="horizons" option-label="label" option-value="value" :aria-label="$t('yearsAhead')" />
+          <Select v-model="years" class="years" :options="choices" option-label="label" option-value="value" :aria-label="$t('yearsAhead')" />
           <RateTabs v-model="scenario" :alternatives="answer.alternatives" />
         </template>
         <template #default="{ covers }">
-          <WideChart v-if="shown" :covers="covers" :label="$t('netWorthLabel') + ' ' + $t('byMonth')" :months="shown.months" :values="shown.values" :today="shown.today" :joined="shown.joined" :marked="shown.marked" :tint="shown.tint" :years="shown.years" :year="shown.year" @update:year="picked = $event" />
+          <WideChart v-if="shown" rounded :covers="covers" :label="$t('netWorthLabel') + ' ' + $t('byMonth')" :months="shown.months" :values="shown.values" :today="shown.today" :joined="shown.joined" :marked="shown.marked" :tint="shown.tint" :years="shown.years" :year="shown.year" @update:year="picked = $event ?? null" />
         </template>
       </ChartTop>
       <div class="wide-field" :aria-busy="loading">

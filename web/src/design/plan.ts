@@ -1,10 +1,10 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { BudgetMonth, CostRow, IncomeRow, MonthEdit, PocketRow, WealthRow } from '../types/budget'
 import type { IconId } from '../types'
-import { tr } from '../i18n'
-import { budgetMoney } from '../utils/budget'
-import { lineKey, pocketWarning, type LineKey, type LineKind } from '../utils/budgetAmounts'
-import { everyText, isRunning, planEnd, repeatText, type Interval } from '../utils/repeats'
+import { tr } from '../i18n.ts'
+import { budgetMoney } from '../utils/budget.ts'
+import { lineKey, pocketWarning, type LineKey, type LineKind, type LineScope } from '../utils/budgetAmounts.ts'
+import { everyText, isRunning, planEnd, repeatText, type Interval } from '../utils/repeats.ts'
 
 export const planParts = ['income', 'costs', 'pockets', 'wealth'] as const
 export type PlanPart = typeof planParts[number]
@@ -34,7 +34,15 @@ export interface PlanLine {
   last?: string
   expected?: boolean
   skipped?: boolean
+  fixed?: boolean
   restore?: MonthEdit
+}
+
+export type Undo = { key: LineKey; edit: MonthEdit }
+
+export function undoOf({ key, id, restore }: Pick<PlanLine, 'key' | 'id' | 'restore'>, { skip, later }: LineScope = {}): Undo | undefined {
+  const edit = skip ? { costs: [{ id, skip: false }] } : later ? undefined : restore
+  return edit && { key, edit }
 }
 
 function joined(...parts: (string | false | undefined)[]) {
@@ -61,12 +69,12 @@ export function costLine(row: CostRow, month: string): PlanLine {
 }
 
 export function pocketLine(row: PocketRow, color: string, month: string): PlanLine {
-  const { id, name, icon, icon_color, amount_cents, previous_cents, balance_cents, needed_cents = 0 } = row
+  const { id, name, icon, icon_color, amount_cents, previous_cents, balance_cents, needed_cents = 0, archived } = row
   return {
     key: lineKey('pocket', id), kind: 'pocket', id, name, type: 'pocket', icon, color, itemColor: icon_color, date: null,
-    detail: joined(tr('nowIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
+    detail: joined(archived && tr('archived'), tr('nowIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
     warning: pocketWarning(row, month),
-    cents: amount_cents, previous: previous_cents, was: 'lastSetAside',
+    cents: amount_cents, previous: previous_cents, was: 'lastSetAside', fixed: archived,
   }
 }
 

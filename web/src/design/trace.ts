@@ -30,5 +30,5 @@ export function balanceTrace({ months, values, debt, income, end, planned = [] }
     }
     from = { year_month: next.year_month, value }
   }
-  return { months: period, values: shown, now }
+  return { months: period, values: shown, now, last }
 }

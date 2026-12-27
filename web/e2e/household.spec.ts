@@ -258,7 +258,7 @@ test.describe('Willow', () => {
     expect(reads).toEqual(['/api/v1/data-points/months/2027-01'])
     const slider = page.getByRole('slider', { name: 'Recorded balances for ' + name })
     await slider.press('End')
-    await expect(slider).toHaveAttribute('aria-valuetext', /Jan 2027, 0/)
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Jan 2027, No entry')
     await slider.press('ArrowLeft')
     await expect(slider).toHaveAttribute('aria-valuetext', /Dec 2026, 0/)
     await slider.press('ArrowLeft')

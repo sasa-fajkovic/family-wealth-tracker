@@ -103,7 +103,9 @@
 
 @layer wt-base {
   *, ::before, ::after { box-sizing: border-box; border: 0 solid var(--wt-surface-border); }
-  html { touch-action: manipulation; overscroll-behavior-y: none; }
+  html { font-size: min(100%, 5vw); touch-action: manipulation; overscroll-behavior-y: none; }
+  @media (min-width: 768px) { html { font-size: min(100%, 2.08vw); } }
+  @media (min-width: 950px) { html { font-size: min(100%, 1.68vw); } }
   body { margin: 0; background: var(--wt-bg); color: var(--wt-text); font: 1rem/1.5 var(--type); font-synthesis: none; }
   h1, h2, h3, p, dl, dd, fieldset { margin: 0; }
   fieldset { min-width: 0; padding: 0; }

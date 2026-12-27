@@ -11,6 +11,7 @@ const props = defineProps<{
 }>()
 const model = defineModel<T>({ required: true })
 const locked = inject('choicesLocked', ref(false))
+const made = inject('choiceMade', () => {})
 const id = useId()
 const invalid = ref(false)
 const selected = computed(() => props.options.find(option => option.value === model.value))
@@ -18,6 +19,10 @@ const groups = computed(() => [...new Set(props.options.flatMap(({ group }) => g
   .map(label => ({ label, options: props.options.filter(({ group }) => group === label) })))
 const missing = computed(() => props.required && (!selected.value || selected.value.disabled))
 
+function choose(value: T) {
+  model.value = value
+  made()
+}
 function showError(event: Event) {
   invalid.value = true
   const input = event.target as HTMLInputElement
@@ -28,7 +33,7 @@ function showError(event: Event) {
 <template>
   <div class="wt-choice">
     <span :id="id + '-label'">{{ label }}</span>
-    <Select :model-value="selected" @update:model-value="model = $event.value" :input-id="id" :aria-labelledby="id + '-label'" :options="groups.length ? groups : options" option-label="label" data-key="value"
+    <Select :model-value="selected" @update:model-value="choose($event.value)" :input-id="id" :aria-labelledby="id + '-label'" :options="groups.length ? groups : options" option-label="label" data-key="value"
       :option-group-label="groups.length ? 'label' : undefined" option-group-children="options"
       option-disabled="disabled" scroll-height="24rem" :disabled="disabled || locked" :placeholder="placeholder" fluid
       :invalid="invalid && missing" :pt="{ label: { 'aria-required': required } }">

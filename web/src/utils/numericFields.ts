@@ -13,6 +13,10 @@ function allowed(input: HTMLInputElement, text: string) {
   return (input.type === 'number' ? /^[-−]?\d*(?:[.,]\d*)?$/ : /^[-−+\d.,]*$/).test(text)
 }
 
+export function checkAmount(field?: HTMLInputElement | null) {
+  field?.setCustomValidity(Number.isNaN(parseAmount(field.value)) ? tr('invalidMoney') : '')
+}
+
 export function installNumericFields(root: Document) {
   root.addEventListener('beforeinput', event => {
     const field = numericField(event.target)
@@ -38,6 +42,6 @@ export function installNumericFields(root: Document) {
     if (!allowed(field, field.value)) field.value = ''
     const plain = plainAmount(field.value)
     if (plain !== field.value) field.value = plain
-    field.setCustomValidity(Number.isNaN(parseAmount(field.value)) ? tr('invalidMoney') : '')
+    checkAmount(field)
   }, true)
 }

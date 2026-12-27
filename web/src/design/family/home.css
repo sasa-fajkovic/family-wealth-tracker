@@ -94,7 +94,7 @@ html[data-family] .family-home :is(header a, .worth-change, .family-text-link) s
 .invested-lines small { display: block; color: var(--wt-text-muted); font-size: .75rem; }
 .family-panel .invested-lines b { flex: none; font-size: .88rem; }
 .worth-change { display: flex; flex-wrap: wrap; align-items: center; gap: .12rem .35rem; }
-.worth-change .missing-balances { text-decoration: underline; text-underline-offset: .18em; padding-block: .35rem; }
+.worth-change .missing-balances { text-decoration: underline; text-underline-offset: .18em; margin-block: -.4rem; padding-block: .75rem; }
 .worth-change .missing-balances:hover { color: var(--wt-text); }
 .worth-change b { display: flex; gap: .3rem; align-items: center; font-weight: 620; }
 .worth-change b:not(.warning) { color: var(--wt-positive); }

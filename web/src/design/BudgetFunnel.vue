@@ -30,7 +30,7 @@ const flow = computed(() => {
   const height = Math.max(0, size.value.height - 2)
   const edge = Math.max(16, Math.min(44, width * .0245), (width - 1280) / 2)
   const inner = width - edge * 2
-  const [start, end] = onPhone.value ? [0, width * .33] : [edge + inner * .16, width - edge - Math.max(306, inner * .33)]
+  const [start, end] = onPhone.value ? [0, width * .2] : [edge + inner * .16, width - edge - Math.max(306, inner * .33)]
   const [middle, bend] = [height / 2, (start + end) / 2]
   const step = Math.max(0, height - 20) / parts.value.length
   const line = (y: number) => `M0 ${middle}H${start}C${bend} ${middle} ${bend} ${y} ${end} ${y}H${width}`
@@ -125,8 +125,9 @@ b { font-weight: 630; letter-spacing: -.025em; white-space: nowrap; }
   .balance b { font-size: 1.12rem; }
   .moved { position: relative; grid-area: 2 / 2; justify-self: end; gap: .25rem; min-height: 1.6rem; font-size: .82rem; }
   .moved::after { content: ''; position: absolute; inset: -.6rem 0 -.3rem; }
-  .target { gap: .4rem; }
-  .target b { font-size: 1.05em; }
+  .target { gap: .35rem; font-size: min(.9rem, 3.84vw); }
+  .target span { gap: .35rem; }
+  .target b { font-size: 1.08em; }
 }
 @media (max-width: 360px) { .target span svg { display: none; } }
 @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }

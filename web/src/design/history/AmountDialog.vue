@@ -12,6 +12,7 @@ import { wholeOnFirstClick } from '../../utils/budgetInput'
 import { amountText, formatEur, formatMonth, parseAmount } from '../../utils/format'
 import { owed } from '../../utils/debts'
 import { hasKeyboard } from '../../utils/keyboard'
+import { checkAmount } from '../../utils/numericFields'
 import { saveAmount } from '../../composables/useInventory'
 
 const props = defineProps<{
@@ -33,6 +34,8 @@ const earlier = computed(() => props.points?.filter(point => point.year_month < 
 const filled = computed(() => amountText(current.value === undefined ? null : shown(current.value)))
 const text = ref(filled.value)
 watch(filled, (next, before) => { if (text.value === before) text.value = next })
+const field = ref<HTMLInputElement>()
+watch(text, () => checkAmount(field.value), { flush: 'post' })
 const issue = ref('')
 const saving = ref(false)
 
@@ -83,7 +86,7 @@ async function remove() {
     <form id="amount-form" v-return-focus class="amount-popup" @submit.prevent="submit">
       <label v-if="points" class="form-field">{{ $t('month') }}<input v-model="chosen" class="wt-field" type="month" required :max="until ?? undefined" /></label>
       <label for="item-amount">{{ $t(debt ? 'amountOwed' : 'amountLabel') }}{{ points ? '' : ' · ' + formatMonth(month) }}</label>
-      <input id="item-amount" v-model="text" :autofocus="hasKeyboard()" class="wt-field" type="text" inputmode="decimal" placeholder="0,00 €" v-on="wholeOnFirstClick" />
+      <input id="item-amount" ref="field" v-model="text" :autofocus="hasKeyboard()" class="wt-field" type="text" inputmode="decimal" placeholder="0,00 €" v-on="wholeOnFirstClick" />
       <button v-if="earlier" class="copy-amount" type="button" @click="text = amountText(shown(earlier.value))">{{ $t('use') }} {{ formatMonth(earlier.year_month, 'short') }} · {{ formatEur(shown(earlier.value)) }}</button>
       <p v-if="points && current !== undefined && text !== filled">{{ $t('replacesAmount', { amount: formatEur(shown(current)) }) }}</p>
       <p v-if="issue" role="alert">{{ issue }}</p>

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth } from '../../composables/useBudgetMonth'
+import { undoOf, wealthLine } from '../../design/plan'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, WealthEdit } from '../../types/budget'
@@ -42,7 +43,7 @@ async function save() {
 }
 const remove = row && (async () => {
   await send({ asset_id: row.asset_id, amount_cents: null })
-  return { note: tr('nameRemoved', { name: row.name }) }
+  return { note: tr('nameRemoved', { name: row.name }), undo: undoOf(wealthLine(row)) }
 })
 </script>
 

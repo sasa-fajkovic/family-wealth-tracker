@@ -11,10 +11,10 @@ const index = ref(0)
 const trace = computed(() => balanceTrace(props))
 const period = computed(() => trace.value && formatMonthRange(trace.value.months[0], trace.value.months[trace.value.months.length - 1]))
 const reading = computed(() => {
-  const { months, values, now } = trace.value!
+  const { months, values, now, last } = trace.value!
   const month = formatMonth(months[index.value], 'short')
   const value = values[index.value]
-  return { month: index.value > now ? tr('expectedInMonth', { month }) : month, amount: value === null ? tr('noEntry') : formatEur(value) }
+  return { month: index.value > now ? tr('expectedInMonth', { month }) : month, amount: value === null || (index.value > last && index.value <= now) ? tr('noEntry') : formatEur(value) }
 })
 
 watch([period, () => trace.value?.now], () => {

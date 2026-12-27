@@ -41,8 +41,8 @@ html[data-design] .house-add svg { stroke-width: 2.2; }
   html:not([data-zoomed]) { touch-action: pan-y pinch-zoom; }
   html[data-design] .house-shell { --nav-height: 3.8rem; --dock-gap: max(.65rem, env(safe-area-inset-bottom) - .5rem); --wt-bottom-bar: calc(4.6rem + var(--dock-gap)); }
   .house-nav { gap: .34rem; }
-  .house-nav .house-brand { font-size: 1.46rem; margin-right: auto; gap: .25rem; }
-  .house-brand .house-mark { width: 1.84rem; height: 1.84rem; }
+  .house-nav .house-brand { font-size: min(1.46rem, 6.23vw); margin-right: auto; gap: .25rem; }
+  .house-brand .house-mark { width: min(1.84rem, 7.86vw); height: min(1.84rem, 7.86vw); }
   .house-nav nav { display: none; }
   .house-nav-tools { gap: 0; }
   .house-dock {
@@ -68,9 +68,9 @@ html[data-design] .house-add svg { stroke-width: 2.2; }
   .house-shell .wt-page-inner { padding-bottom: calc(var(--wt-bottom-bar) + 1.5rem); }
 }
 @media (max-width: 490px) {
-  .house-add { width: 2.55rem; padding: 0; }
+  .house-add { width: min(2.55rem, 10.88vw); padding: 0; }
   .house-add span { display: none; }
-  .house-nav-tools :is(a, button) { width: 2.45rem; }
+  .house-nav-tools :is(a, button) { width: min(2.45rem, 10.46vw); }
 }
 @media (max-width: 355px) {
   .house-nav-tools :is(a, button) { width: 2.1rem; }

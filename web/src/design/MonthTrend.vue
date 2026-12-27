@@ -17,7 +17,7 @@ const { range } = useSharedFilters()
 const amounts = computed(() => {
   if (!props.recorded) return
   const { month, cents, recorded } = props
-  return cents || recorded.has(month) ? new Map(recorded).set(month, cents) : recorded
+  return recorded.has(month) ? new Map(recorded).set(month, cents) : recorded
 })
 const trend = computed(() => amounts.value && partTrend(amounts.value, props.month, spans[range.value]))
 const chart = computed(() => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { byYear, costRows, costTrace, historyItems, incomeRows, lastYear, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
+import { byYear, costRows, costTrace, historyItems, incomeRows, lastYear, pocketTrace, reached, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
 import { balancePage, pocketEntries, pocketGroup, pocketOf } from '../src/utils/pocketWealth.ts'
 
 const categories = [
@@ -119,6 +119,14 @@ test('a cost has a row for every month it is in, with the months between them em
   assert.deepEqual(costTrace(rows, '2026-04'), { months: ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05'], values: [1100, null, 1100, null, 1200.5], today: 4 })
   assert.deepEqual(costTrace(rows.slice(2), '2026-05'), { months: ['2026-05'], values: [1200.5], today: 0 })
   assert.deepEqual(costTrace(rows, '2026-06').months.at(-1), '2026-06')
+})
+
+test('only the months up to today are reached, months after it stay ahead', () => {
+  const rows = [{ month: '2026-01', amount: 100 }, { month: '2026-04', amount: 150 }]
+  assert.deepEqual([reached(['2026-01', '2026-02', '2026-03'], '2026-02'), reached(['2026-01', '2026-02'], '2026-12'), reached(['2026-03'], '2026-01'), reached([], '2026-01')], [1, 1, 0, 0])
+  assert.equal(costTrace(rows, '2026-04', '2026-02').today, 1)
+  assert.deepEqual(pocketTrace(rows, '2026-03', '2026-02'), { months: ['2026-01', '2026-02', '2026-03', '2026-04'], values: [100, 100, 100, 150], today: 1, marked: 2 })
+  assert.deepEqual(pocketTrace(rows, '2026-01', '2026-05').values, [100, 100, 100, 150, 150])
 })
 
 test('pockets join the history with the months that changed them', () => {

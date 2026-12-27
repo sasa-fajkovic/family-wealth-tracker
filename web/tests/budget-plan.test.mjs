@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { costGroups, inputCents, leftState, lineAmount, lineEdit, linesEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
+import { costLine, incomeLine, undoOf } from '../src/design/plan.ts'
 
 const month = {
   month: '2026-11',
@@ -111,6 +112,18 @@ test('costs are grouped by category ID in the order of their names', () => {
     ['housing', 'Housing', 49500, ['c1', 'c3']],
   ])
   assert.deepEqual(costGroups([...month.costs, { ...month.costs[1], id: 'c4', skipped: true }]).map(({ total, rows }) => [total, rows.length]), [[62000, 2], [49500, 2]])
+})
+
+test('a removed line comes back with everything it had, a skipped one only gets its month back', () => {
+  const row = { id: 'c9', name: 'Bakery', category_id: 'food', color: '#0f8a6c', amount_cents: 1200, day: 4, note: 'Bread', previous_cents: null, date: '2026-11-04' }
+  const single = undoOf(costLine(row, '2026-11'))
+  assert.equal(single.key, 'cost:c9')
+  assert.deepEqual(JSON.parse(JSON.stringify(single.edit)), { costs: [{ id: 'c9', name: 'Bakery', category_id: 'food', amount_cents: 1200, day: 4, note: 'Bread' }] })
+  const monthly = costLine({ ...row, every: 1 }, '2026-11')
+  assert.equal(undoOf(monthly), undefined)
+  assert.deepEqual(undoOf(monthly, { skip: true }), { key: 'cost:c9', edit: { costs: [{ id: 'c9', skip: false }] } })
+  assert.equal(undoOf(costLine(row, '2026-11'), { later: true }), undefined)
+  assert.deepEqual(undoOf(incomeLine({ asset_id: 'lantern', name: 'Lantern', owner: 'Fern', color: '#0f8a6c', amount_cents: 300000, previous_cents: null, day: 1 })).edit.income[0].amount_cents, 300000)
 })
 
 test('a short pocket says how much to add and by when', () => {

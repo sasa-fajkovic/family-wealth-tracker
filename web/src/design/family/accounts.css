@@ -16,6 +16,7 @@ html[data-family] .entry-progress { padding-block: .65rem; }
 .balance-group {
   display: grid;
   min-width: 0;
+  container-type: inline-size;
   gap: var(--panel-gap);
   align-content: start;
 }
@@ -116,7 +117,7 @@ html[data-family=willow] .balance-group .entry-cell input.wt-field { font-size: 
   html[data-family] .balance-group .entry-group-label { gap: .55rem; }
   html[data-family] .balance-group .entry-count { padding-inline: .45rem; }
 }
-@media (max-width: 359px) {
+@container (max-width: 20.4rem) {
   html[data-family=willow] .balance-group .entry-row { grid-template: 'name name name' 'old cell actions' / minmax(min-content,1fr) minmax(0,8rem) 2.25rem; }
   .balance-group .entry-item .house-glyph, .entry-previous button svg { display: none; }
 }

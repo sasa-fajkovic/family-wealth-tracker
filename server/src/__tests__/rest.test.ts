@@ -64,6 +64,12 @@ describe('REST conventions', () => {
     }
   })
 
+  test('two persons never get the same name', async () => {
+    const refused = await send('PATCH', '/persons/fern', { name: household.persons[1].name.toUpperCase() })
+    assert.deepEqual([refused.status, (await refused.json() as { error: string }).error], [409, 'A person with this name already exists.'])
+    assert.equal((await send('PATCH', '/persons/fern', { name: household.persons[0].name })).status, 200)
+  })
+
   test('PATCH changes the given fields only', async () => {
     assert.equal((await send('PATCH', '/persons/fern', { name: 'Fern Green' })).status, 200)
     assert.deepEqual(await read('/persons/fern'), { ...household.persons[0], name: 'Fern Green' })

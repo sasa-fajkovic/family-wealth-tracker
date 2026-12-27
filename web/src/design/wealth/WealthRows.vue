@@ -69,7 +69,7 @@ em { display: block; color: var(--wt-text-muted); font-size: .8rem; font-style: 
 strong { font-weight: 640; text-align: right; white-space: nowrap; }
 .gone { opacity: .45; }
 @media (min-width: 1100px) {
-  .groups { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(var(--panel-pad) * 2); align-items: start; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr)); column-gap: calc(var(--panel-pad) * 2); align-items: start; }
   .group:nth-child(2) { border-top: 0; }
 }
 .line > svg { width: 1rem; height: 1rem; color: var(--wt-text-muted); }

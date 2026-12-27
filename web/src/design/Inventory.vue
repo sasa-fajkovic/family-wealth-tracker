@@ -2,8 +2,8 @@
 import { tr } from '../i18n'
 import ActionLink from '../components/ui/ActionLink.vue'
 import CategoryOption from '../components/ui/CategoryOption.vue'
-import { computed, inject, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed, inject, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Archive, ArchiveRestore, Banknote, CreditCard, Pencil, Plus, Trash2 } from '@lucide/vue'
 import Select from 'primevue/select'
 import Button from 'primevue/button'
@@ -24,11 +24,21 @@ defineEmits<{ create: []; edit: [item: Entry]; remove: [item: Entry]; archive: [
 const { balances, reading, month, items } = inject(inventoryKey)!
 const names = computed(() => new Map(items.value.map(({ id, name }) => [id, name])))
 const route = useRoute()
+const router = useRouter()
 const search = ref('')
-const person = ref<string | null>('')
-const category = ref<string | null>('')
+const owner = computed({
+  get: () => props.people.find(({ id }) => id === route.query.person)?.id ?? null,
+  set: person => filter({ person }),
+})
+const category = computed({
+  get: () => props.categories.find(({ id }) => id === route.query.category)?.id ?? null,
+  set: category => filter({ category }),
+})
+function filter(query: { person?: string | null; category?: string | null }) {
+  void router.replace({ query: { ...route.query, ...query } })
+}
 const sort = ref('name')
-const applied = computed(() => [person.value, category.value].filter(Boolean).length)
+const applied = computed(() => [owner.value, category.value].filter(Boolean).length)
 const type = computed(() => props.kind === 'cash-inflow' ? 'income' : props.kind)
 const noun = computed(() => ({ asset: tr('assetNoun'), liability: tr('debtNoun'), income: tr('incomeSource') })[type.value])
 const sorting = [
@@ -39,20 +49,9 @@ const sorting = [
   { label: tr('missingFirst'), value: 'missing' },
 ]
 
-watch([() => route.query.person, () => route.query.category], ([owner,group]) => {
-  person.value = props.people.find(p => p.id === owner)?.id ?? ''
-  category.value = props.categories.find(c => c.id === group)?.id ?? ''
-}, { immediate: true })
-watch(() => props.categories, cats => {
-  if (!cats.some(c => c.id === category.value)) category.value = ''
-})
-watch(() => props.people, people => {
-  if (!people.some(p => p.id === person.value)) person.value = ''
-})
 function clear() {
   search.value = ''
-  person.value = ''
-  category.value = ''
+  filter({ person: undefined, category: undefined })
 }
 
 const muted = 'var(--wt-text-muted)'
@@ -70,7 +69,7 @@ function detail(item: Entry) {
 const visible = computed(() => {
   const term = search.value.toLowerCase().trim()
   return props.rows.filter(row =>
-    (!category.value || category.value === row.category_id) && (!person.value || person.value === row.person_id) &&
+    (!category.value || category.value === row.category_id) && (!owner.value || owner.value === row.person_id) &&
     (!term || [row.name, row.categoryName, row.personName, row.notes].some(text => text?.toLowerCase().includes(term))),
   ).map(detail).sort((a,b) => {
     const active = +b.active - +a.active
@@ -113,7 +112,7 @@ function amountCell({ item, active, latest }: ReturnType<typeof detail>) {
 <template>
   <div class="inventory" :class="{ 'inventory-income': type === 'income' }">
     <FilterBar v-if="rows.length" v-model="search" :label="$t('findAnItem')" :placeholder="$t('findAnItem')" :applied="applied" @reset="clear">
-      <Select v-model="person" :options="people" option-label="name" option-value="id" :placeholder="$t('allPeople')" :aria-label="$t('filterByPerson')" show-clear />
+      <Select v-model="owner" :options="people" option-label="name" option-value="id" :placeholder="$t('allPeople')" :aria-label="$t('filterByPerson')" show-clear />
       <Select v-model="category" :options="categories" scroll-height="24rem" option-label="name" option-value="id" :placeholder="$t('allCategories')" :aria-label="$t('filterByCategory')" show-clear>
         <template #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
       </Select>

@@ -87,13 +87,13 @@ export function pocketRows(data: BudgetData, month: string, later: RepeatRow[]):
   const shortage = bills.size ? shortages(data, month, needed) : undefined
   return data.budget.pockets.flatMap(pocket => {
     const { used, ...flow } = flows.get(pocket.id)!
-    if (pocket.archived && !used) return []
+    const balance_cents = flow.opening_cents + flow.in_cents - flow.out_cents
+    if (pocket.archived && !used && !balance_cents) return []
     const { amount_cents = 0, day, note } = lines.get(pocket.id) ?? {}
     const paid = bills.get(pocket.id)
     const short = shortage?.get(pocket.id)
     return [{
-      ...pocket, amount_cents, ...dated(month, day), ...(note && { note }), previous_cents: previous.get(pocket.id) ?? null, ...flow,
-      balance_cents: flow.opening_cents + flow.in_cents - flow.out_cents,
+      ...pocket, amount_cents, ...dated(month, day), ...(note && { note }), previous_cents: previous.get(pocket.id) ?? null, ...flow, balance_cents,
       ...(paid && { bills: paid, needed_cents: needed.get(pocket.id), ...(short && { short }) }),
     }]
   })

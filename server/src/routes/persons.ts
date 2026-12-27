@@ -55,6 +55,7 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
       const person = db.persons.find(p => p.id === id)
       if (!person) throw new HTTPException(404, { message: 'Person not found' })
       updated = { ...person, ...patch }
+      if (db.persons.some(p => p.id !== id && toSlug(p.name) === toSlug(updated.name))) throw new HTTPException(409, { message: 'A person with this name already exists.' })
       return { ...db, persons: db.persons.map(p => p.id === id ? updated : p) }
     },
     { action: 'person.update', meta: () => ({ id, name: updated.name }) },

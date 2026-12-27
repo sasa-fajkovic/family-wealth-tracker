@@ -6,7 +6,7 @@ import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import { amountInput, shiftMonth } from '../utils/budget'
 import { lineAmount, lineEdit, linesEdit, removalEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
-import type { PlanLine } from '../design/plan'
+import { undoOf, type PlanLine, type Undo } from '../design/plan'
 import type { Removed } from './useRemoval'
 import { changeBudgetMonth, isEmptyMonth, monthCopies, refreshBudget, startedMonths } from './useBudgetMonth'
 import { useUnsavedChoice } from './useUnsavedChoice'
@@ -22,7 +22,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const problem = shallowRef<{ text: string; again?: () => unknown }>()
   const saved = ref(false)
   const note = ref('')
-  const undo = shallowRef<{ key: LineKey; edit: MonthEdit }>()
+  const undo = shallowRef<Undo>()
   const { asking, ask, choose, leaveField } = useUnsavedChoice()
 
   let fading: ReturnType<typeof setTimeout> | undefined
@@ -105,7 +105,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     problem.value = undefined
   }
 
-  async function apply(edit: MonthEdit, done = '', step?: typeof undo.value, period?: string) {
+  async function apply(edit: MonthEdit, done = '', step?: Undo, period?: string) {
     undo.value = undefined
     problem.value = undefined
     const reason = await send(edit, period)
@@ -116,19 +116,18 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     }
   }
 
-  const unskip = (id: string): MonthEdit => ({ costs: [{ id, skip: false }] })
-  const bringBack = ({ id }: PlanLine) => apply(unskip(id))
+  const bringBack = (line: PlanLine) => apply(undoOf(line, { skip: true })!.edit)
   const goOn = ({ key, cents, last, expected }: PlanLine) => apply(lineEdit(key, expected ? cents : recorded(key), { later: true }), '', undefined, shiftMonth(last!, 1))
 
-  async function remove({ key, id, restore }: PlanLine, { note: done, ...scope }: Removed) {
+  async function remove(line: PlanLine, { note: done, ...scope }: Removed) {
+    const { key } = line
     const cents = recorded(key)
     cancel(key)
-    const back = scope.skip ? unskip(id) : scope.later ? undefined : restore
-    await apply(removalEdit(key, cents, scope), done, back && { key, edit: back })
+    await apply(removalEdit(key, cents, scope), done, undoOf(line, scope))
   }
 
-  function settle(message = '') {
-    undo.value = undefined
+  function settle(message = '', step?: Undo) {
+    undo.value = step
     showSaved(message)
   }
 

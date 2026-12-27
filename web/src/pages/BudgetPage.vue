@@ -57,12 +57,13 @@ const ordered = (lines: PlanLine[]) => [...lines].sort((a, b) => saved(b) - save
 const income = computed(() => ordered([...view.value?.income.map(row => incomeLine(row)) ?? [], ...grey.value?.income ?? []]))
 const pockets = computed(() => {
   const { month = '', pockets = [] } = view.value ?? {}
-  if (!waiting.value) return ordered(pockets.map(row => pocketLine(row, pocketColor.value(row), month)))
+  if (!waiting.value) return ordered(pockets.filter(({ archived, amount_cents }) => !archived || amount_cents).map(row => pocketLine(row, pocketColor.value(row), month)))
   return ordered(pockets.flatMap(({ previous_cents, ...row }): PlanLine[] => previous_cents === null || row.archived ? []
     : [{ ...pocketLine({ ...row, previous_cents }, pocketColor.value(row), month), cents: previous_cents, detail: undefined, warning: undefined, expected: true }]))
 })
 const wealth = computed(() => ordered(grey.value?.wealth ?? view.value?.wealth.map(wealthLine) ?? []))
 const blocked = computed(() => {
+  if (edits.changes.value.some(edits.invalid)) return tr('invalidMoney')
   if (!view.value || edits.balanced.value) return
   const left = view.value.totals.left_cents
   return `${tr(left < 0 ? 'morePlannedThanIncome' : 'incomeLeft')}: ${budgetMoney(left)}. ${tr('youCanSaveAt', { amount: budgetMoney(0) })}.`
@@ -150,6 +151,7 @@ function greyActions(line: PlanLine): LineAction[] {
   ]
 }
 function actions(line: PlanLine): LineAction[] {
+  if (line.fixed) return []
   if (line.expected || line.skipped) return greyActions(line)
   const change = { label: tr(line.kind === 'pocket' ? 'editPocket' : 'edit'), icon: 'pencil', run: (opener: HTMLElement) => edit(line, opener) }
   const back = edits.changed(line.key) ? [{ label: tr('backTo', { amount: budgetMoney(edits.recorded(line.key)) }), icon: 'undo', run: () => edits.cancel(line.key) }] : []
@@ -218,7 +220,7 @@ function savedMonth(key?: LineKey) {
   return next && tr('savedForMonth', { month: monthName(next.next) })
 }
 watch(lastSaved, async saved => {
-  edits.settle(saved?.movedIn ? '' : saved?.note ?? savedMonth(saved?.key))
+  edits.settle(saved?.movedIn ? '' : saved?.note ?? savedMonth(saved?.key), saved?.undo)
   if (!saved?.key) return
   edits.cancel(saved.key)
   const row = await findRow(saved.key)

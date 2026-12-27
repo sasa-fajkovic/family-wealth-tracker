@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth } from '../../composables/useBudgetMonth'
 import { useRemoval } from '../../composables/useRemoval'
+import { costLine, undoOf } from '../../design/plan'
 import { tr } from '../../i18n'
 import type { HouseholdMonth, IconId } from '../../types'
 import type { BudgetMonth } from '../../types/budget'
@@ -81,7 +82,7 @@ async function remove() {
   if (!removed) return false
   const { note, ...scope } = removed
   await editMonth(scope.skip ? next : month, removalEdit(lineKey('cost', id), amount_cents, scope))
-  return { note }
+  return { note, undo: listed && undoOf(costLine(listed, month), scope) }
 }
 </script>
 

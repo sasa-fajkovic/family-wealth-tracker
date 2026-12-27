@@ -14,6 +14,7 @@ import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
 import DeleteReference from './DeleteReference.vue'
 import Select from 'primevue/select'
+import { useMonthLink } from '../../composables/chosenMonth'
 import { useMonthPlan } from '../../composables/useBudgetMonth'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import EmptyState from '../ui/EmptyState.vue'
@@ -25,6 +26,7 @@ type ModalState = { mode: 'create' } | { mode: 'edit'; item: Category }
 const inventory = inject(inventoryKey)!
 const rows = inventory.categories
 const { month } = inventory
+const monthLink = useMonthLink()
 const { plan } = useMonthPlan(month)
 const query = ref('')
 const views = { asset: 'assets', liability: 'debts', 'cash-inflow': 'income' }
@@ -50,7 +52,7 @@ function groupLink(row: Category) {
 }
 function addLink(row: Category) {
   return row.type === 'expense'
-    ? { path: '/budget', query: { month: month.value, add: 'cost', category: row.id } }
+    ? monthLink({ path: '/budget', query: { add: 'cost', category: row.id } })
     : { path: '/admin', query: { view: views[row.type], category: row.id, add: '1' } }
 }
 function itemLink(row: Category, id: string) {

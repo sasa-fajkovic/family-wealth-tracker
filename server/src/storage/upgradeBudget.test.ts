@@ -181,7 +181,7 @@ test('pockets keep their balances, notes and history', () => {
   const balance = (id: string) => months.map(month => budgetMonth(data, month).pockets.find(row => row.id === id)?.balance_cents)
   assert.deepEqual(balance('holiday'), [20000, 25000, 28000, 58000, 58000, 58000, 58000, 83000, 108000, 113000, 138000])
   assert.deepEqual(balance('bike'), [0, ...Array(10).fill(1000)])
-  assert.deepEqual(balance('car').slice(0, 5), [5000, undefined, undefined, 0, undefined])
+  assert.deepEqual(balance('car').slice(0, 5), [5000, 5000, 5000, 0, undefined])
   assert.deepEqual(db.budget!.pockets, [{ id: 'holiday', name: 'Holiday' }, { id: 'car', name: 'Car', archived: true }, { id: 'bike', name: 'Bike' }])
   assert.deepEqual(months.map(month => db.budget!.months[month].pockets.find(line => line.pocket_id === 'holiday')?.amount_cents),
     [20000, undefined, 15000, 25000, undefined, undefined, undefined, 25000, 25000, 5000, 25000])

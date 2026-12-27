@@ -22,7 +22,7 @@ import Figures, { type Figure } from './Figures.vue'
 import ItemFrame from './ItemFrame.vue'
 import LinkedMoney from './LinkedMoney.vue'
 import MonthList from './MonthList.vue'
-import { incomeRows, lastYear, monthsBetween, sinceFigure, wealthHistory, type HistoryItem, type ItemLine } from './history'
+import { incomeRows, lastYear, monthsBetween, reached, sinceFigure, wealthHistory, type HistoryItem, type ItemLine } from './history'
 
 const props = defineProps<{ item: HistoryItem; points: DataPoint[] }>()
 const { items } = inject(inventoryKey)!
@@ -48,6 +48,7 @@ const recorded = computed(() => {
   return past.length ? past : entries.value.slice(0, 1)
 })
 const latest = computed(() => recorded.value[recorded.value.length - 1])
+const chosen = computed(() => income.value ? entries.value.find(row => row.month === route.query.month) ?? latest.value : latest.value)
 const until = computed(() => active.value && latest.value.month < today ? today : latest.value.month)
 const end = computed(() => props.item.debt && active.value ? asset.value.expected_end : undefined)
 
@@ -59,11 +60,14 @@ const trace = computed(() => {
   const shown = balanceTrace({ months, values: months.map(month => amounts.get(month) ?? null), debt: props.item.debt, income: income.value, end: end.value })
   if (!shown) return
   const at = income.value ? -1 : shown.months.indexOf(until.value)
-  return { months: shown.months, values: shown.values, today: shown.now, marked: (shown.values[at] ?? null) === null ? shown.months.indexOf(latest.value.month) : at }
+  return {
+    months: shown.months, values: shown.values, today: Math.min(shown.now, reached(shown.months, today)),
+    marked: (shown.values[at] ?? null) === null ? shown.months.indexOf(chosen.value.month) : at,
+  }
 })
 
 const figures = computed((): Figure[] => {
-  const row = latest.value
+  const row = chosen.value
   if (!row) return []
   const month = formatMonth(row.month, 'short')
   if (income.value) {
@@ -110,7 +114,7 @@ watch(() => props.points, () => {
     </template>
     <template v-if="trace">
       <Figures v-slot="{ covers }" :items="figures">
-        <WideChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" :covers="covers" joined bridged :from-zero="income || item.debt" @open="list?.reveal($event)" />
+        <WideChart :label="$t('recordedBalancesFor') + ' ' + item.name" v-bind="trace" :covers="covers" joined bridged :rounded="!!end" :from-zero="income || item.debt" @open="list?.reveal($event)" />
       </Figures>
     </template>
     <p v-else class="none">{{ $t('noEntriesYet') }}</p>

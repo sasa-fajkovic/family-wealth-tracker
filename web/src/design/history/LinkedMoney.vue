@@ -20,14 +20,14 @@ const costs = computed(() => propertyExpenses.value.filter(cost => cost.property
 function latest(item: Asset) {
   const point = balances.value.get(item.id)
   const value = point?.value ?? point?.previous?.value
-  return value == null ? null : Math.round(Math.abs(value) * 100)
+  return value == null ? null : Math.round(value * 100)
 }
 const value = computed(() => latest(props.asset))
 const debts = computed(() => linked.value
   .filter(item => debtTypes.value.has(item.category_id) && isActiveItem(item, month.value))
   .map(item => ({ id: item.id, name: item.name, cents: latest(item) })))
 const equity = computed(() => debts.value.reduce<number | null>((left, debt) =>
-  left === null || debt.cents === null ? null : left - debt.cents, value.value))
+  left === null || debt.cents === null ? null : left + debt.cents, value.value))
 
 const payments = computed(() => {
   if (!plan.value) return []
@@ -49,7 +49,7 @@ const net = computed(() => payments.value.reduce((sum, row) => sum + row.cents, 
       <h2>{{ $t('valueAndLoans') }}</h2>
       <p class="line"><span>{{ $t('valueLabel') }}</span><b>{{ value === null ? '—' : budgetMoney(value) }}</b></p>
       <RouterLink v-for="debt in debts" :key="debt.id" class="line" :to="{ path: '/data-points', query: { asset: debt.id } }">
-        <span>{{ debt.name }}<small>{{ $t('loanLeft') }}</small></span><b>{{ debt.cents === null ? '—' : budgetMoney(-debt.cents) }}</b>
+        <span>{{ debt.name }}<small>{{ $t('loanLeft') }}</small></span><b>{{ debt.cents === null ? '—' : budgetMoney(debt.cents) }}</b>
       </RouterLink>
       <p class="line total"><span>{{ $t('equity') }}</span><b>{{ equity === null ? '—' : budgetMoney(equity) }}</b></p>
     </template>

@@ -8,6 +8,8 @@ export function useSize(plot: Readonly<Ref<HTMLElement | null | undefined>>) {
   const size = ref({ width: 0, height: 0 })
   watch(plot, (node, _, cleanup) => {
     if (!node) return
+    const { width, height } = node.getBoundingClientRect()
+    size.value = { width, height }
     const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => { size.value = { width, height } })
     observer.observe(node)
     cleanup(() => observer.disconnect())

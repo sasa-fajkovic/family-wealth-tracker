@@ -22,12 +22,18 @@ const model = defineModel<IconId>()
 const itemColor = defineModel<string>('itemColor')
 const open = ref(false)
 const locked = inject('choicesLocked', ref(false))
+const made = inject('choiceMade', () => {})
 const tint = computed(() => props.color ?? planColor(props.name, props.section))
 const automaticName = computed(() => [props.name, props.category].filter(Boolean).join(' '))
 const label = computed(() => tr(props.kind === 'item' ? 'changeItemIcon' : 'changeCategoryIcon', { icon: model.value ? iconCatalog[model.value].label : tr('automatic') }))
 function choose(icon?: IconId) {
   model.value = icon
   open.value = false
+  made()
+}
+function paint(color?: string) {
+  itemColor.value = color
+  made()
 }
 </script>
 
@@ -40,7 +46,7 @@ function choose(icon?: IconId) {
     </button>
     <IconPicker v-if="open" :kind="kind" :name="name" :section="section" :icon="model" :color="tint"
       :automatic-name="automaticName" :fallback="fallback" :colored="colored" :item-color="itemColor"
-      @choose="choose" @color="itemColor = $event" @close="open = false" />
+      @choose="choose" @color="paint" @close="open = false" />
   </div>
 </template>
 

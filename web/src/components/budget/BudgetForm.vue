@@ -14,6 +14,7 @@ const saving = ref(false)
 const changed = ref(false)
 const error = ref('')
 provide('choicesLocked', saving)
+provide('choiceMade', () => { changed.value = true })
 
 async function focusChoice() {
   await nextTick()
