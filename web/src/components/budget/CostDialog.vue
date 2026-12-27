@@ -51,8 +51,8 @@ const group = computed(() => categories.find(({ id }) => id === category.value))
 const owners = [{ value: '', label: tr('noAsset') }, ...assets.map(({ id, name }) => ({ value: id, label: name }))]
 
 const ways = [{ value: '' as const, label: tr('notSet') }, ...(['direct-debit', 'manual'] as const).map(value => ({ value, label: tr(paymentLabels[value]) }))]
-const payers = [{ value: '', label: tr('thisMonthsIncome') },
-  ...pockets.filter(({ id, archived }) => !archived || id === row?.pocket_id).map(({ id, name }) => ({ value: id, label: name }))]
+const payers = [{ value: '', label: tr('thisMonthsBudget'), group: tr('budget') },
+  ...pockets.filter(({ id, archived }) => !archived || id === row?.pocket_id).map(({ id, name }) => ({ value: id, label: name, group: tr('pockets') }))]
 const pocket = computed(() => pockets.find(({ id }) => id === paidFrom.value))
 const share = computed(() => {
   const { every } = schedule.value
@@ -110,7 +110,7 @@ async function remove() {
     <ChoiceField v-model="payment" :label="$t('payment')" :options="ways">
       <template #option="{ option }"><PaymentMark v-if="option.value" :payment="option.value" worded /><template v-else>{{ option.label }}</template></template>
     </ChoiceField>
-    <ChoiceField v-if="assets.length" v-model="owner" :label="$t('belongsToOptional')" :options="owners" />
+    <ChoiceField v-if="assets.length" v-model="owner" :label="$t('linkedToOptional')" :options="owners" />
     <NoteField v-if="noted" v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
     <UnfilledNote v-if="!row" :data="data" />
   </BudgetForm>
