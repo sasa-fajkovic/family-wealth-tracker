@@ -116,56 +116,58 @@ watch([() => route.query.focus, () => !!data.value && !switching.value], ([focus
         <span>{{ agenda ? $t('grid') : $t('agenda') }}</span>
       </button>
     </template>
-    <p v-if="error" role="alert" class="plan-error">{{ error }} <Button :label="$t('retry')" text @click="reload" /></p>
-    <p v-if="!data && !error" role="status">{{ $t('loadingCalendar') }}</p>
-    <EmptyMonth v-if="data && empty" :data="data" />
-    <template v-if="data && (!empty || lines.length)">
-      <p v-if="!hasDated" class="calendar-note" role="status">{{ $t('noPaymentsHaveADateThisMonth') }}</p>
-      <div class="calendar-frame" :class="{ 'agenda-frame': agenda }">
-        <CalendarMap v-model="selected" :class="{ 'beside-agenda': agenda }" :days="days" :leading="leadingDays" :weekdays="weekdayNames"
-          :today="today" :unscheduled="undated.length" />
-        <section class="month-calendar" :class="{ 'as-agenda': agenda }" aria-labelledby="calendar-title">
-          <h2 id="calendar-title" class="sr-only">{{ $t('paymentsIn', { month: monthName(shown) }) }}</h2>
-          <div class="weekday-labels" aria-hidden="true">
-            <span v-for="name in weekdayNames" :key="name">{{ name }}</span>
-          </div>
-          <div ref="grid" class="calendar-days">
-            <div v-for="n in leadingDays" :key="'before-' + n" class="outside-month" aria-hidden="true" />
-            <div v-for="day in days" :key="day.iso" class="calendar-day" :class="{ 'empty-day': !day.rows.length && selected !== day.iso, 'other-date': selected && selected !== day.iso, 'is-today': today === day.iso }"
-              :data-date="day.iso">
-              <div class="day-header">
-                <h3 class="day-heading" :aria-label="day.title">
-                  <button class="calendar-add" type="button" :disabled="!!expected" :aria-label="expected ? undefined : $t('addCostOn', { day: day.title })" :title="expected ? undefined : $t('addCostOn', { day: day.title })" @click="add(day.number, $event.currentTarget as HTMLElement)">
-                    <time :datetime="day.iso"><span class="desktop-number">{{ day.number }}</span><span class="agenda-date">{{ day.title }}</span></time>
-                    <span v-if="day.iso === today" class="day-now">{{ $t('todayLabel') }}</span>
-                    <Plus v-if="!expected" :size="14" aria-hidden="true" />
-                  </button>
-                </h3>
-                <button v-if="day.rows.length > visible(day.number)" type="button" class="expand-day" :aria-expanded="expanded.has(day.iso)" @click="toggle(day.iso)">
-                  {{ expanded.has(day.iso) ? $t('showFewer') : `+${day.rows.length - visible(day.number)} ${$t('more')}` }}<span class="sr-only"> {{ $t('paymentsOn') }} {{ day.title }}</span>
-                </button>
-              </div>
-              <div class="day-payments">
-                <CalendarPayment v-for="(row, index) in day.rows" :key="row.key" :line="row" :to="linePage(row, shown, 'calendar')" :expanded="agenda || expanded.has(day.iso)"
-                  :class="{ 'extra-payment': index >= visible(day.number) && !expanded.has(day.iso) }" />
-                <p v-if="!day.rows.length && selected === day.iso" class="free-day">{{ $t('nothingOnThisDay') }}</p>
-              </div>
+    <div class="wide-field">
+      <p v-if="error" role="alert" class="plan-error">{{ error }} <Button :label="$t('retry')" text @click="reload" /></p>
+      <p v-if="!data && !error" role="status">{{ $t('loadingCalendar') }}</p>
+      <EmptyMonth v-if="data && empty" brief :data="data" />
+      <template v-if="data && (!empty || lines.length)">
+        <p v-if="!hasDated" class="calendar-note" role="status">{{ $t('noPaymentsHaveADateThisMonth') }}</p>
+        <div class="calendar-frame" :class="{ 'agenda-frame': agenda }">
+          <CalendarMap v-model="selected" :class="{ 'beside-agenda': agenda }" :days="days" :leading="leadingDays" :weekdays="weekdayNames"
+            :today="today" :unscheduled="undated.length" />
+          <section class="month-calendar" :class="{ 'as-agenda': agenda }" aria-labelledby="calendar-title">
+            <h2 id="calendar-title" class="sr-only">{{ $t('paymentsIn', { month: monthName(shown) }) }}</h2>
+            <div class="weekday-labels" aria-hidden="true">
+              <span v-for="name in weekdayNames" :key="name">{{ name }}</span>
             </div>
-            <div v-for="n in trailingDays" :key="'after-' + n" class="outside-month" aria-hidden="true" />
-          </div>
-        </section>
-        <section v-if="undated.length" class="unscheduled wt-card" :class="{ 'other-date': selected && selected !== 'undated', 'show-all': agenda, 'only-unscheduled': selected === 'undated' }" aria-labelledby="no-day-title">
-          <h2 id="no-day-title">{{ $t('noDay') }}</h2>
-          <div class="undated-payments">
-            <CalendarPayment v-for="(row, index) in undated" :key="row.key" :line="row" :to="linePage(row, shown, 'calendar')" :expanded="agenda || expanded.has('undated')"
-              :class="{ 'extra-payment': index >= 4 && !expanded.has('undated') }" />
-          </div>
-          <button v-if="undated.length > 4 && !agenda" type="button" class="expand-day" :aria-expanded="expanded.has('undated')" @click="toggle('undated')">
-            {{ expanded.has('undated') ? $t('showFewer') : `+${undated.length - 4} ${$t('more')}` }}<span class="sr-only"> {{ $t('noDay') }}</span>
-          </button>
-        </section>
-      </div>
-    </template>
+            <div ref="grid" class="calendar-days">
+              <div v-for="n in leadingDays" :key="'before-' + n" class="outside-month" aria-hidden="true" />
+              <div v-for="day in days" :key="day.iso" class="calendar-day" :class="{ 'empty-day': !day.rows.length && selected !== day.iso, 'other-date': selected && selected !== day.iso, 'is-today': today === day.iso }"
+                :data-date="day.iso">
+                <div class="day-header">
+                  <h3 class="day-heading" :aria-label="day.title">
+                    <button class="calendar-add" type="button" :disabled="!!expected" :aria-label="expected ? undefined : $t('addCostOn', { day: day.title })" :title="expected ? undefined : $t('addCostOn', { day: day.title })" @click="add(day.number, $event.currentTarget as HTMLElement)">
+                      <time :datetime="day.iso"><span class="desktop-number">{{ day.number }}</span><span class="agenda-date">{{ day.title }}</span></time>
+                      <span v-if="day.iso === today" class="day-now">{{ $t('todayLabel') }}</span>
+                      <Plus v-if="!expected" :size="14" aria-hidden="true" />
+                    </button>
+                  </h3>
+                  <button v-if="day.rows.length > visible(day.number)" type="button" class="expand-day" :aria-expanded="expanded.has(day.iso)" @click="toggle(day.iso)">
+                    {{ expanded.has(day.iso) ? $t('showFewer') : `+${day.rows.length - visible(day.number)} ${$t('more')}` }}<span class="sr-only"> {{ $t('paymentsOn') }} {{ day.title }}</span>
+                  </button>
+                </div>
+                <div class="day-payments">
+                  <CalendarPayment v-for="(row, index) in day.rows" :key="row.key" :line="row" :to="linePage(row, shown, 'calendar')" :expanded="agenda || expanded.has(day.iso)"
+                    :class="{ 'extra-payment': index >= visible(day.number) && !expanded.has(day.iso) }" />
+                  <p v-if="!day.rows.length && selected === day.iso" class="free-day">{{ $t('nothingOnThisDay') }}</p>
+                </div>
+              </div>
+              <div v-for="n in trailingDays" :key="'after-' + n" class="outside-month" aria-hidden="true" />
+            </div>
+          </section>
+          <section v-if="undated.length" class="unscheduled wt-card" :class="{ 'other-date': selected && selected !== 'undated', 'show-all': agenda, 'only-unscheduled': selected === 'undated' }" aria-labelledby="no-day-title">
+            <h2 id="no-day-title">{{ $t('noDay') }}</h2>
+            <div class="undated-payments">
+              <CalendarPayment v-for="(row, index) in undated" :key="row.key" :line="row" :to="linePage(row, shown, 'calendar')" :expanded="agenda || expanded.has('undated')"
+                :class="{ 'extra-payment': index >= 4 && !expanded.has('undated') }" />
+            </div>
+            <button v-if="undated.length > 4 && !agenda" type="button" class="expand-day" :aria-expanded="expanded.has('undated')" @click="toggle('undated')">
+              {{ expanded.has('undated') ? $t('showFewer') : `+${undated.length - 4} ${$t('more')}` }}<span class="sr-only"> {{ $t('noDay') }}</span>
+            </button>
+          </section>
+        </div>
+      </template>
+    </div>
   </BudgetLayout>
 </template>
 
@@ -192,9 +194,8 @@ watch([() => route.query.focus, () => !!data.value && !switching.value], ([focus
 .day-payments { display: contents; }
 .free-day { padding: .35rem .5rem; color: var(--wt-text-muted); font-size: .86rem; }
 @media (min-width: 768px) {
-  .full-calendar :deep(.wt-page-inner) { display: flex; flex-direction: column; max-width: none; min-height: inherit; padding-inline: 0; padding-bottom: var(--wt-bottom-bar); }
-  .full-calendar :deep(:is(.budget-toolbar, .plan-error, .calendar-note, .empty-month, .copy-note, [role=status])) { margin-inline: var(--page-inset); }
-  .full-calendar :deep(.month-body) { flex: 1; display: flex; flex-direction: column; }
+  .full-calendar .wide-field { display: flex; flex-direction: column; padding-bottom: calc(var(--wt-bottom-bar) + var(--panel-gap)); }
+  .full-calendar .calendar-frame { flex: 1; display: flex; flex-direction: column; overflow: clip; border: 1px solid var(--wt-surface-border); border-radius: var(--card-radius); box-shadow: var(--shadow); }
   .month-calendar:not(.as-agenda) { flex: 1; display: flex; flex-direction: column; background: var(--wt-surface-border); }
   .month-calendar:not(.as-agenda) .calendar-days { flex: 1; }
   .calendar-day { min-height: clamp(4rem, 9.5svh, 5.5rem); padding: 0 .25rem .125rem; --payment-height: 1.375rem; }
@@ -219,7 +220,7 @@ watch([() => route.query.focus, () => !!data.value && !switching.value], ([focus
   .as-agenda .calendar-add { min-height: 2rem; padding-inline: .5rem; }
   .as-agenda .calendar-day :deep(.calendar-payment) { min-height: 2.25rem; padding-block: .35rem; }
   .unscheduled { grid-template-columns: auto 1fr auto; align-items: center; padding: .25rem .5rem; }
-  .full-calendar .unscheduled.wt-card { z-index: 2; margin: 0; padding: .5rem var(--page-inset); border-width: 1px 0 0; border-radius: 0; }
+  .full-calendar .unscheduled.wt-card { z-index: 2; margin: 0; padding: .5rem .8rem; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
 }
 @media (min-width: 768px) and (min-height: 600px) {
   .full-calendar .unscheduled:not(:has([aria-expanded=true])) { position: sticky; bottom: var(--wt-bottom-bar); }

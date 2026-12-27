@@ -6,7 +6,7 @@ import { adjacentMonth } from './utils.js'
 
 const MONTHS_AHEAD = 24
 
-function changePockets({ costs, pockets }: MonthEntries, moves: Movement[], add: (id: string, amount: number) => void) {
+export function changePockets({ costs, pockets }: MonthEntries, moves: Movement[], add: (id: string, amount: number) => void) {
   for (const { pocket_id, amount_cents } of pockets) add(pocket_id, amount_cents)
   for (const { pocket_id, amount_cents } of costs) if (pocket_id) add(pocket_id, -amount_cents)
   for (const { from, to, amount_cents } of moves) {

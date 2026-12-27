@@ -7,7 +7,7 @@ import { sectionOf, sections } from './sections'
 type Page = RouteLocationNormalizedLoaded
 
 const forgetPress = 500
-const order = sections.flatMap(({ path, tabs }) => tabs.length ? tabs.map(tab => tab.path) : path)
+const order = sections.flatMap(({ path, tabs, inside = [] }) => [...tabs.length ? tabs.map(tab => tab.path) : [path], ...inside])
 export const stillMotion = matchMedia('(prefers-reduced-motion: reduce)')
 export const aimed = shallowRef<RouteLocationResolved>()
 export const behind = shallowRef<Page>()

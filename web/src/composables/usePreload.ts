@@ -8,7 +8,8 @@ import { currentMonth } from '../utils/budget'
 import { usePlanningMonth } from './useBudgetMonth'
 import { firstYears } from './useForecasts'
 import { homeAnswers } from './useHousehold'
-import { getInsights } from './useInsights'
+import { getIncome } from './useMoney'
+import { getWealth } from './useWealth'
 
 const pause = 300
 
@@ -18,7 +19,7 @@ export function usePreload() {
   const answers = computed((): Answer<unknown>[] => [
     ...homeAnswers(month.value),
     getBudgetMonth(month.value), getPockets(), getBudgetState(),
-    getInsights('wealth'), getInsights('income'), getPersons(), getProjectionComparison(firstYears),
+    getWealth(), getIncome(), getPersons(), getProjectionComparison(firstYears),
     getBalanceMonth(month.value), getDataPoints(), getHouseholdMonth(currentMonth()),
     getAccount(), getApiKeys(),
   ])

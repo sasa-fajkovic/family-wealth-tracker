@@ -1,11 +1,12 @@
 import { tr } from '../../i18n.ts'
 import type { Asset, Category, DataPoint, Person } from '../../types'
-import type { Budget } from '../../types/budget'
+import type { Budget, PocketHistory } from '../../types/budget'
 import { currentMonth, monthIndex, shiftMonth } from '../../utils/budget.ts'
 import { owed } from '../../utils/debts.ts'
 import { formatEur, formatMonth, formatSignedEur } from '../../utils/format.ts'
 import { pctFmt } from '../../utils/formatters.ts'
 import { isActiveInMonth, resolveInclusion } from '../../utils/household.ts'
+import { sortedBy } from '../../utils/sorting.ts'
 import type { Figure } from './Figures.vue'
 
 export interface HistoryItem {
@@ -24,7 +25,6 @@ export interface ItemLine {
   gain: number
   since: string
   entry?: DataPoint
-  started: boolean
   ended: boolean
 }
 export interface MonthRow {
@@ -32,6 +32,11 @@ export interface MonthRow {
   amount: number
   change: number | null
   lines: ItemLine[]
+  id?: string
+  name?: string
+  text?: string
+  note?: string
+  open?: (opener: HTMLElement) => void
 }
 export interface YearGroup {
   year: string
@@ -112,7 +117,6 @@ export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today
         change: (cents(shown) - cents(item.debt ? owed(previous) : previous)) / 100,
         gain: (cents(value) - cents(previous)) / 100,
         since: point.year_month,
-        started: before === undefined,
       })
       before = value
     })
@@ -122,12 +126,11 @@ export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today
   const amounts = totals.map(total => (debt ? Math.abs(total) : total) / 100)
   const rows = months.flatMap((month, i): MonthRow[] => {
     if (!lines[i].some(line => line.entry || line.gain)) return []
-    const moved = (line: ItemLine) => Number(line.started || !!line.gain)
     return [{
       month,
       amount: amounts[i],
       change: i > first ? (cents(amounts[i]) - cents(amounts[i - 1])) / 100 : null,
-      lines: lines[i].sort((a, b) => moved(b) - moved(a) || Math.abs(b.gain) - Math.abs(a.gain) || Math.abs(b.amount) - Math.abs(a.amount)),
+      lines: sortedBy(lines[i], ({ item }) => item.name),
     }]
   })
   return { months, amounts, rows, first, debt, outside, now: months.indexOf(today) }
@@ -145,14 +148,35 @@ export function costRows(months: Budget['months'], id: string): MonthRow[] {
     .map(cost => ({ month, amount: cost.amount_cents / 100, change: null, lines: [] })))
 }
 
+type PocketLine = PocketHistory['lines'][number]
+export function pocketRows(lines: PocketLine[], { describe, dated, open }: {
+  describe: (line: PocketLine) => string | undefined
+  dated: (line: PocketLine) => string | undefined
+  open: (line: PocketLine, opener: HTMLElement) => void
+}): MonthRow[] {
+  return lines.map(line => ({
+    month: line.month, amount: line.balance_cents / 100, change: line.delta_cents / 100, lines: [],
+    id: line.id + line.month, name: dated(line), text: describe(line), note: line.note, open: opener => open(line, opener),
+  }))
+}
+
+export function pocketTrace(rows: MonthRow[], marked: string, today = currentMonth()) {
+  if (!rows.length) return
+  const balances = new Map(rows.map(row => [row.month, row.amount]))
+  const months = monthsBetween(rows[0].month, [today, marked, rows[rows.length - 1].month].sort().pop()!)
+  let balance = 0
+  const values = months.map(month => balance = balances.get(month) ?? balance)
+  return { months, values, today: months.length - 1, marked: Math.max(0, months.indexOf(marked)) }
+}
+
 export function rowNear(rows: MonthRow[], month: string): MonthRow | undefined {
   return rows.filter(row => row.month <= month).pop() ?? rows[0]
 }
 
-export function costTrace(rows: MonthRow[], until: string, today = currentMonth()) {
+export function costTrace(rows: MonthRow[], until: string) {
   const amounts = new Map(rows.map(row => [row.month, row.amount]))
   const months = monthsBetween(rows[0].month, [until, rows[rows.length - 1].month].sort().pop()!)
-  return { months, values: months.map(month => amounts.get(month) ?? null), now: months.filter(month => month <= today).length - 1 }
+  return { months, values: months.map(month => amounts.get(month) ?? null), today: months.length - 1 }
 }
 
 export function byYear(rows: MonthRow[], sum = false): YearGroup[] {

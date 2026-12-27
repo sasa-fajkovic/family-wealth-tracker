@@ -6,8 +6,9 @@ import { CalendarCheck } from '@lucide/vue'
 import { currentMonth, isSupportedMonth, maxMonth, minMonth, shiftMonth } from '../../utils/budget'
 import { formatMonth, monthLabel } from '../../utils/format'
 
-const props = withDefaults(defineProps<{ month: string; label?: string; unselected?: boolean }>(), {
+const props = withDefaults(defineProps<{ month: string; label?: string; unselected?: boolean; stateOf?: (month: string) => { state?: string; label: string } }>(), {
   label: tr('month'),
+  stateOf: undefined,
 })
 const emit = defineEmits<{ select: [month: string] }>()
 
@@ -22,7 +23,7 @@ const previous = computed(() => shiftMonth(props.month, -1))
 const next = computed(() => shiftMonth(props.month, 1))
 const months = computed(() => Array.from({ length: 12 }, (_, index) => {
   const value = `${String(year.value).padStart(4, '0')}-${String(index + 1).padStart(2, '0')}`
-  return { value, short: monthLabel(index + 1), long: formatMonth(value) }
+  return { value, short: monthLabel(index + 1), label: formatMonth(value), ...props.stateOf?.(value) }
 }))
 
 function select(value: string) {
@@ -34,8 +35,6 @@ function toggle(event: Event) {
   year.value = Number(props.month.slice(0, 4))
   popover.value?.toggle(event)
 }
-
-defineExpose({ toggle, open })
 
 async function shown() {
   open.value = true
@@ -81,8 +80,8 @@ function choose(value: string) {
           </button>
         </div>
         <div class="wt-month-panel-grid">
-          <button v-for="item in months" :key="item.value" type="button" :aria-label="item.long"
-            :aria-current="!unselected && item.value === month ? 'true' : undefined" :class="{ 'is-today': item.value === today }"
+          <button v-for="item in months" :key="item.value" type="button" :aria-label="item.label" :title="stateOf && item.label"
+            :aria-current="!unselected && item.value === month ? 'true' : undefined" :class="[item.state, { 'is-today': item.value === today }]"
             :disabled="!isSupportedMonth(item.value)" @click="choose(item.value)">
             {{ item.short }}
           </button>

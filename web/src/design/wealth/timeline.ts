@@ -1,8 +1,11 @@
 import { tr } from '../../i18n.ts'
-import type { ProjectionComparison, ProjectionsResponse, SummaryResponse } from '../../types'
+import type { IconId, ProjectionComparison, ProjectionsResponse, SummaryResponse } from '../../types'
 import { owed } from '../../utils/debts.ts'
 import { formatMonth } from '../../utils/format.ts'
+import { groupName, pocketGroup } from '../../utils/pocketWealth.ts'
+import { byName } from '../../utils/sorting.ts'
 import { hasBalance } from '../../utils/wealthComparisons.ts'
+import { pocketColors } from '../planColors.ts'
 import { difference, growthNote, total, type Amount } from '../projections/model.ts'
 
 export interface Holding {
@@ -10,9 +13,15 @@ export interface Holding {
   name: string
   category: string
   group: string
+  owner?: string
   color: string
   debt: boolean
   joined: boolean
+  archived?: boolean
+  icon?: IconId | null
+  iconColor?: string | null
+  tint?: string
+  groupIcon?: IconId | null
   note?: string
   rate?: number
   values: Amount[]
@@ -31,17 +40,26 @@ export interface Row {
   change: number | null
   share: number | null
   note?: string
+  icon?: IconId | null
+  iconColor?: string | null
+  tint?: string
+  owners: string[]
   items: Row[]
 }
 
 export function recordedTimeline(summary: SummaryResponse): Timeline {
-  const today = summary.current_month ? summary.months.indexOf(summary.current_month) : -1
+  const current = summary.current_month ? summary.months.indexOf(summary.current_month) : -1
+  const today = current < 0 ? summary.months.length - 1 : current
+  const ended = (row: { closed_at?: string | null }) => !!row.closed_at && row.closed_at <= summary.months[today]
+  const pockets = summary.asset_series.filter(row => row.category_id === pocketGroup)
+  const tint = pocketColors(pockets.filter(row => !ended(row)).map(row => ({ name: row.asset_name })))
   return {
-    months: summary.months,
-    today: today < 0 ? summary.months.length - 1 : today,
+    months: summary.months, today,
     holdings: summary.asset_series.filter(row => row.category_type === 'asset' || row.category_type === 'liability').map(row => ({
-      id: row.asset_id, name: row.asset_name, category: row.category_id, group: row.category_name, color: row.color,
-      debt: row.category_type === 'liability', joined: true,
+      id: row.asset_id, name: row.asset_name, category: row.category_id, group: groupName(row.category_id, row.category_name), owner: row.person_id, color: row.color,
+      icon: row.asset_icon ?? (row.category_id === pocketGroup ? null : row.category_icon), iconColor: row.asset_icon_color, groupIcon: row.category_icon,
+      tint: row.category_id === pocketGroup ? tint({ name: row.asset_name }) : undefined,
+      debt: row.category_type === 'liability', joined: true, archived: ended(row),
       values: row.values.map((value, i) => hasBalance(row, summary.months, i) ? value : null),
     })),
   }
@@ -59,7 +77,7 @@ export function forecastTimeline({ historical, projection }: ProjectionsResponse
     const end = asset.expected_end && asset.expected_end > projection.asOf ? asset.expected_end : undefined
     const rate = after && !end ? fact?.annual_growth ?? 0 : undefined
     return [{
-      id: asset.id, name: asset.name, category: type.id, group: type.name, color: type.color,
+      id: asset.id, name: asset.name, category: type.id, group: groupName(type.id, type.name), color: type.color,
       debt: type.type === 'liability',
       joined: !fact || fact.effective_include_in_current_wealth === fact.effective_include_in_projections,
       rate, note: rate !== undefined ? growthNote([rate]) : after && end && tr('until', { month: formatMonth(end, 'short') }),
@@ -73,32 +91,34 @@ export function lineOf({ holdings, months }: Timeline) {
   return { joined: holdings.every(holding => holding.joined), values: months.map((_, i) => total(holdings.map(holding => holding.values[i]))) }
 }
 
-function row(holdings: Holding[], at: number, from: number | undefined, facts: Pick<Row, 'id' | 'name' | 'note'>): Row {
+function row(holdings: Holding[], at: number, from: number | undefined, facts: Pick<Row, 'id' | 'name' | 'note' | 'icon' | 'iconColor'>): Row {
   const [{ debt, color }] = holdings
   const shown = (i: number) => {
     const value = total(holdings.map(holding => holding.values[i]))
     return debt ? owed(value) : value
   }
   const value = shown(at) ?? 0
-  return { ...facts, color, debt, value, change: from === undefined ? null : difference(value, shown(from) ?? 0), share: null, items: [] }
+  return { ...facts, color, debt, value, change: from === undefined ? null : difference(value, shown(from) ?? 0), share: null, owners: [...new Set(holdings.flatMap(({ owner }) => owner ?? []))], items: [] }
 }
 
 function ordered(rows: Row[]) {
-  const kept = rows.filter(row => row.value || row.change).sort((a, b) => Number(a.debt) - Number(b.debt) || b.value - a.value || a.name.localeCompare(b.name))
+  const kept = byName(rows.filter(row => row.value || row.change)).sort((a, b) => b.value - a.value)
   const owned = kept.reduce((sum, row) => row.debt ? sum : sum + Math.max(0, row.value), 0)
   return kept.map(row => ({ ...row, share: row.debt || row.value < 0 || !owned ? null : row.value / owned }))
 }
 
 export function rowsAt({ holdings }: Timeline, at: number, from?: number) {
-  return ordered([...new Set(holdings.map(holding => holding.category))].map(id => {
-    const own = holdings.filter(holding => holding.category === id)
+  const held = holdings.filter(({ archived, values }) => !archived || values[at])
+  return ordered([...new Set(held.map(holding => holding.category))].map(id => {
+    const own = held.filter(holding => holding.category === id)
     const rates = own.flatMap(({ rate }) => rate ?? [])
     const note = rates.length === own.length ? growthNote(rates) : own.every(holding => holding.note === own[0].note) ? own[0].note : undefined
-    return { ...row(own, at, from, { id, name: own[0].group, note }), items: itemsAt(own, at, from) }
+    const items = itemsAt(own, at, from)
+    return { ...row(own, at, from, { id, name: own[0].group, icon: own[0].groupIcon, note }), owners: [...new Set(items.flatMap(({ owners }) => owners))], items }
   }))
 }
 
-export function itemsAt(holdings: Holding[], at: number, from?: number) {
+function itemsAt(holdings: Holding[], at: number, from?: number) {
   return ordered(holdings.map(holding => row([holding], at, from, holding)))
 }
 

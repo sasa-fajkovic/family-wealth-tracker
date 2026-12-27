@@ -42,7 +42,7 @@ function move(id: string, date: string, from: Movement['from'], to: Movement['to
 function balances(source: Household, key: string) {
   return Object.fromEntries(show(source, key).pockets.map(row => [row.id, row.balance_cents]))
 }
-const pockets = [{ id: 'holiday', name: 'Holiday' }, { id: 'car', name: 'Car', kept_in: 'Envelope' }]
+const pockets = [{ id: 'holiday', name: 'Holiday' }, { id: 'car', name: 'Car' }]
 const available = { kind: 'available' } as const
 const existing = { kind: 'existing' } as const
 const holiday = { kind: 'pocket', id: 'holiday' } as const

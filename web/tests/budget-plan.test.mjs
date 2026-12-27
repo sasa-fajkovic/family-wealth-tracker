@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { costGroups, inputCents, leftState, lineAmount, lineEdit, linesEdit, pocketPlaces, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
+import { costGroups, inputCents, leftState, lineAmount, lineEdit, linesEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
 
 const month = {
   month: '2026-11',
@@ -105,26 +105,12 @@ test('the left amount is over, open, done or not started', () => {
   assert.equal(state(0, 0), 'none')
 })
 
-test('costs are grouped by category ID in the order of the month', () => {
+test('costs are grouped by category ID in the order of their names', () => {
   assert.deepEqual(costGroups(month.costs).map(({ id, name, total, rows }) => [id, name, total, rows.map(row => row.id)]), [
-    ['housing', 'Housing', 49500, ['c1', 'c3']],
     ['food', 'Food', 62000, ['c2']],
+    ['housing', 'Housing', 49500, ['c1', 'c3']],
   ])
-  assert.deepEqual(costGroups([...month.costs, { ...month.costs[1], id: 'c4', skipped: true }]).map(({ total, rows }) => [total, rows.length]), [[49500, 2], [62000, 2]])
-})
-
-test('pockets are grouped by where the money is kept, those without a place last', () => {
-  const pockets = [
-    { id: 'gifts', balance_cents: 17000 },
-    { id: 'holidays', kept_in: 'Savings account', balance_cents: 83000 },
-    { id: 'repairs', kept_in: 'Envelope', balance_cents: 30000 },
-    { id: 'gadgets', kept_in: 'Savings account', balance_cents: -1000 },
-  ]
-  assert.deepEqual(pocketPlaces(pockets).map(({ name, total, rows }) => [name, total, rows.map(row => row.id)]), [
-    ['Envelope', 30000, ['repairs']],
-    ['Savings account', 82000, ['holidays', 'gadgets']],
-    ['', 17000, ['gifts']],
-  ])
+  assert.deepEqual(costGroups([...month.costs, { ...month.costs[1], id: 'c4', skipped: true }]).map(({ total, rows }) => [total, rows.length]), [[62000, 2], [49500, 2]])
 })
 
 test('a short pocket says how much to add and by when', () => {

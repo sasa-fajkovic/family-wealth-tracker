@@ -59,7 +59,7 @@ const API_KEY_PREFIX = 'wt_'
 const MAX_API_KEYS = 50
 export const LAST_USED_RESOLUTION_MS = 60 * 60 * 1000
 const API_KEY_SCOPES = ['read', 'write'] as const
-export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review', 'planning'] as const satisfies readonly ApiKeyGroup[]
+export const API_KEY_GROUPS = ['read', 'balances', 'setup', 'budget', 'review'] as const satisfies readonly ApiKeyGroup[]
 
 export type ApiKeyScope = typeof API_KEY_SCOPES[number]
 

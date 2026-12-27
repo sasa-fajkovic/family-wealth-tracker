@@ -82,14 +82,17 @@ export function buildProjection(
   const inputs = assets.filter(asset => isActiveInMonth(asset, asOf)).map(asset => {
     const inclusion = resolveInclusion(asset, categories.find(category => category.id === asset.category_id))
     const opening = inclusion.effective_include_in_current_wealth ? observations.latest(asset.id, asOf) : undefined
-    const planned = observations.after(asset.id, asOf).filter(point => isActiveInMonth(asset, point.year_month))
+    const later = observations.after(asset.id, asOf).filter(point => isActiveInMonth(asset, point.year_month))
+    const planned = later.filter(({ derived }) => !derived)
+    const moves = new Map(later.filter(({ derived }) => derived).map(({ year_month, value }) =>
+      [year_month, { value, change: value - (observations.latest(asset.id, adjacentMonth(year_month, -1)!)?.value ?? 0) }]))
     const included = inclusion.effective_include_in_projections && isActiveInMonth(asset, months[0])
     const metadata = {
       asset_id: asset.id, category_id: asset.category_id, closed_at: asset.closed_at ?? null, ...inclusion,
       annual_growth: resolveGrowthRate(asset, categories) * rateMultiplier,
-      projection_start_month: included ? opening ? months[0] : planned[0]?.year_month ?? null : null,
+      projection_start_month: included ? opening ? months[0] : later[0]?.year_month ?? null : null,
     }
-    return { asset, metadata, opening, planned, included }
+    return { asset, metadata, opening, planned, moves, included }
   })
   const asset_metadata = inputs.map(input => input.metadata)
   const asset_series: ProjectionBlock['asset_series'] = []
@@ -100,7 +103,7 @@ export function buildProjection(
     const values: number[] = Array(months.length).fill(0)
     const available: boolean[] = Array(months.length).fill(false)
 
-    for (const { asset, metadata, opening, planned } of catAssets) {
+    for (const { asset, metadata, opening, planned, moves } of catAssets) {
       const seed = opening?.value ?? 0
       const assetValues: (number | null)[] = Array(months.length).fill(null)
       const monthlyRate = compoundMonthlyRate(metadata.annual_growth)
@@ -126,6 +129,13 @@ export function buildProjection(
           v = prevV + (next.value - prevV) * (i - prevI) / (next.index - prevI)
         } else {
           v *= 1 + monthlyRate
+        }
+        const move = moves.get(months[i])
+        if (move) {
+          v = prevI === null ? move.value : v + move.change
+          if (cat.type === 'liability') v = Math.min(0, v)
+          prevV = v
+          prevI = i
         }
         if (metadata.projection_start_month && months[i] >= metadata.projection_start_month) {
           available[i] = true

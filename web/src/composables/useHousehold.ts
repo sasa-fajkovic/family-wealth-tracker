@@ -49,7 +49,7 @@ export function useHousehold() {
     }
   }, { immediate: true })
   const pastMonth = computed(() => pastOnly(month.value))
-  watch([pastMonth, retry, dataPointsVersion, referenceDataVersion], async ([asOf], old, invalidate) => {
+  watch([pastMonth, retry, budgetVersion, dataPointsVersion, referenceDataVersion], async ([asOf], old, invalidate) => {
     let valid = true
     invalidate(() => { valid = false })
     wealthError.value = ''

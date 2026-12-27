@@ -1,28 +1,18 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { amountInput, budgetMoney } from '../../utils/budget'
+import { wholeOnFirstClick } from '../../utils/budgetInput'
 
-const props = defineProps<{ label: string; cents: number; draft?: string; invalid: boolean; changed: boolean }>()
-const emit = defineEmits<{ type: [text: string]; leave: []; cancel: [] }>()
+defineProps<{ label: string; cents: number; draft?: string; invalid: boolean; changed: boolean }>()
+const emit = defineEmits<{ type: [text: string]; leave: []; escape: [field: HTMLElement] }>()
 const focused = ref(false)
 
-function focus(event: Event) {
-  focused.value = true
-  if (!props.invalid) (event.target as HTMLInputElement).select()
-}
-function press(event: MouseEvent) {
-  if (!focused.value || props.draft !== undefined || event.button) return
-  event.preventDefault()
-  ;(event.target as HTMLInputElement).select()
-}
 function blur() {
   focused.value = false
   emit('leave')
 }
-function cancel(event: KeyboardEvent) {
-  if (event.isComposing) return
-  emit('cancel')
-  void Promise.resolve().then(() => (event.target as HTMLInputElement).select())
+function escape(event: KeyboardEvent) {
+  if (!event.isComposing) emit('escape', event.target as HTMLElement)
 }
 </script>
 
@@ -30,8 +20,8 @@ function cancel(event: KeyboardEvent) {
   <label class="amount-cell" :class="{ invalid, changed }">
     <span v-if="!focused">{{ invalid ? draft : budgetMoney(cents) }}</span>
     <input :aria-label="label + ' (€)'" inputmode="decimal" autocomplete="off" :aria-invalid="invalid" :aria-describedby="invalid ? 'plan-status' : undefined" enterkeyhint="next"
-      :value="draft ?? amountInput(cents)" @focus="focus" @mousedown="press" @mouseup="press" @blur="blur"
-      @input="emit('type', ($event.target as HTMLInputElement).value)" @keydown.esc.stop.prevent="cancel">
+      :value="draft ?? amountInput(cents)" v-on="wholeOnFirstClick" @focus="focused = true" @blur="blur"
+      @input="emit('type', ($event.target as HTMLInputElement).value)" @keydown.esc.stop.prevent="escape">
   </label>
 </template>
 

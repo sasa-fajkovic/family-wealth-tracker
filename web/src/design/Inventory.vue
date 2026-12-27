@@ -10,6 +10,7 @@ import Button from 'primevue/button'
 import { isActiveItem } from '../utils/household'
 import { owed } from '../utils/debts'
 import { itemColor } from '../utils/itemColor'
+import { compareNames } from '../utils/sorting'
 import { inventoryKey } from '../composables/useInventory'
 import type { Category, Asset, Person } from '../types'
 import FilterBar from './FilterBar.vue'
@@ -73,9 +74,9 @@ const visible = computed(() => {
     (!term || [row.name, row.categoryName, row.personName, row.notes].some(text => text?.toLowerCase().includes(term))),
   ).map(detail).sort((a,b) => {
     const active = +b.active - +a.active
-    const name = a.item.name.localeCompare(b.item.name)
-    if (sort.value === 'person') return a.item.personName.localeCompare(b.item.personName) || name
-    if (sort.value === 'category') return a.item.categoryName.localeCompare(b.item.categoryName) || name
+    const name = compareNames(a.item.name, b.item.name)
+    if (sort.value === 'person') return compareNames(a.item.personName, b.item.personName) || name
+    if (sort.value === 'category') return compareNames(a.item.categoryName, b.item.categoryName) || name
     if (sort.value === 'amount') return Math.abs(b.latest?.value ?? 0) - Math.abs(a.latest?.value ?? 0) || name
     if (sort.value === 'missing') return active || +a.recorded - +b.recorded || name
     return active || name

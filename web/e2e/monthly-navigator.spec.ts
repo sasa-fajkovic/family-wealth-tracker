@@ -35,11 +35,11 @@ test('monthly period controls remain aligned and usable across viewport sizes an
 })
 
 test('nothing in the header moves while the month changes', async ({ page }) => {
-  for (const [path, width] of [['/', 1440], ['/', 390], ['/budget', 1440]] as const) {
+  for (const [path, width] of [['/', 1440], ['/', 390], ['/budget', 1440], ['/budget', 390]] as const) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(path + '?month=2026-01')
     const current = page.getByRole('button', { name: 'This month', exact: true })
-    const parts = [current, ...path === '/' ? [page.locator('.family-welcome > svg')] : [], page.locator('.wt-period-group')]
+    const parts = [current, page.locator('.wt-period-group')]
     const places = () => Promise.all(parts.map(part => part.boundingBox()))
     await expect(current).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
@@ -98,33 +98,6 @@ test('monthly navigation works by keyboard and retains the year on stay', async 
   await page.getByRole('button', { name: 'Stay', exact: true }).click()
   await expect(trigger).toBeVisible()
   await expect(value).toHaveValue('25')
-})
-
-test('on a phone the row of months offers this month only when it is out of sight', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 })
-  const months = page.getByRole('navigation', { name: 'Budget months' })
-  const back = months.getByRole('button', { name: 'This month', exact: true })
-  for (const away of [-2, 2]) {
-    await page.goto('/budget?month=' + monthFromNow(away))
-    await expect(back).toBeVisible()
-    await expect(months.getByRole('button')).toHaveCount(4)
-    const [cell, row, chosen] = await Promise.all([back, months, months.locator('[aria-current]')].map(part => part.boundingBox()))
-    expect(cell!.width).toBeGreaterThanOrEqual(44)
-    expect(cell!.height).toBeGreaterThanOrEqual(44)
-    expect(cell!.x).toBeLessThan(row!.x + 5)
-    await back.click()
-    await expect(page).toHaveURL('/budget?month=' + monthFromNow(0))
-    await expect(back).toHaveCount(0)
-    expect(await months.boundingBox()).toEqual(row)
-    expect(await months.locator('[aria-current]').boundingBox()).toEqual(chosen)
-  }
-  for (const away of [-1, 0, 1]) {
-    await page.goto('/budget?month=' + monthFromNow(away))
-    await expect(months.getByRole('button')).toHaveCount(3)
-    await expect(months.getByRole('button').nth(1)).toHaveAttribute('aria-current', 'date')
-  }
-  await page.setViewportSize({ width: 768, height: 900 })
-  await expect(months.getByRole('button')).toHaveCount(7)
 })
 
 test.describe('with a finger', () => {

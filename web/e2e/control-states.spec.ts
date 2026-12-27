@@ -33,7 +33,7 @@ test('dropdowns and range buttons keep flat hover and selection states in both t
     const suggestion = page.getByRole('option', { name: 'Sample cost' })
     await suggestion.hover()
     await expect(suggestion).toHaveCSS('box-shadow', 'none')
-    await page.goto('/income')
+    await page.goto('/analytics')
     const range = page.getByRole('button', { name: '3Y', exact: true })
     await range.click()
     await expect(range).toHaveAttribute('aria-pressed', 'true')

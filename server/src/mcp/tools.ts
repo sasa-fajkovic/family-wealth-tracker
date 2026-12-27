@@ -7,13 +7,13 @@ import { currentMonth } from '../calc/utils.js'
 import { movementInput, type Budget } from '../models/budget.js'
 import { balanceValue, categoryTypeSchema, colorSchema, growthSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
 import type { Asset, Category, Database, DataPoint, Person } from '../models/index.js'
-import { planningSchema } from '../models/planning.js'
 import { changeSchema, type Source } from '../models/review.js'
 import { monthCopy, monthEdit, pocketInput, pocketPatch } from '../routes/budget.js'
 import { summarize } from '../routes/summary.js'
 import { isActiveInMonth } from '../shared/household.js'
 import { scenarioRates } from '../shared/scenarios.js'
-import { readDb, readDbAndDataPoints } from '../storage/index.js'
+import { readBalances } from '../storage/balances.js'
+import { readDb } from '../storage/index.js'
 import { ApiCallError, callApi, query } from './call.js'
 import { balanceChecklist, describeCategory, listAssets, listBalances } from './data.js'
 
@@ -37,15 +37,14 @@ const CHANGE = { readOnlyHint: false, destructiveHint: true, idempotentHint: tru
 const UPSERT = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
 const DELETE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
 const DEFAULT_COLORS: Record<Category['type'], string> = { expense: '#7583df', asset: '#6366f1', liability: '#ef4444', 'cash-inflow': '#22c55e' }
-const PREVIEW_MONTHS = 24
 const MISSING_BALANCE = 'Balance not found. Find its id with list_balances.'
 const STALE_BUDGET = 'The budget changed since you read it. Call get_budget_month again and reapply the change.'
 
 const GUIDE = [
-  'WealthTrack holds one household\'s balances, monthly budget, reviewed actual spending and a planning scenario.',
+  'WealthTrack holds one household\'s balances, monthly budget and reviewed actual spending.',
   'Months are YYYY-MM and "current month" is the server\'s month. Person, category and asset ids are lowercase slugs derived from names; they never change, even after a rename. Balance ids are opaque.',
   'Balances are EUR decimals recorded per asset and month. Liabilities are zero or negative. An asset or liability balance carries forward until the next recorded month; an income (cash-inflow) month without a record counts as no income, not as a carried value. Recorded income is also the income of that month\'s budget.',
-  'Budget, review and planning amounts are integer euro cents.',
+  'Budget and review amounts are integer euro cents.',
   'Start with get_overview.',
 ]
 
@@ -56,10 +55,9 @@ const AREAS: Record<WriteGroup, string> = {
   setup: 'people, categories and assets',
   budget: 'the budget',
   review: 'the month review',
-  planning: 'the planning scenario',
 }
 
-const REVISIONED: [string, WriteGroup][] = [['copy_budget_month', 'budget'], ['clear_budget_month', 'budget'], ['edit_review', 'review'], ['save_planning_scenario', 'planning']]
+const REVISIONED: [string, WriteGroup][] = [['copy_budget_month', 'budget'], ['clear_budget_month', 'budget'], ['edit_review', 'review']]
 
 function list(items: string[]): string {
   return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
@@ -186,11 +184,11 @@ type Has = (name: ApiKeyGroup) => boolean
 function registerReadTools(tool: Tool, has: Has) {
   tool('get_overview', {
     title: 'Household overview',
-    description: 'People, categories, asset counts, current net worth with its change since last month (null when last month has no balance) and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and budget totals. Call this first.',
+    description: 'People, categories, asset counts, current net worth with its change since last month (null when last month has no balance) and since period_start_month (the first recorded month in the last 12), this month\'s balance coverage and budget totals. Net worth counts the money in budget pockets, as one category. Call this first.',
     inputSchema: noInput,
     annotations: READ,
   }, async () => {
-    const { db, dataPoints } = await readDbAndDataPoints()
+    const { db, dataPoints } = await readBalances()
     const now = currentMonth()
     const summary = summarize(db, dataPoints, { range: '1y' })
     const closed = db.assets.filter(asset => !isActiveInMonth(asset, now)).length
@@ -231,7 +229,7 @@ function registerReadTools(tool: Tool, has: Has) {
     }),
     annotations: READ,
   }, async filter => {
-    const { db, dataPoints } = await readDbAndDataPoints()
+    const { db, dataPoints } = await readBalances()
     const now = currentMonth()
     return result({ current_month: now, assets: listAssets(db, dataPoints, now, filter) })
   })
@@ -246,7 +244,7 @@ function registerReadTools(tool: Tool, has: Has) {
     }),
     annotations: READ,
   }, async ({ month: selected, ...filter }) => {
-    const { db, dataPoints } = await readDbAndDataPoints()
+    const { db, dataPoints } = await readBalances()
     return result(balanceChecklist(db, dataPoints, selected ?? currentMonth(), filter))
   })
 
@@ -266,13 +264,13 @@ function registerReadTools(tool: Tool, has: Has) {
     }),
     annotations: READ,
   }, async filter => {
-    const { db, dataPoints } = await readDbAndDataPoints()
+    const { db, dataPoints } = await readBalances()
     return result(listBalances(db, dataPoints, filter))
   })
 
   tool('get_financial_history', {
     title: 'Net worth or income history',
-    description: 'Monthly totals over a period. view "wealth" covers assets and liabilities included in net worth, with the current total and its change since last month (null when last month has no balance or is before the range, as in January with ytd) and since period_start_month. view "income" sums income sources per month, with period_total for the whole range. detail adds per-category or per-asset series.',
+    description: 'Monthly totals over a period. view "wealth" covers assets and liabilities included in net worth and the money in budget pockets (category "budget:pockets", household only), with the current total and its change since last month (null when last month has no balance or is before the range, as in January with ytd) and since period_start_month. view "income" sums income sources per month, with period_total for the whole range. detail adds per-category or per-asset series.',
     inputSchema: z.object({
       range: z.enum(['ytd', '6m', '1y', '2y', '3y', '5y', '10y', 'max']).default('1y'),
       person_id: id.optional(),
@@ -282,7 +280,7 @@ function registerReadTools(tool: Tool, has: Has) {
     }),
     annotations: READ,
   }, async ({ range, person_id, view, include_planned, detail }) => {
-    const { db, dataPoints } = await readDbAndDataPoints()
+    const { db, dataPoints } = await readBalances()
     const summary = summarize(db, dataPoints, { range, person: person_id, tracking: view === 'income', planned: include_planned })
     const out: Json = {
       view,
@@ -418,41 +416,6 @@ function registerReadTools(tool: Tool, has: Has) {
     }).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
     return result({ total: matches.length, items: matches.slice(offset, offset + limit).map(source) })
   })
-
-  tool('get_planning_scenario', {
-    title: 'Planning scenario',
-    description: 'The saved planning scenario (property purchase, loan, rent, VSOP payout, transfers, cash and investment shares) with its revision, the people, the cash accounts and budget sources it can use.',
-    inputSchema: noInput,
-    annotations: READ,
-  }, async () => result(await callApi<Json>('GET', '/api/v1/projection-plan')))
-
-  tool('preview_planning_scenario', {
-    title: 'Preview a planning scenario',
-    description: `Simulate a scenario without saving it. Omit plan to simulate the saved scenario; owner_id limits the view to one person. Amounts are cents. year granularity returns year-end balances with the expected flow summed per year; month returns up to ${PREVIEW_MONTHS} months with their events from \`from\` (default the first month), and next_from when more months follow.`,
-    inputSchema: z.object({
-      plan: planningSchema.optional(),
-      owner_id: id.optional(),
-      granularity: z.enum(['year', 'month']).default('year'),
-      from: month.optional().describe('First month for month granularity'),
-    }),
-    annotations: READ,
-  }, async ({ plan, owner_id, granularity, from }) => {
-    const scenario = plan ?? (await callApi<{ plan: unknown }>('GET', '/api/v1/projection-plan')).plan
-    const preview = await callApi<Json>('POST', '/api/v1/projection-plan/preview', defined({ plan: scenario, owner_id }))
-    const months = preview.months as (Json & { month: string; expected_flow_cents: number })[]
-    if (granularity === 'month') {
-      const start = from ? months.filter(row => row.month < from).length : 0
-      const page = months.slice(start, start + PREVIEW_MONTHS)
-      return result({ ...preview, months: page, next_from: months[start + PREVIEW_MONTHS]?.month ?? null })
-    }
-    const years = new Map<string, Json>()
-    for (const row of months) {
-      const year = row.month.slice(0, 4)
-      const flow = ((years.get(year)?.expected_flow_cents as number | undefined) ?? 0) + row.expected_flow_cents
-      years.set(year, { ...strip(row, ['events', 'expected_flow_cents']), expected_flow_cents: flow })
-    }
-    return result({ ...strip(preview, ['months']), years: [...years.values()] })
-  })
 }
 
 const assetFields = {
@@ -471,7 +434,6 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
   const setup = group('setup')
   const budget = group('budget')
   const review = group('review')
-  const planning = group('planning')
 
   balances('record_balances', {
     title: 'Record balances',
@@ -660,14 +622,14 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   budget('add_money_move', {
     title: 'Move money',
-    description: 'Record one dated move of money in cents. from is available (income of the month that has no purpose yet), existing (money you already had), a pocket or a wealth item; to is available, a pocket, a wealth item or spent, optionally with an expense category_id. Pocket ends and a wealth item in from need an id; to wealth without an id is money for investing or loans in general. A wealth end never changes a recorded balance.',
+    description: 'Record one dated move of money in cents. from is available (income of the month that has no purpose yet), existing (money you already had), a pocket or a wealth item; to is available, a pocket, a wealth item or spent, optionally with an expense category_id. Pocket ends and a wealth item in from need an id; to wealth without an id is money for investing or loans in general. A wealth end with an id changes the value of that item in the month of the move and in later months, on top of the balances recorded before the move; a balance recorded afterwards replaces it. Do not also record the new balance.',
     inputSchema: movementInput,
     annotations: CREATE,
   }, async body => result({ move: await callApi<Json>('POST', '/api/v1/budget/movements', body) }))
 
   budget('update_money_move', {
     title: 'Change a money move',
-    description: 'Replace one money move by its id from get_budget_plan or the month\'s ledger. Send every field again.',
+    description: 'Replace one money move by its id from get_budget_plan or the month\'s ledger. Send every field again. The value of a wealth item follows the change unless its move has no booked_at.',
     inputSchema: movementInput.safeExtend({ id }),
     annotations: CHANGE,
   }, async ({ id: moveId, ...body }) => result({ move: await callApi<Json>('PUT', `/api/v1/budget/movements/${moveId}`, body) }))
@@ -684,7 +646,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   budget('save_pocket', {
     title: 'Add or change a pocket',
-    description: 'Without id: add a pocket with a unique name; starting records money that is already in it. With id: change only the given fields; null clears icon, icon_color and kept_in. kept_in is a free note about where the money is. archived: true hides a pocket and needs a zero balance.',
+    description: 'Without id: add a pocket with a unique name; starting records money that is already in it. With id: change only the given fields; null clears icon and icon_color. archived: true hides a pocket and needs a zero balance.',
     inputSchema: pocketPatch.extend({ id: id.optional(), starting: pocketInput.shape.starting }),
     annotations: UPSERT,
   }, async ({ id: pocketId, starting, ...fields }) => {
@@ -712,17 +674,6 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
     const saved = await onConflict(callApi<{ revision: string }>('PATCH', '/api/v1/review', body),
       () => 'The budget or the review changed since you read it. Call get_month_review again and reapply the change.')
     return result({ revision: saved.revision, applied: body.change })
-  })
-
-  planning('save_planning_scenario', {
-    title: 'Save the planning scenario',
-    description: 'Replace the saved planning scenario. Send the revision from get_planning_scenario with the complete plan. Check it first with preview_planning_scenario.',
-    inputSchema: z.object({ revision, plan: planningSchema }),
-    annotations: CHANGE,
-  }, async body => {
-    const saved = await onConflict(callApi<{ revision: string }>('PUT', '/api/v1/projection-plan', body),
-      () => 'The scenario changed since you read it. Call get_planning_scenario again and reapply the change.')
-    return result({ revision: saved.revision })
   })
 }
 

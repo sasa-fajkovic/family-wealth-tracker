@@ -2,13 +2,13 @@
 import { ChevronRight } from '@lucide/vue'
 import { formatMonth } from '../utils/format'
 
-defineProps<{ month: string; amount: string; at: { x: number; y: number }; width: number; under?: boolean; opens?: boolean }>()
+defineProps<{ month: string; amount?: string; at: { x: number; y: number }; width: number; under?: boolean; opens?: boolean }>()
 </script>
 
 <template>
   <div class="chart-label" :class="{ under, opens }" :style="{ left: at.x + 'px', top: at.y + 'px', '--shift': `-${at.x / width * 100}%` }">
     <span class="chart-month">{{ formatMonth(month) }}<ChevronRight v-if="opens" aria-hidden="true" /></span>
-    <strong>{{ amount }}</strong>
+    <strong v-if="amount">{{ amount }}</strong>
     <slot />
   </div>
 </template>

@@ -4,7 +4,7 @@ const onLabel = ({ target }: Event) => target instanceof Element && !!target.clo
 
 export function useChartPointer(plot: Ref<HTMLElement | undefined>, spots: () => { index: number; x: number }[]) {
   const focus = ref<number>()
-  let press = { x: 0, label: false, touch: false }
+  let press = { x: 0, label: false }
   const byTouch = (event: PointerEvent) => event.pointerType === 'touch'
 
   function near({ clientX }: MouseEvent) {
@@ -14,7 +14,7 @@ export function useChartPointer(plot: Ref<HTMLElement | undefined>, spots: () =>
     if (first) focus.value = rest.reduce((best, spot) => distance(spot) < distance(best) ? spot : best, first).index
   }
   function down(event: PointerEvent) {
-    press = { x: event.clientX, label: onLabel(event), touch: byTouch(event) }
+    press = { x: event.clientX, label: onLabel(event) }
   }
   function drag(event: PointerEvent) {
     if (!byTouch(event) || (focus.value !== undefined && !press.label) || Math.abs(event.clientX - press.x) > 8) near(event)
@@ -22,5 +22,5 @@ export function useChartPointer(plot: Ref<HTMLElement | undefined>, spots: () =>
   function leave(event: PointerEvent) {
     if (!byTouch(event)) focus.value = undefined
   }
-  return { focus, near, down, drag, leave, onLabel, touched: () => press.touch }
+  return { focus, near, down, drag, leave, onLabel }
 }

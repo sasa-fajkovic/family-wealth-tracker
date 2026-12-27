@@ -7,7 +7,6 @@ import { Hono } from 'hono'
 import { stringify } from 'yaml'
 import type { RestorePreview } from '../../../contracts/backup.js'
 import type { Budget, BudgetMonth, BudgetOverview, BudgetState, CostEdit, IncomeEdit, MonthEdit, PocketHistory } from '../../../contracts/budget.js'
-import type { PlanState } from '../../../contracts/planning.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 
 const root = await mkdtemp(join(tmpdir(), 'wealth-repeats-'))
@@ -273,21 +272,6 @@ test('an income source with only a repeating amount counts as used', async () =>
   assert.deepEqual((await budget()).repeats?.income, [])
   await edited(0, { costs: [{ id: 'insurance', amount_cents: null, later: true }] })
   assert.equal((await budget()).repeats, undefined)
-})
-
-test('"What if?" offers repeating bills and income as sources', async () => {
-  await planned()
-  const { sources } = await ok<PlanState>(get('/projection-plan'))
-  assert.deepEqual(sources.map(({ key, label, income }) => [key, label, income]).sort(), [
-    ['cost:insurance', 'Car insurance', false], ['cost:rent', 'Rent', false], ['income:bonus', 'Lantern bonus', true], ['income:lantern', 'Lantern Works', true]])
-})
-
-test('"What if?" keeps the monthly costs when its opening month has only income with a day', async () => {
-  const { revision, plan } = await ok<PlanState>(get('/projection-plan'))
-  await ok(send('PUT', '/projection-plan', { revision, plan: { ...plan, as_of: at(0) } }))
-  await edited(-1, { costs: [rent] })
-  await edited(0, { income: [{ asset_id: 'lantern', amount_cents: 300000, day: 25 }] })
-  assert.deepEqual((await ok<PlanState>(get('/projection-plan'))).sources.filter(row => !row.income).map(row => row.key), ['cost:rent'])
 })
 
 test('a household file keeps repeating items and refuses broken ones', async () => {

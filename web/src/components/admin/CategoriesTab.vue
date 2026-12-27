@@ -106,7 +106,7 @@ defineExpose({ openCreate })
 <template>
   <div>
     <div class="house-tools">
-      <label class="house-search"><Search /><input v-model="query" type="search" :placeholder="$t('search')" :aria-label="$t('findACategoryOrItem')" /></label>
+      <label class="house-search"><Search /><input v-model="query" type="search" @keydown.esc="query = ''; ($event.target as HTMLElement).blur()" :placeholder="$t('search')" :aria-label="$t('findACategoryOrItem')" /></label>
       <Select
         v-model="typeFilter"
         :aria-label="$t('filterByType')"

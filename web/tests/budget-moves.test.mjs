@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { balancePreview, endKey, endLabel, lineForm, moveFrom, moveTo, withoutMove } from '../src/utils/budgetMoves.ts'
+import { balancePreview, endKey, endLabel, itemPlaces, lineForm, moveFrom, moveTo, withoutMove } from '../src/utils/budgetMoves.ts'
 
 const data = {
   month: '2026-11',
@@ -58,4 +58,40 @@ test('editing a move takes its old amount back first', () => {
 test('moves of other months change pocket balances from then on, and the income left only in their own month', () => {
   assert.deepEqual(after(move('available', 'pocket:gadgets', 10000, '2026-10')), [['Income left', 20000, 20000], ['Gadgets', 15000, 25000]])
   assert.deepEqual(after(move('available', 'pocket:gadgets', 10000, '2026-12')), [['Income left', 20000, 20000], ['Gadgets', 15000, 15000]])
+})
+
+const household = {
+  month: '2026-11',
+  persons: [{ id: 'aster', name: 'Aster' }],
+  categories: [{ id: 'fund', type: 'asset' }, { id: 'mortgage', type: 'liability' }, { id: 'work', type: 'cash-inflow' }],
+  assets: [
+    { id: 'etf', name: 'World fund', category_id: 'fund', person_id: 'aster' },
+    { id: 'gold', name: 'Gold', category_id: 'fund', person_id: 'aster' },
+    { id: 'sold', name: 'Old fund', category_id: 'fund', person_id: 'aster', closed_at: '2026-05' },
+    { id: 'loan', name: 'Studio loan', category_id: 'mortgage', person_id: 'aster' },
+    { id: 'salary', name: 'Salary', category_id: 'work', person_id: 'aster' },
+  ],
+  balances: [
+    { asset_id: 'etf', value: 920.5 },
+    { asset_id: 'gold', previous: { year_month: '2026-10', value: 40 } },
+    { asset_id: 'loan', value: -300 },
+  ],
+}
+const places = itemPlaces(household)
+const withItems = next => balancePreview(data, next, places).map(row => [row.name, row.before, row.after])
+
+test('money can go into every current asset and debt, with its latest value', () => {
+  assert.deepEqual(places, [
+    { value: 'wealth:etf', name: 'World fund', cents: 92050, debt: false },
+    { value: 'wealth:gold', name: 'Gold', cents: 4000, debt: false },
+    { value: 'wealth:loan', name: 'Studio loan', cents: 30000, debt: true },
+  ])
+})
+
+test('buying raises the investment, selling lowers it and paying a debt lowers the debt to zero at most', () => {
+  assert.deepEqual(withItems(move('pocket:holidays', 'wealth:etf')), [['Holidays', 83100, 73100], ['World fund', 92050, 102050]])
+  assert.deepEqual(withItems(move('wealth:etf', 'pocket:holidays', 2050)), [['World fund', 92050, 90000], ['Holidays', 83100, 85150]])
+  assert.deepEqual(withItems(move('wealth:etf', 'wealth:gold', 50)), [['World fund', 92050, 92000], ['Gold', 4000, 4050]])
+  assert.deepEqual(withItems(move('pocket:holidays', 'wealth:loan')), [['Holidays', 83100, 73100], ['Studio loan', 30000, 20000]])
+  assert.deepEqual(withItems(move('pocket:holidays', 'wealth:loan', 40000)), [['Holidays', 83100, 43100], ['Studio loan', 30000, 0]])
 })

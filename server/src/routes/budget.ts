@@ -8,8 +8,9 @@ import { budgetMonth, budgetOverview, pocketHistory } from '../calc/budget.js'
 import { readBudget } from '../calc/budgetData.js'
 import { checkMove, clearMonth, copyMonth, newPocket, patchMonth, withBudget, type Household } from '../calc/budgetEdit.js'
 import { budgetState } from '../calc/budgetState.js'
+import { movesItem } from '../calc/moveBalances.js'
 import { pocketBalances } from '../calc/pockets.js'
-import { centsSchema, costsOf, dateSchema, daySchema, emptyBudget, keptInSchema, movementInput } from '../models/budget.js'
+import { centsSchema, costsOf, dateSchema, daySchema, emptyBudget, movementInput } from '../models/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
 import { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints } from '../storage/index.js'
 import { created } from '../util/responses.js'
@@ -23,6 +24,7 @@ const day = daySchema.nullable().optional()
 const note = z.string().trim().nullable().optional()
 const repeat = z.object({ every: z.literal([0, 1, 2, 3, 6, 12, 24]), first: monthSchema.optional() }).strict().optional()
 const later = z.literal(true).optional()
+type MoveInput = z.infer<typeof movementInput>
 
 function changesSchedule({ amount_cents, repeat, later }: Pick<CostEdit, 'amount_cents' | 'repeat' | 'later'>) {
   return amount_cents === null ? !repeat : !later || repeat?.every === 0
@@ -46,12 +48,12 @@ export const monthEdit = z.object({
 }).strict() satisfies z.ZodType<MonthEdit>
 export const monthCopy = z.object({ revision: revisionSchema, from: monthSchema }).strict() satisfies z.ZodType<MonthCopy>
 export const pocketInput = z.object({
-  name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(), kept_in: keptInSchema.optional(),
+  name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(),
   starting: z.object({ date: dateSchema, amount_cents: centsSchema }).strict().optional(),
 }).strict() satisfies z.ZodType<PocketInput>
 export const pocketPatch = z.object({
   name: displayName.optional(), icon: iconSchema.nullable().optional(), icon_color: colorSchema.nullable().optional(),
-  kept_in: keptInSchema.nullable().optional(), archived: z.boolean().optional(),
+  archived: z.boolean().optional(),
 }).strict() satisfies z.ZodType<PocketPatch>
 
 type Audit = { action: string; meta: Record<string, unknown> }
@@ -109,21 +111,30 @@ router.post('/months/:month/clear', monthParam, zValidator('json', monthCopy.pic
   }, { action: 'budget.clear', meta: { month } }))
 })
 
-async function saveMove(move: Movement, existing: boolean) {
+function bookedAt(move: MoveInput, previous?: Movement) {
+  if (!movesItem(move)) return {}
+  const booked_at = previous && movesItem(previous) ? previous.booked_at : new Date().toISOString()
+  return booked_at ? { booked_at } : {}
+}
+
+async function saveMove(id: string, input: MoveInput, existing: boolean) {
+  let move!: Movement
   await mutateDb(db => {
-    checkMove(db, move)
+    checkMove(db, input)
     return withBudget(db, ({ movements }) => {
-      if (existing && !movements.some(m => m.id === move.id)) throw new HTTPException(404, { message: 'Move not found' })
-      return { movements: existing ? movements.map(m => m.id === move.id ? move : m) : [...movements, move] }
+      const previous = existing ? movements.find(m => m.id === id) : undefined
+      if (existing && !previous) throw new HTTPException(404, { message: 'Move not found' })
+      move = { id, ...input, ...bookedAt(input, previous) }
+      return { movements: existing ? movements.map(m => m.id === id ? move : m) : [...movements, move] }
     })
-  }, { action: existing ? 'budget.move.update' : 'budget.move.create', meta: { id: move.id } })
+  }, { action: existing ? 'budget.move.update' : 'budget.move.create', meta: { id } })
   return move
 }
 
 const moveBody = zValidator('json', movementInput, hook)
 
 router.post('/movements', moveBody, async c => {
-  const move = await saveMove({ id: randomUUID(), ...c.req.valid('json') }, false)
+  const move = await saveMove(randomUUID(), c.req.valid('json'), false)
   return created(c, move.id, move)
 })
 
@@ -134,7 +145,7 @@ router.get('/movements/:id', idParam, noQuery, async c => {
 })
 
 router.put('/movements/:id', idParam, moveBody, async c =>
-  c.json(await saveMove({ id: c.req.valid('param').id, ...c.req.valid('json') }, true)))
+  c.json(await saveMove(c.req.valid('param').id, c.req.valid('json'), true)))
 
 router.delete('/movements/:id', idParam, async c => {
   const { id } = c.req.valid('param')

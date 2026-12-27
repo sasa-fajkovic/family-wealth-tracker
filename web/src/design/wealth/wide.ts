@@ -5,16 +5,18 @@ import { smooth } from '../spark.ts'
 interface Input {
   months: string[]
   values: (number | null)[]
+  against?: (number | null)[]
   today: number
   joined?: boolean
   bridged?: boolean
   fromZero?: boolean
-  stopAtZero?: boolean
   width: number
   height: number
   edge: number
+  covers?: Cover[]
 }
 interface Spot { index: number; x: number; y: number }
+export interface Cover { from: number; to: number; bottom: number }
 
 export function chartEdge(width: number) {
   return Math.min(160, Math.max(20, Math.min(44, width * .0245), (width - 1280) / 2))
@@ -31,65 +33,109 @@ export function yearSpans(months: string[]) {
   return spans
 }
 
-function scaleOf(values: number[], height: number, stopAtZero: boolean) {
+function scaleOf(values: number[], height: number) {
   const max = Math.max(...values)
   const min = Math.min(...values)
   const increment = ((max - min) || Math.max(Math.abs(min) * .1, 100)) / 4
   const step = 10 ** Math.floor(Math.log10(increment))
   const gap = Math.max(.01, Math.ceil(increment / step * 2) * step / 2)
   const below = Math.floor((min - gap * .22) / gap) * gap
-  const low = stopAtZero && min >= 0 ? Math.max(0, below) : below
+  const low = min >= 0 ? Math.max(0, below) : below
   const count = Math.max(2, Math.ceil((max - low) / gap))
-  const inset = stopAtZero ? 3 : 0
-  const y = (value: number) => height - inset - (value - low) / (count * gap) * (height - 14 - inset)
+  const base = height - 3
+  const y = (value: number) => base - (value - low) / (count * gap) * (base - 14)
   const ticks = Array.from({ length: count }, (_, i) => {
     const value = Math.round((low + gap * (i + 1)) * 100) / 100
     return { y: y(value), value: formatAxisValue(value, gap) }
   })
-  return { y, ticks }
+  return { y, ticks, base }
 }
 
-export function wideChart({ months, values, today, joined = true, bridged, fromZero, stopAtZero = true, width, height, edge }: Input) {
-  const known = values.filter(value => value !== null)
-  if (!known.length || !width) return null
-  const { y, ticks } = scaleOf(fromZero ? [0, ...known] : known, height, stopAtZero)
-  const left = Math.max(edge, Math.max(...ticks.map(tick => tick.value.length)) * 7 + 20)
-  const last = months.length - 1
-  const spacing = last ? (width - left - edge) / last : 0
-  const points = months.map((month, index) => ({ month, index, value: values[index], x: last ? left + index * spacing : width / 2, y: y(values[index] ?? 0) }))
-  const end = bridged ? values.lastIndexOf(known[known.length - 1]) : last
-  const parts: { line: string; land: string; next: boolean }[] = []
-  let shore: Spot[] = []
-  function finish() {
-    if (!shore.length) return
-    const [start, stop] = [shore[0], shore[shore.length - 1]]
-    const from = start.index ? start.x : 0
-    const to = stop.index === end ? width : stop.x
-    const turn = shore.filter(({ index }) => index <= today).pop()?.x
-    const split = stop.index > today ? turn ?? from : to
-    const { path, at } = smooth(shore, Math.max(10, width * .018), { from, to, turn })
-    for (const [start, stop, next] of [[from, split, false], [split, to, true]] as const) {
-      if (stop > start) parts.push({ line: path(start, stop), land: `${path(start, stop)} V${height} H${start} Z`, next })
-    }
-    const heights = shore.map(({ x }) => at(x))
-    shore.forEach((spot, i) => { spot.y = heights[i] })
-    shore = []
-  }
-  points.forEach((point, i) => {
-    if (point.value === null) return bridged || finish()
-    shore.push(point)
-    if (i === today && !joined) finish()
+const clear = 16
+export const coverAt = (x: number, covers: Cover[] = []) => Math.max(0, ...covers.filter(({ from, to }) => x > from - clear && x < to + clear).map(({ bottom }) => bottom))
+
+function heightAt(points: { x: number; y: number }[], x: number) {
+  const after = points.findIndex(point => point.x >= x)
+  const [left, right] = [points[Math.max(0, (after < 0 ? points.length : after) - 1)], points[after < 0 ? points.length - 1 : after]]
+  return left.x >= x || right.x <= left.x ? right.y : left.y + (right.y - left.y) * (x - left.x) / (right.x - left.x)
+}
+
+export function wideChart(input: Input) {
+  const { covers = [], height } = input
+  const plain = draw(input)
+  if (!plain || !input.covers) return plain
+  const { base } = plain
+  const spots = [plain, ...plain.against ? [plain.against] : []].flatMap(({ points }) => {
+    const known = points.filter(({ value }) => value !== null)
+    return !known.length ? [] : [...known, ...covers.flatMap(({ from, to }) => [from, to]).map(x => ({ x, y: heightAt(known, x) }))]
   })
-  finish()
-  const first = points[0].value === null ? undefined : points[0]
-  return { width, height, left, spacing, points, parts, ticks: ticks.filter(tick => !first || Math.abs(tick.y - first.y) > 12) }
+  const rises = spots.map(({ x, y }) => ({ rise: base - y, room: base - (coverAt(x, covers) + clear) })).filter(({ rise }) => rise > 1)
+  const stretch = Math.min(...rises.map(({ rise, room }) => Math.max(room, height * .3) / rise))
+  if (!Number.isFinite(stretch)) return plain
+  const chart = draw(input, y => base - (base - y) * stretch)!
+  return { ...chart, ticks: chart.ticks.filter(({ y }) => y > coverAt(chart.axis, covers) + 8) }
+}
+
+function draw({ months, values, against, today, joined = true, bridged, fromZero, width, height, edge, covers }: Input, move = (y: number) => y) {
+  const known = [...values, ...against ?? []].filter(value => value !== null)
+  if (!known.length || !width) return null
+  const scale = scaleOf(fromZero ? [0, ...known] : known, height)
+  const y = (value: number) => move(scale.y(value))
+  const ticks = scale.ticks.map(tick => ({ ...tick, y: move(tick.y) }))
+  const beside = Math.max(edge, Math.max(...ticks.map(tick => tick.value.length)) * 7 + 20)
+  const onRight = !!covers?.length
+  const [left, right] = onRight ? [edge, beside] : [beside, edge]
+  const last = months.length - 1
+  const spacing = last ? (width - left - right) / last : 0
+  function trace(values: (number | null)[]) {
+    const points = months.map((month, index) => ({ month, index, value: values[index], x: last ? left + index * spacing : width / 2, y: y(values[index] ?? 0) }))
+    const end = bridged ? values.lastIndexOf(values.filter(value => value !== null).pop() ?? null) : last
+    const parts: { line: string; land: string; next: boolean }[] = []
+    const single: number[] = []
+    let shore: Spot[] = []
+    function finish() {
+      if (!shore.length) return
+      const [start, stop] = [shore[0], shore[shore.length - 1]]
+      const from = start.index ? start.x : 0
+      const to = stop.index === end ? width : stop.x
+      const turn = shore.filter(({ index }) => index <= today).pop()?.x
+      const split = stop.index > today ? turn ?? from : to
+      const { path, at } = smooth(shore, Math.max(10, width * .018), { from, to, turn })
+      for (const [start, stop, next] of [[from, split, false], [split, to, true]] as const) {
+        if (stop <= start) continue
+        const [first, last] = [Math.max(start, shore[0].x), Math.min(stop, shore[shore.length - 1].x)]
+        parts.push({ line: last > first ? path(first, last) : '', land: `${path(start, stop)} V${height} H${start} Z`, next })
+      }
+      if (shore.length === 1) single.push(start.index)
+      const heights = shore.map(({ x }) => at(x))
+      shore.forEach((spot, i) => { spot.y = heights[i] })
+      shore = []
+    }
+    points.forEach((point, i) => {
+      if (point.value === null) return bridged || finish()
+      shore.push(point)
+      if (i === today && !joined) finish()
+    })
+    finish()
+    return { points, parts, single }
+  }
+  const { points, parts, single } = trace(values)
+  const second = against && trace(against)
+  const nearest = [points, ...second ? [second.points] : []].map(points => {
+    const ordered = onRight ? [...points].reverse() : points
+    return bridged && onRight ? ordered.find(({ value }) => value !== null)! : ordered[0]
+  }).filter(point => point && point.value !== null)
+  return {
+    width, height, base: scale.base, left, axis: onRight ? width - right + 12 : left - 12, onRight, spacing, y, points, parts, single, against: second,
+    ticks: ticks.filter(tick => nearest.every(({ y }) => Math.abs(tick.y - y) > (onRight ? 14 : 12))),
+  }
 }
 
 export type WideChart = NonNullable<ReturnType<typeof wideChart>>
 
-export function yearLabels(chart: Pick<WideChart, 'points' | 'spacing' | 'width'>, months: string[], chosen?: string) {
+export function yearLabels(chart: Pick<WideChart, 'points' | 'spacing' | 'width'>, months: string[], chosen?: string, pickable = !!chosen) {
   const room = chart.spacing * 12
-  const short = !!chosen && room < 48
+  const short = pickable && room < 48
   const need = short ? 25 : 46
   const every = Math.max(1, Math.ceil(need / Math.max(1, room)))
   const spans = yearSpans(months).map(span => {

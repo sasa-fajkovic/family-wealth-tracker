@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import { withBudget } from '../calc/budgetEdit.js'
 import { withRecordedDays } from '../calc/budgetState.js'
-import { withoutLostRent } from '../models/planning.js'
+import { withMoves } from '../calc/moveBalances.js'
+import { ObservationIndex } from '../calc/observations.js'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -135,14 +136,23 @@ function withAsset(db: Database, idx: number, asset: Asset, points: readonly Dat
   }
   const assets = [...db.assets]
   assets[idx] = asset
-  return withoutLostRent({ ...db, assets })
+  return { ...db, assets }
+}
+
+function withClosingZero(db: Database, { id, closed_at }: Asset, points: DataPoint[]): DataPoint[] {
+  if (!closed_at) return points
+  const last = (rows: DataPoint[]) => new ObservationIndex(rows).latest(id, closed_at)?.value
+  if (last(points) === 0 || last(withMoves(db, points)) !== 0) return points
+  const now = new Date().toISOString()
+  const typed = points.find(point => point.asset_id === id && point.year_month === closed_at)
+  return [...points.filter(point => point !== typed), { id: randomUUID(), asset_id: id, year_month: closed_at, created_at: now, ...typed, value: 0, updated_at: now }]
 }
 
 router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
   const paramId = c.req.param('id')
   const patch = c.req.valid('json')
   let updated!: Asset
-  await mutateDb(
+  await mutateDbAndDataPoints(
     (db, points) => {
       const idx = assetIndex(db, paramId)
       const current = Object.fromEntries(Object.keys(baseSchema.shape).map(key => [key, db.assets[idx][key as keyof Asset]]))
@@ -150,7 +160,7 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
       if (!body.success) throw invalidRequest(body.error)
       updated = replaceAsset(db, idx, body.data)
       if (patch.notes === null) delete updated.notes
-      return withAsset(db, idx, updated, points)
+      return { db: withAsset(db, idx, updated, points), points: withClosingZero(db, updated, points) }
     },
     { action: 'asset.update', meta: () => ({ id: paramId, name: updated.name, category_id: updated.category_id, fields: Object.keys(patch) }) },
   )
@@ -177,7 +187,7 @@ router.delete('/:id', zValidator('query', deleteQuery, hook), async (c) => {
     if ((used && !force) || (expected !== undefined && String(removed) !== expected)) throw new HTTPException(409, { res: c.json({ needs_confirm: true, data_point_count: removed, error: 'This item has recorded or repeating amounts. Delete them with it with force=true.' }, 409) })
     const next = { ...db, assets: db.assets.filter(a => a.id !== id), ...(budget && { budget: withRecordedDays(budget, left) }) }
     const repeats = budget?.repeats && { ...budget.repeats, income: budget.repeats.income.filter(repeat => repeat.asset_id !== id) }
-    return { db: withoutLostRent(repeats ? withBudget(next, () => ({ repeats })) : next), points: left }
+    return { db: repeats ? withBudget(next, () => ({ repeats })) : next, points: left }
   }, { action: 'asset.delete', meta: () => ({ id, data_points_removed: removed }) })
   return c.body(null, 204)
 })

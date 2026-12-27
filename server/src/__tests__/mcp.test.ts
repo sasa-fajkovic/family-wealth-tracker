@@ -37,7 +37,7 @@ await writeFile(DATA_FILE, stringify({
   ],
   budget: {
     version: 2, months: Object.fromEntries(['2026-11', '2026-12', NOW].map(month => [month, structuredClone(rentMonth)])),
-    pockets: [{ id: 'holiday', name: 'Holiday', kept_in: 'Envelope' }], movements: [],
+    pockets: [{ id: 'holiday', name: 'Holiday' }], movements: [],
   },
 }, { lineWidth: 0 }), 'utf8')
 await writeFile(DATA_POINTS_FILE, [
@@ -143,17 +143,16 @@ async function auditEntries(): Promise<Record<string, unknown>[]> {
 }
 
 const READ_TOOLS = ['find_review_sources', 'get_balance_checklist', 'get_budget_month', 'get_budget_plan', 'get_financial_history', 'get_month_review',
-  'get_overview', 'get_planning_scenario', 'get_projection', 'list_assets', 'list_balances', 'preview_planning_scenario']
+  'get_overview', 'get_projection', 'list_assets', 'list_balances']
 const WRITE_TOOLS = ['add_money_move', 'clear_budget_month', 'copy_budget_month', 'create_asset', 'create_category', 'create_person', 'delete_asset',
   'delete_balance', 'delete_category', 'delete_money_move', 'delete_person', 'delete_pocket', 'edit_review', 'record_balances', 'rename_person',
-  'save_planning_scenario', 'save_pocket', 'update_asset', 'update_balance', 'update_budget_month', 'update_category', 'update_money_move']
+  'save_pocket', 'update_asset', 'update_balance', 'update_budget_month', 'update_category', 'update_money_move']
 
 const GROUP_TOOLS: Record<string, string[]> = {
   balances: ['delete_balance', 'record_balances', 'update_balance'],
   setup: ['create_asset', 'create_category', 'create_person', 'delete_asset', 'delete_category', 'delete_person', 'rename_person', 'update_asset', 'update_category'],
   budget: ['add_money_move', 'clear_budget_month', 'copy_budget_month', 'delete_money_move', 'delete_pocket', 'save_pocket', 'update_budget_month', 'update_money_move'],
   review: ['edit_review'],
-  planning: ['save_planning_scenario'],
 }
 
 after(async () => {
@@ -274,11 +273,11 @@ describe('MCP endpoint access', () => {
     const setup = await connect((await credentials.createApiKey('agent-setup-only', ['setup']))!.key)
     const createAsset = (await setup.listTools()).tools.find(tool => tool.name === 'create_asset')
     assert.doesNotMatch(createAsset?.description ?? '', /record_balances/)
-    const full = await connect((await credentials.createApiKey('agent-all-groups', ['balances', 'setup', 'budget', 'review', 'planning']))!.key)
+    const full = await connect((await credentials.createApiKey('agent-all-groups', ['balances', 'setup', 'budget', 'review']))!.key)
     assert.deepEqual(credentials.summarizeApiKey((await credentials.loadCredentials())!.api_keys.find(item => item.name === 'agent-all-groups')!).access, 'custom')
     assert.deepEqual((await full.listTools()).tools.map(tool => tool.name).sort(), [...READ_TOOLS, ...WRITE_TOOLS].sort())
     assert.equal(full.getInstructions(), (await connect(writeKey.key)).getInstructions())
-    assert.match(full.getInstructions() ?? '', /copy_budget_month, clear_budget_month, edit_review and save_planning_scenario need the revision/)
+    assert.match(full.getInstructions() ?? '', /copy_budget_month, clear_budget_month and edit_review need the revision/)
     assert.doesNotMatch(full.getInstructions() ?? '', / only\. Ask the owner/)
   })
 
@@ -378,7 +377,7 @@ describe('MCP read tools', () => {
     assert.deepEqual(balances.items.map(item => [item.id, item.month]), [['p-2', '2026-11']])
   })
 
-  test('history, projection, budget and planning reads match REST', async () => {
+  test('history, projection and budget reads match REST', async () => {
     const client = await connect(readKey.key, { pin: '2026-07-28' })
     const headers = { Authorization: `Bearer ${readKey.key}` }
     const rest = await (await app.request(`${BASE}/api/v1/summary?range=1y`, { headers })).json() as { totals: number[]; months: string[] }
@@ -414,19 +413,6 @@ describe('MCP read tools', () => {
     assert.equal(review.unresolved_occurrences, 2)
     assert.equal(review.sources, undefined)
     assert.deepEqual(data(await call(client, 'find_review_sources', { text: 'anything' })), { total: 0, items: [] })
-
-    const scenario = data<{ plan: Record<string, unknown>; revision: string }>(await call(client, 'get_planning_scenario'))
-    assert.ok(scenario.plan && scenario.revision)
-    const preview = data<{ years: { month: string; expected_flow_cents: number }[] }>(await call(client, 'preview_planning_scenario'))
-    assert.ok(preview.years.length > 0)
-    assert.ok(preview.years.every(row => row.month.endsWith('-12') || row === preview.years[preview.years.length - 1]))
-    const first = data<{ months: { month: string }[]; next_from: string | null }>(await call(client, 'preview_planning_scenario', { plan: { ...scenario.plan, years: 3 }, granularity: 'month' }))
-    assert.equal(first.months.length, 24)
-    assert.ok(first.next_from)
-    const second = data<{ months: { month: string }[]; next_from: string | null }>(await call(client, 'preview_planning_scenario', { plan: { ...scenario.plan, years: 3 }, granularity: 'month', from: first.next_from }))
-    assert.equal(second.months[0].month, first.next_from)
-    assert.ok(second.months.every(row => row.month > first.months.at(-1)!.month))
-    assert.equal(second.next_from, null)
   })
 
   test('validation errors come back as tool errors', async () => {
@@ -608,8 +594,8 @@ describe('MCP write tools', () => {
 
   test('saves pockets and money moves', async () => {
     const client = await connect(writeKey.key)
-    const pocket = data<{ pocket: { id: string; kept_in?: string } }>(await call(client, 'save_pocket', { name: 'Rainy day', kept_in: 'Savings account', starting: { date: '2026-03-01', amount_cents: 50000 } })).pocket
-    assert.deepEqual(pocket, { id: 'rainy-day', name: 'Rainy day', kept_in: 'Savings account' })
+    const pocket = data<{ pocket: { id: string } }>(await call(client, 'save_pocket', { name: 'Rainy day', starting: { date: '2026-03-01', amount_cents: 50000 } })).pocket
+    assert.deepEqual(pocket, { id: 'rainy-day', name: 'Rainy day' })
     const move = data<{ move: { id: string; note: string } }>(await call(client, 'add_money_move', {
       date: '2026-03-10', from: { kind: 'pocket', id: 'rainy-day' }, to: { kind: 'spent', category_id: 'housing' }, amount_cents: 20000, note: 'New boiler valve',
     })).move
@@ -627,7 +613,7 @@ describe('MCP write tools', () => {
     assert.match(errorText(await call(client, 'save_pocket', { id: 'rainy-day', starting: { date: '2026-03-01', amount_cents: 1 } })), /only for a new pocket/)
     assert.equal(data<{ pocket: { archived?: boolean } }>(await call(client, 'save_pocket', { id: 'rainy-day', archived: true })).pocket.archived, true)
     assert.match(errorText(await call(client, 'delete_money_move', { id: move.id })), /Restore the pocket "Rainy day"/)
-    data(await call(client, 'save_pocket', { id: 'rainy-day', archived: false, kept_in: null }))
+    data(await call(client, 'save_pocket', { id: 'rainy-day', archived: false }))
     assert.deepEqual(data(await call(client, 'delete_money_move', { id: move.id })), { deleted: move.id })
     data(await call(client, 'save_pocket', { name: 'Unused' }))
     assert.deepEqual(data(await call(client, 'delete_pocket', { id: 'unused' })), { deleted: 'unused' })
@@ -646,14 +632,6 @@ describe('MCP write tools', () => {
     assert.match(errorText(await call(client, 'edit_review', { revision: review.revision, change: {
       kind: 'item', id: 'late-fee', date: '2026-12-05', label: 'Late fee', category: 'Housing', bucket: 'fixed', amount_cents: 500,
     } })), /changed since you read it/)
-  })
-
-  test('saves the planning scenario with a revision', async () => {
-    const client = await connect(writeKey.key)
-    const scenario = data<{ revision: string; plan: Record<string, unknown> }>(await call(client, 'get_planning_scenario'))
-    const saved = data<{ revision: string }>(await call(client, 'save_planning_scenario', { revision: scenario.revision, plan: scenario.plan }))
-    assert.match(saved.revision, /^[0-9a-f]{64}$/)
-    assert.match(errorText(await call(client, 'save_planning_scenario', { revision: scenario.revision, plan: { ...scenario.plan, years: 6 } })), /changed since you read it/)
   })
 
   test('rejects a batch that breaks a closing and shows unavailable projections as null', async () => {

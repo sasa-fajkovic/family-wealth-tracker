@@ -24,7 +24,7 @@ const targetOptions: { label: string; value: ImportTarget; accept: string }[] = 
 ]
 
 const names: Record<string, string> = {
-  categories: tr('categories'), assets: tr('householdItems'), persons: tr('people'), projection_scenarios: tr('whatIfPlanLabel'),
+  categories: tr('categories'), assets: tr('householdItems'), persons: tr('people'),
   budget_months: tr('monthlyPlans'), budget_pockets: tr('pockets'), budget_moves: tr('moves'),
   data_points: tr('balanceIncomeEntries'), asset_id: tr('missingItems'), duplicate_asset_month: tr('duplicateEntries'),
 }

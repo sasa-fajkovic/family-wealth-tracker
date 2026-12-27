@@ -23,7 +23,7 @@ test('the Overview counts entered and carried balances, leaves income out, and H
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
   await expect(page.locator('.wealth-head')).toContainText('200.150,00 €')
-  await expect(page.locator('.own-row')).toHaveText([/Label property.*\+20\.050\s€200\.150,00\s€/])
+  await expect(page.locator('.rows .line')).toHaveText([/Label property.*\+20\.050\s€200\.150,00\s€/])
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)

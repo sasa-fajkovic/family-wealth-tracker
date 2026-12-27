@@ -74,10 +74,6 @@ test('server messages and the key help follow the language', async ({ page, requ
   await page.getByRole('button', { name: de.save, exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText(de.errorAmountAfterClosing.replace('{month1}', 'März 2026'))
 
-  await create(request, 'budget/pockets', { name: 'Holidays', kept_in: 'Harbour account' })
-  await page.goto('/budget?add=pocket')
-  await expect(page.getByRole('button', { name: de.showOptionsFor + ' ' + de.keptInOptional })).toBeVisible()
-
   await page.goto('/data-points?asset=' + account.id)
   await page.getByRole('button', { name: de.addValue }).click()
   await page.getByLabel(de.amountLabel).fill('900')
@@ -126,32 +122,22 @@ test('wealth tabs stay in place when switching pages', async ({ page }) => {
   }
 })
 
-test('member cards open the private editor and retain account identifiers', async ({ request, page }) => {
+test('a person is renamed in the card', async ({ request, page }) => {
   const result = await request.post('/api/v1/persons', { data: { name: 'Test member' } })
   await expect(result).toBeOK()
-  const { id } = await result.json()
   await page.goto('/admin?view=people')
-  const card = page.locator('.person-card').filter({ hasText: 'Test member' })
-  const dialog = page.getByRole('dialog')
-  for (const target of ['h2', '.member-list', '.member-face']) {
-    await card.locator(target).click()
-    await expect(dialog).toHaveAccessibleName('Edit person')
-    await expect(dialog.getByRole('button', { name: 'Add account' })).toBeVisible()
-    if (target !== '.member-face') await dialog.getByRole('button', { name: 'Cancel' }).click()
-  }
-  const numbers = ['DE89 3704 0044 0532 0130 00', '00-TR-1', '000123']
-  for (const [i, kind] of ['iban', 'trading', 'depot'].entries()) {
-    await dialog.getByRole('button', { name: 'Add account' }).click()
-    await dialog.getByLabel('Account type').nth(i).selectOption(kind)
-    await dialog.getByLabel('Account number').nth(i).fill(numbers[i])
-  }
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect(dialog).toHaveCount(0)
+  const name = page.getByRole('textbox', { name: 'Name', exact: true })
+  const title = (text: string) => page.getByRole('button', { name: text, exact: true })
+  await title('Test member').click()
+  await name.fill('Someone else')
+  await name.press('Escape')
+  await expect(title('Test member')).toBeFocused()
+  await page.getByRole('button', { name: 'Edit person Test member' }).click()
+  await expect(name).toBeFocused()
+  await name.fill('Renamed member')
+  await name.press('Enter')
+  await expect(title('Renamed member')).toBeFocused()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
-  await card.locator('h2').click()
-  for (const [i, number] of numbers.entries()) await expect(dialog.getByLabel('Account number').nth(i)).toHaveValue(number.replaceAll(' ', ''))
-  expect(await (await request.get('/api/v1/persons')).text()).not.toContain('accounts')
-  const detail = await request.get('/api/v1/persons/' + id)
-  expect(detail.headers()['cache-control']).toContain('no-store')
-  expect((await detail.json()).accounts).toHaveLength(3)
+  await expect(title('Renamed member')).toBeVisible()
 })

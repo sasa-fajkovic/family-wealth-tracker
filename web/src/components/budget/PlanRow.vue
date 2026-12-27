@@ -10,7 +10,7 @@ import { budgetMoney, dayLabel } from '../../utils/budget'
 import AmountCell from './AmountCell.vue'
 
 const props = defineProps<{ line: PlanLine; edits: BudgetEdits; actions: LineAction[]; to: RouteLocationRaw }>()
-const { typed, recorded, invalid, type, leave, cancel } = props.edits
+const { typed, recorded, invalid, type, leave, escape } = props.edits
 const changed = computed(() => props.edits.changed(props.line.key))
 const details = computed(() => {
   const { key, date, detail, previous, cents, skipped, was: text = 'wasAmount' } = props.line
@@ -31,7 +31,7 @@ const details = computed(() => {
     </div>
     <component :is="line.skipped ? 's' : 'span'" v-if="line.expected || line.skipped" class="plan-amount">{{ budgetMoney(line.cents) }}</component>
     <AmountCell v-else :label="line.name" :cents="line.cents" :draft="typed.get(line.key)" :invalid="invalid(line.key)" :changed="changed"
-      @type="type(line.key, $event)" @leave="leave(line.key)" @cancel="cancel(line.key)" />
+      @type="type(line.key, $event)" @leave="leave(line.key)" @escape="escape(line.key, $event)" />
     <BudgetActions :name="line.name" :actions="actions" />
   </li>
 </template>

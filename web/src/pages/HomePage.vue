@@ -13,9 +13,11 @@ import { allocationLabel } from '../design/flow'
 import { partLabels, planParts } from '../design/plan'
 import { pocketColors } from '../design/planColors'
 import PlanIcon from '../design/PlanIcon.vue'
-import Trend from '../design/Trend.vue'
 import Season from '../design/family/Season.vue'
 import EnvelopeList from '../design/family/EnvelopeList.vue'
+import ChartTop from '../design/wealth/ChartTop.vue'
+import WealthFigure from '../design/wealth/WealthFigure.vue'
+import WideChart from '../design/wealth/WideChart.vue'
 import '../design/family/home.css'
 
 const { month, selectMonth, summary, plan, points, wealth, change, coverage, period, payments, categories, errors, refresh } = useHousehold()
@@ -55,7 +57,11 @@ const pockets = computed(() => {
   const color = pocketColors(rows)
   return rows.map(row => ({ id: row.id, label: row.name, amount: row.balance_cents, color: color(row), icon: row.icon, iconColor: row.icon_color }))
 })
-const recent = computed(() => points.value.slice(-12))
+const chart = computed(() => {
+  const recent = points.value.slice(-12)
+  return recent.length ? { months: recent.map(({ month }) => month), values: recent.map(({ value }) => value), today: recent.length - 1 } : undefined
+})
+const waiting = computed(() => !summary.value && !errors.value.length)
 const shown = computed(() => payments.value.slice(0, 4).map(row => {
   const month = row.date.slice(0, 7)
   return { ...row, to: plan.value?.filled_months.includes(month) ? target('/budget', { month, item: row.id }) : target('/calendar', { month }) }
@@ -64,32 +70,36 @@ const shown = computed(() => payments.value.slice(0, 4).map(row => {
 
 <template>
   <PageShell class="family-home wide-page">
-    <header class="family-welcome">
-      <h1 class="sr-only">{{ $t('home') }}</h1>
-      <Season :month="month" />
-      <MonthPicker :month="month" :label="$t('planMonth')" @select="selectMonth" />
-    </header>
+    <h1 class="sr-only">{{ $t('home') }}</h1>
     <p v-if="errors.length" role="alert">{{ errors.join(' ') }} <button class="family-text-link" @click="refresh">{{ $t('tryAgain') }}</button></p>
-    <section class="worth">
-      <header>
-        <h2>{{ $t('netWorthLabel') }}</h2>
-        <strong class="worth-amount" data-testid="home-net-worth">{{ wealth == null ? '—' : formatEur(wealth) }}</strong>
-        <div class="worth-change">
-          <span v-if="change === 0">{{ $t('noChange') }}</span>
-          <b v-else-if="change != null" :class="{ warning: change < 0 }">
-            <component :is="change < 0 ? TrendingDown : TrendingUp" />{{ formatSignedEur(change) }}
-          </b>
-          <span v-if="summary">{{ $t(change != null ? 'in' : 'asOf') }} {{ formatMonth(period) }}</span>
-          <RouterLink v-if="coverage && coverage.observed < coverage.total" class="missing-balances"
-            :to="target('/monthly-update', { month: period, missing: '1' })">
-            {{ coverage.observed }} {{ $t('of') }} {{ coverage.total }} {{ $t('recordedEnterMissing') }}
-          </RouterLink>
+    <ChartTop class="worth" :charted="!!chart || waiting">
+      <template #figures>
+        <WealthFigure :label="$t('netWorthLabel')" :amount="formatEur(wealth ?? null)" data-testid="home-net-worth">
+          <span class="worth-change">
+            <span v-if="change === 0">{{ $t('noChange') }}</span>
+            <b v-else-if="change != null" :class="{ warning: change < 0 }">
+              <component :is="change < 0 ? TrendingDown : TrendingUp" />{{ formatSignedEur(change) }}
+            </b>
+            <span v-if="summary">{{ $t(change != null ? 'in' : 'asOf') }} {{ formatMonth(period) }}</span>
+            <RouterLink v-if="coverage && coverage.observed < coverage.total" class="missing-balances"
+              :to="target('/monthly-update', { month: period, missing: '1' })">
+              {{ coverage.observed }} {{ $t('of') }} {{ coverage.total }} {{ $t('recordedEnterMissing') }}
+            </RouterLink>
+          </span>
+        </WealthFigure>
+      </template>
+      <template #tools>
+        <div class="worth-tools">
+          <Season :month="month" />
+          <MonthPicker :month="month" :label="$t('planMonth')" @select="selectMonth" />
         </div>
-      </header>
-      <Trend v-if="recent.length" :points="recent" @open="router.push({ path: '/data-points', query: { focus: $event } })" />
-      <div v-else-if="!summary && !errors.length" class="worth-wait" />
-      <RouterLink v-else-if="summary && !coverage?.total" class="family-text-link" :to="target('/monthly-update', { month: period })"><Plus />{{ $t('enterBalances') }}</RouterLink>
-    </section>
+      </template>
+      <template #default="{ covers }">
+        <WideChart v-if="chart" :label="$t('monthlyNetWorthUseArrowsToExploreEnter')" v-bind="chart" :covers="covers" @open="router.push({ path: '/data-points', query: { focus: $event } })" />
+        <div v-else-if="waiting" class="worth-wait" />
+        <RouterLink v-else-if="summary && !coverage?.total" class="family-text-link" :to="target('/monthly-update', { month: period })"><Plus />{{ $t('enterBalances') }}</RouterLink>
+      </template>
+    </ChartTop>
     <div class="family-grid wide-field" :class="{ 'no-plan': empty }">
       <section class="wt-card family-panel overview" :aria-busy="!plan && !errors.length">
         <header>

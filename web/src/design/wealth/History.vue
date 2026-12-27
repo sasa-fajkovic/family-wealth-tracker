@@ -13,8 +13,9 @@ import { wealthHistory, type HistoryItem, type ItemLine } from '../history/histo
 import { difference } from '../projections/model'
 import CategorySelect from './CategorySelect.vue'
 import Change from './Change.vue'
+import ChartTop from './ChartTop.vue'
 import PersonSelect from './PersonSelect.vue'
-import WealthHead from './WealthHead.vue'
+import WealthFigure from './WealthFigure.vue'
 import { yearSpans } from './wide'
 import WideChart from './WideChart.vue'
 
@@ -36,17 +37,21 @@ const history = computed(() => wealthHistory(shown.value, props.points))
 const title = computed(() => props.categories.find(({ id }) => id === category.value)?.name ?? tr(history.value?.debt ? 'amountOwed' : history.value?.outside ? 'amountLabel' : 'netWorthLabel'))
 const chart = computed(() => {
   if (!history.value) return
-  const { months, amounts, first, now } = history.value
-  if (first < 0 || now < first) return
-  return { months: months.slice(first, now + 1), values: amounts.slice(first, now + 1), today: now - first }
+  const { months, amounts, first } = history.value
+  if (first < 0) return
+  return { months: months.slice(first), values: amounts.slice(first), today: months.length - 1 - first }
 })
 const spans = computed(() => chart.value ? yearSpans(chart.value.months) : [])
-const span = computed(() => spans.value.find(({ year }) => year === picked.value) ?? spans.value[spans.value.length - 1])
+const span = computed(() => spans.value.find(({ year }) => year === (picked.value ?? currentMonth().slice(0, 4))) ?? spans.value[spans.value.length - 1])
+const at = computed(() => {
+  const now = chart.value?.months.indexOf(currentMonth()) ?? -1
+  return span.value && now >= span.value.from && now < span.value.to ? now : span.value?.to
+})
 const head = computed(() => {
   if (!chart.value) return
   const { months, values } = chart.value
-  const { from, to } = span.value
-  const start = Math.max(0, from - 1)
+  const to = at.value
+  const start = Math.max(0, span.value.from - 1)
   return { month: months[to], value: values[to], change: to > start ? difference(values[to], values[start]) : null }
 })
 const listed = computed(() => !span.value || history.value?.rows.some(row => row.month.startsWith(span.value.year)))
@@ -54,8 +59,7 @@ const entry = ref<{ line: ItemLine; month: string }>()
 const list = ref<InstanceType<typeof MonthList>>()
 async function go(chosen: string) {
   const month = history.value?.rows.filter(row => row.month <= chosen).pop()?.month ?? chosen
-  const today = currentMonth()
-  await router.replace({ query: { ...route.query, year: (month < today ? month : today).slice(0, 4), focus: undefined } })
+  await router.replace({ query: { ...route.query, year: month.slice(0, 4), focus: undefined } })
   await nextTick()
   await list.value?.reveal(month)
 }
@@ -63,18 +67,24 @@ watch(() => route.query.focus, focus => { if (isMonth(focus)) void go(focus) }, 
 </script>
 
 <template>
-  <WealthHead :label="title + (head ? ' · ' + formatMonth(head.month) : '')" :amount="formatEur(head?.value)">
-    <i18n-t v-if="head && head.change !== null" keypath="changeInYear" scope="global">
-      <template #change><Change :value="head.change" :debt="history?.debt" /></template>
-      <template #year>{{ span.year }}</template>
-    </i18n-t>
-    <span v-if="history?.outside" class="chip">{{ $t('notInNetWorth') }}</span>
+  <ChartTop :charted="!!chart">
+    <template #figures>
+      <WealthFigure :label="title + (head ? ' · ' + formatMonth(head.month) : '')" :amount="formatEur(head?.value)">
+        <i18n-t v-if="head && head.change !== null" keypath="changeInYear" scope="global">
+          <template #change><Change :value="head.change" :debt="history?.debt" /></template>
+          <template #year>{{ span.year }}</template>
+        </i18n-t>
+        <span v-if="history?.outside" class="chip">{{ $t('notInNetWorth') }}</span>
+      </WealthFigure>
+    </template>
     <template #tools>
       <PersonSelect v-model="person" :people="people" />
       <CategorySelect v-model="category" :categories="categories" />
     </template>
-  </WealthHead>
-  <WideChart v-if="chart" :label="title" v-bind="chart" :years="spans.map(({ year }) => year)" :tint="[span.from, span.to]" :marked="span.to" :year="span.year" @update:year="picked = $event ?? null" @open="go" />
+    <template #default="{ covers }">
+      <WideChart v-if="chart" :label="title" v-bind="chart" :covers="covers" :years="spans.map(({ year }) => year)" :tint="[span.from, span.to]" :marked="at" :year="span.year" @update:year="picked = $event ?? null" @open="go" />
+    </template>
+  </ChartTop>
   <div class="wide-field">
     <EmptyState v-if="!history && !points.length" icon="pi pi-chart-line" :title="$t('noRecordedEntriesYet')" :message="$t('useBalancesUpdateToRecordValuesThenReview')" />
     <p v-else-if="!history" class="wealth-none">{{ $t('noRecordedAmountsMatchTheFilters') }}</p>
@@ -83,5 +93,5 @@ watch(() => route.query.focus, focus => { if (isMonth(focus)) void go(focus) }, 
       <MonthList ref="list" v-model:open="open" :rows="history.rows" :debt="history.debt" :year="span?.year" @edit="(line, month) => entry = { line, month }" />
     </template>
   </div>
-  <AmountDialog v-if="entry" :item="entry.line.item" :month="entry.month" :debt="entry.line.item.debt" :value="entry.line.amount" :entry="entry.line.entry?.id" @close="entry = undefined" />
+  <AmountDialog v-if="entry" :item="entry.line.item" :month="entry.month" :debt="entry.line.item.debt" :value="entry.line.amount" :entry="entry.line.entry?.derived ? undefined : entry.line.entry?.id" @close="entry = undefined" />
 </template>

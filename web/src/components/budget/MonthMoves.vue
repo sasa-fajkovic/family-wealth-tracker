@@ -6,7 +6,7 @@ import { budgetMoney, dayLabel, signedMoney } from '../../utils/budget'
 import { endLabel } from '../../utils/budgetMoves'
 
 const props = defineProps<{ data: BudgetMonth }>()
-const moves = computed(() => props.data.ledger.filter(({ source }) => source === 'move'))
+const moves = computed(() => props.data.ledger.filter(({ source }) => source === 'move').sort((a, b) => b.amount_cents - a.amount_cents))
 function amount({ from, to, amount_cents }: LedgerLine) {
   if (to.kind === 'available') return signedMoney(amount_cents)
   return from.kind === 'available' ? signedMoney(-amount_cents) : budgetMoney(amount_cents)

@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 
 type Theme = 'dark' | 'light'
 
@@ -29,16 +29,9 @@ watch(theme, (t) => {
   localStorage.setItem(STORAGE_KEY, t)
 })
 
-const personColors = computed(() => {
-  if (theme.value === 'light') return undefined
-  const css = getComputedStyle(document.documentElement)
-  return ['in', 'fund', 'out', 'gold', 'pink', 'rest', 'blue', 'main'].map(tone =>
-    css.getPropertyValue('--chart-' + tone).trim())
-})
-
 export function useTheme() {
   function toggle() {
     theme.value = theme.value === 'dark' ? 'light' : 'dark'
   }
-  return { theme, toggle, personColors }
+  return { theme, toggle }
 }

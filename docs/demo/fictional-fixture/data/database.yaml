@@ -1714,43 +1714,37 @@
         "id": "emergency",
         "name": "Emergency fund",
         "icon": "emergency",
-        "icon_color": "#387ADC",
-        "kept_in": "Comet Bank savings"
+        "icon_color": "#387ADC"
       },
       {
         "id": "holiday",
         "name": "Holiday",
         "icon": "beach",
-        "icon_color": "#BE8119",
-        "kept_in": "Comet Bank savings"
+        "icon_color": "#BE8119"
       },
       {
         "id": "repairs",
         "name": "Home repairs",
         "icon": "tools",
-        "icon_color": "#825BCE",
-        "kept_in": "Comet Bank savings"
+        "icon_color": "#825BCE"
       },
       {
         "id": "car",
         "name": "Car",
         "icon": "car",
-        "icon_color": "#2594B6",
-        "kept_in": "Envelope"
+        "icon_color": "#2594B6"
       },
       {
         "id": "gifts",
         "name": "Gifts",
         "icon": "gift",
-        "icon_color": "#C7498D",
-        "kept_in": "Envelope"
+        "icon_color": "#C7498D"
       },
       {
         "id": "bills",
         "name": "Bills",
         "icon": "receipt",
-        "icon_color": "#555AA7",
-        "kept_in": "Comet Bank savings"
+        "icon_color": "#555AA7"
       }
     ],
     "movements": [
@@ -1962,135 +1956,5 @@
         }
       ]
     }
-  },
-  "planning": {
-    "as_of": "2024-01",
-    "years": 2,
-    "include_budget": true,
-    "cash_pct": 50,
-    "investment_pct": 0,
-    "investment_growth_pct": 0,
-    "cash_asset_ids": [
-      "aster-cash",
-      "briar-cash",
-      "clover-cash",
-      "reed-cash"
-    ],
-    "excluded_budget_sources": [],
-    "budget_owners": [
-      {
-        "source": "cost:rent",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:electricity",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:heating",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:internet",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:studio-upkeep",
-        "owner_id": "briar"
-      },
-      {
-        "source": "cost:groceries",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:eating-out",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:nursery",
-        "owner_id": "briar"
-      },
-      {
-        "source": "cost:swimming",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:lunches",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:transit",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:car-insurance",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:fuel",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:gym",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:streaming",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:pharmacy",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:broadcast-fee",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:home-insurance",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:inspection",
-        "owner_id": "aster"
-      },
-      {
-        "source": "cost:dishwasher",
-        "owner_id": "aster"
-      }
-    ],
-    "property": {
-      "enabled": true,
-      "owner_id": "briar",
-      "deposit_month": "2024-03",
-      "deposit_cents": 200000,
-      "closing_month": "2024-05",
-      "price_cents": 4000000,
-      "value_cents": 4000000,
-      "annual_growth_pct": 0,
-      "loan_month": "2024-04",
-      "loan_cents": 2800000,
-      "loan_interest_pct": 3,
-      "monthly_principal_cents": 9000,
-      "rent_month": "2024-06",
-      "monthly_rent_cents": 30000,
-      "rent_asset_id": null
-    },
-    "vsop": {
-      "enabled": false,
-      "owner_id": "aster",
-      "month": "2024-08",
-      "payout_cents": 150000
-    },
-    "transfers": [
-      {
-        "id": "clover-demo-transfer",
-        "month": "2024-03",
-        "from_owner": "aster",
-        "to_owner": "clover",
-        "amount_cents": 2500,
-        "destination": "investments"
-      }
-    ]
   }
 }

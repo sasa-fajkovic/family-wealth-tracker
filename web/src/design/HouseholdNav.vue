@@ -32,7 +32,6 @@ const primary = [
   { path: '/', label: tr('home'), icon: House },
   { path: '/budget', label: tr('budget'), icon: Wallet },
   { path: '/analytics', label: tr('wealth'), icon: ChartNoAxesCombined },
-  { path: '/admin', label: tr('household'), icon: Users },
 ]
 const destination = useMonthLink(true)
 usePageSwipe(step => {
@@ -78,6 +77,7 @@ onUnmounted(() => window.removeEventListener('keydown', command))
       </PageLink>
     </nav>
     <div class="house-nav-tools">
+      <PageLink :to="destination('/admin')" :current="section?.path === '/admin'" :chosen="chosen?.path === '/admin'" :title="$t('household')" :aria-label="$t('household')"><Users aria-hidden="true" /></PageLink>
       <button :title="themeLabel" :aria-label="themeLabel" @click="toggle"><Sun v-if="night" /><Moon v-else /></button>
       <form method="post" action="/logout"><button type="submit" :title="$t('signOut')" :aria-label="$t('signOut')"><LogOut /></button></form>
     </div>

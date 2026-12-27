@@ -1,7 +1,6 @@
 .budget-form fieldset { display: grid; gap: .9rem; }
 .budget-form label { display: grid; gap: .35rem; min-width: 0; }
 .budget-form :is(.wt-choice > span:first-child, .icon-field > span) { font-size: .83rem; color: var(--wt-control-text); }
-.budget-form .p-autocomplete-input::placeholder { color: var(--wt-text-muted); opacity: 1; }
 .budget-form p { font-size: .86rem; }
 .budget-form p[role=alert] { margin-top: .9rem; color: var(--wt-danger); font-weight: 550; }
 .form-hint { color: var(--wt-text-muted); }

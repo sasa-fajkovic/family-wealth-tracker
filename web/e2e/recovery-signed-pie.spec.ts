@@ -22,27 +22,29 @@ async function block(page: Page, endpoint: string, status = 0) {
 test('setup failures persist through chart reloads and recover independently', async ({ page, request }) => {
   const { person, category, asset } = await fixture(request)
   await create(request, 'data-points/batch', { items: [{ asset_id: asset.id, year_month: monthFromNow(0), value: 55 }] })
+  const worth = page.getByTestId('home-net-worth').locator('.wealth-amount')
   for (const [path, button, error] of [
     ['/', 'Try again', 'Could not load wealth history.'],
-    ['/income', 'Retry people and items', 'Person filter and income drilldown unavailable'],
+    ['/insights', 'Retry', 'Could not load data'],
     ['/analytics', 'Retry person filter', 'Person filter unavailable'],
     ['/data-points', 'Retry', 'Could not load data'],
   ]) {
-    const unblock = await block(page, path === '/' ? 'summary?*' : path === '/data-points' ? 'data-points' : 'persons', path === '/income' ? 500 : 0)
+    const unblock = await block(page, path === '/' || path === '/insights' ? 'summary?*' : path === '/data-points' ? 'data-points' : 'persons', path === '/insights' ? 500 : 0)
     await page.goto(path)
     await expect(page.getByText(error, { exact: false })).toBeVisible()
     if (path === '/') {
-      await expect(page.getByTestId('home-net-worth')).toHaveText('—')
+      await expect(worth).toHaveText('—')
     }
-    if (['/income', '/analytics'].includes(path)) {
+    if (path === '/analytics') {
       await page.getByRole('button', { name: '1Y', exact: true }).click()
       await expect(page.getByText(error, { exact: false })).toBeVisible()
     }
     unblock()
     await page.getByRole('button', { name: button }).click()
     await expect(page.getByText(error, { exact: false })).toHaveCount(0)
-    if (path === '/') await expect(page.getByTestId('home-net-worth')).not.toHaveText('—')
-    else if (path !== '/data-points') {
+    if (path === '/') await expect(worth).not.toHaveText('—')
+    else if (path === '/insights') await expect(page.getByText('No income data yet')).toBeVisible()
+    else if (path === '/analytics') {
       await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
       await expect(page.getByRole('combobox', { name: 'Filter by person' })).toContainText(person.name)
     } else {
@@ -92,9 +94,9 @@ test('income totals, source shares and the timeline include signed amounts', asy
   const { person, category, asset } = await fixture(request, 'cash-inflow')
   const negative = await create(request, 'assets', { name: `Negative ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null })
   await create(request, 'data-points/batch', { items: [ { asset_id: asset.id, year_month: monthFromNow(0), value: 1000 }, { asset_id: negative.id, year_month: monthFromNow(0), value: -200 } ] })
-  await page.goto('/income')
-  await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  const total = page.getByText('Period total', { exact: true }).locator('..')
+  await page.goto('/insights')
+  await page.getByRole('group', { name: 'Income: Group by' }).getByRole('button', { name: 'Source' }).click()
+  const total = page.locator('.money-total').first()
   const deduction = page.getByRole('button', { name: startsWith(negative.name) })
   const pay = page.getByRole('button', { name: startsWith(asset.name) })
   await expect(total).toContainText('800,00')
@@ -108,8 +110,8 @@ test('income totals, source shares and the timeline include signed amounts', asy
   await expect(latest).toHaveText('−200,00 €')
   await expect(deduction).toHaveAttribute('aria-pressed', 'true')
   await deduction.click()
-  await expect(page.getByText('No sources selected')).toBeVisible()
-  await page.locator('.sources').getByRole('button', { name: 'Show all' }).click()
+  await expect(page.getByText('Nothing selected')).toBeVisible()
+  await page.getByRole('heading', { name: 'Income', exact: true }).getByRole('button').click()
   await expect(total).toContainText('800,00')
   await expect(pay).toHaveAttribute('aria-pressed', 'true')
   await expect(deduction).toHaveAttribute('aria-pressed', 'true')

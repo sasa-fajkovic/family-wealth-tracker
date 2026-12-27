@@ -44,10 +44,9 @@ const budgetSchema = z.object({
   rules: z.array(ruleSchema),
   one_offs: z.array(terms.extend({ id: idSchema, expense_id: idSchema.optional(), icon: iconSchema.optional(), timing })),
 })
-const planningSchema = z.looseObject({
-  excluded_budget_sources: z.array(z.string()),
+const planningSchema = z.object({
   budget_owners: z.array(z.object({ source: z.string(), owner_id: z.string().nullable() })),
-  property: z.looseObject({ owner_id: z.string().nullable().optional(), rent_rule_id: z.string().nullable().optional() }),
+  property: z.object({ owner_id: z.string().nullable().optional(), rent_rule_id: z.string().nullable().optional() }),
 })
 const allocation = z.looseObject({ kind: z.string(), category: z.string().optional(), occurrence_id: z.string().optional(), plan_month: monthSchema.optional() })
 const reviewSchema = z.looseObject({
@@ -58,7 +57,7 @@ const reviewSchema = z.looseObject({
     matches: z.array(z.looseObject({ occurrence_id: z.string(), plan_month: monthSchema, category: z.string(), bucket: z.string() })),
   })),
 })
-const legacySchema = databaseSchema.omit({ budget: true, planning: true, review: true }).extend({
+const legacySchema = databaseSchema.omit({ budget: true, review: true }).extend({
   expenses: z.array(z.object({ id: idSchema, icon: iconSchema.nullable().optional() })).optional(),
   budget: budgetSchema.optional(), planning: planningSchema.optional(), review: reviewSchema.optional(),
 })
@@ -67,7 +66,6 @@ type Rule = z.infer<typeof ruleSchema>
 type LegacyBudget = z.infer<typeof budgetSchema>
 type LegacyPocket = z.infer<typeof pocketSchema>
 type LegacyDatabase = z.infer<typeof legacySchema>
-type Planning = z.infer<typeof planningSchema>
 type Review = z.infer<typeof reviewSchema>
 interface Payment extends z.infer<typeof terms> {
   source: string
@@ -205,7 +203,6 @@ function upgradeBudget(db: LegacyDatabase, budget: LegacyBudget, points: DataPoi
   for (const entry of [...budget.rules, ...budget.one_offs]) entry.icon ??= expenseIcons.get(entry.expense_id ?? '') ?? undefined
   const ruleIds = new Set(budget.rules.map(rule => rule.id))
   const recorded = new Set(points.map(p => p.asset_id + ':' + p.year_month))
-  const keys = new Map<string, string>()
   const occurrences = new Map<string, string>()
   const months = new Map<string, MonthEntries>(range.map(month => [month, { costs: [], pockets: [], wealth: [] }]))
   const created: DataPoint[] = []
@@ -224,7 +221,7 @@ function upgradeBudget(db: LegacyDatabase, budget: LegacyBudget, points: DataPoi
       return { ...item, source, id: uniqueId(item.id, ruleIds), day: due?.day, occurrences: [source] }
     })
     for (const payment of [...budget.rules.flatMap(rule => rulePayments(rule, month)), ...single]) {
-      const { source, asset_id, label, bucket, amount_cents, day, icon, property_id } = payment
+      const { asset_id, label, bucket, amount_cents, day, icon, property_id } = payment
       let key
       if (bucket === 'income') {
         const id = incomeOf(payment)
@@ -244,7 +241,6 @@ function upgradeBudget(db: LegacyDatabase, budget: LegacyBudget, points: DataPoi
         })
         key = 'cost:' + id
       }
-      if (!key.startsWith('cost:') || key === 'cost:' + payment.id) keys.set(source, key)
       for (const occurrence of payment.occurrences) occurrences.set(occurrence, key + ':' + month)
     }
     for (const [asset_id, { amount, day }] of income) {
@@ -274,23 +270,7 @@ function upgradeBudget(db: LegacyDatabase, budget: LegacyBudget, points: DataPoi
     const archived = pocket.archives?.some(period => covers(period, currentMonth)) && !balances.get(pocket.id)
     if (archived) next.pockets.find(p => p.id === pocket.id)!.archived = true
   }
-  return { budget: next, points: [...points, ...created], keys, occurrences }
-}
-
-function upgradePlanning(planning: Planning, keys: ReadonlyMap<string, string>) {
-  const { rent_rule_id, ...property } = planning.property
-  const rent = keys.get('rule:' + rent_rule_id)
-  const owners = new Map<string, string | null>()
-  for (const { source, owner_id } of planning.budget_owners) {
-    const key = keys.get(source)
-    if (key && !owners.has(key)) owners.set(key, owner_id)
-  }
-  return {
-    ...planning,
-    excluded_budget_sources: [...new Set(planning.excluded_budget_sources.flatMap(source => keys.get(source) ?? []))],
-    budget_owners: [...owners].map(([source, owner_id]) => ({ source, owner_id })),
-    property: { rent_asset_id: rent?.startsWith('income:') ? rent.slice('income:'.length) : null, ...property },
-  }
+  return { budget: next, points: [...points, ...created], occurrences }
 }
 
 function upgradeReview(review: Review, occurrences: ReadonlyMap<string, string>, groups: Database['categories']) {
@@ -348,7 +328,7 @@ function upgradeReview(review: Review, occurrences: ReadonlyMap<string, string>,
 }
 
 type RawBudget = Partial<Record<'version' | 'rules' | 'one_offs' | 'pockets', unknown>>
-type RawDatabase = { budget?: RawBudget; expenses?: unknown; planning?: { property?: object } }
+type RawDatabase = { budget?: RawBudget; expenses?: unknown }
 
 function rawBudget(db: unknown) {
   return (db as RawDatabase | null)?.budget
@@ -361,22 +341,60 @@ export function hasOldBudget(db: unknown) {
 
 function isOld(db: unknown) {
   if (!db || typeof db !== 'object') return false
-  const { budget, planning } = db as RawDatabase
-  return (!!budget && budget.version !== 2) || 'expenses' in db || (!!planning?.property && 'rent_rule_id' in planning.property)
+  const { budget } = db as RawDatabase
+  return (!!budget && budget.version !== 2) || 'expenses' in db
 }
 
-export function upgradeHousehold(source: unknown, points: DataPoint[], currentMonth: string): { db: unknown; points: DataPoint[] } {
-  if (!isOld(source)) return { db: source, points }
+type PlacedBudget = Omit<Budget, 'pockets'> & { pockets: (Budget['pockets'][number] & { kept_in?: string })[] }
+
+function movePlacesToNotes(source: Database, currentMonth: string): Database {
+  const { pockets, ...budget } = structuredClone(source.budget as PlacedBudget)
+  for (const { id, kept_in } of pockets) {
+    if (!kept_in) continue
+    const lines = Object.keys(budget.months).sort().flatMap(month => budget.months[month].pockets.filter(line => line.pocket_id === id).map(line => ({ month, line })))
+    const open = lines.filter(({ month }) => month >= currentMonth)
+    for (const { line } of open.length ? open : lines.slice(-1)) line.note = [line.note, kept_in].filter(Boolean).join(', ')
+  }
+  return { ...source, budget: { ...budget, pockets: pockets.map(({ kept_in: _place, ...pocket }) => pocket) } }
+}
+
+function hasPlaces(source: unknown): source is Database {
+  const budget = rawBudget(source) as Partial<PlacedBudget> | undefined
+  return budget?.version === 2 && !!budget.months && Array.isArray(budget.pockets) && budget.pockets.some(pocket => 'kept_in' in pocket)
+}
+
+function withoutPlanning(source: unknown) {
+  if (!source || typeof source !== 'object' || !('planning' in source)) return source
+  const { planning: _planning, ...rest } = source
+  return rest
+}
+
+const hasAccounts = (person: unknown): person is { accounts: unknown } => !!person && typeof person === 'object' && 'accounts' in person
+
+function withoutAccounts(source: unknown) {
+  if (!source || typeof source !== 'object' || !('persons' in source) || !Array.isArray(source.persons) || !source.persons.some(hasAccounts)) return source
+  return { ...source, persons: source.persons.map((person: unknown) => {
+    if (!hasAccounts(person)) return person
+    const { accounts: _accounts, ...rest } = person
+    return rest
+  }) }
+}
+
+export function upgradeHousehold(stored: unknown, points: DataPoint[], currentMonth: string): { db: unknown; points: DataPoint[] } {
+  const source = withoutAccounts(stored)
+  if (!isOld(source)) {
+    const db = withoutPlanning(source)
+    return { db: hasPlaces(db) ? movePlacesToNotes(db, currentMonth) : db, points }
+  }
   const parsed = legacySchema.safeParse(source)
   if (!parsed.success) {
     throw new ValidationError(parsed.error.issues.map(issue => ({ field: issue.path.join('.') || 'database', message: issue.message })))
   }
   const legacy = parsed.data
   const upgraded = legacy.budget && hasOldBudget(source) ? upgradeBudget(legacy, legacy.budget, points, currentMonth) : undefined
-  const { expenses: _expenses, budget: _budget, planning, review, ...rest } = legacy
+  const { expenses: _expenses, budget: _budget, planning: _planning, review, ...rest } = legacy
   const db = {
     ...rest,
-    ...(planning && { planning: upgradePlanning(planning, upgraded?.keys ?? new Map()) }),
     ...(review && { review: upgradeReview(review, upgraded?.occurrences ?? new Map(), legacy.categories) }),
   }
   if (!upgraded) return { db, points }

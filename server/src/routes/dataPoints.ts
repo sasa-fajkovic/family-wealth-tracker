@@ -6,7 +6,9 @@ import { z } from 'zod'
 import { balanceMonth, householdMonth } from '../calc/balanceMonth.js'
 import { randomUUID } from 'node:crypto'
 import type { DataPoint } from '../models/index.js'
-import { readDataPoints, readDbAndDataPoints, mutateDataPoints } from '../storage/index.js'
+import { withMoves } from '../calc/moveBalances.js'
+import { readBalances } from '../storage/balances.js'
+import { mutateDataPoints } from '../storage/index.js'
 import { created } from '../util/responses.js'
 import { invalidField, noQuery, zodErrorHook as hook } from '../util/zodHook.js'
 
@@ -47,18 +49,9 @@ router.get('/', zValidator('query', listQuerySchema, hook), async (c) => {
     sort = 'year_month', order = 'desc',
   } = c.req.valid('query')
 
-  const needsAssetJoin = person_id !== undefined || category_id !== undefined
-
-  let dataPoints: DataPoint[]
-  let assetMeta: Map<string, { person_id: string; category_id: string }> | null = null
-
-  if (needsAssetJoin) {
-    const { db, dataPoints: pts } = await readDbAndDataPoints()
-    dataPoints = pts
-    assetMeta = new Map(db.assets.map(a => [a.id, { person_id: a.person_id, category_id: a.category_id }]))
-  } else {
-    dataPoints = await readDataPoints()
-  }
+  const { db, dataPoints } = await readBalances()
+  const assetMeta = person_id !== undefined || category_id !== undefined
+    ? new Map(db.assets.map(a => [a.id, { person_id: a.person_id, category_id: a.category_id }])) : null
 
   // DP-01-PERF: filter first, sort the survivors. Otherwise the entire dataset
   // is sorted on every request even when filters trim it to a small slice.
@@ -105,7 +98,7 @@ router.get('/months/:month',
   zValidator('param', z.object({ month: createSchema.shape.year_month }), hook),
   zValidator('query', z.object({ include: z.literal('household').optional() }).strict(), hook),
   async c => {
-    const { db, dataPoints } = await readDbAndDataPoints()
+    const { db, dataPoints } = await readBalances()
     const { month } = c.req.valid('param')
     return c.req.valid('query').include === 'household'
       ? c.json(householdMonth(db, dataPoints, month))
@@ -114,7 +107,7 @@ router.get('/months/:month',
 )
 
 router.get('/:id', noQuery, async c => {
-  const point = (await readDataPoints()).find(p => p.id === c.req.param('id'))
+  const point = (await readBalances()).dataPoints.find(p => p.id === c.req.param('id'))
   if (!point) throw new HTTPException(404, { message: 'Data point not found' })
   return c.json(point)
 })
@@ -204,7 +197,9 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
   await mutateDataPoints((points, db) => {
     const existing = points.find(p => p.id === id)
     if (!existing) throw new HTTPException(404, { message: 'Data point not found' })
-    updated = { ...existing, ...c.req.valid('json'), updated_at: new Date().toISOString() }
+    const change = c.req.valid('json')
+    const shown = withMoves(db, points).find(p => p.id === id)!
+    updated = { ...shown, ...change, updated_at: new Date().toISOString() }
     const asset = db.assets.find(a => a.id === existing.asset_id)
     if (!asset) throw new HTTPException(409, { message: 'Asset not found' })
     if (asset.archived && updated.year_month !== existing.year_month) throw new HTTPException(409, { message: archivedMessage })

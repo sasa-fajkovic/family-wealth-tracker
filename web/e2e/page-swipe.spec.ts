@@ -30,19 +30,19 @@ async function atRest(page: Page) {
 }
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-  test(`a swipe goes through the four main pages and keeps the month, motion ${reducedMotion}`, async ({ page }) => {
+  test(`a swipe goes through the three main pages and keeps the month, motion ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion })
     await page.goto('/?month=2031-03')
     await right(page)
     await atRest(page)
     await expect(selected(page)).toHaveText('Home')
-    for (const [name, path] of [['Budget', '/budget'], ['Wealth', '/analytics'], ['Household', '/admin'], ['Household', '/admin']]) {
+    for (const [name, path] of [['Budget', '/budget'], ['Wealth', '/analytics'], ['Wealth', '/analytics']]) {
       await left(page)
       await expect(selected(page)).toHaveText(name)
       await expect(page).toHaveURL(new RegExp(path + '\\?month=2031-03$'))
       await atRest(page)
     }
-    for (const name of ['Wealth', 'Budget', 'Home']) {
+    for (const name of ['Budget', 'Home']) {
       await right(page)
       await expect(selected(page)).toHaveText(name)
       await atRest(page)
@@ -64,7 +64,7 @@ test('the page beside follows the finger in both directions and leaves when the 
   await expect(beside).toBeVisible()
   await expect.poll(places).toEqual([-40, 350])
   await touch('touchMove', 260)
-  await expect(beside.locator('.family-welcome')).toBeVisible()
+  await expect(beside.locator('.worth')).toBeVisible()
   await expect.poll(places).toEqual([80, -310])
   await expect(page).toHaveURL(/\/budget\?month=2031-03$/)
   await touch('touchMove', 190)
@@ -141,8 +141,8 @@ test('a slow drag reads the chart and a flick over it turns the page', async ({ 
   await expect(plot.locator('.chart-label')).toBeVisible()
   await expect(selected(page)).toHaveText('Wealth')
   await atRest(page)
-  await swipe(page, [300, y + height / 2], [100, y + height / 2])
-  await expect(selected(page)).toHaveText('Household')
+  await swipe(page, [100, y + height / 2], [300, y + height / 2])
+  await expect(selected(page)).toHaveText('Budget')
 })
 
 test('by touch a tap on the line reads the month and a tap on its label opens it', async ({ page, request }) => {

@@ -15,7 +15,7 @@ These six screens show the fictional household in the [local demo walkthrough](#
 
 | Pockets | Ledger |
 |---|---|
-| ![Six pockets with their balances, grouped by where the money is kept](docs/demo/pockets.png) | ![December ledger listing every plan line and money move from and to](docs/demo/ledger.png) |
+| ![Six pockets with their balances and a chart of all of them](docs/demo/pockets.png) | ![December ledger listing every plan line and money move from and to](docs/demo/ledger.png) |
 
 | Payment calendar | Projections by year |
 |---|---|
@@ -28,9 +28,8 @@ These six screens show the fictional household in the [local demo walkthrough](#
 - 🔮 Projections with configurable growth rates: what you would own and owe in any coming year
 - 💸 Monthly budget that gives every euro a purpose: costs, savings pockets, investments and debt payments
 - 📋 Copy the last month in one step, then change only what is different
-- 🔁 Move money between pockets, with a ledger and a payment calendar for every month
+- 🔁 Move money between pockets, investments and debts in one step, with a ledger and a payment calendar for every month
 - 🧾 [Statement API](docs/review-contract.md) for importing N26 and Trade Republic CSV files and matching payments
-- 🏠 Owner-specific planning scenarios for property, loans and contingent income
 - 🤖 [Connects to Claude, ChatGPT and other AI apps](#ai-apps-mcp) over MCP, to read or also to change your data
 - 📱 Installs as an app on a phone or laptop, with its own icon and window. On a phone, a swipe goes from Home to Budget, Wealth and Household
 - 🌙 Dark / light theme
@@ -103,7 +102,7 @@ Everything the app shows and changes is under `/api/v1`, in JSON.
 | `GET` | Read a list or one record. Unknown query parameters are refused, and flags are `true` or `false`. | `200` |
 | `POST` | Add a record, or run an action such as `/copy`, `/batch` or `/preview` | `201` with a `Location` header for a new record, otherwise `200` |
 | `PATCH` | Change the given fields and leave the rest | `200` with the result |
-| `PUT` | Replace a whole record: a money move, the planning scenario or the password | `200` with the result, `204` for the password |
+| `PUT` | Replace a whole record: a money move or the password | `200` with the result, `204` for the password |
 | `DELETE` | Remove a record | `204` |
 
 Errors are `{ "error": … }` with a sentence for people.
@@ -124,19 +123,18 @@ curl -H "Authorization: Bearer wt_…" http://localhost:8080/api/v1/summary
 
 Each key gets one of three kinds of access:
 
-- **Read only** keys may make `GET` and `HEAD` requests except full exports and personal details, and `POST /api/v1/projection-plan/preview`, which saves nothing.
+- **Read only** keys may make `GET` and `HEAD` requests except full exports.
 - **Custom** keys can read and also change the areas, or groups, you tick. A custom key with every group ticked still cannot import, call a route the table leaves out or use a group added later.
 - **Full access** keys may call every `/api/v1` route except the account routes. Only they can replace the database or the data points by import.
 
 | Group | REST routes | MCP tools |
 |---|---|---|
-| Read (every key) | `GET` and `HEAD` except the routes in the last row, `POST /api/v1/projection-plan/preview` | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources`, `get_planning_scenario`, `preview_planning_scenario` |
+| Read (every key) | `GET` and `HEAD` except the routes in the last row | `get_overview`, `list_assets`, `get_balance_checklist`, `list_balances`, `get_financial_history`, `get_projection`, `get_budget_month`, `get_budget_plan`, `get_month_review`, `find_review_sources` |
 | Balances | `POST /api/v1/data-points`, `POST /api/v1/data-points/batch`, `PATCH` and `DELETE /api/v1/data-points/:id` | `record_balances`, `update_balance`, `delete_balance` |
 | Setup | `POST`, `PATCH` and `DELETE` on `/api/v1/persons`, `/api/v1/categories` and `/api/v1/assets`. Deleting an asset with `force`, which deletes its balances too, also needs Balances. | `create_person`, `rename_person`, `delete_person`, `create_category`, `update_category`, `delete_category`, `create_asset`, `update_asset`, `delete_asset` (with `delete_balances` only when the key also has Balances) |
 | Budget | `PATCH /api/v1/budget/months/:month`, `POST` on its `/copy` and `/clear`; `POST`, `PATCH` and `DELETE` on `/api/v1/budget/pockets`; `POST`, `PUT` and `DELETE` on `/api/v1/budget/movements`. Includes the income of the month. | `update_budget_month`, `copy_budget_month`, `clear_budget_month`, `save_pocket`, `delete_pocket`, `add_money_move`, `update_money_move`, `delete_money_move` |
 | Review | `PATCH /api/v1/review`, `POST /api/v1/review/statements/preview`, `POST /api/v1/review/statements/apply` | `edit_review` |
-| Planning | `PUT /api/v1/projection-plan` | `save_planning_scenario` |
-| Full access only | `GET /api/v1/persons/:id`, `GET /api/v1/export/database`, `GET /api/v1/export/household`, `POST /api/v1/import/database`, `POST /api/v1/import/datapoints`, `POST /api/v1/import/household` | None |
+| Full access only | `GET /api/v1/export/database`, `GET /api/v1/export/household`, `POST /api/v1/import/database`, `POST /api/v1/import/datapoints`, `POST /api/v1/import/household` | None |
 
 - Any other request that is not a `GET` or `HEAD` needs full access.
 - Keys created before groups existed keep their access: read keys stay read only and read and write keys become full access.
@@ -178,10 +176,10 @@ codex mcp add wealthtrack --url http://localhost:8080/mcp --bearer-token-env-var
 
 `claude mcp add` stores the expanded key in its config; Codex reads the variable at start-up.
 
-- An app sees only the tools its access allows, listed in the table under [API keys](#api-keys): 12 when it may only read and 34 when it may also change everything. The server instructions name what it can and cannot change, so it can ask for more access instead of calling a tool it lacks.
+- An app sees only the tools its access allows, listed in the table under [API keys](#api-keys): 10 when it may only read and 31 when it may also change everything. The server instructions name what it can and cannot change, so it can ask for more access instead of calling a tool it lacks.
 - Some REST routes have no MCP tool: statement import (Review group), pocket history and CSV export (any key), and full export and import (full access).
 - Writes go through the same validation, snapshots and audit log as WealthTrack's own pages. Audit entries name the connection or key and whether it came through MCP or the REST API.
-- Revisioned tools (`copy_budget_month`, `clear_budget_month`, `edit_review`, `save_planning_scenario`) refuse a stale revision, and so does `update_budget_month` when it gets one. The app rereads and retries.
+- Revisioned tools (`copy_budget_month`, `clear_budget_month`, `edit_review`) refuse a stale revision, and so does `update_budget_month` when it gets one. The app rereads and retries.
 - Each connection or key may make 120 tool calls a minute; set `MCP_TOOL_CALLS_PER_MINUTE` to change that.
 - The endpoint refuses requests from web pages: any request with an `Origin` header gets `403` unless that exact origin is listed in `MCP_ALLOWED_ORIGINS`. Listed origins also get CORS headers, so a browser client such as the MCP Inspector can connect. Command-line apps send no `Origin`.
 
@@ -213,7 +211,6 @@ Open [the demo on localhost](http://127.0.0.1:8081) and create an account for th
 2. Open **Memberships** and click **Cloudstep gym** to see its page. Press **Edit**, change **Day** from 12 to 13 and save. **Calendar** shows the new date.
 3. Go to the next month in **Plan**. It is not filled yet and shows in grey what comes next. Choose **Copy** with the name of the demo month. Your monthly lines are there with your changes. The quarterly broadcast fee is due and paid from **Bills**, and the new dishwasher was planned just once. €45 is left because the school trip was a move, and moves are not copied. The month after that is already filled: the gym costs €35 and Lantern Works pays €3,320.
 4. In **Budget › Pockets** of the demo month, choose **Spent** next to **Holiday** and enter €150. The balance goes down, **Ledger** lists the move and the plan stays the same.
-5. Open **Wealth › Projections › What if?**. The scenario starts with balances from the preceding month. Switch **View owner** between **Whole household**, **Clover** and **Reed** to see separate holdings. The case retains 50% of positive expected flows in cash. Follow the workshop deposit, loan, purchase and first rent of €300 in months +1 through +4. Try delaying closing or enabling the hypothetical €1,500 VSOP payout. **Preview** updates the forecast while recorded balances stay available on **Home**.
 
 The generated `samples` directory contains fictional N26 and Trade Republic statements for the [statement API](docs/review-contract.md).
 
@@ -263,9 +260,9 @@ WealthTrack uses the Willow interface on desktop and mobile. Choose light or dar
 
 1. Create your account when you first open the app. Under **Household › People**, choose **Add person** for each member. Under **Household › Categories**, add the categories for your assets, debts, costs and income. The forms only offer categories that exist.
 2. Add accounts, income sources or debts under **Household**. A debt with an expected end falls to zero by that month in the projections. To keep a loan, rent or a cost together with an asset, such as a home or a car, choose the asset under **Belongs to**. Click an item to see its whole history and to add a value for any month.
-3. Choose a month under **Budget › Plan**. Enter your income and give every euro a purpose: a cost, a pocket, an investment or a debt payment. Changed amounts are marked until you press **Save**, and **Discard** takes them back. Click a name to open its page with every month.
+3. Choose a month under **Budget › Plan**. Enter your income and give every euro a purpose: a cost, a pocket, an investment or a debt payment. Changed amounts are marked until you press **Save**, and **Discard** takes them back. Click a name to open its page with every month, or a card's title, such as **Costs**, to see that part large with a chart of all months.
 4. Start the next month with **Copy** and change what is different. Every month has its own amounts, so earlier months stay as they are. A bill or income that repeats every few months or years is added when it is due. A month that is not filled yet already shows all of this in grey. To leave a cost out of one month only, for example a course in the summer break, open its menu and choose **Skip** with the name of the month. When the month is already filled, it is under **Stop or remove…**. The cost comes back in the next month. When a monthly cost gets a new price or ends later in the year, open that month, choose the cost and **Edit**: the new amount counts from there on and earlier months keep the old one. **Stop or remove…** in the same place ends it. See [planned changes](docs/budget-contract.md#planned-changes) and [copy or clear one month](docs/budget-contract.md#copy-or-clear-one-month).
-5. Under **Budget › Pockets**, add the pockets that costs can be paid from, see what you have set aside, move money and record what you spent. **Ledger** lists the whole month. Click a line to change it or add a note.
+5. Under **Budget › Pockets**, add the pockets that costs can be paid from, see what you have set aside, move money and record what you spent. Choose an investment as the destination to buy: the pocket goes down and the investment goes up. Selling is the same move back. **Household › Ledger** lists the whole month. Click a line to change it or add a note.
 6. Under **Wealth**, update balances, review history and open projections.
 
 Press **⌘ K** or **Ctrl K** for quick entry. In **Budget › Plan** and **Wealth › Update balances**, press **⌘ S** or **Ctrl S** to save changes.
@@ -336,7 +333,7 @@ All persistent data lives in `/data` inside the container (mounted as a Docker v
 
 | File | Description |
 |---|---|
-| `database.yaml` | People, assets, categories, monthly budgets, pockets, money moves, review ledger and planning scenarios |
+| `database.yaml` | People, assets, categories, monthly budgets, pockets, money moves, and review ledger |
 | `datapoints.csv` | Granular data point entries |
 | `auth.json` | Sign-in username, password hash, session key and hashes of API keys and AI app connections (mode 600) |
 | `logs/` | Audit log of mutations |
@@ -420,7 +417,7 @@ assets:
 - A debt with an `expected_end` falls in a straight line from its last known
   balance, recorded or planned, to zero in that month and stays there, in every
   growth scenario. An `expected_end` that is not after the current month and the
-  last planned balance is ignored. **What if?** follows the budget payments instead.
+  last planned balance is ignored.
 - `asset.projected_yearly_growth !== null` overrides the category default.
   `0` is a valid override; do not check with truthiness.
 
@@ -494,7 +491,7 @@ reinitializing it, and reports existing duplicate keys and orphan observations.
 
 ### Household backup
 
-**Download backup** exports household settings, people, items, budget, activity, scenario and observations in one readable JSON file. Keep this file private. Sign-in credentials and API keys stay on the server. **Restore** previews additions, changes and removals before replacing the household. Under **Individual files** you can still transfer just the YAML or CSV.
+**Download backup** exports household settings, people, items, budget, activity and observations in one readable JSON file. Keep this file private. Sign-in credentials and API keys stay on the server. **Restore** previews additions, changes and removals before replacing the household. Under **Individual files** you can still transfer just the YAML or CSV.
 
 For scripts, download `GET /api/v1/export/household`. To restore, send the original file as the request body to `POST /api/v1/import/household?preview=true`. Inspect the response. To apply, send the identical bytes to `POST /api/v1/import/household` with the returned `revision` in double quotes in the `If-Match` header. Missing confirmation returns 428. If the file or household changed, the server returns 412 and requires a fresh preview. The server verifies a backup of the current household before replacing the two files.
 

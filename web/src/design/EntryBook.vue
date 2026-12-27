@@ -4,7 +4,7 @@ import ActionLink from '../components/ui/ActionLink.vue'
 import CategoryOption from '../components/ui/CategoryOption.vue'
 import { useMonthLink } from '../composables/chosenMonth'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { Check, CheckCheck, Copy, History, Undo2, X } from '@lucide/vue'
+import { ArrowRight, Check, CheckCheck, Copy, History, Undo2, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Select from 'primevue/select'
@@ -13,8 +13,9 @@ import SectionTabs from '../components/ui/SectionTabs.vue'
 import MonthPicker from '../components/ui/MonthPicker.vue'
 import { formatEur, formatMonth, formatSignedEur } from '../utils/format'
 import { shiftMonth } from '../utils/budget'
-import { moveBetweenAmounts } from '../utils/budgetInput'
+import { moveBetweenAmounts, wholeOnFirstClick } from '../utils/budgetInput'
 import type { BalanceMonth, Person } from '../types'
+import { compareNames } from '../utils/sorting'
 import { balanceText, hasBigChange, isChanged, shownAmount, type MonthlyRow, type NetWorth, type SaveSummary } from './balances'
 import Glyph from './Glyph.vue'
 import BalanceTrace from './BalanceTrace.vue'
@@ -27,7 +28,6 @@ const props = defineProps<{
   assetName?: string
   rows: MonthlyRow[]
   month: string
-  planned: boolean
   error: string | null
   summary: SaveSummary | null
   netWorth: NetWorth | null
@@ -45,6 +45,7 @@ const emit = defineEmits<{
   save: []
   retry: []
   input: [row: MonthlyRow, text: string]
+  escape: [row: MonthlyRow, field: HTMLElement]
 }>()
 const person = defineModel<string | null>('person', { required: true })
 const category = defineModel<string | null>('category', { required: true })
@@ -61,7 +62,6 @@ const lastMonth = computed(() => shiftMonth(props.month, -1))
 const colors = computed(() => new Map(props.categories.map(c => [c.id, c.color])))
 const groupBy = ref<'categoryType'|'personName'|'categoryName'|'none'>('categoryType')
 const groupOptions = [{ label: tr('byPerson'), value: 'personName' }, { label: tr('byCategory'), value: 'categoryName' }, { label: tr('byType'), value: 'categoryType' }, { label: tr('oneList'), value: 'none' }]
-const order = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 const groups = computed(() => {
   const result = new Map<string, MonthlyRow[]>()
   const by = groupBy.value
@@ -74,7 +74,6 @@ const groups = computed(() => {
   const sorted = Array.from(result, ([id, rows]) => {
     const type = rows[0].categoryType
     const name = by === 'none' ? tr('allItems') : by === 'categoryType' ? options.find(o => o.value === type)!.label : rows[0][by]
-    if (by === 'categoryType') rows.sort((a, b) => order.compare(a.categoryName,b.categoryName))
     const tone = type === 'asset' ? 'main' : 'out'
     const color = by === 'categoryName' ? colors.value.get(rows[0].categoryId)
       : by === 'categoryType' ? 'var(--chart-' + tone + ')' : 'var(--chart-fund)'
@@ -83,11 +82,8 @@ const groups = computed(() => {
       ? entries.reduce((sum, row) => sum + Math.round((row.inputValue ?? 0) * 100), 0) / 100 : null
     return { id, name, rows, type, filled: entries.length, color, total: shownAmount(rows[0], total) }
   })
-  if ((by === 'categoryType' || by === 'categoryName')) {
-    const rank = (kind: MonthlyRow['categoryType']) => options.findIndex(item => item.value === kind)
-    sorted.sort((a,b) => rank(a.type) - rank(b.type) || order.compare(a.name, b.name))
-  }
-  return sorted
+  const rank = (type: MonthlyRow['categoryType']) => by === 'personName' ? 0 : options.findIndex(item => item.value === type)
+  return sorted.sort((a, b) => rank(a.type) - rank(b.type) || compareNames(a.name, b.name))
 })
 const filled = (row: MonthlyRow) => row.inputValue !== null && Number.isFinite(row.inputValue)
 const currencyText = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 16 })
@@ -121,7 +117,6 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
       <SectionTabs />
       <MonthPicker :month="month" :label="$t('month')" @select="emit('month',$event)" />
     </header>
-    <p v-if="planned" class="entry-planned">{{ $t('futureAmountsArePlansTheyWonTChange') }}</p>
     <div class="balance-kinds" role="group" :aria-label="$t('filterByType')">
       <button type="button" :aria-pressed="!kind" @click="kind = null">{{ $t('all') }}</button>
       <button v-for="option in options" :key="option.value" type="button" :aria-pressed="kind === option.value"
@@ -145,14 +140,26 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
       <Button :disabled="!copyCount || saving || busy || failed" outlined severity="secondary" @click="emit('copy')"><Copy />{{ $t('copyMonth', { month: formatMonth(lastMonth) }) }} ({{ copyCount }})</Button>
     </div>
     <Message v-if="error" severity="error">{{ error }} <button v-if="failed" @click="emit('retry')">{{ $t('retry') }}</button></Message>
-    <Message v-if="summary" :severity="summary.failed ? 'warn' : 'success'" role="status">
-      {{ summary.created + summary.updated }} {{ $t('savedFor') }} {{ formatMonth(month) }}<template v-if="summary.failed">. {{ $t('checkHighlightedAmounts', { count: summary.failed }) }}</template>
-      <p v-if="netWorth" class="entry-worth">
-        <span>{{ $t('netWorthInMonth', { amount: formatEur(netWorth.total) }) }}</span>
+    <section v-if="summary" class="entry-saved wt-card" role="status">
+      <div>
+        <h2 v-if="summary.saved.length"><Check aria-hidden="true" />{{ $t('savedForMonth', { month: formatMonth(month) }) }}</h2>
+        <ul v-if="summary.saved.length">
+          <li v-for="({ row, before, after }, i) in summary.saved" :key="row.assetId">
+            <Glyph :icon="row.icon" :index="i" :color="colors.get(row.categoryId)" :item-color="row.iconColor" :name="row.assetName + ' ' + row.categoryName" :type="row.categoryType" />
+            <div>
+              <b>{{ row.assetName }}</b>
+              <p><template v-if="before !== null && before !== after">{{ formatEur(shownAmount(row, before)) }}<ArrowRight aria-hidden="true" /></template><strong>{{ formatEur(shownAmount(row, after)) }}</strong></p>
+            </div>
+          </li>
+        </ul>
+        <p v-if="summary.failed" class="entry-failed">{{ $t('checkHighlightedAmounts', { count: summary.failed }) }}</p>
+      </div>
+      <div v-if="netWorth" class="entry-worth">
+        <b>{{ $t('netWorthInMonth', { amount: formatEur(netWorth.total) }) }}</b>
         <span v-if="netWorth.change !== null">{{ $t('changeSinceMonth', { change: formatSignedEur(netWorth.change), month: formatMonth(lastMonth) }) }}</span>
         <RouterLink :to="monthLink('/analytics')">{{ $t('seeWealth') }}</RouterLink>
-      </p>
-    </Message>
+      </div>
+    </section>
     <Skeleton v-if="busy && !failed" height="9rem" />
     <div v-else-if="!rows.length && !failed" class="inventory-empty wt-card">
       <CheckCheck v-if="missing" />
@@ -183,7 +190,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
           </div>
           <div class="entry-cell">
             <div v-if="filled(row)" class="balance-amount" aria-hidden="true">{{ displayBalance(row) }}</div>
-            <input class="wt-field" type="text" inputmode="decimal" :aria-label="$t('namedAmount', { name: row.assetName })" :aria-invalid="!!row.rowError || Number.isNaN(row.inputValue)" :disabled="saving" :value="row.inputText" :placeholder="$t('empty')" :class="{ unfilled: !row.inputText }" autocomplete="off" @focus="($event.target as HTMLInputElement).select()" @input="emit('input',row,($event.target as HTMLInputElement).value)" />
+            <input class="wt-field" type="text" inputmode="decimal" :aria-label="$t('namedAmount', { name: row.assetName })" :aria-invalid="!!row.rowError || Number.isNaN(row.inputValue)" :disabled="saving" :value="row.inputText" :placeholder="$t('empty')" :class="{ unfilled: !row.inputText }" autocomplete="off" v-on="wholeOnFirstClick" @input="emit('input',row,($event.target as HTMLInputElement).value)" @keydown.esc.stop.prevent="!$event.isComposing && emit('escape',row,$event.target as HTMLElement)" />
             <span>€</span>
             <small v-if="isChanged(row) && hasBigChange(row)" class="entry-check">{{ $t('over10Change') }}</small>
           </div>

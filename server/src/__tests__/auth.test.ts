@@ -22,7 +22,6 @@ app.post('/api/v1/assets', c => c.json({ created: true }, 201))
 app.delete('/api/v1/assets/:id', c => c.json({ id: c.req.param('id'), force: c.req.query('force') ?? null }))
 app.patch('/api/v1/budget/months/:month', c => c.json({ saved: true }))
 app.post('/api/v1/data-points/batch', c => c.json({ saved: [] }))
-app.post('/api/v1/projection-plan/preview', c => c.json({ preview: true }))
 app.post('/api/v1/import/database', c => c.json({ ok: true }))
 app.get('*', c => c.html('<title>WealthTrack</title>'))
 
@@ -303,12 +302,12 @@ describe('API keys', () => {
 
   test('creates read-only, full and custom keys from permission groups', async () => {
     const pick = ({ api_key }: Created) => ({ access: api_key.access, groups: api_key.groups, scope: api_key.scope })
-    const all = ['read', 'balances', 'setup', 'budget', 'review', 'planning']
+    const all = ['read', 'balances', 'setup', 'budget', 'review']
     assert.deepEqual(pick(await createKey('Legacy read', 'read')), { access: 'read', groups: ['read'], scope: 'read' })
     assert.deepEqual(pick(await createKey('Legacy write', 'write')), { access: 'full', groups: all, scope: 'write' })
     assert.deepEqual(pick(await createKey('No groups', [])), { access: 'read', groups: ['read'], scope: 'read' })
-    assert.deepEqual(pick(await createKey('Custom', ['planning', 'balances', 'balances'])), { access: 'custom', groups: ['read', 'balances', 'planning'], scope: 'read' })
-    const everything = await createKey('Everything', ['planning', 'review', 'budget', 'setup', 'balances'])
+    assert.deepEqual(pick(await createKey('Custom', ['review', 'balances', 'balances'])), { access: 'custom', groups: ['read', 'balances', 'review'], scope: 'read' })
+    const everything = await createKey('Everything', ['review', 'budget', 'setup', 'balances'])
     assert.deepEqual(pick(everything), { access: 'custom', groups: all, scope: 'read' })
     const stored = JSON.parse(await readFile(credentials.AUTH_PATH, 'utf8')) as { api_keys: { name: string; scope: string; groups: string[] }[] }
     assert.equal(stored.api_keys.find(item => item.name === 'Custom')?.scope, 'read')
@@ -318,7 +317,7 @@ describe('API keys', () => {
     assert.equal(replace.status, 403)
     assert.deepEqual(await replace.json(), { error: 'This request needs an API key with full access', required: ['full'] })
     const list = await (await app.request(`${BASE}/api/v1/account/api-keys`, { headers: { Cookie: session } })).json() as { name: string; access: string; groups: string[] }[]
-    assert.deepEqual(list.find(item => item.name === 'Custom')?.groups, ['read', 'balances', 'planning'])
+    assert.deepEqual(list.find(item => item.name === 'Custom')?.groups, ['read', 'balances', 'review'])
   })
 
   test('a custom key writes only within its groups', async () => {
@@ -370,12 +369,11 @@ describe('API keys', () => {
     assert.deepEqual((await options.json() as { required: string[] }).required, ['full'])
   })
 
-  test('only a full-access key replaces the database; any key previews a scenario', async () => {
+  test('only a full-access key replaces the database', async () => {
     const full = (await createKey('Full', 'write')).key
     const read = (await createKey('Reader', 'read')).key
     assert.equal((await app.request(`${BASE}/api/v1/import/database`, { method: 'POST', headers: bearer(full) })).status, 200)
     assert.equal((await app.request(`${BASE}/api/v1/import/database`, { method: 'POST', headers: bearer(read) })).status, 403)
-    assert.equal((await json('/api/v1/projection-plan/preview', 'POST', {}, bearer(read))).status, 200)
   })
 
   test('a read key reads but cannot write', async () => {
@@ -452,11 +450,11 @@ describe('API key storage', () => {
     await store([
       legacy('legacy-read', 'read'),
       legacy('legacy-write', 'write'),
-      legacy('custom', 'read', { groups: ['setup', 'future-group'] }),
+      legacy('custom', 'read', { groups: ['setup', 'planning', 'future-group'] }),
       legacy('write-wins', 'write', { groups: ['read'] }),
     ])
     const groups = Object.fromEntries((await credentials.loadCredentials())!.api_keys.map(item => [item.id, item.groups]))
-    const all = ['read', 'balances', 'setup', 'budget', 'review', 'planning']
+    const all = ['read', 'balances', 'setup', 'budget', 'review']
     assert.deepEqual(groups, { 'legacy-read': ['read'], 'legacy-write': all, custom: ['read', 'setup'], 'write-wins': all })
 
     const bearer = (id: string) => ({ Authorization: `Bearer ${secret(id)}` })
@@ -484,7 +482,7 @@ describe('API key storage', () => {
     assert.deepEqual(loaded.map(item => credentials.summarizeApiKey(item).access), ['custom', 'full'])
     await store(loaded.map(({ groups: _groups, ...older }) => older))
     const reloaded = (await credentials.loadCredentials())!.api_keys
-    assert.deepEqual(reloaded.map(item => [credentials.summarizeApiKey(item).access, item.groups]), [['read', ['read']], ['full', ['read', 'balances', 'setup', 'budget', 'review', 'planning']]])
+    assert.deepEqual(reloaded.map(item => [credentials.summarizeApiKey(item).access, item.groups]), [['read', ['read']], ['full', ['read', 'balances', 'setup', 'budget', 'review']]])
   })
 
   test('refuses a malformed group list', async () => {

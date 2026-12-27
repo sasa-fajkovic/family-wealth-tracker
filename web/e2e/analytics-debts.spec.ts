@@ -1,6 +1,7 @@
 import type { Asset } from '../src/types'
 import { formatEur, formatMonth } from '../src/utils/format'
 import { create, monthFromNow } from './budget-household'
+import { choose } from './choose'
 import { expect, test } from './household-fixture'
 import { wideValues } from './wide-chart'
 
@@ -25,18 +26,19 @@ test('debts show what is still owed, and a paid off loan leaves no gap before th
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
 
-  await expect(page.locator('.own-row')).toHaveText([/Savings.*100,00\s€/, /Private loans.*owed.*\+200\s€800,00\s€/])
+  await expect(page.locator('.rows .line')).toHaveText([/Private loans.*owed.*\+800\s€800,00\s€/, /Savings.*100,00\s€/])
   expect(await wideValues(page)).toEqual([-500, -200, 100, 100, 100, 100, -800, -800, -700].map((amount, i) =>
     `${formatMonth(monthFromNow(i - 8))} ${formatEur(amount)}`))
 
-  await page.locator('.own-row').filter({ hasText: 'Private loans' }).click()
+  await page.goto('/data-points')
+  await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Private loans')
   await expect(page.locator('.wealth-head')).toContainText('Private loans · ')
   await expect(page.locator('.wealth-head')).toContainText('800,00 €')
   expect(await wideValues(page)).toEqual([600, 300, 0, 0, 0, 0, 900, 900, 800].map((amount, i) =>
     `${formatMonth(monthFromNow(i - 8))} ${formatEur(amount)}`))
 })
 
-test('a loan paid off in the period stays in the list with what was paid back', async ({ page, request }) => {
+test('a closed loan leaves the list, and the change of the period keeps what was paid back', async ({ page, request }) => {
   const person = await create(request, 'persons', { name: 'Sam Willow' })
   const loans = await create(request, 'categories', { name: 'Private loans', type: 'liability', projected_yearly_growth: 0, color: '#c2557a' })
   const boat = await create<Asset>(request, 'assets', { name: 'Boat loan', category_id: loans.id, person_id: person.id, projected_yearly_growth: null })
@@ -49,5 +51,5 @@ test('a loan paid off in the period stays in the list with what was paid back', 
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await expect(page.locator('.wealth-head')).toContainText('+600 € since ' + formatMonth(monthFromNow(-11)))
-  await expect(page.locator('.own-row')).toHaveText([/Private loans.*−600\s€0,00\s€/])
+  await expect(page.locator('.rows .line')).toHaveCount(0)
 })

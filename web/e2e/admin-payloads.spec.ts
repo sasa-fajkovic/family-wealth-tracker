@@ -33,6 +33,13 @@ test('admin creates and edits people, categories and assets without server-owned
   for (const kind of ['Person', 'Category', 'Asset']) {
     await page.getByRole('link', { name: kind === 'Person' ? 'People' : `${kind === 'Category' ? 'Categories' : 'Assets'}` }).click()
     await page.getByRole('button', { name: `Edit ${kind.toLowerCase()} UI ${kind} ${suffix}` }).click()
+    if (kind === 'Person') {
+      const name = page.getByRole('textbox', { name: 'Name', exact: true })
+      await name.fill('UI Person edited ' + suffix)
+      await name.press('Enter')
+      await expect(page.getByText('UI Person edited ' + suffix)).toBeVisible()
+      continue
+    }
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('textbox').first().fill(`UI ${kind} edited ${suffix}`)
     if (kind === 'Asset') {

@@ -1,12 +1,7 @@
-.insights .visibility-short { display: none; }
 .insights .insight-heading .wt-section-tabs { margin: 0; }
 @media (max-width: 767px) {
   .insights .insight-heading .wt-page-title { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
 }
-.insights .wt-card h2, .insights .scenario h2, .insights .scenario legend { font: var(--display-weight) 1.15rem/1.26 var(--type); letter-spacing: -.025em; color: var(--wt-text); }
+.insights .wt-card h2 { font: var(--display-weight) 1.15rem/1.26 var(--type); letter-spacing: -.025em; color: var(--wt-text); }
 .insights details summary { color: var(--wt-text-muted); font-weight: 600; font-size: .82rem; }
 .insights details summary:hover { color: var(--wt-accent); }
-.insights .scenario :where(input,textarea) { border-radius: var(--wt-radius); }
-.insights .scenario .plan-card { padding: var(--panel-pad); }
-.insights .scenario .plan-card fieldset { min-width: 0; }
-.insights .scenario .plan-grid { gap: .65rem; }

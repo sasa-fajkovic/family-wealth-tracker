@@ -8,7 +8,7 @@ import { amountInput, shiftMonth } from '../utils/budget'
 import { lineAmount, lineEdit, linesEdit, removalEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
 import type { PlanLine } from '../design/plan'
 import type { Removed } from './useRemoval'
-import { changeBudgetMonth, monthCopies, refreshBudget, startedMonths } from './useBudgetMonth'
+import { changeBudgetMonth, isEmptyMonth, monthCopies, refreshBudget, startedMonths } from './useBudgetMonth'
 import { useUnsavedChoice } from './useUnsavedChoice'
 
 const patience = 4000
@@ -23,7 +23,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const saved = ref(false)
   const note = ref('')
   const undo = shallowRef<{ key: LineKey; edit: MonthEdit }>()
-  const { asking, ask, choose } = useUnsavedChoice()
+  const { asking, ask, choose, leaveField } = useUnsavedChoice()
 
   let fading: ReturnType<typeof setTimeout> | undefined
   function showSaved(message: string) {
@@ -44,6 +44,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const changed = (key: LineKey) => !!written(key) && amount(key) !== recorded(key)
   const view = computed(() => data.value && withAmounts(data.value, amount))
   const changes = computed(() => [...typed.keys()].filter(changed))
+  const balanced = computed(() => !view.value || isEmptyMonth(view.value) || !view.value.totals.left_cents)
   const status = computed(() => {
     if (running.value) return 'saving'
     if (problem.value) return 'error'
@@ -71,7 +72,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   }
 
   async function save() {
-    if (running.value || changes.value.some(invalid)) return
+    if (running.value || !balanced.value || changes.value.some(invalid)) return
     const lines = changes.value.map(key => ({ key, text: typed.get(key), cents: amount(key)! }))
     if (!lines.length) return
     undo.value = undefined
@@ -159,6 +160,13 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   }
   watch(changes, list => { if (asking.value && !list.length) choose('save') })
 
+  async function escape(key: LineKey, field: HTMLElement) {
+    cancel(key)
+    field.blur()
+    await finished(patience)
+    await leaveField(field, { left: () => changes.value.length > 0, save, discard })
+  }
+
   async function mayLeave() {
     await finished(patience)
     if (changes.value.length) {
@@ -185,7 +193,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   })
 
   return {
-    view, typed, changes, problem, status, note, undo, asking, choose,
-    recorded, invalid, changed, type, leave, cancel, setAmount, save, discard, remove, bringBack, goOn, restore, settle, dropLines,
+    view, typed, changes, balanced, problem, status, note, undo, asking, choose,
+    recorded, invalid, changed, type, leave, cancel, escape, setAmount, save, discard, remove, bringBack, goOn, restore, settle, dropLines,
   }
 }

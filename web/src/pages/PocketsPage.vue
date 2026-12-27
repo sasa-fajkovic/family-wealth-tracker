@@ -1,32 +1,37 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { Plus } from '@lucide/vue'
 import Button from 'primevue/button'
-import { getPockets, updatePocket } from '../api/client'
+import { getPockets, getSummary, updatePocket } from '../api/client'
 import BudgetLayout from '../components/budget/BudgetLayout.vue'
 import PocketRow from '../components/budget/PocketRow.vue'
 import { useActionDialog } from '../composables/useActionDialog'
 import { budgetVersion, refreshBudget, useBudgetMonth } from '../composables/useBudgetMonth'
+import MonthTrend from '../design/MonthTrend.vue'
+import { pocketsByMonth, type Amounts } from '../design/partTrend'
 import { pocketColors } from '../design/planColors'
 import { tr } from '../i18n'
 import type { Pocket } from '../types/budget'
-import { budgetMoney, monthName } from '../utils/budget'
-import { pocketPlaces } from '../utils/budgetAmounts'
+import { monthName } from '../utils/budget'
 import { focusMonth } from '../utils/budgetInput'
-import { goToElement } from '../utils/reveal'
 
-const route = useRoute()
-const router = useRouter()
 const { show } = useActionDialog()
 const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
-const rows = computed(() => data.value?.pockets ?? [])
+const rows = computed(() => [...data.value?.pockets ?? []].sort((a, b) => b.balance_cents - a.balance_cents))
 const total = computed(() => rows.value.reduce((sum, row) => sum + row.balance_cents, 0))
-const places = computed(() => pocketPlaces(rows.value))
 const color = computed(() => pocketColors(rows.value))
 const archived = ref<Pocket[]>([])
 const problem = ref('')
-watch(budgetVersion, () => {
+const recorded = shallowRef<Amounts>()
+const trendError = ref('')
+watch(budgetVersion, (_, __, invalidate) => {
+  let current = true
+  invalidate(() => { current = false })
+  getSummary({ range: 'max', planned: true }).show(summary => {
+    if (!current) return
+    recorded.value = pocketsByMonth(summary)
+    trendError.value = ''
+  }).catch(cause => { if (current) trendError.value = cause instanceof Error ? cause.message : tr('couldNotLoadTheSelectedPeriod') })
   getPockets().show(pockets => { archived.value = pockets.filter(pocket => pocket.archived) }).catch(() => { archived.value = [] })
 }, { immediate: true })
 
@@ -34,21 +39,6 @@ watch(data, (next, before) => {
   if (before && !before.pockets.length && next?.pockets.length && document.activeElement === document.body) focusMonth()
 }, { flush: 'post' })
 
-const opened = reactive<Record<string, boolean>>({})
-const wanted = ref<string>()
-watch([() => route.query.pocket, () => !!data.value && !switching.value], ([pocket, ready]) => {
-  if (!ready || !pocket) return
-  void router.replace({ query: { month: month.value } })
-  wanted.value = String(pocket)
-  opened[wanted.value] = true
-}, { immediate: true })
-async function reveal(id: string) {
-  if (id !== wanted.value) return
-  wanted.value = undefined
-  await nextTick()
-  const row = document.querySelector<HTMLElement>(`[data-pocket="${CSS.escape(id)}"]`)
-  if (row) void goToElement(row, { focus: row.querySelector('button') })
-}
 function add(event: Event) {
   show({ kind: 'budget', month: month.value, form: 'pocket' }, event.currentTarget as HTMLElement)
 }
@@ -65,24 +55,18 @@ async function restore(id: string) {
 
 <template>
   <BudgetLayout :month="month" :switching="switching" :data="data" @select="selectMonth">
-    <p v-if="error || problem" role="alert" class="plan-error">{{ error || problem }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
-    <p v-if="!data && !error" role="status">{{ $t('loadingBudget') }}</p>
-    <div v-if="data" class="pockets-page">
-      <p v-if="rows.length" class="wt-card pocket-total">
-        <span>{{ $t('allPocketsAtTheEndOf', { month: monthName(data.month) }) }}</span>
-        <strong :class="{ short: total < 0 }">{{ budgetMoney(total) }}</strong>
-      </p>
-      <section v-else class="wt-card wt-empty">
+    <p v-if="error || problem" role="alert" class="plan-error wide-top">{{ error || problem }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
+    <p v-if="!data && !error" role="status" class="wide-top">{{ $t('loadingBudget') }}</p>
+    <MonthTrend v-if="data && rows.length" :label="$t('allPocketsAtTheEndOf', { month: monthName(data.month) })" :name="$t('pockets')" :month="data.month" :cents="total" :recorded="recorded" :error="trendError" @select="selectMonth" />
+    <div v-if="data" class="pockets-page wide-field">
+      <section v-if="!rows.length" class="wt-card wt-empty">
         <h2 class="wt-empty-title">{{ $t('noPocketsYet') }}</h2>
         <p>{{ $t('pocketExplanation') }}</p>
         <Button @click="add"><Plus aria-hidden="true" />{{ $t('newPocket') }}</Button>
       </section>
-      <section v-for="place in places" :key="place.name" class="wt-card pocket-place" :aria-label="place.name || $t('pockets')">
-        <h2 v-if="places.length > 1 || place.name"><span>{{ place.name ? $t('keptIn', { name: place.name }) : $t('noPlaceSet') }}</span><b>{{ budgetMoney(place.total) }}</b></h2>
-        <ul>
-          <PocketRow v-for="row in place.rows" :key="row.id" :row="row" :data="data" :color="color(row)" v-model:open="opened[row.id]" @loaded="reveal(row.id)" />
-        </ul>
-      </section>
+      <ul v-else class="wt-card pocket-list" :aria-label="$t('pockets')">
+        <PocketRow v-for="row in rows" :key="row.id" :row="row" :data="data" :color="color(row)" />
+      </ul>
       <details v-if="archived.length" class="archived-pockets">
         <summary>{{ $t('archivedPockets', { count: archived.length }) }}</summary>
         <ul>
@@ -96,18 +80,10 @@ async function restore(id: string) {
 </template>
 
 <style scoped>
-.pockets-page { display: grid; gap: var(--budget-gap); }
-.pocket-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem 1rem; padding: 1rem var(--panel-pad); font-weight: 600; }
-.pocket-total strong { font-size: 1.7rem; font-weight: 670; letter-spacing: -.04em; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.pocket-place { padding: .35rem var(--panel-pad); }
-.pocket-place h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .6rem 0 .5rem; border-bottom: 1px solid var(--wt-surface-border); font-size: .93rem; font-weight: 650; overflow-wrap: anywhere; }
-.pocket-place h2 b { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pockets-page { display: grid; align-content: start; gap: var(--panel-gap); }
+.pocket-list { padding: .35rem var(--panel-pad); }
 .archived-pockets { padding-inline: .3rem; color: var(--wt-text-muted); font-size: .88rem; }
 .archived-pockets summary { width: fit-content; padding-block: .5rem; font-weight: 600; cursor: pointer; }
 .archived-pockets li { display: flex; align-items: center; gap: .5rem; }
-@media (max-width: 767px) {
-  .pocket-total { padding: .8rem .9rem; font-size: .9rem; }
-  .pocket-total strong { font-size: 1.5rem; }
-  .pocket-place { padding-inline: .9rem; }
-}
+@media (max-width: 767px) { .pocket-list { padding-inline: .9rem; } }
 </style>

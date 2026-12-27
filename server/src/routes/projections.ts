@@ -4,8 +4,9 @@ import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { readDbAndDataPoints } from '../storage/index.js'
+import { readBalances } from '../storage/balances.js'
 import { ObservationIndex } from '../calc/observations.js'
+import { pocketWealth } from '../calc/pocketWealth.js'
 import { buildProjection } from '../calc/projections.js'
 import { scenarioRates } from '../shared/scenarios.js'
 import { zodErrorHook as hook } from '../util/zodHook.js'
@@ -26,13 +27,14 @@ router.get('/', zValidator('query', querySchema, hook), async (c) => {
   const { years, scenario } = c.req.valid('query')
   // PROJ-SC: scenario → rate multiplier. base preserves existing behaviour exactly.
   const rateMultiplier = scenarioRates[scenario === 'all' ? 'base' : scenario]
-  const { db, dataPoints } = await readDbAndDataPoints()
+  const { db, dataPoints } = await readBalances()
 
   // Exclude cash-inflow-only categories from projections (same as net-worth chart)
-  const wealthCategories = db.categories.filter(c => c.type !== 'cash-inflow' && c.type !== 'expense')
+  const pockets = pocketWealth(db)
+  const wealthCategories = [...db.categories.filter(c => c.type !== 'cash-inflow' && c.type !== 'expense'), ...pockets.categories]
   const categoryIds = new Set(wealthCategories.map(category => category.id))
-  const wealthAssets = db.assets.filter(asset => categoryIds.has(asset.category_id))
-  const observations = new ObservationIndex(dataPoints)
+  const wealthAssets = [...db.assets, ...pockets.assets].filter(asset => categoryIds.has(asset.category_id))
+  const observations = new ObservationIndex([...dataPoints, ...pockets.dataPoints])
   const { current_month: currentMonth, monthly_coverage: _, ...historical } = summarize(db, dataPoints, { range: 'max' })
 
   // Projection starts at "now"; future-dated (planned) data points override growth in their months.

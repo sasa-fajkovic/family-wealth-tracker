@@ -4,7 +4,7 @@ import Select from 'primevue/select'
 
 const props = defineProps<{
   label: string
-  options: { label: string; value: T; disabled?: boolean }[]
+  options: { label: string; value: T; disabled?: boolean; group?: string }[]
   placeholder?: string
   required?: boolean
   disabled?: boolean
@@ -14,6 +14,8 @@ const locked = inject('choicesLocked', ref(false))
 const id = useId()
 const invalid = ref(false)
 const selected = computed(() => props.options.find(option => option.value === model.value))
+const groups = computed(() => [...new Set(props.options.flatMap(({ group }) => group ?? []))]
+  .map(label => ({ label, options: props.options.filter(({ group }) => group === label) })))
 const missing = computed(() => props.required && (!selected.value || selected.value.disabled))
 
 function showError(event: Event) {
@@ -26,7 +28,8 @@ function showError(event: Event) {
 <template>
   <div class="wt-choice">
     <span :id="id + '-label'">{{ label }}</span>
-    <Select :model-value="selected" @update:model-value="model = $event.value" :input-id="id" :aria-labelledby="id + '-label'" :options="options" option-label="label" data-key="value"
+    <Select :model-value="selected" @update:model-value="model = $event.value" :input-id="id" :aria-labelledby="id + '-label'" :options="groups.length ? groups : options" option-label="label" data-key="value"
+      :option-group-label="groups.length ? 'label' : undefined" option-group-children="options"
       option-disabled="disabled" scroll-height="24rem" :disabled="disabled || locked" :placeholder="placeholder" fluid
       :invalid="invalid && missing" :pt="{ label: { 'aria-required': required } }">
       <template v-if="$slots.option" #option="{ option }"><slot name="option" :option="option" /></template>

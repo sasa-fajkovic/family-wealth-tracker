@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ApiError, createPocket, deletePocket, getPocketHistory, updatePocket } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth, openBudgetMonth } from '../../composables/useBudgetMonth'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
+import { distinctColors } from '../../design/planColors'
 import { tr } from '../../i18n'
 import type { IconId } from '../../types'
 import type { BudgetMonth, Pocket, PocketRow } from '../../types/budget'
@@ -12,7 +13,6 @@ import { inputCents, lineKey } from '../../utils/budgetAmounts'
 import { hasKeyboard } from '../../utils/keyboard'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
-import SuggestionField from '../ui/SuggestionField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
 import DayField from './DayField.vue'
@@ -24,13 +24,14 @@ defineEmits<{ close: [] }>()
 const { month } = props.data
 const confirm = useDangerConfirm()
 const pocket = props.data.pockets.find(({ id }) => id === props.action.id)
-const places = [...new Set(props.data.pockets.flatMap(({ kept_in }) => kept_in ?? []))].sort((a, b) => a.localeCompare(b))
 
 const setsAside = pocket && props.data.filled
 
 const name = ref(pocket?.name ?? '')
 const icon = ref<IconId | undefined>(pocket?.icon)
-const place = ref(pocket?.kept_in ?? '')
+const iconColor = ref(pocket?.icon_color)
+const others = props.data.pockets.filter(row => row !== pocket).map(row => row.name)
+const automaticColor = computed(() => distinctColors([...others, name.value], 'pockets')(name.value))
 const amount = ref(props.action.amount ?? (setsAside ? amountInput(pocket.amount_cents) : ''))
 const day = ref(String(pocket?.day ?? ''))
 const note = ref(pocket?.note ?? '')
@@ -48,7 +49,7 @@ async function saveLine(row: PocketRow) {
 }
 const saved = ({ id }: Pick<Pocket, 'id'>) => ({ key: lineKey('pocket', id) })
 async function save() {
-  const fields = { name: name.value.trim(), icon: icon.value ?? null, kept_in: place.value.trim() || null }
+  const fields = { name: name.value.trim(), icon: icon.value ?? null, icon_color: iconColor.value ?? null }
   if (pocket) {
     const changes = changed(fields, pocket)
     if (Object.keys(changes).length) {
@@ -60,7 +61,7 @@ async function save() {
   }
   const amount_cents = amount.value.trim() ? inputCents(amount.value) : 0
   return saved(await createPocket({
-    name: fields.name, icon: icon.value, kept_in: fields.kept_in ?? undefined,
+    name: fields.name, icon: icon.value, icon_color: iconColor.value,
     ...(amount_cents && { starting: { date: month === currentMonth() ? today() : month + '-01', amount_cents } }),
   }))
 }
@@ -75,7 +76,7 @@ async function discard(id: string) {
 }
 async function laterMoney(id: string) {
   if (!pocket || pocket.balance_cents) return
-  const { lines } = await getPocketHistory(id)
+  const { lines } = await getPocketHistory(id).load()
   const months = [...new Set(lines.map(line => line.month).filter(later => later > month))].sort()
   if (months.length) return new Error(tr('pocketUsedLater', { name: pocket.name, months: months.map(monthName).join(', ') }))
 }
@@ -90,10 +91,9 @@ const remove = pocket && !pocket.archived ? async () => {
 <template>
   <BudgetForm :title="pocket ? $t('editName', { name: pocket.name }) : $t('newPocket')" :save="save" :remove="remove" @close="$emit('close')">
     <div class="name-pair">
-      <IconField v-model="icon" kind="item" section="pocket" :name="name" color="var(--chart-fund)" :item-color="pocket?.icon_color" />
+      <IconField v-model="icon" v-model:item-color="iconColor" colored kind="item" section="pocket" :name="name" :color="automaticColor" />
       <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('eGHolidays')"></label>
     </div>
-    <SuggestionField v-model="place" :label="$t('keptInOptional')" :options="places" :placeholder="$t('keptInExample')" />
     <fieldset v-if="setsAside" class="pocket-month">
       <legend>{{ $t('setAsideIn', { month: monthName(month) }) }}</legend>
       <div class="form-pair">

@@ -71,7 +71,7 @@ test('a bill every three months is saved for each month, paid from its pocket an
   const [amountAndDay, repeatsAndDue] = await columns(form)
   expect(repeatsAndDue).toEqual(amountAndDay)
   await field(form, 'Paid from').click()
-  await expect(page.getByRole('option')).toHaveText(['This month’s income', 'Holidays', 'Bills'])
+  await expect(page.getByRole('option')).toHaveText(['This month’s income', 'Bills', 'Holidays'])
   await page.keyboard.type('Bil')
   await page.keyboard.press('Enter')
   await expect(field(form, 'Paid from')).toHaveText('Bills')
@@ -91,7 +91,7 @@ test('a bill every three months is saved for each month, paid from its pocket an
     const due = ['2031-03', '2031-06'].includes(month)
     await expect(line(page, 'Broadcast fee')).toHaveCount(due ? 1 : 0)
     await expect(left(page)).toHaveText('0,00 €')
-    await expect(line(page, 'Bills')).toContainText(`Balance ${{ '2031-02': '36,72', '2031-04': '18,36', '2031-05': '36,72' }[month] ?? '0,00'} €`)
+    await expect(line(page, 'Bills')).toContainText(`Now ${{ '2031-02': '36,72', '2031-04': '18,36', '2031-05': '36,72' }[month] ?? '0,00'} €`)
     if (!due) continue
     await expect(page.locator('.cost-group').last()).toContainText('Paid from pockets')
     await expect(line(page, 'Broadcast fee')).toContainText('from Bills · every 3 months')
@@ -151,7 +151,9 @@ test('a month that is not filled shows its plan in grey, and one cost can be lef
     return [filled, expected?.costs.map(row => row.name), skipped?.map(row => row.name)]
   }
   await openPlan(page, '2031-02')
-  await expect(page.locator('.copy-note p')).toHaveText('February 2031 is not filled yet. This is what a copy of January 2031 gives.')
+  const empty = page.locator('.empty-month')
+  await expect(empty.getByRole('heading')).toHaveText('No plan for February 2031 yet')
+  await expect(empty).toContainText('Below is only a preview: what you get when you copy January 2031.')
   await expect(page.locator('.plan-section header strong')).toHaveText(['3.000,00 €', '1.700,00 €', '418,36 €', '900,00 €'])
   await expect(page.locator('.plan-row.grey .plan-amount')).toHaveText(['3.000,00 €', '1.100,00 €', '600,00 €', '55,08 €', '400,00 €', '18,36 €', '900,00 €'])
   await expect(line(page, 'Broadcast fee')).toContainText('15th · from Bills · every 3 months')
@@ -196,9 +198,9 @@ test('a month that is not filled shows its plan in grey, and one cost can be lef
   await menu(page, 'Rent', 'Bring back')
   await expect(page.getByRole('textbox', { name: 'Rent (€)' })).toHaveValue('1100,00')
   await expect(status(page)).toHaveText('Saved')
-  await menu(page, 'February 2031', 'Clear month')
+  await page.locator('.month-tools').getByRole('button', { name: 'Clear month' }).click()
   await confirmation(page).getByRole('button', { name: 'Clear month' }).click()
-  await expect(page.locator('.copy-note')).toBeVisible()
+  await expect(empty).toBeVisible()
   await openCosts(page)
   await expect(line(page, 'Rent').locator('.plan-amount')).toHaveText('1.100,00 €')
 })
@@ -418,7 +420,7 @@ test('a monthly cost stops and the earlier months keep it', async ({ page, reque
   const planned = async (month: string) => (await getMonth(request, month)).costs.some(({ id }) => id === 'music')
   await openPlan(page, '2031-01')
   await page.getByRole('button', { name: 'More options for Music club', exact: true }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Edit', 'Remove'])
+  await expect(page.getByRole('menuitem')).toHaveText([/^Plan .*12,00.* less here$/, 'Edit', 'Remove'])
   await page.keyboard.press('Escape')
   for (const month of ['2031-02', '2031-03']) await copy(page, month)
 
@@ -512,7 +514,7 @@ test('a pocket says what its bills need and when it runs short', async ({ page, 
   await addFee(request, housing, '2031-03', 9000)
   await page.goto('/budget?month=2031-01')
   const bills = line(page, 'Bills')
-  await expect(bills).toContainText('Balance 18,36 € · bills need 30,00 €')
+  await expect(bills).toContainText('Now 18,36 € · bills need 30,00 €')
   await expect(bills.locator('.short')).toHaveText('Add 11,64 € by March 2031')
   await page.goto('/pockets?month=2031-01')
   const pocket = page.locator('[data-pocket]').filter({ hasText: 'Bills' })
@@ -524,7 +526,7 @@ test('a pocket says what its bills need and when it runs short', async ({ page, 
   await expect(bills).not.toContainText('bills need')
 
   await page.goto('/pockets?month=2031-01')
-  await page.getByRole('button', { name: /^Bills/ }).click()
+  await page.getByRole('link', { name: /^Bills/ }).click()
   const list = page.getByRole('region', { name: 'Bills from this pocket' })
   await expect(list.getByRole('listitem')).toHaveText('Broadcast feeevery 3 months, next March 203190,00 €30,00 € a month')
   await expect(list).toContainText('Total a month30,00 €')
@@ -562,7 +564,7 @@ test('the keyboard comes back to where a repeating item was opened', async ({ pa
     await expect(opener).toBeFocused()
   }
   await page.goto('/pockets?month=2031-01')
-  await page.getByRole('button', { name: /^Bills/ }).click()
+  await page.getByRole('link', { name: /^Bills/ }).click()
   const fee = page.getByRole('region', { name: 'Bills from this pocket' }).getByRole('button', { name: 'Edit Broadcast fee' })
   await openAndClose(fee)
 
@@ -622,7 +624,7 @@ test('on a phone a yearly bill joins a pocket and opens from anywhere in its row
     await expect(edit).toBeVisible()
   }
   await page.goto('/pockets?month=2031-01')
-  await page.getByRole('button', { name: /^Holidays/ }).click()
+  await page.getByRole('link', { name: /^Holidays/ }).click()
   const bill = page.getByRole('region', { name: 'Bills from this pocket' }).getByRole('listitem')
   await expect(bill).toContainText('every year, next June 2031')
   await tap(bill)
@@ -694,7 +696,7 @@ test('a yearly income can stop and a pocket with bills stays open', async ({ pag
   await expect(line(page, 'Child support')).toHaveCount(0)
 
   await page.goto('/pockets?month=2031-01')
-  await menu(page, 'Bills', 'Edit pocket')
+  await page.getByRole('button', { name: 'Edit Bills', exact: true }).click()
   const pocket = dialog(page, 'Edit Bills')
   await pocket.getByRole('button', { name: 'Remove', exact: true }).click()
   await confirmation(page).getByRole('button', { name: 'Remove', exact: true }).click()
@@ -719,7 +721,7 @@ for (const [language, text] of Object.entries({ en, de, hr })) {
     const { fee } = await addFee(request, housing, '2031-01')
     await page.addInitScript(value => localStorage.setItem('willow-language', value), language)
     await page.setViewportSize({ width: 390, height: 844 })
-    const overflow = () => page.evaluate(() => [...document.querySelectorAll('.wt-sheet, .danger-confirm, .pocket-bills, .plan, .calendar-frame')]
+    const overflow = () => page.evaluate(() => [...document.querySelectorAll('.wt-sheet, .danger-confirm, .bills, .plan, .calendar-frame')]
       .filter(box => box.scrollWidth > box.clientWidth + 1).map(box => box.className).concat(document.documentElement.scrollWidth > innerWidth ? ['page'] : []))
     await page.goto('/budget?month=2031-01&item=cost:' + fee)
     const form = page.locator('.wt-sheet')
@@ -733,12 +735,12 @@ for (const [language, text] of Object.entries({ en, de, hr })) {
     expect(await overflow()).toEqual([])
     await confirmation(page).getByRole('button', { name: text.cancel }).click()
     await page.goto('/pockets?month=2031-01')
-    await page.getByRole('button', { name: /^Bills/ }).click()
-    await expect(page.locator('.pocket-bills')).toContainText(text.billsTotal)
+    await page.getByRole('link', { name: /^Bills/ }).click()
+    await expect(page.locator('.bills')).toContainText(text.billsTotal)
     expect(await overflow()).toEqual([])
-    for (const path of ['/calendar?month=2031-02', '/budget?month=2031-02']) {
+    for (const [path, note] of [['/calendar?month=2031-02', '.copy-note'], ['/budget?month=2031-02', '.empty-month']]) {
       await page.goto(path)
-      await expect(page.locator('.copy-note')).toBeVisible()
+      await expect(page.locator(note)).toBeVisible()
       expect(await overflow()).toEqual([])
     }
     await openCosts(page)
@@ -779,7 +781,7 @@ test('a monthly cost gets a new price from a later month on', async ({ page, req
   await openPlan(page, '2031-01')
   await expect(line(page, 'Rent')).toContainText('31st · 1.250,00 € from August 2031')
   await page.getByRole('link', { name: 'Rent', exact: true }).click()
-  await expect(page.locator('.cost-facts')).toContainText('Planned1.250,00 € from August 2031')
+  await expect(page.locator('.cost-facts')).toContainText('New price1.250,00 € from August 2031')
   await copy(page, '2031-08')
   await expect(page.getByRole('textbox', { name: 'Rent (€)' })).toHaveValue('1250,00')
 
@@ -789,7 +791,7 @@ test('a monthly cost gets a new price from a later month on', async ({ page, req
   await form.getByLabel('Amount (€)').fill('1200')
   await save(form)
   await expect(line(page, 'Rent').locator('.plan-amount')).toHaveText('1.200,00 €')
-  await expect(page.locator('.copy-note')).toBeVisible()
+  await expect(page.locator('.empty-month')).toBeVisible()
 })
 
 test('a monthly cost can end in a later month and go on again', async ({ page, request }) => {
@@ -828,8 +830,7 @@ test('a monthly cost can end in a later month and go on again', async ({ page, r
   await menu(page, 'Rent', 'Keep after March 2031')
   await expect(line(page, 'Rent')).not.toContainText('ends after')
   await expect(page.getByRole('textbox', { name: 'Rent (€)' })).toHaveValue('1300')
-  const { changes } = (await (await request.get('/api/v1/budget')).json()).budget
-  expect(changes).toBeUndefined()
+  await expect.poll(async () => (await (await request.get('/api/v1/budget')).json()).budget.changes).toBeUndefined()
 
   await editMonth(request, '2031-06', { costs: [{ id: 'rent', amount_cents: null, later: true }] })
   page.on('dialog', event => void event.accept())

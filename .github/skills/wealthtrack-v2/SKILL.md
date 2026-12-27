@@ -1,13 +1,13 @@
 ---
 name: wealthtrack-v2
-description: Resume development or verify a change to WealthTrack v2 budgets, statement review or planning scenarios using fictional local data.
+description: Resume development or verify a change to WealthTrack v2 budgets or statement review using fictional local data.
 ---
 
 # Resume and verify WealthTrack v2
 
 1. Run `git status --short --branch` and `git rev-parse HEAD`. Record the starting revision and any existing work. Read the [v2 handoff](../../../docs/v2-handoff.md) and follow its contract and test links for the feature under review.
-2. Derive a reproducible case from the tracked generator or a synthetic test. Keep generated files in a new disposable directory. For a time-dependent failure, record the demo month, scenario opening month and selected owner. Work from the checkout and local test server. Keep statements, scans, exports and live instances private.
-3. Check the boundary the change crosses. For a budget change, verify the line in Plan, Ledger and Calendar, that other months are unchanged and that the cost keeps its ID after a copy. For an import, preview and reapply the same fictional file and verify its saved decisions. For a scenario, compare the affected owner with the household and check recorded data after preview.
+2. Derive a reproducible case from the tracked generator or a synthetic test. Keep generated files in a new disposable directory. For a time-dependent failure, record the demo month. Work from the checkout and local test server. Keep statements, scans, exports and live instances private.
+3. Check the boundary the change crosses. For a budget change, verify the line in Plan, Ledger and Calendar, that other months are unchanged and that the cost keeps its ID after a copy. For an import, preview and reapply the same fictional file and verify its saved decisions.
 4. Run the relevant server and browser regression tests. For example, after installing the dependencies and Chromium in the handoff, run the statement review checks from the repository root.
 
    ```sh

@@ -1,7 +1,7 @@
 html[data-family=willow] .wt-soft-select .p-togglebutton-content { border: 0; border-radius: 2rem; transition: none; }
 html[data-family] .house-nav { background: var(--wt-bg); border: none; }
 html[data-family] .house-brand { color: var(--wt-text); }
-html[data-family] .house-nav :is(.house-add, nav a, .house-nav-tools button) { border-radius: 2rem; min-height: 2.45rem; }
+html[data-family] .house-nav :is(.house-add, nav a, .house-nav-tools :is(a, button)) { border-radius: 2rem; min-height: 2.45rem; }
 html[data-family] .house-glyph { border-radius: 50%; }
 @media (min-width: 950px) {
   html[data-family] .house-shell .house-nav { gap: clamp(.55rem, 1.2vw, 1rem); }
@@ -9,9 +9,6 @@ html[data-family] .house-glyph { border-radius: 50%; }
   html[data-family=willow] .house-nav nav { padding: .23rem; background: var(--wt-surface); border: 1px solid var(--wt-surface-border); border-radius: 3rem; }
   html[data-family=willow] .house-nav nav a.chosen { color: var(--wt-on-action); background: var(--wt-action); }
 }
-@media (min-width: 950px) and (max-width: 1070px) {
-  html[data-family] .house-nav nav a svg { display: none; }
-}
 @media (max-width: 949px) {
-  html[data-family] .house-nav :is(.house-add,.house-nav-tools button) { min-height: 2.65rem; }
+  html[data-family] .house-nav :is(.house-add,.house-nav-tools :is(a, button)) { min-height: 2.65rem; }
 }

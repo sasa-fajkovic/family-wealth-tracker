@@ -1,11 +1,8 @@
-.family-welcome {
-  display: flex;
-  gap: .85rem;
-  align-items: center;
-  margin: 0 var(--page-inset) clamp(.6rem,1.6vh,1.1rem);
-}
-.family-welcome > svg { width: 7.9rem; max-height: 2.75rem; color: var(--wt-text-muted); }
-.family-welcome .wt-month-picker { margin-left: auto; }
+.worth { margin-bottom: -1px; }
+.worth-wait { height: var(--chart-height); margin-bottom: 2.45rem; }
+.worth-tools { display: flex; align-items: center; justify-content: space-between; gap: .85rem; width: 100%; }
+.worth-tools > svg { width: 7.9rem; max-height: 2.75rem; color: var(--wt-text-muted); }
+@media (max-width: 949px) { .worth .wealth-tools { order: -1; } }
 .family-home .family-grid {
   display: grid;
   gap: var(--panel-gap);
@@ -18,9 +15,10 @@
 .family-panel.schedule { grid-area: due; }
 .family-panel.envelopes.costs { grid-area: cost; }
 .family-panel.envelopes.pockets { grid-area: pocket; }
+.family-panel.envelopes, .no-plan .family-panel.schedule { align-self: start; }
 .family-panel header { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
-:is(.family-panel,.worth) h2 { font-size: clamp(1.05rem,1.35vw,1.22rem); font-weight: 660; line-height: 1.35; letter-spacing: -.025em; }
-:is(.family-panel,.worth) header > a, .family-text-link, .fresh-month .begin {
+.family-panel h2 { font-size: clamp(1.05rem,1.35vw,1.22rem); font-weight: 660; line-height: 1.35; letter-spacing: -.025em; }
+.family-panel header > a, .family-text-link, .fresh-month .begin {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -34,7 +32,7 @@
   width: fit-content;
 }
 .family-panel header > a { margin: -.25rem -.5rem -.25rem auto; }
-:is(.family-panel,.worth) header > a:hover, .family-text-link:hover { background: color-mix(in srgb,var(--wt-accent) 9%,transparent); }
+.family-panel header > a:hover, .family-text-link:hover { background: color-mix(in srgb,var(--wt-accent) 9%,transparent); }
 html[data-family] .family-home :is(header a, .worth-change, .family-text-link) svg { width: 1rem; height: 1rem; stroke-width: 2; }
 .family-panel p, .family-home [role=alert] { font-size: .89rem; color: var(--wt-text-muted); }
 .family-home [role=alert] { margin: 0 var(--page-inset) 1rem; color: var(--wt-danger); }
@@ -95,16 +93,11 @@ html[data-family] .family-home :is(header a, .worth-change, .family-text-link) s
 .invested-lines span { min-width: 0; overflow-wrap: anywhere; }
 .invested-lines small { display: block; color: var(--wt-text-muted); font-size: .75rem; }
 .family-panel .invested-lines b { flex: none; font-size: .88rem; }
-.worth header { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; margin: 0 var(--page-inset) .5rem; }
-.worth header > a { margin-right: -.5rem; }
-.worth-amount { grid-column: 1/-1; font-size: clamp(2rem,3.6vw,3.1rem); font-weight: 690; letter-spacing: -.055em; line-height: 1.12; overflow-wrap: anywhere; }
-.worth-change { grid-column: 1/-1; display: flex; flex-wrap: wrap; align-items: center; gap: .12rem .35rem; margin-top: .25rem; color: var(--wt-text-muted); font-size: .86rem; }
+.worth-change { display: flex; flex-wrap: wrap; align-items: center; gap: .12rem .35rem; }
 .worth-change .missing-balances { text-decoration: underline; text-underline-offset: .18em; padding-block: .35rem; }
 .worth-change .missing-balances:hover { color: var(--wt-text); }
 .worth-change b { display: flex; gap: .3rem; align-items: center; font-weight: 620; }
 .worth-change b:not(.warning) { color: var(--wt-positive); }
-.worth { margin-bottom: -1px; --plot-h: clamp(11rem,27vh,19rem); }
-.worth-wait { height: calc(var(--plot-h) + 2.4rem); }
 .worth > .family-text-link { margin: 0 calc(var(--page-inset) - .5rem) .75rem; }
 .envelope-rows, .scheduled-rows { display: grid; flex: 1; grid-auto-rows: minmax(2.85rem, auto); gap: .4rem; }
 .envelope-rows a, .scheduled-rows a {
@@ -169,10 +162,9 @@ html[data-family] .family-home :is(header a, .worth-change, .family-text-link) s
     grid-template-areas: "plan" "due" "cost" "pocket";
   }
   .family-home .family-grid.no-plan { grid-template-areas: "plan" "due" "pocket"; }
-  .family-welcome { gap: .3rem; }
-  .family-welcome > svg { flex: 0 1 6rem; min-width: 0; }
+  .worth-tools { gap: .3rem; }
+  .worth-tools > svg { flex: 0 1 6rem; min-width: 0; }
   [data-family=willow] .scheduled-rows { grid-template-columns: 1fr; }
-  .worth { --plot-h: 11rem; }
   .family-panel .money-lines a { min-height: 2.45rem; }
 }
 @media (max-width: 380px) {

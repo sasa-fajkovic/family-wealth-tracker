@@ -93,7 +93,7 @@ function move(event: KeyboardEvent) {
       </div>
       <div v-if="colored" class="colors" role="group" :aria-label="$t('iconColor')">
         <button type="button" class="inherit" :aria-pressed="!itemColor" @click="emit('color')">
-          <i :style="{ background: color }" />{{ $t('categoryColor') }}
+          <i :style="{ background: color }" />{{ $t(section === 'pocket' ? 'automatic' : 'categoryColor') }}
         </button>
         <div class="house-swatches">
           <button v-for="swatch in itemSwatches" :key="swatch.value" type="button" :aria-label="swatch.label" :title="swatch.label"

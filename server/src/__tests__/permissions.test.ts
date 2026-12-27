@@ -30,13 +30,11 @@ describe('API key permissions', () => {
     assert.deepEqual(requiredAccess('GET', '/api/v1/import/database'), ['read'])
     assert.deepEqual(requiredAccess('HEAD', '/api/v1/summary'), ['read'])
     for (const method of ['GET', 'HEAD']) {
-      for (const route of ['persons/member', 'export/database', 'export/household']) {
+      for (const route of ['export/database', 'export/household']) {
         assert.deepEqual(requiredAccess(method, '/api/v1/' + route), ['full'])
       }
-      assert.deepEqual(requiredAccess(method, '/api/v1/persons'), ['read'])
+      for (const route of ['persons', 'persons/member']) assert.deepEqual(requiredAccess(method, '/api/v1/' + route), ['read'])
     }
-    assert.deepEqual(requiredAccess('POST', '/api/v1/projection-plan/preview'), ['read'])
-    assert.deepEqual(requiredAccess('PUT', '/api/v1/projection-plan'), ['planning'])
     assert.deepEqual(requiredAccess('POST', '/api/v1/data-points/batch'), ['balances'])
     assert.deepEqual(requiredAccess('PATCH', '/api/v1/data-points/p-1'), ['balances'])
     assert.deepEqual(requiredAccess('DELETE', '/api/v1/data-points/legacy%2C%221'), ['balances'])

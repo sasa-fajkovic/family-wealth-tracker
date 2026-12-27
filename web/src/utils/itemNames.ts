@@ -1,4 +1,4 @@
-import { sharesName } from '../../../server/src/shared/household'
+import { sharesName } from '../../../server/src/shared/household.ts'
 import type { Asset, HouseholdMonth } from '../types'
 
 export function itemNames({ assets, persons }: Pick<HouseholdMonth, 'assets' | 'persons'>) {

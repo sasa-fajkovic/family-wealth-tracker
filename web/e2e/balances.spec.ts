@@ -62,12 +62,12 @@ test('on a phone each balance fits in one compact row', async ({ page }) => {
   await expect(page.locator('html')).toHaveJSProperty('scrollWidth', 390)
 })
 
-test('a balance planned for a coming month shows no net worth of today', async ({ page }) => {
+test('a balance planned for a coming month shows the net worth of that month', async ({ page }) => {
   await page.goto('/monthly-update?month=2099-01')
   await page.getByRole('textbox', { name: 'Index fund amount' }).fill('5000')
   await page.getByRole('button', { name: 'Save all (1)' }).click()
-  await expect(page.getByText('1 saved for January 2099')).toBeVisible()
-  await expect(page.locator('.entry-worth')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Saved for January 2099' })).toBeVisible()
+  await expect(page.locator('.entry-worth')).toContainText('Net worth 4.600,00 €')
 })
 
 test('a debt is entered, copied and drawn as the amount owed over its whole period', async ({ page }) => {
@@ -82,7 +82,7 @@ test('a debt is entered, copied and drawn as the amount owed over its whole peri
   await expect(row.locator('.balance-amount')).toHaveText('400,00')
   await loan.fill('250,50')
   await page.getByRole('button', { name: 'Save all (1)' }).click()
-  await expect(page.getByText('1 saved for February 2026')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Saved for February 2026' })).toBeVisible()
   await page.goto('/monthly-update?month=2026-04')
   await expect(copy).toContainText('250,50 €')
   await expect(row.locator('.trace-period')).toHaveText('Jan 2026 – Apr 2026')
@@ -97,7 +97,7 @@ test('a debt is entered, copied and drawn as the amount owed over its whole peri
   await loan.fill('200')
   await expect(page.locator('.balance-group').filter({ has: page.getByRole('heading', { name: 'Debts' }) }).locator('.balance-total')).toHaveText('Total 200,00 €')
   await page.getByRole('button', { name: 'Save all (1)' }).click()
-  await expect(page.getByText('1 saved for April 2026')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Saved for April 2026' })).toBeVisible()
   await page.reload()
   await expect(loan).toHaveValue('200')
 })

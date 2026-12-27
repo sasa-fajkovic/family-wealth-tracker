@@ -1,18 +1,32 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useSize } from '../size'
+import { chartEdge, type Cover } from '../wealth/wide'
+
 export interface Figure { label: string; value: string; extra?: string; tone?: 'up' | 'down' }
 defineProps<{ items: Figure[] }>()
+const top = ref<HTMLElement>()
+const list = ref<HTMLElement>()
+const [topSize, listSize] = [useSize(top), useSize(list)]
+const laid = computed(() => topSize.value.width >= 950)
+const covers = computed((): Cover[] => laid.value ? [{ from: 0, to: chartEdge(topSize.value.width) + listSize.value.width, bottom: listSize.value.height }] : [])
 </script>
 
 <template>
-  <dl class="figures">
-    <div v-for="item in items" :key="item.label">
-      <dt>{{ item.label }}</dt>
-      <dd :class="item.tone">{{ item.value }} <small v-if="item.extra">{{ item.extra }}</small></dd>
-    </div>
-  </dl>
+  <div ref="top" class="figures-top" :class="{ laid }">
+    <dl ref="list" class="figures">
+      <div v-for="item in items" :key="item.label">
+        <dt>{{ item.label }}</dt>
+        <dd :class="item.tone">{{ item.value }} <small v-if="item.extra">{{ item.extra }}</small></dd>
+      </div>
+    </dl>
+    <slot :covers="covers" />
+  </div>
 </template>
 
 <style scoped>
+.figures-top { position: relative; }
+.laid:has(.wide-chart) > .figures { position: absolute; z-index: 1; top: 0; left: 0; width: max-content; max-width: 60%; pointer-events: none; }
 .figures { display: flex; flex-wrap: wrap; gap: .1rem 1.4rem; margin: 0 var(--page-inset) .75rem; color: var(--wt-text-muted); font-size: .88rem; line-height: 1.5; }
 .figures > :first-child { flex: 1 0 100%; color: var(--wt-text); }
 .figures > :not(:first-child) { display: flex; flex-wrap: wrap; column-gap: .4rem; }

@@ -16,7 +16,7 @@ html[data-swipe] .page-beside { visibility: visible; }
 .house-brand { display: inline-flex; gap: .45rem; align-items: center; font: var(--display-weight) 1.68rem/1 var(--type); letter-spacing: -.04em; }
 .house-brand .house-mark { width: 2.1rem; height: 2.1rem; color: var(--chart-main); }
 .house-nav nav { display: flex; align-items: center; gap: .22rem; margin-right: auto; }
-.house-nav nav a, .house-nav-tools button, .house-add, .house-dock a {
+.house-nav nav a, .house-nav-tools :is(a, button), .house-add, .house-dock a {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -28,17 +28,15 @@ html[data-swipe] .page-beside { visibility: visible; }
   border-radius: var(--wt-radius);
 }
 .house-nav nav a { padding-inline: clamp(.62rem, 1.2vw, 1.25rem); }
-.house-nav nav a:hover:not(.chosen), .house-nav-tools button:hover { background: var(--wt-hover); color: var(--wt-text); }
+.house-nav nav a:hover:not(.chosen), .house-nav-tools :is(a, button):hover { background: var(--wt-hover); color: var(--wt-text); }
 .house-nav nav a.chosen { background: var(--wt-selected); color: var(--wt-accent); font-weight: 650; }
+.house-nav-tools a.chosen, .house-nav-tools a.chosen:hover { background: var(--wt-selected); color: var(--wt-accent); }
 .house-nav-tools { display: flex; align-items: center; justify-content: center; gap: .2rem; order: 4; }
-.house-nav-tools button { width: 2.55rem; }
+.house-nav-tools :is(a, button) { width: 2.55rem; }
 .house-dock { display: none; }
 .house-add { order: 3; gap: .35rem; padding: 0 1.02rem; color: var(--wt-on-action); background: var(--wt-action); font-weight: 650; flex-shrink: 0; }
 .house-add:enabled:hover { background: var(--wt-action-hover); }
 html[data-design] .house-add svg { stroke-width: 2.2; }
-@media (min-width: 950px) and (max-width: 1110px) {
-  .house-nav nav svg { display: none; }
-}
 @media (max-width: 949px) {
   html:not([data-zoomed]) { touch-action: pan-y pinch-zoom; }
   html[data-design] .house-shell { --nav-height: 3.8rem; --dock-gap: max(.65rem, env(safe-area-inset-bottom) - .5rem); --wt-bottom-bar: calc(4.6rem + var(--dock-gap)); }
@@ -53,9 +51,9 @@ html[data-design] .house-add svg { stroke-width: 2.2; }
     z-index: 30;
     bottom: var(--dock-gap);
     left: 50%;
-    width: min(100% - 1.5rem, 27rem);
+    width: min(100% - 1.5rem, 21rem);
     transform: translateX(-50%);
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     padding-inline: .4rem;
     border: 1px solid var(--wt-surface-border);
     border-radius: 1.875rem;
@@ -72,10 +70,10 @@ html[data-design] .house-add svg { stroke-width: 2.2; }
 @media (max-width: 490px) {
   .house-add { width: 2.55rem; padding: 0; }
   .house-add span { display: none; }
-  .house-nav-tools button { width: 2.45rem; }
+  .house-nav-tools :is(a, button) { width: 2.45rem; }
 }
 @media (max-width: 355px) {
-  .house-nav-tools button { width: 2.1rem; }
+  .house-nav-tools :is(a, button) { width: 2.1rem; }
   .house-nav { padding-inline: .6rem; }
   .house-nav .house-brand { font-size: 1.24rem; }
 }

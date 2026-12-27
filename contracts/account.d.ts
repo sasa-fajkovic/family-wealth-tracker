@@ -1,4 +1,4 @@
-export type ApiKeyGroup = 'read' | 'balances' | 'setup' | 'budget' | 'review' | 'planning'
+export type ApiKeyGroup = 'read' | 'balances' | 'setup' | 'budget' | 'review'
 export type ApiKeyAccess = 'read' | 'full' | 'custom'
 
 export interface ApiKeySummary {

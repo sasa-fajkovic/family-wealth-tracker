@@ -8,7 +8,6 @@ export interface HouseholdContents {
   entries: number
   first_month: string | null
   last_month: string | null
-  has_scenario: boolean
 }
 
 export type RestoreGroup = 'people' | 'categories' | 'accounts' | 'budget_items' | 'pockets' | 'movements' | 'entries'
@@ -21,7 +20,7 @@ export interface RestoreChange {
 
 export interface RestorePreview {
   changes: Record<RestoreGroup, RestoreChange>
-  other_changes: ('scenario' | 'activity')[]
+  other_changes: 'activity'[]
   created_at: string
   current: HouseholdContents
   incoming: HouseholdContents

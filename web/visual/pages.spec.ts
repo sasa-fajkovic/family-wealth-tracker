@@ -41,7 +41,6 @@ const pages: Record<string, View> = {
   cost: ['/costs?item=studio-upkeep'],
   projections: ['/projections'],
   'projections-open': ['/projections', click('.own-row')],
-  'what-if': ['/projections?view=planning'],
   ...Object.fromEntries(['assets', 'debts', 'income', 'categories', 'people', 'account'].map((view): [string, View] => ['household-' + view, ['/admin?view=' + view]])),
 }
 
@@ -58,11 +57,10 @@ const dialogs: Record<string, View> = {
   move: ['/budget?add=move'],
   copy: ['/budget?copy=1'],
   'unsaved-changes': ['/budget', inTurn(changed, click('.wt-section-tabs a[href^="/pockets"]'))],
-  'clear-month': ['/budget', menu('February 2024', 'Clear month')],
+  'clear-month': ['/budget', button('Clear month')],
+  'choose-month': ['/budget', click('[data-month-trigger]')],
   'remove-income': ['/budget', menu('Lantern Works', 'Remove')],
   'quick-add': ['/', button('Quick add')],
-  'choose-month': ['/budget', click('.months [aria-haspopup]')],
-  'plan-menu': ['/budget', button('More options for February 2024')],
   'ledger-filter': ['/ledger?show=costs', async page => {
     const filter = page.locator('.ledger-filter')
     if (await filter.count()) await filter.click()

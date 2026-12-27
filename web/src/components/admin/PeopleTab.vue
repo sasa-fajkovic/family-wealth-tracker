@@ -6,9 +6,10 @@ import { ref, computed, inject } from 'vue'
 import { inventoryKey } from '../../composables/useInventory'
 import { formatMonth } from '../../utils/format'
 import { ArrowRight, Pencil, Trash2 } from '@lucide/vue'
-import { createPerson, updatePerson, ApiError } from '../../api/client'
-import type { Asset, Person, CreatePersonPayload, UpdatePersonPayload } from '../../types/index'
+import { createPerson, ApiError } from '../../api/client'
+import type { Asset, Person } from '../../types/index'
 import PersonModal from './PersonModal.vue'
+import PersonName from './PersonName.vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
@@ -16,13 +17,12 @@ import DeleteReference from './DeleteReference.vue'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import EmptyState from '../ui/EmptyState.vue'
 
-type ModalState = { mode: 'create' } | { mode: 'edit'; item: Person }
-
 const inventory = inject(inventoryKey)!
 const { month } = inventory
 const rows = inventory.people
 const { loading, error } = inventory
-const modal = ref<ModalState | null>(null)
+const adding = ref(false)
+const names = new Map<string, InstanceType<typeof PersonName>>()
 const saving = ref(false)
 const saveError = ref<string | null>(null)
 const removing = ref<Person>()
@@ -42,19 +42,15 @@ const members = computed(() => {
     const monthly = active.filter(item => inventory.balances.value.get(item.id)?.active && categories.value.get(item.category_id)?.type !== 'cash-inflow')
     const entered = monthly.filter(item => inventory.balances.value.get(item.id)?.value != null).length
     return { person, active, items, monthly, entered, missing: monthly.length - entered }
-  }).sort((a,b) => a.person.name.localeCompare(b.person.name))
+  })
 })
 
-async function handleSave(payload: CreatePersonPayload | UpdatePersonPayload) {
+async function add(name: string) {
   saving.value = true
   saveError.value = null
   try {
-    if (modal.value?.mode === 'create') {
-      await createPerson(payload)
-    } else if (modal.value?.mode === 'edit') {
-      await updatePerson((modal.value as { mode: 'edit'; item: Person }).item.id, payload)
-    }
-    modal.value = null
+    await createPerson({ name })
+    adding.value = false
     notifyReferenceDataChanged()
   } catch (e) {
     saveError.value = e instanceof ApiError ? e.message : tr('unexpectedError')
@@ -63,12 +59,13 @@ async function handleSave(payload: CreatePersonPayload | UpdatePersonPayload) {
   }
 }
 
-const editItem = computed(() =>
-  modal.value?.mode === 'edit' ? (modal.value as { mode: 'edit'; item: Person }).item : undefined
-)
-
+function keep(id: string, name: unknown) {
+  if (name) names.set(id, name as InstanceType<typeof PersonName>)
+  else names.delete(id)
+}
 function openCreate() {
-  modal.value = { mode: 'create' }
+  saveError.value = null
+  adding.value = true
 }
 
 defineExpose({ openCreate })
@@ -91,12 +88,11 @@ defineExpose({ openCreate })
 
     <div v-else-if="!error" class="house-members house-people">
       <article v-for="({person,active,items,monthly,entered,missing}, i) in members" :key="person.id" class="member-card wt-card person-card"
-        @click="!($event.target as Element).closest('a,button,input,select,textarea') && (modal = { mode: 'edit', item: person })"
         :style="{ '--tint': 'var(--chart-' + ['in','fund','out','blue','gold','pink'][i%6]+')' }">
         <header>
           <span class="member-face" aria-hidden="true">{{ person.name.slice(0,1).toLocaleUpperCase() }}</span>
-          <div><h2>{{ person.name }}</h2><p>{{ $t('activeItemsCount', { count: active.length }) }}<template v-if="active.length < items.length"> · {{ items.length - active.length }} {{ $t('closedLabel') }}</template></p></div>
-          <button :aria-label="$t('editPerson') + ' ' + person.name" :title="$t('editPerson')" @click="modal = { mode: 'edit', item: person }"><Pencil /></button>
+          <div><PersonName :ref="name => keep(person.id, name)" :person="person" /><p>{{ $t('activeItemsCount', { count: active.length }) }}<template v-if="active.length < items.length"> · {{ items.length - active.length }} {{ $t('closedLabel') }}</template></p></div>
+          <button :aria-label="$t('editPerson') + ' ' + person.name" :title="$t('editPerson')" @click="names.get(person.id)?.edit()"><Pencil /></button>
           <button class="remove" :aria-label="$t('deletePerson') + ' ' + person.name" :title="$t('removePerson')" @click="removing = person"><Trash2 /></button>
         </header>
         <RouterLink v-if="monthly.length" class="member-progress"
@@ -122,18 +118,7 @@ defineExpose({ openCreate })
       </article>
     </div>
 
-
     <DeleteReference v-if="removing" :target="removing" @close="removing = undefined" />
-
-    <PersonModal
-      v-if="modal"
-      :mode="modal.mode"
-      :item="editItem"
-      :existing-ids="rows.map(p => p.id)"
-      :saving="saving"
-      :save-error="saveError"
-      :on-save="handleSave"
-      :on-cancel="() => { modal = null; saveError = null; }"
-    />
+    <PersonModal v-if="adding" :existing-ids="rows.map(p => p.id)" :saving="saving" :save-error="saveError" @save="add" @close="adding = false" />
   </div>
 </template>

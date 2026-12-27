@@ -12,7 +12,6 @@ const API_ROUTES = [
   '/api/v1/review',
   '/api/v1/review/months/2026-12',
   '/api/v1/projections',
-  '/api/v1/projection-plan',
   '/api/v1/export/database',
   '/api/v1/export/datapoints',
 ]

@@ -1,4 +1,3 @@
-import { isValidIBAN } from 'ibantools'
 import { z } from 'zod'
 import { itemRoles } from '../shared/itemRoles.js'
 import { ObservationIndex } from '../calc/observations.js'
@@ -8,23 +7,12 @@ import type { Database, DataPoint } from './index.js'
 import { balanceValue, categoryTypeSchema, colorSchema, displayName, growthSchema, iconSchema, monthSchema, idSchema as id } from './fields.js'
 import { validateReviewVariances } from '../calc/monthReview.js'
 import { validateLedger } from '../calc/ledger.js'
-import { planningSchema, validatePlanningOwners } from './planning.js'
 import { ledgerSchema } from './review.js'
 import { budgetSchema, costsOf } from './budget.js'
 
 export { monthSchema } from './fields.js'
 export { displayName, growthSchema } from './fields.js'
 const name = displayName
-const accountSchema = z.object({
-  kind: z.enum(['iban', 'trading', 'depot']),
-  institution: displayName.optional(),
-  number: z.string().trim().max(80).regex(/^[\p{L}\d][\p{L}\d ./_-]*$/u, 'Enter a valid account identifier.'),
-}).strict().transform(account => account.kind === 'iban'
-  ? { ...account, number: account.number.replaceAll(' ', '').toUpperCase() }
-  : account).refine(account => account.kind !== 'iban' || isValidIBAN(account.number), 'Invalid IBAN.')
-export const accountsSchema = z.array(accountSchema).max(50).refine(accounts =>
-  new Set(accounts.map(a => JSON.stringify([a.kind, a.kind === 'iban' ? '' : a.institution?.toLowerCase(), a.number.toUpperCase()]))).size === accounts.length,
-'Duplicate account identifier.')
 const timestamp = z.string().datetime({ offset: true }).refine(value => Number.isFinite(Date.parse(value)), 'Invalid timestamp')
 export const categorySchema = z.object({
   id, name, projected_yearly_growth: growthSchema, item_role: z.enum(itemRoles).optional(),
@@ -55,10 +43,9 @@ export const pointSchema = z.object({
 }).strict()
 export const databaseSchema = z.object({
   categories: z.array(categorySchema), assets: z.array(assetSchema),
-  persons: z.array(z.object({ id, name, accounts: accountsSchema.optional() }).strict()),
+  persons: z.array(z.object({ id, name }).strict()),
   budget: budgetSchema.optional(),
   review: ledgerSchema.optional(),
-  planning: planningSchema.optional(),
 }).strict()
 
 export interface ValidationIssue {
@@ -161,10 +148,6 @@ export function validateDatabase(value: unknown): Database {
       if (db.budget) validateReviewVariances(db, db.review)
     }
     catch (error) { throw new ValidationError([{ field: 'review', message: (error as Error).message }]) }
-  }
-  if (db.planning) {
-    try { validatePlanningOwners(db.planning, db) }
-    catch (error) { throw new ValidationError([{ field: 'planning', message: (error as Error).message }]) }
   }
   return db
 }

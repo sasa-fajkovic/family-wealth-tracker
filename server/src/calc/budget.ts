@@ -63,8 +63,8 @@ function moveEnd(data: BudgetData, end: Movement['from'] | Movement['to']): Ledg
   return { kind: end.kind }
 }
 
-function moveLine(data: BudgetData, { id, date, from, to, amount_cents, note }: Movement): LedgerLine {
-  return { id, source: 'move', date, from: moveEnd(data, from), to: moveEnd(data, to), amount_cents, note }
+function moveLine(data: BudgetData, { id, date, from, to, amount_cents, note, booked_at }: Movement): LedgerLine {
+  return { id, source: 'move', date, from: moveEnd(data, from), to: moveEnd(data, to), amount_cents, note, ...(booked_at && { booked: true }) }
 }
 
 type Planned = Pick<CostRow, 'date' | 'amount_cents' | 'note'>

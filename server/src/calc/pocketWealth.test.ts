@@ -1,0 +1,53 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { summarize } from '../routes/summary.js'
+import type { Database, DataPoint } from '../models/index.js'
+import { pocketWealth } from './pocketWealth.js'
+
+const time = '2024-01-01T00:00:00Z'
+const db: Database = {
+  persons: [{ id: 'a', name: 'Owner A' }],
+  categories: [
+    { id: 'home', name: 'Home', type: 'asset', color: '#123456', projected_yearly_growth: 0 },
+    { id: 'food', name: 'Food', type: 'expense', color: '#345678', projected_yearly_growth: 0 },
+  ],
+  assets: [{ id: 'flat', name: 'Flat', category_id: 'home', person_id: 'a', projected_yearly_growth: null, created_at: time }],
+  budget: {
+    version: 2,
+    pockets: [{ id: 'trip', name: 'Trip', icon: 'plane', icon_color: '#224466' }, { id: 'car', name: 'Car' }, { id: 'unused', name: 'Unused' }],
+    months: {
+      '2024-02': { costs: [], pockets: [{ pocket_id: 'trip', amount_cents: 10050 }, { pocket_id: 'unused', amount_cents: 0 }], wealth: [] },
+      '2024-04': { costs: [{ id: 'hotel', name: 'Hotel', category_id: 'food', amount_cents: 4000, pocket_id: 'trip' }], pockets: [{ pocket_id: 'trip', amount_cents: 1000 }], wealth: [] },
+    },
+    movements: [{ id: 'm', date: '2024-03-09', from: { kind: 'pocket', id: 'trip' }, to: { kind: 'pocket', id: 'car' }, amount_cents: 2050, note: '' }],
+  },
+}
+const points: DataPoint[] = [{ id: 'p', asset_id: 'flat', year_month: '2024-01', value: 1000, created_at: time, updated_at: time }]
+const summary = (options = {}) => summarize(db, points, { range: 'max', asOf: '2024-05', ...options })
+
+test('each pocket is an asset whose balance changes in the months that touch it', () => {
+  const { assets, dataPoints } = pocketWealth(db)
+  assert.deepEqual(assets.map(({ id, name, icon, icon_color }) => [id, name, icon, icon_color]), [['pocket:trip', 'Trip', 'plane', '#224466'], ['pocket:car', 'Car', undefined, undefined]])
+  assert.deepEqual(dataPoints.map(({ asset_id, year_month, value }) => [asset_id, year_month, value]), [
+    ['pocket:trip', '2024-02', 100.5], ['pocket:trip', '2024-03', 80], ['pocket:trip', '2024-04', 50], ['pocket:car', '2024-03', 20.5],
+  ])
+})
+
+test('net worth counts the money in pockets', () => {
+  const { months, totals, current_total, gross_assets, category_breakdown, monthly_coverage } = summary()
+  assert.deepEqual(months, ['2024-01', '2024-02', '2024-03', '2024-04', '2024-05'])
+  assert.deepEqual(totals, [1000, 1100.5, 1100.5, 1070.5, 1070.5])
+  assert.deepEqual([current_total, gross_assets], [1070.5, 1070.5])
+  assert.deepEqual(category_breakdown.map(({ category_id, value }) => [category_id, value]), [['home', 1000], ['budget:pockets', 70.5]])
+  assert.equal(monthly_coverage.total, 1)
+})
+
+test('pockets belong to the household, not to one person or to income', () => {
+  assert.equal(summary({ person: 'a' }).current_total, 1000)
+  assert.deepEqual(summary({ tracking: true }).asset_series, [])
+})
+
+test('a household without pockets has no pocket category', () => {
+  const { budget: _, ...plain } = db
+  assert.deepEqual(summarize(plain, points, { range: 'max' }).series.map(row => row.category_id), ['home'])
+})
