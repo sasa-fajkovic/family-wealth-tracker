@@ -345,6 +345,25 @@ test('looking at months without a plan does not make the chart longer', async ({
   await expect(last).toHaveAccessibleName(formatMonth(monthFromNow(1)))
 })
 
+test('every way back is as large as the way in', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  await editMonth(request, '2031-01', willowMonth(ids, holidays.id))
+  const size = (selector: string) => page.locator(selector).evaluate(node => getComputedStyle(node).fontSize)
+  for (const width of [393, 1510]) {
+    await page.setViewportSize({ width, height: 852 })
+    await page.goto('/budget?month=2031-01')
+    const way = await size('.funnel .income span')
+    for (const [address, label] of [
+      ['/budget?month=2031-01&card=income', 'Plan'], ['/pocket?month=2031-01&item=' + holidays.id, 'Pockets'], ['/data-points?asset=' + ids.fund, 'History'],
+    ]) {
+      await page.goto(address)
+      await expect(page.locator('main .back')).toHaveText(label)
+      expect(await size('main .back')).toBe(way)
+    }
+  }
+})
+
 test('an unknown address opens Home', async ({ page }) => {
   await page.goto('/no-such-page')
   await expect(page).toHaveURL(/\/(\?.*)?$/)

@@ -43,6 +43,7 @@
   --card-radius: 1.35rem;
   --card-width: 16.25rem;
   --chart-height: clamp(13rem, 30vh, 17rem);
+  --step-size: clamp(1.05rem, 1.5vw, 1.32rem);
   --panel-pad: clamp(1.05rem, 1.65vw, 1.45rem);
   --panel-gap: clamp(.85rem, 1.35vw, 1.35rem);
   --wt-gutter: clamp(1rem, 2.45vw, 2.75rem);

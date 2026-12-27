@@ -1652,7 +1652,7 @@ test('the amounts at the top of the plan open the big card of their part', async
       await expect(page.locator('#plan-' + card).getByRole('heading', { level: 2 })).toBeFocused()
       await expect(amount(page, line)).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
-      await page.locator('.part-back').click()
+      await page.locator('.part-top .back').click()
       await expect(page).toHaveURL('/budget?month=2031-01')
       await expect(page.locator('.plan-section')).toHaveCount(4)
       await expect(page.locator('#plan-' + card).getByRole('heading', { level: 2 })).toBeFocused()
@@ -1676,7 +1676,7 @@ test('a big card changes the month, keeps unsaved amounts safe and gets its line
 
   await amount(page, 'Rent').fill('1000')
   await expect(page.locator('.part-top')).toContainText('1.600,00 €')
-  await page.locator('.part-back').click()
+  await page.locator('.part-top .back').click()
   await expect(unsaved(page)).toHaveCount(0)
   await expect(amount(page, 'Rent')).toHaveValue('1000')
   await amount(page, 'Rent').fill('1100')

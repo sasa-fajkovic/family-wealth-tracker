@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
-import { ArrowLeft } from '@lucide/vue'
+import BackLink from '../BackLink.vue'
 
 defineProps<{ name: string; back: { to: RouteLocationRaw; label: string } }>()
 </script>
 
 <template>
   <header class="item-head wide-top">
-    <RouterLink class="back" :to="back.to"><ArrowLeft aria-hidden="true" />{{ back.label }}</RouterLink>
+    <BackLink v-bind="back" />
     <slot name="glyph" />
     <div>
       <h1 class="wt-page-title">{{ name }}</h1>
@@ -26,8 +26,7 @@ defineProps<{ name: string; back: { to: RouteLocationRaw; label: string } }>()
 
 <style scoped>
 .item-head { container-type: inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem .9rem; align-items: center; margin-bottom: 1.2rem; }
-.item-head .back { grid-column: 1/-1; display: flex; align-items: center; gap: .4rem; width: fit-content; padding-block: .3rem; font-size: .86rem; font-weight: 600; color: var(--wt-accent); }
-.back:hover { text-decoration: underline; }
+.back { grid-column: 1/-1; }
 .item-head :deep(.house-glyph) { width: 3rem; height: 3rem; }
 .item-head .wt-page-title { overflow-wrap: anywhere; line-height: 1.2; }
 .item-head p { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; font-size: .9rem; color: var(--wt-text-muted); }
