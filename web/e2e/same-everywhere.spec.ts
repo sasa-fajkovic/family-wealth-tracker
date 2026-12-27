@@ -364,6 +364,24 @@ test('every way back is as large as the way in', async ({ page, request }) => {
   }
 })
 
+test('every dropdown has the same space on both sides', async ({ page, request }) => {
+  await willowHousehold(request)
+  for (const width of [393, 1510]) {
+    await page.setViewportSize({ width, height: 852 })
+    for (const path of ['/analytics', '/data-points', '/projections', '/admin?view=categories', '/budget?add=cost']) {
+      await page.goto(path)
+      await expect(page.locator('.p-select:visible').first()).toBeVisible()
+      const sides = await page.locator('.p-select:visible').evaluateAll(fields => fields.map(field => {
+        const text = document.createRange()
+        text.selectNodeContents(field.querySelector('.p-select-label')!)
+        const { left, right } = field.getBoundingClientRect()
+        return [text.getBoundingClientRect().left - left, right - field.querySelector('.p-select-dropdown svg')!.getBoundingClientRect().right]
+      }))
+      for (const [left, right] of sides) expect(right, path).toBeCloseTo(left, 0)
+    }
+  }
+})
+
 test('an unknown address opens Home', async ({ page }) => {
   await page.goto('/no-such-page')
   await expect(page).toHaveURL(/\/(\?.*)?$/)

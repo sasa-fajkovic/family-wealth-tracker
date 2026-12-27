@@ -63,7 +63,7 @@ const shown = computed(() => {
         </WealthFigure>
       </template>
       <template #tools>
-        <RangeTabs v-model="range" />
+        <RangeTabs v-model="range" :spans="spans" />
         <PersonSelect v-model="person" :people="people" />
       </template>
       <template #default="{ covers }">

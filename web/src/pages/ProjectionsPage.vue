@@ -58,8 +58,8 @@ watch(() => shown.value?.years, years => { if (years && picked.value && !years.i
           </WealthFigure>
         </template>
         <template #tools>
-          <Select v-model="years" class="years" :options="choices" option-label="label" option-value="value" :aria-label="$t('yearsAhead')" />
           <RateTabs v-model="scenario" :alternatives="answer.alternatives" />
+          <Select v-model="years" class="years" :options="choices" option-label="label" option-value="value" :aria-label="$t('yearsAhead')" />
         </template>
         <template #default="{ covers }">
           <WideChart v-if="shown" :known="{ last: shown.today, now: shown.today }" :covers="covers" :label="$t('netWorthLabel') + ' ' + $t('byMonth')" :months="shown.months" :values="shown.values" :today="shown.today" :joined="shown.joined" :marked="shown.marked" :tint="shown.tint" :years="shown.years" :year="shown.year" @update:year="picked = $event ?? null" />

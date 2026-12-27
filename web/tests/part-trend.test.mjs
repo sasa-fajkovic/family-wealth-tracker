@@ -35,13 +35,13 @@ test('pockets add up from the first to the last month in which one changed', () 
   assert.equal(pocketsByMonth({ months, asset_series: summary.asset_series.slice(2) }).size, 0)
 })
 
-test('a trend ends with the last recorded month and averages the months up to today', () => {
+test('a trend ends with the last recorded month and averages as many months as asked for up to today', () => {
   const trend = partTrend(amounts, '2024-02', 3, '2024-04')
   assert.deepEqual(trend.months, ['2024-01', '2024-02', '2024-03', '2024-04', '2024-05', '2024-06'])
   assert.deepEqual(trend.values, [250, 260, 270, 280, 290, 300])
   assert.equal(trend.today, 3)
   assert.equal(trend.marked, 1)
-  assert.equal(trend.average, 265)
+  assert.equal(trend.average, 270)
 })
 
 test('an older month gets the months before it', () => {
@@ -49,6 +49,7 @@ test('an older month gets the months before it', () => {
   assert.deepEqual(trend.months, ['2022-05', '2022-06', '2022-07', '2022-08'])
   assert.equal(trend.today, 3)
   assert.equal(trend.marked, 3)
+  assert.equal(trend.average, 70)
 })
 
 test('all shows every month, also those without an amount', () => {

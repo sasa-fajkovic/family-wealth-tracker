@@ -10,6 +10,7 @@ import EmptyState from '../components/ui/EmptyState.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import { chosenMonth, useMonthLink } from '../composables/chosenMonth'
 import { useMoney } from '../composables/useMoney'
+import { moneySpans, useSharedFilters } from '../composables/useSharedFilters'
 import { monthsBetween } from '../design/history/history'
 import MoneyList from '../design/insights/MoneyList.vue'
 import { crossedOut, monthsOf, moneyView, type Grouping, type MoneyRow } from '../design/insights/money'
@@ -17,11 +18,13 @@ import InsightsHeading from '../design/InsightsHeading.vue'
 import { difference } from '../design/projections/model'
 import Change from '../design/wealth/Change.vue'
 import ChartTop from '../design/wealth/ChartTop.vue'
+import RangeTabs from '../design/wealth/RangeTabs.vue'
 import WealthFigure from '../design/wealth/WealthFigure.vue'
 import { yearSpans } from '../design/wealth/wide'
 import WideChart from '../design/wealth/WideChart.vue'
 import '../design/wealth/wealth.css'
 import { tr } from '../i18n'
+import { shiftMonth } from '../utils/budget'
 import { formatEur, formatMonth, formatMonthRange } from '../utils/format'
 import { formatWholeEur } from '../utils/formatters'
 
@@ -35,6 +38,7 @@ const groupings: Record<Kind, { id: Grouping; label: string }[]> = {
 }
 
 const { now, entries, error, reading, reload } = useMoney()
+const { moneyRange } = useSharedFilters()
 const monthLink = useMonthLink()
 const route = useRoute()
 const router = useRouter()
@@ -54,9 +58,19 @@ const months = computed(() => {
 const years = computed(() => yearSpans(months.value).map(({ year }) => year))
 const year = computed(() => years.value.find(year => year === picked.value))
 const step = (by: number) => year.value ? years.value[years.value.indexOf(year.value) + by] : undefined
-const span = computed(() => year.value ? months.value.filter(month => month.startsWith(year.value!)) : months.value)
+const recent = computed(() => year.value || moneyRange.value === 'max' ? undefined : moneySpans[moneyRange.value])
+const span = computed(() => {
+  if (year.value) return months.value.filter(month => month.startsWith(year.value!))
+  const count = recent.value
+  return count ? months.value.filter(month => month > shiftMonth(now.value, -count) && month <= now.value) : months.value
+})
 const end = computed(() => span.value.filter(month => month <= now.value).length)
-const period = (first = last.value) => year.value ?? (first < last.value ? formatMonthRange(first, last.value) : formatMonth(last.value, 'short'))
+const period = (first = '') => {
+  if (year.value) return year.value
+  const to = recent.value ? now.value : last.value
+  const from = recent.value && first < span.value[0] ? span.value[0] : first || to
+  return from < to ? formatMonthRange(from, to) : formatMonth(to, 'short')
+}
 const views = computed(() => kinds.map(kind => {
   const all = entries.value?.[kind] ?? []
   const facts = { months: span.value, end: end.value, grouping: grouping.value[kind], hidden: crossedOut[kind] }
@@ -75,7 +89,7 @@ const chart = computed(() => {
   return {
     label: against ? names.income + ', ' + names.costs : main.name, names: shown.value.map(({ name }) => name), months: span.value.slice(start), today: end.value - 1 - start, marked: Math.max(0, (end.value || span.value.length) - 1 - start),
     values: main.values.slice(start), against: against?.values.slice(start), tone: main.tone,
-    split: split?.map(row => ({ ...row, values: row.values.slice(start) })), years: year.value ? undefined : yearSpans(span.value.slice(start)).map(({ year }) => year),
+    split: split?.map(row => ({ ...row, values: row.values.slice(start) })), years: year.value || (recent.value && recent.value <= 12) ? undefined : yearSpans(span.value.slice(start)).map(({ year }) => year),
   }
 })
 const charted = computed(() => !error.value && !!entries.value && !!months.value.length)
@@ -108,14 +122,15 @@ watch([() => route.query.year, years], ([asked, all]) => {
       <template #tools>
         <div v-if="year" class="wt-period-group money-year">
           <button type="button" class="wt-period-arrow" :aria-label="$t('previousYear')" :disabled="!step(-1)" @click="picked = step(-1)!"><ChevronLeft aria-hidden="true" /></button>
-          <button type="button" class="money-all" :aria-label="year + ': ' + $t('allYears')" :title="$t('allYears')" @click="picked = ''">{{ year }}<X aria-hidden="true" /></button>
+          <button type="button" class="money-all" :aria-label="year + ': ' + $t('clearFilters')" :title="$t('clearFilters')" @click="picked = ''">{{ year }}<X aria-hidden="true" /></button>
           <button type="button" class="wt-period-arrow" :aria-label="$t('nextYear')" :disabled="!step(1)" @click="picked = step(1)!"><ChevronRight aria-hidden="true" /></button>
         </div>
+        <RangeTabs v-else-if="!entries || months.length" v-model="moneyRange" :spans="moneySpans" />
       </template>
       <template #default="{ covers }">
         <div v-if="charted" class="money-chart">
           <WideChart v-bind="chart" year="" joined from-zero :covers="covers" :inert="nothing" @update:year="picked = $event ?? ''" @open="open" />
-          <p v-if="nothing">{{ year && shown.every(({ rows }) => !rows.length) ? $t('nothingIn', { period: year }) : $t('nothingSelected') }}</p>
+          <p v-if="nothing">{{ shown.every(({ rows }) => !rows.length) ? $t('nothingIn', { period: period() }) : $t('nothingSelected') }}</p>
         </div>
       </template>
     </ChartTop>
@@ -134,7 +149,7 @@ watch([() => route.query.year, years], ([asked, all]) => {
         </EmptyState>
         <template v-else>
           <MoneyList v-for="view in views" :key="view.kind" v-model="grouping[view.kind]" :title="view.name" :tone="view.tone" :rows="view.list.rows" :total="view.list.total" :period="period(view.list.first)"
-            :empty="year ? $t('nothingIn', { period: year }) : $t('noRecordedEntriesYet')" :groupings="groupings[view.kind]" :state="view.state" @toggle="toggle(view.kind, $event)" @all="toggle(view.kind, { entries: entries[view.kind].map(({ id }) => id), state: view.state })" />
+            :empty="year || recent ? $t('nothingIn', { period: period() }) : $t('noRecordedEntriesYet')" :groupings="groupings[view.kind]" :state="view.state" @toggle="toggle(view.kind, $event)" @all="toggle(view.kind, { entries: entries[view.kind].map(({ id }) => id), state: view.state })" />
         </template>
       </div>
     </template>

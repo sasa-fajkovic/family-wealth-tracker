@@ -57,6 +57,57 @@ test('planned income stands on the same line and counts in the total', async ({ 
   expect(await shownMonths(page)).toEqual([told(-1, 300), told(0, 1000), told(1, 'No data'), told(2, 'No data'), told(3, 500)])
 })
 
+test('Insights shows the last 6 months, 1, 3 or 5 years or everything and remembers the choice', async ({ page, request }) => {
+  const { source } = await incomeSource(request, 'Ranges')
+  await create(request, 'data-points/batch', { items: [...Array.from({ length: 81 }, (_, i) => [i - 80, i === 80 ? 700 : 100]), [3, 500]]
+    .map(([offset, value]) => ({ asset_id: source.id, year_month: monthFromNow(offset), value })) })
+  await page.setViewportSize({ width: 393, height: 852 })
+  await page.goto('/insights')
+  const range = page.getByRole('group', { name: 'Chart time range' })
+  const plot = page.locator('.wide-plot')
+  await expect(range.getByRole('button')).toHaveText(['6M', '1Y', '3Y', '5Y', 'All'])
+  await expect(range.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
+  for (const [name, first, last, total, average] of [
+    ['6M', -5, 0, '1.200,00', '200'], ['1Y', -11, 0, '1.800,00', '150'], ['3Y', -35, 0, '4.200,00', '117'], ['5Y', -59, 0, '6.600,00', '110'], ['All', -80, 3, '9.200,00', '107'],
+  ] as const) {
+    await range.getByRole('button', { name }).click()
+    await expect(totalOf(page)).toHaveText(new RegExp(`^Total ${formatMonth(monthFromNow(first), 'short')} – ${formatMonth(monthFromNow(last), 'short')} ?${total}\\s€$`))
+    await expect(page.locator('.wealth-line')).toHaveText(`+600 € vs last month · Monthly average ${average} €`)
+    await expect(page.locator('.wealth-amount')).toHaveText('700,00 €')
+    await expect(plot).toHaveAttribute('aria-valuemax', String(last - first + 1))
+  }
+
+  await range.getByRole('button', { name: '3Y' }).click()
+  const top = (await plot.boundingBox())!.y
+  const year = String(new Date().getFullYear() - 1)
+  await page.getByRole('group', { name: 'Pick a year' }).getByRole('button', { name: year }).click()
+  await expect(page).toHaveURL('/insights?year=' + year)
+  await expect(range).toHaveCount(0)
+  await expect(totalOf(page)).toContainText('1.200,00')
+  expect((await plot.boundingBox())!.y).toBeCloseTo(top, 0)
+  await page.getByRole('button', { name: year + ': Clear filters' }).click()
+  await expect(range.getByRole('button', { name: '3Y' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(totalOf(page)).toContainText('4.200,00')
+
+  await range.getByRole('button', { name: '6M' }).click()
+  await page.reload()
+  await expect(range.getByRole('button', { name: '6M' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(totalOf(page)).toContainText('1.200,00')
+  await page.goto('/budget?card=income')
+  await expect(range.getByRole('button')).toHaveText(['1Y', '3Y', '5Y', 'All'])
+  await expect(page.locator('.wealth-line')).toContainText('Monthly average 150 €')
+})
+
+test('a range without income says so', async ({ page, request }) => {
+  const { source } = await incomeSource(request, 'Long ago')
+  await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(-20), value: 900 })
+  await page.goto('/insights')
+  await page.getByRole('group', { name: 'Chart time range' }).getByRole('button', { name: '6M' }).click()
+  const none = `Nothing in ${formatMonth(monthFromNow(-5), 'short')} – ${formatMonth(monthFromNow(0), 'short')}`
+  await expect(page.locator('.money-chart > p')).toHaveText(none)
+  await expect(page.locator('.money-none').first()).toHaveText(none)
+})
+
 test('Insights fits 320px in both themes', async ({ page, request }) => {
   const { source } = await incomeSource(request, 'Narrow')
   await create(request, 'data-points/batch', { items: [-1, 0, 3].map(offset => ({ asset_id: source.id, year_month: monthFromNow(offset), value: 12345.67 })) })

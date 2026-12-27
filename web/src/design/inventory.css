@@ -72,9 +72,8 @@ a.inventory-value:hover { background: var(--wt-selected); }
   .counts-row > span { grid-column: 1/-1; margin-top: .35rem; }
   .item-form .counts-row label { padding-inline: 0 .8rem; }
   .house-tools .house-search { padding-inline: .5rem; gap: .45rem; }
-  .house-tools .p-select .p-select-label { padding-inline: .6rem .1rem; font-size: .83rem; }
-  .house-tools .p-select .p-select-dropdown { width: 1.8rem; }
-  .house-tools .p-select .p-select-clear-icon { right: 1.72rem; }
+  .house-tools .p-select { --select-pad: .6rem; --select-arrow: 1.3rem; }
+  .house-tools .p-select .p-select-label { padding-right: .1rem; font-size: .83rem; }
   .house-tools .p-select.p-select-clearable .p-select-label { padding-right: 1.3rem; }
 }
 

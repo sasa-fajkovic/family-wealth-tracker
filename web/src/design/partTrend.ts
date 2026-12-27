@@ -44,7 +44,8 @@ export function partTrend(amounts: Amounts, chosen: string, span: number, today 
   const older = chosen >= first && chosen < start(now)
   const months = monthsBetween(start(older ? chosen : now), older ? chosen : last)
   const values = months.map(month => amounts.has(month) ? amounts.get(month)! / 100 : null)
-  const past = months.flatMap((month, i) => month <= now && values[i] !== null ? [values[i]] : [])
+  const before = Number.isFinite(span) ? shiftMonth(older ? chosen : now, -span) : ''
+  const past = months.flatMap((month, i) => month > before && month <= now && values[i] !== null ? [values[i]] : [])
   const marked = months.indexOf(chosen)
   return {
     months, values,

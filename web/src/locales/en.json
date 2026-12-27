@@ -693,6 +693,7 @@
   "settings": "Settings",
   "setup": "Setup",
   "shopping": "Shopping",
+  "shortMonths": "{count}M",
   "shortYears": "{count}Y",
   "shortfall": "Shortfall",
   "show": "Show",
@@ -876,7 +877,6 @@
   "nothingOnThisDay": "Nothing on this day.",
   "insights": "Insights",
   "groupBy": "Group by",
-  "allYears": "All years",
   "nothingSelected": "Nothing selected",
   "nothingIn": "Nothing in {period}",
   "showAllCount": "Show all {count}"

@@ -35,11 +35,10 @@ const covers = computed((): Cover[] | undefined => {
 .wealth-tools { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
 .wealth-tools :deep(.wt-soft-select) { padding: 2px; border: 1px solid var(--wt-surface-border); border-radius: calc(var(--wt-radius) + 3px); background: var(--wt-surface); }
 .wealth-tools :deep(.wt-soft-select .p-togglebutton) { min-height: 2.5rem; }
-.wealth-tools :deep(.p-select) { min-width: 0; min-height: 2.75rem; border-color: var(--wt-surface-border); }
+.wealth-tools :deep(.p-select) { --select-pad: .8rem; --select-arrow: 1.4rem; min-width: 0; min-height: 2.75rem; border-color: var(--wt-surface-border); }
 .wealth-tools :deep(.p-select:hover) { border-color: var(--wt-field-border); }
-.wealth-tools :deep(.p-select-label) { display: flex; align-items: center; gap: .45rem; padding-inline: .8rem .2rem; font-size: .865rem; font-weight: 560; }
+.wealth-tools :deep(.p-select-label) { display: flex; align-items: center; gap: .45rem; padding-right: .2rem; font-size: .865rem; font-weight: 560; }
 .wealth-tools :deep(.p-select-label span) { overflow: hidden; text-overflow: ellipsis; }
-.wealth-tools :deep(.p-select-dropdown) { width: 1.9rem; }
 .wealth-head.laid { position: absolute; z-index: 1; inset: 0 0 auto; margin-bottom: 0; pointer-events: none; }
 .wealth-head.laid > :first-child { justify-self: start; }
 .laid :deep(:is(button, a, .p-select)) { pointer-events: auto; }
@@ -48,8 +47,7 @@ const covers = computed((): Cover[] | undefined => {
   .wealth-tools { justify-content: flex-start; }
 }
 @media (max-width: 640px) {
-  .wealth-tools > :deep(.p-select) { flex: 1 1 7rem; }
-  .wealth-tools :deep(.p-select-label) { padding-inline: .65rem 0; font-size: .82rem; }
-  .wealth-tools :deep(.p-select-dropdown) { width: 1.5rem; }
+  .wealth-tools > :deep(.p-select) { --select-pad: .65rem; --select-arrow: 1.2rem; flex: 1 1 7rem; }
+  .wealth-tools :deep(.p-select-label) { padding-right: 0; font-size: .82rem; }
 }
 </style>
