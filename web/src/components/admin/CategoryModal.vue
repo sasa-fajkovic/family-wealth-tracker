@@ -4,14 +4,14 @@ import { ref, computed, watch } from 'vue'
 import type { Category, CreateCategoryPayload, UpdateCategoryPayload } from '../../types/index'
 import { categoryOptions, sectionOfType } from './householdCategories'
 import { useEdited } from '../../composables/useEdited'
-import { palette } from '../../utils/palette'
+import { palette, swatches } from '../../utils/palette'
 import { hasKeyboard } from '../../utils/keyboard'
 import { toSlug } from '../../../../server/src/shared/slug'
+import ColorSwatches from '../ui/ColorSwatches.vue'
 import IconField from '../ui/IconField.vue'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
-import ColorPicker from 'primevue/colorpicker'
 import Button from 'primevue/button'
 import ToggleSwitch from 'primevue/toggleswitch'
 
@@ -29,8 +29,8 @@ const props = defineProps<{
 
 function pickUniqueColor(): string {
   const used = new Set((props.existingColors ?? []).map(c => c.toLowerCase()))
-  const available = palette.filter(c => !used.has(c.toLowerCase()))
-  const pool = available.length > 0 ? available : palette
+  const offered = swatches.map(({ value }) => value)
+  const pool = [offered, palette].map(colors => colors.filter(c => !used.has(c))).find(colors => colors.length) ?? offered
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
@@ -59,10 +59,6 @@ const slugConflict = computed(() => {
   return props.existingCategories?.some(c => c.type === categoryType.value && (c.id === slug || c.name.toLowerCase() === name.value.trim().toLowerCase())) ?? false
 })
 const counted = computed(() => categoryType.value === 'asset' || categoryType.value === 'liability')
-const colorHex = computed({
-  get: () => color.value.replace('#', ''),
-  set: (v: string) => { color.value = '#' + v },
-})
 
 function handleSubmit() {
   if (!name.value.trim()) {
@@ -124,15 +120,9 @@ function handleSubmit() {
         <input id="category-slug" type="text" :value="slugPreview" readonly class="wt-field cursor-not-allowed" />
         <span role="alert">{{ $t('aCategoryWithId') }}{{ slugPreview }}{{ $t('alreadyExists') }}</span>
       </label>
-      <div class="form-field">
-        <span>{{ $t('color') }}</span>
-        <div class="flex items-center gap-3">
-          <ColorPicker v-model="colorHex" format="hex" />
-          <div class="house-swatches">
-            <button v-for="swatch in palette.slice(0,8)" :key="swatch" type="button" :aria-label="$t('chooseColor') + ' ' + swatch" :aria-pressed="color === swatch" :style="{background:swatch}" @click="color = swatch" />
-          </div>
-          <span class="form-hint">{{ color }}</span>
-        </div>
+      <div class="form-field" role="group" :aria-label="$t('color')">
+        <span aria-hidden="true">{{ $t('color') }}</span>
+        <ColorSwatches v-model="color" />
       </div>
       <div v-if="categoryType === 'asset'" class="form-field">
         <label for="category-rate">{{ $t('annualProjectionRate') }}</label>

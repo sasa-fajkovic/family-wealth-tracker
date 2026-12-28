@@ -3,13 +3,12 @@ import { tr } from '../../i18n'
 import { computed, ref, watch } from 'vue'
 import { Check, Search, X } from '@lucide/vue'
 import Button from 'primevue/button'
-import ColorPicker from 'primevue/colorpicker'
 import Dialog from 'primevue/dialog'
 import Glyph from '../../design/Glyph.vue'
 import { iconCatalog, iconGroups } from '../../design/icons'
 import type { IconId } from '../../types'
-import { itemSwatches } from '../../utils/palette'
 import { hasKeyboard } from '../../utils/keyboard'
+import ColorSwatches from './ColorSwatches.vue'
 
 const props = defineProps<{
   kind: 'item' | 'category'
@@ -25,15 +24,6 @@ const props = defineProps<{
 const emit = defineEmits<{ choose: [icon?: IconId]; color: [value?: string]; close: [] }>()
 const scope = computed(() => props.kind === 'category' ? tr('category')
   : { income: tr('incomeSourceLabel'), pocket: tr('pocket'), asset: tr('asset'), liability: tr('debt'), costs: tr('cost') }[props.section])
-const picked = computed(() => props.itemColor?.toLowerCase())
-const customColor = computed(() => !!picked.value && !itemSwatches.some(swatch => swatch.value === picked.value))
-const customLabel = computed(() => tr('customColor') + (customColor.value ? ' ' + picked.value : ''))
-const mixing = ref(false)
-const dismissing = ref(false)
-const hex = computed({
-  get: () => (picked.value ?? itemSwatches[0].value).slice(1),
-  set: value => emit('color', '#' + value),
-})
 const search = ref('')
 const input = ref<HTMLInputElement>()
 const results = ref<HTMLElement>()
@@ -95,13 +85,7 @@ function move(event: KeyboardEvent) {
         <button type="button" class="inherit" :aria-pressed="!itemColor" @click="emit('color')">
           <i :style="{ background: color }" />{{ $t(section === 'pocket' ? 'automatic' : 'categoryColor') }}
         </button>
-        <div class="house-swatches">
-          <button v-for="swatch in itemSwatches" :key="swatch.value" type="button" :aria-label="swatch.label" :title="swatch.label"
-            :aria-pressed="picked === swatch.value" :style="{ background: swatch.value }" @click="emit('color', swatch.value)" />
-          <ColorPicker v-model="hex" format="hex" class="mixer" :class="{ chosen: customColor }"
-            :pt="{ preview: { 'aria-label': customLabel, title: customLabel } }"
-            @show="mixing = true" @hide="mixing = false" @keydown.capture="dismissing = mixing" @keydown.esc="dismissing && $event.stopPropagation()" />
-        </div>
+        <ColorSwatches :model-value="itemColor" @update:model-value="emit('color', $event)" />
       </div>
       <div class="tools">
         <div class="search">
@@ -140,10 +124,6 @@ function move(event: KeyboardEvent) {
 .target p { color: var(--wt-text-muted); margin: .1rem 0 0; font-size: .82rem; }
 .done { flex: none; margin-left: auto; }
 .colors { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; }
-.colors .house-swatches { gap: .45rem; }
-.colors .house-swatches button, .mixer :deep(input) { width: 1.75rem; height: 1.75rem; min-height: 0; border-radius: 50%; }
-.mixer:not(.chosen) :deep(input) { background-image: conic-gradient(#ef4444, #fbbf24, #84cc16, #0ea5e9, #6366f1, #ec4899, #ef4444); }
-.mixer.chosen :deep(input) { outline: 2px solid var(--wt-text); outline-offset: 1px; }
 .inherit { display: inline-flex; align-items: center; gap: .45rem; min-height: 2rem; padding-inline: .65rem .8rem; border: 1px solid var(--wt-surface-border); border-radius: .85rem; font-weight: 600; }
 .inherit i { width: .8rem; height: .8rem; border-radius: 50%; }
 .search { flex: 1; min-width: 0; padding-inline: .75rem .4rem; border: 1px solid var(--wt-surface-border); background: var(--paper); color: var(--wt-text-muted); }

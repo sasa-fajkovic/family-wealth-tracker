@@ -140,7 +140,7 @@ defineExpose({ openCreate })
           <Glyph :name="row.name" :type="sectionOfType(row.type)" :icon="row.icon" :color="row.color" />
           <div>
             <h2>{{ row.name }}</h2>
-            <p>{{ categoryNames[row.type] }}<template v-if="row.type === 'asset' || row.type === 'liability'"> · {{ (row.projected_yearly_growth * 100).toLocaleString(locale, { maximumFractionDigits: 2 }) }}{{ $t('annualProjection') }}</template></p>
+            <p>{{ categoryNames[row.type] }}<template v-if="row.type === 'asset'"> · {{ (row.projected_yearly_growth * 100).toLocaleString(locale, { maximumFractionDigits: 2 }) }}{{ $t('annualProjection') }}</template></p>
           </div>
           <button type="button" :title="$t('editCategory')" :aria-label="$t('editCategory') + ' ' + row.name" @click="saveError = null; modal = { mode: 'edit', item: row }"><Pencil /></button>
           <button type="button" :title="$t('deleteCategory')" :aria-label="$t('deleteCategory') + ' ' + row.name" class="remove" @click="removing = row"><Trash2 /></button>
