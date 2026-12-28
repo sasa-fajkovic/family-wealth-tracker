@@ -6,44 +6,48 @@ const opened = reactive(new Set<string>())
 import { computed, reactive } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ChevronRight } from '@lucide/vue'
+import FullCard from '../../components/ui/FullCard.vue'
+import FullTitle from '../../components/ui/FullTitle.vue'
 import { formatShare, formatWholeEur } from '../../utils/formatters'
 import { balancePage, pocketGroup } from '../../utils/pocketWealth'
 import Change from './Change.vue'
 import type { Row } from './timeline'
 
-const props = defineProps<{ title: string; note?: string; rows: Row[] }>()
+const props = defineProps<{ title: string; shows: string; note?: string; rows: Row[] }>()
 const owned = computed(() => props.rows.filter(row => row.share))
 const largest = computed(() => Math.max(1, ...props.rows.map(row => Math.abs(row.value))))
 const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id) : opened.delete(id)
 </script>
 
 <template>
-  <section class="wt-card own-list">
-    <header>
-      <h2>{{ title }}</h2>
-      <span v-if="note">{{ note }}</span>
-    </header>
-    <div v-if="owned.length > 1" class="own-mix" aria-hidden="true">
-      <i v-for="row in owned" :key="row.id" :style="{ flexGrow: row.share!, background: row.color }" />
-    </div>
-    <details v-for="row in rows" :key="row.id" class="own-group" :open="opened.has(row.id)" :style="{ '--tint': row.color }" @toggle="keep(row.id, $event.currentTarget as HTMLDetailsElement)">
-      <summary class="own-row">
-        <i class="own-dot" aria-hidden="true" />
-        <span class="own-name">{{ row.name }}<small><template v-if="row.debt">{{ $t('owed') }}</template><template v-else-if="row.share">{{ formatShare(row.share) }} {{ $t('ofAssets') }}</template><template v-if="row.note"> · {{ row.note }}</template></small></span>
-        <span class="own-bar" aria-hidden="true"><i v-if="row.value" :style="{ width: Math.abs(row.value) / largest * 100 + '%' }" /></span>
-        <Change v-if="row.change" class="own-change" :value="row.change" :debt="row.debt" /><span v-else class="own-change" />
-        <strong>{{ formatWholeEur(row.value) }}</strong>
-        <ChevronRight aria-hidden="true" />
-      </summary>
-      <RouterLink v-for="item in row.items" :key="item.id" class="own-item" :to="balancePage(item.id, 'projections', { query: $route.query })">
-        <span>{{ item.name }}<small>{{ item.note }}</small></span>
-        <Change v-if="item.change" class="own-change" :value="item.change" :debt="item.debt" /><span v-else class="own-change" />
-        <strong>{{ formatWholeEur(item.value) }}</strong>
-      </RouterLink>
-      <RouterLink v-if="row.id === pocketGroup" class="own-item own-all" to="/pockets">{{ $t('openPockets') }}</RouterLink>
-    </details>
-    <slot />
-  </section>
+  <FullCard v-slot="{ full, to }" name="own" :page="$t('projections')" :note="shows">
+    <section class="wt-card own-list">
+      <header>
+        <FullTitle :title="title" :to="to" />
+        <span v-if="note">{{ note }}</span>
+      </header>
+      <div v-if="owned.length > 1" class="own-mix" aria-hidden="true">
+        <i v-for="row in owned" :key="row.id" :style="{ flexGrow: row.share!, background: row.color }" />
+      </div>
+      <details v-for="row in rows" :key="row.id + full" class="own-group" :open="full || opened.has(row.id)" :style="{ '--tint': row.color }" @toggle="full || keep(row.id, $event.currentTarget as HTMLDetailsElement)">
+        <summary class="own-row">
+          <i class="own-dot" aria-hidden="true" />
+          <span class="own-name">{{ row.name }}<small><template v-if="row.debt">{{ $t('owed') }}</template><template v-else-if="row.share">{{ formatShare(row.share) }} {{ $t('ofAssets') }}</template><template v-if="row.note"> · {{ row.note }}</template></small></span>
+          <span class="own-bar" aria-hidden="true"><i v-if="row.value" :style="{ width: Math.abs(row.value) / largest * 100 + '%' }" /></span>
+          <Change v-if="row.change" class="own-change" :value="row.change" :debt="row.debt" /><span v-else class="own-change" />
+          <strong>{{ formatWholeEur(row.value) }}</strong>
+          <ChevronRight aria-hidden="true" />
+        </summary>
+        <RouterLink v-for="item in row.items" :key="item.id" class="own-item" :to="balancePage(item.id, 'projections', { query: $route.query })">
+          <span>{{ item.name }}<small>{{ item.note }}</small></span>
+          <Change v-if="item.change" class="own-change" :value="item.change" :debt="item.debt" /><span v-else class="own-change" />
+          <strong>{{ formatWholeEur(item.value) }}</strong>
+        </RouterLink>
+        <RouterLink v-if="row.id === pocketGroup" class="own-item own-all" to="/pockets">{{ $t('openPockets') }}</RouterLink>
+      </details>
+      <slot />
+    </section>
+  </FullCard>
 </template>
 
 <style scoped>

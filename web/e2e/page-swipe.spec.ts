@@ -200,3 +200,15 @@ test('a laptop window ignores swipes', async ({ page }) => {
   await swipe(page, [900, 780], [500, 780])
   await expect(page).toHaveURL(/\/budget/)
 })
+
+test('a swipe does nothing while a card fills the screen', async ({ page, request }) => {
+  const { salary } = await willowHousehold(request)
+  await editMonth(request, '2031-01', { income: [{ asset_id: salary, amount_cents: 300000 }] })
+  await page.goto('/budget?month=2031-01&card=income')
+  await expect(page.locator('.full-card')).toBeVisible()
+  await left(page)
+  await right(page)
+  await page.waitForTimeout(400)
+  await expect(page).toHaveURL('/budget?month=2031-01&card=income')
+  await expect(page.locator('.full-card')).toBeVisible()
+})

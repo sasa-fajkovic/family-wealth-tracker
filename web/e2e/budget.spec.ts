@@ -1785,7 +1785,7 @@ test('links from elsewhere open the right form once', async ({ page, request }) 
   await expect(page).toHaveURL('/budget?month=2031-01')
 })
 
-test('the amounts at the top of the plan open the big card of their part', async ({ page, request }) => {
+test('the amounts at the top of the plan open the full-screen card of their part', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
   for (const [month, amount_cents] of [['2030-12', 30000], ['2031-01', 40000]] as const) {
@@ -1801,37 +1801,31 @@ test('the amounts at the top of the plan open the big card of their part', async
       await total(page, title).click()
       await expect(page).toHaveURL(`/budget?month=2031-01&card=${card}`)
       await expect(page.locator('.funnel')).toHaveCount(0)
-      await expect(page.locator('.part-top')).toContainText(new RegExp(`${title} · January 2031\\s*${cents}\\s€`))
-      await expect(page.locator('.part-top').getByRole('slider', { name: title })).toBeVisible()
+      await expect(page.locator('.full-top')).toContainText(/Plan\s*January 2031/)
+      await expect(page.locator('#plan-' + card).locator('header')).toContainText(new RegExp(`${title}\\s*${cents}\\s€`))
       await expect(page.locator('.plan-section')).toHaveCount(1)
-      await expect(page.locator('#plan-' + card).getByRole('heading', { level: 2 })).toBeFocused()
+      await expect(page.locator('.full-card')).toBeFocused()
       await expect(amount(page, line)).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
-      await page.locator('.part-top .back').click()
+      await page.getByRole('button', { name: 'Plan', exact: true }).click()
       await expect(page).toHaveURL('/budget?month=2031-01')
       await expect(page.locator('.plan-section')).toHaveCount(4)
-      await expect(page.locator('#plan-' + card).getByRole('heading', { level: 2 })).toBeFocused()
+      await expect(page.locator('#plan-' + card).getByRole('link', { name: title, exact: true })).toBeFocused()
     }
   }
 })
 
-test('a big card changes the month, keeps unsaved amounts safe and gets its lines back', async ({ page, request }) => {
+test('a full-screen card keeps unsaved amounts safe, saves them and gets its lines back', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
-  for (const month of ['2030-12', '2031-01']) await editMonth(request, month, { ...willowMonth(ids, holidays.id), pockets: [{ pocket_id: holidays.id, amount_cents: 80000 }] })
-  await page.goto('/budget?month=2030-12')
+  await editMonth(request, '2031-01', { ...willowMonth(ids, holidays.id), pockets: [{ pocket_id: holidays.id, amount_cents: 80000 }] })
+  await page.goto('/budget?month=2031-01')
   await page.locator('#plan-costs').getByRole('link', { name: 'Costs' }).click()
-  await expect(page).toHaveURL('/budget?month=2030-12&card=costs')
-  const chart = page.locator('.part-top .wide-plot')
-  const height = (await chart.boundingBox())!.height
-  await page.getByRole('button', { name: 'Next month' }).click()
   await expect(page).toHaveURL('/budget?month=2031-01&card=costs')
-  await expect(page.locator('.part-top')).toContainText('Costs · January 2031')
-  expect((await chart.boundingBox())!.height).toBeCloseTo(height)
-
   await amount(page, 'Rent').fill('1000')
-  await expect(page.locator('.part-top')).toContainText('1.600,00 €')
-  await page.locator('.part-top .back').click()
+  await expect(page.locator('#plan-costs header').first()).toContainText('1.600,00 €')
+  await expect(page.locator('.plan-bar')).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: 'Plan', exact: true }).click()
   await expect(unsaved(page)).toHaveCount(0)
   await expect(amount(page, 'Rent')).toHaveValue('1000')
   await amount(page, 'Rent').fill('1100')

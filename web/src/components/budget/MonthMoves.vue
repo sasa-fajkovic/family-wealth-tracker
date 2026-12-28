@@ -4,6 +4,9 @@ import { ArrowRight } from '@lucide/vue'
 import type { BudgetMonth, LedgerLine } from '../../types/budget'
 import { budgetMoney, dayLabel, signedMoney } from '../../utils/budget'
 import { endLabel } from '../../utils/budgetMoves'
+import { formatMonth } from '../../utils/format'
+import FullCard from '../ui/FullCard.vue'
+import FullTitle from '../ui/FullTitle.vue'
 
 const props = defineProps<{ data: BudgetMonth }>()
 const moves = computed(() => props.data.ledger.filter(({ source }) => source === 'move').sort((a, b) => b.amount_cents - a.amount_cents))
@@ -14,16 +17,18 @@ function amount({ from, to, amount_cents }: LedgerLine) {
 </script>
 
 <template>
-  <section v-if="moves.length" class="wt-card plan-section moves" aria-labelledby="moves-title">
-    <header>
-      <h2 id="moves-title">{{ $t('movesThisMonth') }}</h2>
-      <RouterLink :to="{ path: '/ledger', query: { month: data.month, show: 'moves' } }">{{ $t('openLedger') }}<ArrowRight aria-hidden="true" /></RouterLink>
-    </header>
-    <ul class="month-moves">
-      <li v-for="move in moves" :key="move.id">
-        <span>{{ endLabel(move.from) }} <ArrowRight :aria-label="$t('movedTo')" /> {{ endLabel(move.to) }}<small class="note-text">{{ [move.date && dayLabel(move.date), move.note].filter(Boolean).join(' · ') }}</small></span>
-        <b>{{ amount(move) }}</b>
-      </li>
-    </ul>
-  </section>
+  <FullCard v-if="moves.length" v-slot="{ to }" name="moves" :page="$t('plan')" :note="formatMonth(data.month)">
+    <section class="wt-card plan-section moves" aria-labelledby="moves-title">
+      <header>
+        <FullTitle id="moves-title" :title="$t('movesThisMonth')" :to="to" />
+        <RouterLink :to="{ path: '/ledger', query: { month: data.month, show: 'moves' } }">{{ $t('openLedger') }}<ArrowRight aria-hidden="true" /></RouterLink>
+      </header>
+      <ul class="month-moves">
+        <li v-for="move in moves" :key="move.id">
+          <span>{{ endLabel(move.from) }} <ArrowRight :aria-label="$t('movedTo')" /> {{ endLabel(move.to) }}<small class="note-text">{{ [move.date && dayLabel(move.date), move.note].filter(Boolean).join(' · ') }}</small></span>
+          <b>{{ amount(move) }}</b>
+        </li>
+      </ul>
+    </section>
+  </FullCard>
 </template>

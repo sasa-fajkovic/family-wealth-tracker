@@ -10,6 +10,7 @@ import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
 import EmptyState from '../components/ui/EmptyState.vue'
 import { useMonthLink } from '../composables/chosenMonth'
+import { provideFullCard } from '../composables/useFullCard'
 import { useQuery } from '../composables/useQuery'
 import { useRecords } from '../composables/useRecords'
 import { spans, useSharedFilters } from '../composables/useSharedFilters'
@@ -87,6 +88,8 @@ const rows = computed(() => {
   const start = timeline.months.indexOf(shown.value.start)
   return rowsAt({ ...timeline, holdings }, timeline.today, start < 0 ? undefined : start)
 })
+const card = provideFullCard(() => rows.value.length && !year.value ? ['own'] : [])
+const filters = computed(() => [shown.value && formatMonth(shown.value.at), people.value.find(({ id }) => id === person.value)?.name, group.value?.name].filter(Boolean).join(' · '))
 const missing = computed(() => {
   const { observed = 0, total = 0 } = summary.value?.monthly_coverage ?? {}
   return observed < total && !group.value ? { observed, total } : undefined
@@ -110,12 +113,12 @@ watch(people, all => { if (person.value && all.length && !all.some(({ id }) => i
 </script>
 
 <template>
-  <WealthPage>
+  <WealthPage :bare="!!card">
     <div v-if="error" class="wealth-wait mb-4">
       <Message severity="error" class="w-full">{{ $t('couldNotLoadData') }} {{ error }}</Message>
       <Button class="mt-2" :label="$t('retry')" text @click="retry" />
     </div>
-    <ChartTop :charted="!!shown">
+    <ChartTop v-if="!card" :charted="!!shown">
       <template #figures>
         <WealthFigure :label="title + (year && shown ? ' · ' + formatMonth(shown.at) : '')" :amount="formatEur(shown?.value ?? null)">
           <template v-if="shown">
@@ -149,7 +152,7 @@ watch(people, all => { if (person.value && all.length && !all.some(({ id }) => i
         <p v-if="!history.rows.some(({ month }) => month.startsWith(year!.year))" class="wt-card wealth-none">{{ $t('noEntriesInYear', { year: year.year }) }}</p>
         <MonthList ref="list" v-model:open="opened" :rows="history.rows" :debt="history.debt" :year="year.year" @edit="(line, month) => entry = { line, month }" />
       </template>
-      <WealthRows v-else-if="rows.length" :title="$t('ownAndOwe')" :note="shown?.since == null ? undefined : $t('changeSince') + ' ' + formatMonth(shown.start)" :rows="rows" :people="people" :unfolded="!!group" />
+      <WealthRows v-else-if="rows.length" :shows="filters" :title="$t('ownAndOwe')" :note="shown?.since == null ? undefined : $t('changeSince') + ' ' + formatMonth(shown.start)" :rows="rows" :people="people" :unfolded="!!group" />
     </div>
     <div v-else-if="!error" class="wealth-wait"><Skeleton height="24rem" border-radius="1rem" /></div>
     <AmountDialog v-if="entry" :item="entry.line.item" :month="entry.month" :debt="entry.line.item.debt" :value="entry.line.amount" :entry="entry.line.entry?.derived ? undefined : entry.line.entry?.id" @close="entry = undefined" />

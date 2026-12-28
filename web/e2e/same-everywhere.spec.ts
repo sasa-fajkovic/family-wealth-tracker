@@ -350,17 +350,6 @@ test('cleared filters stay cleared after coming back', async ({ page, request })
   await expect(page.getByRole('article')).toHaveCount(3)
 })
 
-test('looking at months without a plan does not make the chart longer', async ({ page, request }) => {
-  const ids = await willowHousehold(request)
-  for (const offset of [-1, 0, 1]) await editMonth(request, monthFromNow(offset), { costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 110000 }] })
-  await page.goto('/budget?card=costs&month=' + monthFromNow(1))
-  const last = page.locator('.wide-axis').getByRole('button').last()
-  await expect(last).toHaveAccessibleName(formatMonth(monthFromNow(1)))
-  await page.getByRole('button', { name: 'Next month', exact: true }).click({ clickCount: 2 })
-  await expect(page.locator('[data-month-trigger]')).toHaveAttribute('aria-label', 'Budget month: ' + formatMonth(monthFromNow(3)))
-  await expect(last).toHaveAccessibleName(formatMonth(monthFromNow(1)))
-})
-
 test('every way back is as large as the way in', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
@@ -371,7 +360,7 @@ test('every way back is as large as the way in', async ({ page, request }) => {
     await page.goto('/budget?month=2031-01')
     const way = await size('.funnel .income span')
     for (const [address, label] of [
-      ['/budget?month=2031-01&card=income', 'Plan'], ['/pocket?month=2031-01&item=' + holidays.id, 'Pockets'], ['/data-points?asset=' + ids.fund, 'Overview'],
+      ['/pocket?month=2031-01&item=' + holidays.id, 'Pockets'], ['/data-points?asset=' + ids.fund, 'Overview'],
     ]) {
       await page.goto(address)
       await expect(page.locator('main .back')).toHaveText(label)

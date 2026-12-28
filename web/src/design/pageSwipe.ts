@@ -84,7 +84,7 @@ export function usePageSwipe(neighbor: (step: Step) => RouteLocationRaw | undefi
     finish?.()
     const { clientX: x, clientY: y } = touches[0]
     if (touches.length > 1 || !phone.matches || zoomed() || turn || x < BROWSER_EDGE || x > innerWidth - BROWSER_EDGE) return
-    if (!(target instanceof Element) || !target.closest('.page-here, .house-dock') || target.matches(':is(input, textarea):focus') || scrollsSideways(target)) return
+    if (document.querySelector('.full-card') || !(target instanceof Element) || !target.closest('.page-here, .house-dock') || target.matches(':is(input, textarea):focus') || scrollsSideways(target)) return
     drag = { overChart: !!target.closest('[role=slider], [type=range]'), began: time, x, y, time, speed: 0, distance: 0 }
   }
 

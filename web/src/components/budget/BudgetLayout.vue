@@ -7,7 +7,7 @@ import MonthPicker from '../ui/MonthPicker.vue'
 import PageShell from '../ui/PageShell.vue'
 import SectionTabs from '../ui/SectionTabs.vue'
 
-const props = defineProps<{ month: string; switching: boolean; data?: BudgetMonth; inside?: boolean }>()
+const props = defineProps<{ month: string; switching: boolean; data?: BudgetMonth; inside?: boolean; bare?: boolean }>()
 defineEmits<{ select: [month: string] }>()
 function stateOf(month: string) {
   const name = formatMonth(month)
@@ -20,7 +20,7 @@ function stateOf(month: string) {
 
 <template>
   <component :is="inside ? 'div' : PageShell" class="budget-page" :class="inside ? 'inside' : 'wide-page'">
-    <header class="budget-toolbar">
+    <header v-if="!bare" class="budget-toolbar">
       <template v-if="!inside">
         <h1 class="wt-page-title">{{ $t('budget') }}</h1>
         <SectionTabs />

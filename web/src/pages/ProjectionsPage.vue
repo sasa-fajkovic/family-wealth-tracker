@@ -7,8 +7,9 @@ import { formatYears } from '../i18n'
 import { formatMonth } from '../utils/format'
 import { formatWholeEur } from '../utils/formatters'
 import { useMonthLink } from '../composables/chosenMonth'
-import { difference } from '../design/projections/model'
+import { difference, scenarios } from '../design/projections/model'
 import { horizons, useForecasts } from '../composables/useForecasts'
+import { provideFullCard } from '../composables/useFullCard'
 import { useQuery } from '../composables/useQuery'
 import '../design/projections/forecast.css'
 import Change from '../design/wealth/Change.vue'
@@ -43,15 +44,17 @@ const shown = computed(() => {
     out: notCounted(timeline.value, at, answer.value), apart: timeline.value.holdings.filter(holding => !holding.joined).map(({ name }) => name),
   }
 })
+const filters = computed(() => [shown.value && formatMonth(shown.value.month), scenario.value !== 'base' && scenarios.find(({ id }) => id === scenario.value)?.name].filter(Boolean).join(' · '))
+const card = provideFullCard(() => shown.value?.rows.length ? ['own'] : [])
 watch(() => shown.value?.years, years => { if (years && picked.value && !years.includes(picked.value)) picked.value = null })
 </script>
 
 <template>
-  <WealthPage>
+  <WealthPage :bare="!!card">
     <div v-if="error" class="wealth-wait fc-card" role="alert">{{ error }} <button class="fc-link" @click="retry++">{{ $t('tryAgain') }}</button></div>
     <div v-else-if="!answer || !forecast" class="wealth-wait" role="status" :aria-label="$t('loadingProjections')"><Skeleton height="24rem" border-radius="1rem" /></div>
     <template v-else>
-      <ChartTop :charted="!!shown">
+      <ChartTop v-if="!card" :charted="!!shown">
         <template #figures>
           <WealthFigure :label="$t('netWorthLabel') + (shown ? ' · ' + formatMonth(shown.month) : '')" :amount="formatWholeEur(shown?.value ?? null)">
             <i18n-t v-if="shown && shown.change !== null" keypath="fromTodayWithoutSavings" scope="global"><template #change><Change :value="shown.change" /></template></i18n-t>
@@ -68,7 +71,7 @@ watch(() => shown.value?.years, years => { if (years && picked.value && !years.i
       <div class="wide-field" :aria-busy="loading">
         <p v-for="issue in issues" :key="issue" class="fc-notice">{{ issue }}</p>
         <p v-if="shown && !shown.joined" class="fc-notice">{{ $t('countedOnlyTodayOrLater', { names: shown.apart.join(', ') }) }}</p>
-        <OwnList v-if="shown?.rows.length" :title="$t('wouldOwnAndOwe', { year: shown.year })" :note="$t('changeFromToday')" :rows="shown.rows">
+        <OwnList v-if="shown?.rows.length" :shows="filters" :title="$t('wouldOwnAndOwe', { year: shown.year })" :note="$t('changeFromToday')" :rows="shown.rows">
           <footer class="own-foot">
             <span v-if="shown.out.length">{{ $t('notInForecast', { names: shown.out.join(', ') }) }}</span>
             <RouterLink :to="monthLink('/admin?view=categories')">{{ $t('manageRates') }}<ArrowRight aria-hidden="true" /></RouterLink>
