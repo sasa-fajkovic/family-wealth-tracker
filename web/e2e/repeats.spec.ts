@@ -700,6 +700,17 @@ test('an archived pocket stays on its old cost and is not offered for a new one'
   await expect(page.getByRole('option')).toHaveText(['Budget', 'This month’s budget', 'Pockets', 'Holidays'])
 })
 
+test('a cost is paid from the budget, without headings, while there is no pocket to choose', async ({ page, request }) => {
+  await willowHousehold(request)
+  const { id } = await addPocket(request, { name: 'Garden' })
+  await expect(await request.patch('/api/v1/budget/pockets/' + id, { data: { archived: true } })).toBeOK()
+  await page.goto('/budget?month=2031-01&add=cost')
+  const form = dialog(page, 'Add cost')
+  await expect(field(form, 'Paid from')).toHaveText('This month’s budget')
+  await field(form, 'Paid from').click()
+  await expect(page.getByRole('option')).toHaveText(['This month’s budget'])
+})
+
 test('a yearly income can stop and a pocket with bills stays open', async ({ page, request }) => {
   const { housing, support } = await household(request)
   await addFee(request, housing, '2031-02')
