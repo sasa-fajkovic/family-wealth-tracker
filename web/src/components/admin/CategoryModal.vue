@@ -18,7 +18,7 @@ import ToggleSwitch from 'primevue/toggleswitch'
 const props = defineProps<{
   mode: 'create' | 'edit'
   item?: Category
-  preferredKind?: string | null
+  preferredKind?: Category['type'] | null
   existingColors?: string[]
   existingCategories?: Category[]
   saving: boolean
@@ -40,9 +40,7 @@ const rateInput = ref<number | null>(
   props.mode === 'edit' ? props.item!.projected_yearly_growth * 100 : 0
 )
 const color = ref(props.mode === 'edit' ? props.item!.color : pickUniqueColor())
-const categoryType = ref<Category['type']>(
-  props.mode === 'edit' ? props.item!.type : props.preferredKind === 'expense' || props.preferredKind === 'cash-inflow' || props.preferredKind === 'liability' ? props.preferredKind : 'asset'
-)
+const categoryType = ref<Category['type'] | undefined>(props.item?.type ?? props.preferredKind ?? undefined)
 watch(categoryType, type => {
   if (type !== 'asset') rateInput.value = 0
 })
@@ -61,6 +59,10 @@ const slugConflict = computed(() => {
 const counted = computed(() => categoryType.value === 'asset' || categoryType.value === 'liability')
 
 function handleSubmit() {
+  if (!categoryType.value) {
+    validationError.value = tr('typeIsRequired')
+    return
+  }
   if (!name.value.trim()) {
     validationError.value = tr('nameIsRequired')
     return
@@ -113,7 +115,7 @@ function handleSubmit() {
       <div class="name-pair">
         <IconField v-model="icon" :disabled="saving"
           kind="category" :name="name" :color="color"
-          :section="sectionOfType(categoryType)" />
+          :section="categoryType ? sectionOfType(categoryType) : 'category'" />
         <label class="form-field" for="category-name">{{ $t('categoryName') }}<InputText id="category-name" v-model="name" :autofocus="hasKeyboard()" autocomplete="off" /></label>
       </div>
       <label v-if="slugConflict" class="form-field" for="category-slug">{{ $t('idSlugReadOnly') }}

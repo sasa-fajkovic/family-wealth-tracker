@@ -13,6 +13,7 @@ test('category defaults and asset overrides control current wealth and planned p
   let dialog = page.getByRole('dialog', { name: 'Add category' })
   const categoryName = `Inclusion category ${suffix}`
   await dialog.getByRole('textbox').first().fill(categoryName)
+  await dialog.getByRole('radio', { name: 'Assets' }).check()
   await dialog.getByRole('spinbutton').fill('5')
   const currentSwitch = dialog.getByRole('switch', { name: 'Net worth' })
   const projectionSwitch = dialog.getByRole('switch', { name: 'Projections' })

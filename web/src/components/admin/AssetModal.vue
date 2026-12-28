@@ -39,7 +39,7 @@ const amount = ref('')
 const income = props.kind === 'cash-inflow'
 const debt = props.kind === 'liability'
 function initial(records: Person[] | undefined, preferred: string | undefined) {
-  return records?.find(r => r.id === preferred)?.id ?? records?.[0]?.id ?? ''
+  return records?.find(r => r.id === preferred)?.id ?? (records?.length === 1 ? records[0].id : '')
 }
 const icon = ref(props.item?.icon ?? undefined)
 const iconColor = ref(props.item?.icon_color ?? undefined)
@@ -88,13 +88,13 @@ const edited = useEdited(() => [
 const personOptions = computed(() => props.persons ?? [])
 
 watch(() => props.categories, (list) => {
-  if (props.mode === 'create' && !categoryId.value && list[0]) {
+  if (props.mode === 'create' && !categoryId.value) {
     categoryId.value = initial(list, props.preferredCategory)
   }
 })
 
 watch(() => props.persons, (list) => {
-  if (props.mode === 'create' && !personId.value && list?.[0]) {
+  if (props.mode === 'create' && !personId.value) {
     personId.value = initial(list, props.preferredPerson)
   }
 })

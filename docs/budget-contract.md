@@ -102,6 +102,7 @@ In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already 
 ### What comes next
 
 - `later` lists the repeating items without a line in the month. `next` is the first month from then on that has the line, or in which it is due and which is not filled. `change_in` is the month in which to edit the item, so that all months the change is meant for follow and no other month does.
+- `monthly_income` lists the `asset_id` of every income source that has an amount in any month and comes along with every copy, so it is not in `repeats`.
 - `continued` marks a cost that also has a line in a later filled month, and income that also has an amount in a later month. An edit of such a row without `repeat` changes only its own month.
 - `ended` marks a cost that no longer repeats: one with `every` of 2 months or more without its entry in `repeats`, or one with `every: 0` that earlier filled months have too and later ones do not.
 - `earlier` on a cost or income of the month is the first month before it that is not filled and in which the repeat is due. A change of the repeat changes that month too.

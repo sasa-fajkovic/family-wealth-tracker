@@ -19,6 +19,7 @@ test('admin creates and edits people, categories and assets without server-owned
   await page.getByRole('link', { name: 'Categories' }).click()
   await page.getByRole('button', { name: 'Add category' }).click()
   await page.getByRole('dialog').getByRole('textbox').first().fill(`UI Category ${suffix}`)
+  await page.getByRole('dialog').getByRole('radio', { name: 'Assets' }).check()
   await page.getByRole('dialog').getByRole('spinbutton').fill('5')
   await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText(`UI Category ${suffix}`)).toBeVisible()

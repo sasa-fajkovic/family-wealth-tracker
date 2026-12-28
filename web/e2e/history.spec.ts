@@ -252,6 +252,57 @@ test('Add value records any month of an item and never hides what it replaces', 
   expect(saved[1].notes).toBe('After the split')
 })
 
+test('income of many months is typed once, from month to month', async ({ page, request }) => {
+  const alex = await create(request, 'persons', { name: 'Alex' })
+  const wages = await create(request, 'categories', { name: 'Wages', type: 'cash-inflow', color: '#0b8f8f', projected_yearly_growth: 0 })
+  const bakery = await create(request, 'assets', { name: 'Old bakery', category_id: wages.id, person_id: alex.id, projected_yearly_growth: null })
+  await page.goto('/data-points?asset=' + bakery.id)
+  const dialog = page.getByRole('dialog', { name: 'Old bakery' })
+  const [from, to, amount] = ['From', 'To', 'Amount'].map(name => dialog.getByLabel(name, { exact: true }))
+  const add = () => page.getByRole('button', { name: 'Add income' }).click()
+  const save = async () => {
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+  const amounts = async () => (await (await request.get('/api/v1/data-points?order=asc&asset_id=' + bakery.id)).json() as { year_month: string; value: number }[])
+    .map(({ year_month, value }) => [year_month, value])
+  const months = (first: number, last: number, value: number) => Array.from({ length: last - first + 1 }, (_, i) => [monthFromNow(first + i), value])
+
+  await add()
+  await expect(from).toBeFocused()
+  await expect(from).toHaveValue(monthFromNow(0))
+  await from.fill(monthFromNow(-20))
+  await expect(to).toHaveValue(monthFromNow(-20))
+  await to.fill(monthFromNow(-9))
+  await amount.fill('1200')
+  await expect(dialog).not.toContainText('Replaces')
+  await save()
+  await expect(line(page, -9)).toBeFocused()
+  expect(await amounts()).toEqual(months(-20, -9, 1200))
+
+  await add()
+  await expect(from).toHaveValue(monthFromNow(-8))
+  await expect(to).toHaveValue(monthFromNow(-8))
+  await to.fill(monthFromNow(-9))
+  await amount.fill('1350')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  expect(await to.evaluate((field: HTMLInputElement) => field.validity.rangeUnderflow)).toBe(true)
+  await to.fill(monthFromNow(-5))
+  await save()
+
+  await add()
+  await from.fill(monthFromNow(-10))
+  await to.fill(monthFromNow(-4))
+  await expect(dialog).toContainText('Replaces 6 amounts')
+  await amount.fill('1350')
+  await expect(dialog).toContainText('Replaces 2 amounts')
+  await save()
+  expect(await amounts()).toEqual([...months(-20, -11, 1200), ...months(-10, -4, 1350)])
+
+  await page.goto('/budget?month=' + monthFromNow(-15))
+  await expect(page.getByRole('main')).toContainText(/Old bakery.*1\.200,00/s)
+})
+
 test('a debt keeps its start and expected end from the form to its card and page', async ({ page, request }) => {
   await create(request, 'persons', { name: 'Sam' })
   await create(request, 'categories', { name: 'Loans', type: 'liability', color: '#c0365a', projected_yearly_growth: 0 })
