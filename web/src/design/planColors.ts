@@ -1,3 +1,5 @@
+import type { LineKind } from '../utils/budgetAmounts.ts'
+
 const palette = ['main', 'fund', 'out', 'gold', 'rest', 'pink', 'blue', 'in']
 
 const income = ['in', 'rest', 'blue', 'main']
@@ -8,6 +10,8 @@ export function planColor(name: string, section?: string) {
 }
 
 const chartTone = (tone: string) => 'var(--chart-' + tone + ')'
+
+export const kindColors: Record<LineKind, string> = { income: chartTone('in'), cost: chartTone('out'), pocket: chartTone('fund'), wealth: chartTone('blue') }
 
 function slot(name: string, count: number) {
   let index = 0

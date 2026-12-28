@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Repeat } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { PlanLine } from '../../design/plan'
+import { kindColors } from '../../design/planColors'
 import { tr } from '../../i18n'
 import { budgetMoney, paymentLabels } from '../../utils/budget'
 import { formatDay } from '../../utils/format'
@@ -15,13 +16,13 @@ const payment = computed(() => props.line.payment && tr(paymentLabels[props.line
 </script>
 
 <template>
-  <RouterLink :to="to" class="calendar-payment" :class="{ 'calendar-income': line.kind === 'income', expected: line.expected }" :style="{ '--tint': line.kind === 'income' ? 'var(--chart-in)' : line.color }"
+  <RouterLink :to="to" class="calendar-payment" :class="{ 'calendar-income': line.kind === 'income', expected: line.expected }" :style="{ '--tint': kindColors[line.kind], '--category': line.color }"
     :title="[line.name, amount, kinds[line.kind], payment].filter(Boolean).join(' · ')" :aria-label="`${line.name} ${line.date ? formatDay(line.date, true) : $t('noDay')}, ${kinds[line.kind]} ${amount}${payment ? `, ${payment}` : ''}${line.repeats ? `, ${$t('repeats')}` : ''}`"
     :data-line="line.key">
     <span :class="{ 'md:truncate': !expanded }">{{ line.name }}</span>
     <PaymentMark :payment="line.payment" />
     <Repeat v-if="line.repeats" aria-hidden="true" />
-    <b>{{ amount }}</b>
+    <span class="payment-end"><b>{{ amount }}</b><i aria-hidden="true" /></span>
   </RouterLink>
 </template>
 
@@ -39,13 +40,10 @@ const payment = computed(() => props.line.payment && tr(paymentLabels[props.line
   overflow-wrap: anywhere;
 }
 .calendar-payment svg { flex: none; width: .8rem; height: .8rem; opacity: .75; }
-.calendar-payment b { display: none; margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.payment-end { display: flex; flex: none; align-items: center; gap: .65rem; margin-left: auto; }
+.payment-end i { width: .6rem; height: .6rem; border-radius: 50%; background: var(--category); }
+.calendar-payment b { display: none; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .as-agenda .calendar-payment b, .show-all .calendar-payment b { display: block; }
-.calendar-payment::before {
-  content: '';
-  flex: none;
-  border-radius: 50%;
-}
 .calendar-payment:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: -2px; }
 @media (max-width: 767px) {
   .calendar-payment b { display: block; }
