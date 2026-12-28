@@ -1,4 +1,4 @@
-import { addPocket, create, editMonth, monthFromNow, willowHousehold } from './budget-household'
+import { addPocket, create, editMonth, monthFromNow, willowHousehold, willowMonth } from './budget-household'
 import { choose } from './choose'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from './household-fixture'
@@ -155,6 +155,55 @@ test('pockets stand next to income and costs once the plan puts money into one',
   await pockets.getByRole('button', { name: 'Pockets' }).click()
   await pockets.getByRole('button', { name: 'Pockets' }).click()
   await expect(figures).toHaveText(['2.000,00 €', '900,00 €'])
+})
+
+test('investing and loans stand next to the other money of the plan, also after the loan is gone', async ({ page, request }) => {
+  const { housing, loan, fund, salary } = await willowHousehold(request)
+  const savings = await addPocket(request, { name: 'Holidays' })
+  const old = monthFromNow(-14)
+  const income = [{ asset_id: salary, amount_cents: 200000 }]
+  const costs = [{ name: 'Rent', category_id: housing, amount_cents: 90000 }]
+  await editMonth(request, old, { income, costs, pockets: [{ pocket_id: savings.id, amount_cents: 60000 }], wealth: [{ asset_id: loan, amount_cents: 23400 }, { asset_id: fund, amount_cents: 26600 }] })
+  await editMonth(request, monthFromNow(0), { income, costs, pockets: [{ pocket_id: savings.id, amount_cents: 80000 }], wealth: [{ asset_id: fund, amount_cents: 30000 }] })
+  await create(request, 'data-points', { asset_id: loan, year_month: monthFromNow(-13), value: 0 })
+  await expect(await request.patch('/api/v1/assets/' + loan, { data: { closed_at: monthFromNow(-13) } })).toBeOK()
+  await page.goto('/insights')
+  const figures = page.locator('.wealth-amount')
+  const list = page.locator('.money-list').filter({ has: page.getByRole('heading', { name: 'Investing & loans' }) })
+  await expect(figures).toHaveText(['2.000,00 €', '900,00 €', '800,00 €', '300,00 €'])
+  await expect(list.locator('.money-row')).toHaveText([/^Car loan.*234,00/, /^Index fund.*566,00/])
+  await expect(list.locator('.money-total')).toContainText('800,00')
+  await expect(page.getByRole('slider', { name: 'Income, Costs, Pockets, Investing & loans' })).toHaveAttribute('aria-valuetext', /Pockets 800,00\s€, Investing & loans 300,00\s€$/)
+
+  await page.goto('/insights?year=' + old.slice(0, 4))
+  await expect(figures).toHaveText(['2.000,00 €', '900,00 €', '600,00 €', '500,00 €'])
+  await list.getByRole('button', { name: /^Index fund/ }).click()
+  await expect(figures.last()).toHaveText('234,00 €')
+  await list.getByRole('button', { name: 'Investing & loans' }).click()
+  await expect(figures.last()).toHaveText('500,00 €')
+  await list.getByRole('button', { name: 'Investing & loans' }).click()
+  await expect(figures).toHaveCount(3)
+})
+
+test('the numbers and the cards of Insights line up at every width', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  await editMonth(request, monthFromNow(0), willowMonth(ids, holidays.id))
+  for (const width of [360, 700, 1000, 1290, 1509]) {
+    await page.setViewportSize({ width, height: 850 })
+    await page.goto('/insights')
+    await expect(page.locator('.money-list')).toHaveCount(4)
+    const tops = await page.locator('.wealth-amount').evaluateAll(all => all.map(amount => Math.round(amount.getBoundingClientRect().top)))
+    expect(new Set(tops).size, String(width)).toBe(width < 641 ? 2 : 1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    const places = await page.locator('.money-list').evaluateAll(all => all.map(card => { const { left, top, bottom } = card.getBoundingClientRect(); return { name: card.querySelector('h2')!.textContent!.trim(), left, top, bottom } }))
+    const [income, costs, pockets, investing] = ['Income', 'Costs', 'Pockets', 'Investing & loans'].map(name => places.find(place => place.name === name)!)
+    const gap = pockets.top - (width < 1000 ? costs : income).bottom
+    expect(gap).toBeGreaterThan(5)
+    expect(gap).toBeLessThan(30)
+    expect(investing.top - (width < 1000 ? pockets : costs).bottom).toBeCloseTo(gap, 0)
+    expect([costs.left === investing.left, income.left === pockets.left, income.left === costs.left]).toEqual([true, true, width < 1000])
+  }
 })
 
 test('Insights fits 320px in both themes', async ({ page, request }) => {

@@ -46,6 +46,7 @@ const listed = computed(() => long.value && !whole.value ? props.rows.filter(row
 .money-list { --tone: var(--chart-main); container-type: inline-size; padding: var(--panel-pad); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .money-list.out { --tone: var(--chart-out); }
 .money-list.fund { --tone: var(--chart-fund); }
+.money-list.blue { --tone: var(--chart-blue); }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem 1rem; min-height: 2.5rem; margin-bottom: .6rem; }
 .money-title { display: flex; align-items: center; gap: .9rem; min-height: 2.75rem; margin: -.15rem -.5rem; padding-inline: .5rem; border-radius: var(--wt-radius); text-align: left; }
 .money-title:hover { background: var(--wt-hover); }

@@ -2,7 +2,7 @@ import { formatAxisValue } from '../../utils/formatters.ts'
 import { formatMonth, monthLabel } from '../../utils/format.ts'
 import { smooth } from '../spark.ts'
 
-export type Tone = 'main' | 'out' | 'fund'
+export type Tone = 'main' | 'out' | 'fund' | 'blue'
 
 interface Input {
   months: string[]

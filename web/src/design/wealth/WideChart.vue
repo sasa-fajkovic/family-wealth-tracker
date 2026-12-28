@@ -153,7 +153,7 @@ watch(() => props.months.join(), () => { focus.value = undefined })
 </template>
 
 <style scoped>
-.wide-chart { --field-main: var(--field-top); --field-out: color-mix(in srgb, var(--chart-out) 42%, var(--field)); --field-fund: color-mix(in srgb, var(--chart-fund) 42%, var(--field)); margin-bottom: -1px; font-size: .76rem; color: var(--wt-text-muted); font-variant-numeric: tabular-nums; }
+.wide-chart { --field-main: var(--field-top); --field-out: color-mix(in srgb, var(--chart-out) 42%, var(--field)); --field-fund: color-mix(in srgb, var(--chart-fund) 42%, var(--field)); --field-blue: color-mix(in srgb, var(--chart-blue) 42%, var(--field)); margin-bottom: -1px; font-size: .76rem; color: var(--wt-text-muted); font-variant-numeric: tabular-nums; }
 .wide-plot { position: relative; height: var(--chart-height); cursor: pointer; touch-action: pan-y pinch-zoom; }
 .wide-plot:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: -3px; }
 .wide-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -172,6 +172,7 @@ watch(() => props.months.join(), () => { focus.value = undefined })
 .wide-each i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--chart-main); }
 :is(.wide-point, .wide-alone, .wide-each i).out { background: var(--chart-out); }
 :is(.wide-point, .wide-alone, .wide-each i).fund { background: var(--chart-fund); }
+:is(.wide-point, .wide-alone, .wide-each i).blue { background: var(--chart-blue); }
 .wide-each b { margin-left: auto; padding-left: .8rem; font-weight: 680; }
 .wide-share { display: flex; justify-content: space-between; gap: 1rem; max-width: min(18rem, 70vw); }
 .wide-share > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
