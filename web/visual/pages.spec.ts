@@ -15,12 +15,12 @@ const type = (amounts: Record<string, string>): Open => async page => { for (con
 const inTurn = (...steps: Open[]): Open => async page => { for (const step of steps) await step(page) }
 const menu = (name: string, action: string) => inTurn(button('More options for ' + name), page => page.getByRole('menuitem', { name: action }).click())
 
-const changed = inTurn(click('.cost-tools > button'), type({ Rent: '1300', Groceries: '580,5', Holiday: '250' }))
+const changed = inTurn(click('.plan-all'), type({ Rent: '1300', Groceries: '580,5', Holiday: '250' }))
 
 const pages: Record<string, View> = {
   home: ['/'],
   plan: ['/budget'],
-  'plan-open': ['/budget', click('.cost-tools > button')],
+  'plan-open': ['/budget', click('.plan-all')],
   'plan-changed': ['/budget', changed],
   'plan-invalid': ['/budget', inTurn(changed, type({ Rent: '1,234' }))],
   'plan-empty': ['/budget?month=2024-03'],

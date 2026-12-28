@@ -18,6 +18,7 @@ defineEmits<{ add: [opener: HTMLElement] }>()
       <button v-if="addLabel" type="button" class="plan-add" :aria-label="addLabel" @click="$emit('add', $event.currentTarget as HTMLElement)">
         <Plus aria-hidden="true" /><span>{{ $t('add') }}</span>
       </button>
+      <slot name="tool" />
     </header>
     <slot />
   </section>
