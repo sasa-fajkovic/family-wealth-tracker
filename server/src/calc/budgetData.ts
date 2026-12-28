@@ -39,7 +39,7 @@ export function readBudget(db: Database, points: readonly DataPoint[], current =
     if (rows) rows.push(move)
     else moves.set(move.date.slice(0, 7), [move])
   }
-  return { revision, budget, categories, items, income, moves, current, filled: filledMonths(budget.months) }
+  return { revision, budget, categories, items, observations, income, moves, current, filled: filledMonths(budget.months) }
 }
 
 export type BudgetData = ReturnType<typeof readBudget>

@@ -177,6 +177,20 @@ test('day 31 stays 31 when it is copied through February and is shown clamped', 
   assert.deepEqual(days('2023-02'), [[31, '2023-02-28'], [30, '2023-02-28'], [31, '2023-02-28']])
 })
 
+test('a debt without a line is listed from its first balance through its closing month', () => {
+  const { db, points } = household({ pockets, months: {
+    '2024-03': month({ wealth: [{ asset_id: 'loan', amount_cents: 500 }] }), '2024-04': month({ wealth: [{ asset_id: 'fund', amount_cents: 100 }] }),
+  } }, [point('fund', '2024-01', 5), point('loan', '2024-02', -900), point('loan', '2024-06', 0)])
+  const closing = (closed_at?: string) => ({ points, db: { ...db, assets: db.assets.map(asset => asset.id === 'loan' ? { ...asset, expected_end: '2024-05', closed_at } : asset) } })
+  const debts = (source: Household, key: string) => show(source, key).open_debts?.map(row => [row.name, row.owner, row.kind, row.amount_cents, row.previous_cents])
+  const row = (previous: number | null) => [['Home Loan', 'Sam', 'liability', 0, previous]]
+  const months = ['2024-01', '2024-02', '2024-03', '2024-04', '2024-06', '2024-07']
+  assert.deepEqual(months.map(key => debts(closing('2024-06'), key)), [undefined, row(null), undefined, row(500), row(null), undefined])
+  assert.deepEqual(debts(closing(), '2024-07'), row(null))
+  const february = show(closing(), '2024-02')
+  assert.deepEqual([february.filled, february.wealth, february.ledger, february.totals.wealth_cents], [false, [], [], 0])
+})
+
 test('previous amounts come from the last filled month, for income from the month before', () => {
   const line = { id: 'power', name: 'Power', category_id: 'home' }
   const plan = household({ pockets, months: {
