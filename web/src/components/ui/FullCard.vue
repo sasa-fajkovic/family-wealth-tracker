@@ -54,7 +54,8 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
 <style>
 .card-place { display: contents; }
 body:has(.full-card) { background: var(--wt-surface); }
-.house-shell:has(.full-card) { --nav-height: 4.4rem; --wt-bottom-bar: env(safe-area-inset-bottom, 0px); }
+html:has(.full-card) { scroll-padding-top: 8.5rem; }
+html[data-design] .house-shell:has(.full-card) { --wt-bottom-bar: env(safe-area-inset-bottom, 0px); }
 .house-shell:has(.full-card) > :is(.house-nav, .house-dock) { display: none; }
 html[data-design] .wide-page:has(.full-card) > .wt-page-inner { padding-block: 0; }
 .wide-page .wide-field:has(.full-card) { display: block; padding: 0 0 calc(var(--wt-bottom-bar) + 1.5rem); background: none; }
@@ -77,8 +78,11 @@ html[data-design] .wide-page:has(.full-card) > .wt-page-inner { padding-block: 0
 .full-back { display: flex; flex: none; align-items: center; gap: .5rem; min-height: 2.9rem; padding: 0 1.35rem 0 1.05rem; border-radius: 2rem; background: var(--wt-accent); color: var(--wt-bg); font-size: 1.06rem; font-weight: 650; }
 .full-back:hover { background: color-mix(in srgb, var(--wt-accent) 86%, var(--wt-surface)); }
 html[data-design] .full-back svg { width: 1.35rem; height: 1.35rem; stroke-width: 2.4; }
-html[data-design] .full-card > .wt-card { border: 0; border-radius: 0; background: none; box-shadow: none; padding: .9rem var(--page-inset) 1.5rem; }
-.full-card > .wt-card > header h2 { font-size: 1.35rem; }
+html[data-design] .full-card > .wt-card { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0 var(--page-inset) 1.5rem; }
+.full-card > .wt-card > header { position: sticky; z-index: 3; top: var(--nav-height); margin-bottom: .5rem; padding-top: .7rem; }
+.full-card > .wt-card > header::before { content: ''; position: absolute; z-index: -1; inset: -2px -1rem -.5rem; background: linear-gradient(to top, transparent, var(--wt-surface) .5rem); pointer-events: none; }
+.full-card > .wt-card > header h2 { font-size: min(1.35rem, 5.5vw); }
+@media (min-width: 950px) { .house-shell:has(.full-card) { --nav-height: 4.4rem; } }
 @keyframes full-open { from { opacity: .2; transform: scale(.985); } }
 @media (prefers-reduced-motion: reduce) { .full-card { animation: none; } }
 </style>

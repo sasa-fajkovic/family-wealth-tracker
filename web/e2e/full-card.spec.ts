@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { addMove, addPocket, create, editMonth, monthFromNow, willowHousehold, willowMonth, type WillowHousehold } from './budget-household'
 import { expect, test } from './household-fixture'
 import { formatMonth } from '../src/utils/format'
@@ -50,6 +50,32 @@ test('every card with a table fills the screen and goes back to where it was', a
     }
     await expect(page.locator('.house-dock')).toBeVisible()
   }
+})
+
+test('a full-screen card that fits the screen does not scroll', async ({ page }) => {
+  for (const path of ['/budget?card=income', '/budget?card=pockets', '/budget?card=moves', '/insights?card=income', '/analytics?card=own']) {
+    await page.goto(path)
+    const { y, height } = (await card(page).locator('.wt-card').boundingBox())!
+    await page.setViewportSize({ width: 393, height: Math.ceil(y + height) + 40 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight), path).toBe(0)
+  }
+})
+
+test('the title and the amount of a full-screen card stay in place while its rows scroll', async ({ page, request }) => {
+  await editMonth(request, month, { costs: Array.from({ length: 14 }, (_, i) => ({ name: 'Cost ' + (i + 1), category_id: ids.housing, amount_cents: 1000 })) })
+  await page.goto('/budget?card=costs')
+  const title = card(page).locator('.wt-card > header')
+  const bottom = async (part: Locator) => { const { y, height } = (await part.boundingBox())!; return y + height }
+  await expect(title).toBeVisible()
+  await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)))
+  const before = await bottom(title)
+  await page.mouse.wheel(0, 5000)
+  await expect.poll(() => top(page)).toBeGreaterThan(200)
+  expect(await bottom(title)).toBeCloseTo(before, 0)
+  expect((await title.boundingBox())!.y).toBeCloseTo(await bottom(card(page).locator('.full-top')), 0)
+  const rent = page.getByRole('textbox', { name: 'Rent (€)', exact: true })
+  await rent.focus()
+  await expect.poll(async () => (await rent.boundingBox())!.y).toBeGreaterThan(before)
 })
 
 test('Escape and the browser leave a full-screen card, but not while an amount is typed or a menu is open', async ({ page }) => {
