@@ -1,4 +1,4 @@
-import { create, monthFromNow } from './budget-household'
+import { create, editMonth, monthFromNow, willowHousehold } from './budget-household'
 import { choose } from './choose'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from './household-fixture'
@@ -106,6 +106,31 @@ test('a range without income says so', async ({ page, request }) => {
   const none = `Nothing in ${formatMonth(monthFromNow(-5), 'short')} – ${formatMonth(monthFromNow(0), 'short')}`
   await expect(page.locator('.money-chart > p')).toHaveText(none)
   await expect(page.locator('.money-none').first()).toHaveText(none)
+})
+
+test('costs are listed by category or one by one, and what is left out stays left out in both', async ({ page, request }) => {
+  const { housing, food } = await willowHousehold(request)
+  await editMonth(request, monthFromNow(0), { costs: [
+    { name: 'Rent', category_id: housing, amount_cents: 90000 },
+    { name: 'Groceries', category_id: food, amount_cents: 40000 }, { name: 'Restaurants', category_id: food, amount_cents: 10000 },
+  ] })
+  await page.goto('/insights')
+  const costs = page.locator('.money-list').filter({ has: page.getByRole('heading', { name: 'Costs' }) })
+  const rows = costs.locator('.money-row')
+  const by = (name: string) => costs.getByRole('group', { name: 'Costs: Group by' }).getByRole('button', { name, exact: true }).click()
+  await expect(rows).toHaveText([/^Food.*500,00/, /^Housing.*900,00/])
+  await by('Cost')
+  await expect(rows).toHaveText([/^Groceries.*400,00/, /^Rent.*900,00/, /^Restaurants.*100,00/])
+  await rows.filter({ hasText: 'Restaurants' }).click()
+  await expect(costs.locator('.money-total')).toContainText('1.300,00')
+  await expect(page.locator('.wealth-amount').last()).toHaveText('1.300,00 €')
+  await by('Category')
+  await expect(rows.filter({ hasText: 'Food' })).toHaveAttribute('aria-pressed', 'mixed')
+  await rows.filter({ hasText: 'Housing' }).click()
+  await by('Cost')
+  await expect(rows.filter({ hasText: 'Rent' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(rows.filter({ hasText: 'Groceries' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(costs.locator('.money-total')).toContainText('400,00')
 })
 
 test('Insights fits 320px in both themes', async ({ page, request }) => {
