@@ -397,7 +397,7 @@ test.describe('Insights page', () => {
     await page.goto('/income')
     await expect(page).toHaveURL('/insights')
     await expect(page.getByRole('slider', { name: 'Income', exact: true })).toBeVisible()
-    await expect(page.locator('.wealth-amount')).toHaveText('5.000,00 €')
+    await expect(page.locator('.wealth-amount')).toHaveText(['5.000,00 €'])
   })
 
   test('shows the total and the monthly average when income exists', async ({ page, request }) => {
@@ -422,7 +422,7 @@ test.describe('Insights page', () => {
 
     await page.goto('/income')
     await expect(page.locator('.money-total').first()).toContainText('5.000,00 €')
-    await expect(page.locator('.wealth-line')).toHaveText('Monthly average 5.000 €')
+    await expect(page.locator('.wealth-line')).toHaveText(['Monthly average 5.000 €'])
   })
 
   test('groups income by person and by source and leaves out what is switched off', async ({ page, request }) => {
@@ -764,8 +764,8 @@ test('the income average includes recorded zero and negative months', async ({ p
   await create(request, 'data-points', { asset_id: source.id, year_month: monthFromNow(0), value: -100 })
   await page.goto('/insights')
   const line = page.locator('.wealth-line')
-  await expect(page.locator('.wealth-amount')).toHaveText('−100,00 €')
-  await expect(line).toHaveText('−100 € vs last month · Monthly average −50 €')
+  await expect(page.locator('.wealth-amount')).toHaveText(['−100,00 €'])
+  await expect(line).toHaveText(['−100 € vs last month · Monthly average −50 €'])
   await page.getByRole('button', { name: startsWith(person.name), pressed: true }).click()
   await expect(page.getByText('Nothing selected')).toBeVisible()
   await expect(line).toHaveText(['', ''])

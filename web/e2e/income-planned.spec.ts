@@ -51,8 +51,8 @@ test('planned income stands on the same line and counts in the total', async ({ 
     { asset_id: source.id, year_month: monthFromNow(3), value: 500 },
   ] })
   await page.goto('/insights')
-  await expect(page.locator('.wealth-amount')).toHaveText('1.000,00 €')
-  await expect(page.locator('.wealth-line')).toHaveText('+700 € vs last month · Monthly average 650 €')
+  await expect(page.locator('.wealth-amount')).toHaveText(['1.000,00 €'])
+  await expect(page.locator('.wealth-line')).toHaveText(['+700 € vs last month · Monthly average 650 €'])
   await expect(totalOf(page)).toHaveText(new RegExp(`^Total ${formatMonth(monthFromNow(-1), 'short')} – ${formatMonth(monthFromNow(3), 'short')} ?1\\.800,00\\s€$`))
   expect(await shownMonths(page)).toEqual([told(-1, 300), told(0, 1000), told(1, 'No data'), told(2, 'No data'), told(3, 500)])
 })
@@ -73,7 +73,7 @@ test('Insights shows the last 6 months, 1, 3 or 5 years or everything and rememb
     await range.getByRole('button', { name }).click()
     await expect(totalOf(page)).toHaveText(new RegExp(`^Total ${formatMonth(monthFromNow(first), 'short')} – ${formatMonth(monthFromNow(last), 'short')} ?${total}\\s€$`))
     await expect(page.locator('.wealth-line')).toHaveText(`+600 € vs last month · Monthly average ${average} €`)
-    await expect(page.locator('.wealth-amount')).toHaveText('700,00 €')
+    await expect(page.locator('.wealth-amount')).toHaveText(['700,00 €'])
     await expect(plot).toHaveAttribute('aria-valuemax', String(last - first + 1))
   }
 
@@ -193,7 +193,7 @@ test('the Overview starts with a recorded zero debt and leaves unrecorded assets
   await create(request, 'data-points', { asset_id: loan.id, year_month: monthFromNow(0), value: 0 })
   await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-  await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
+  await expect(page.locator('.wealth-amount')).toHaveText(['0,00 €'])
   expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([formatMonth(monthFromNow(0)) + ' 0,00 €'])
   await expect(page.locator('.rows .line')).toHaveCount(0)
 })
