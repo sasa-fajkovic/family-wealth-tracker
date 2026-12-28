@@ -439,7 +439,7 @@ test('the overview shows the month, the property only its own costs', async () =
   assert.deepEqual(household.property_expenses.map(row => [row.label, row.property_id]), [['Rent', 'cottage']])
   const overview = await ok<BudgetOverview>(get('/budget/overview?month=2024-01'))
   assert.deepEqual(overview.month, await month('2024-01'))
-  assert.deepEqual([overview.history.length, overview.following], [12, []])
+  assert.equal(overview.history.length, 12)
   assert.equal((await get('/budget/overview')).status, 400)
 })
 

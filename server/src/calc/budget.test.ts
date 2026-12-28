@@ -282,21 +282,14 @@ test('pocket history keeps a running balance, newest first', () => {
   assert.equal(pocketHistory(data, 'missing'), undefined)
 })
 
-test('the overview has twelve months, categories and the first six dated rows of the next month', () => {
-  const costs = Array.from({ length: 6 }, (_, i) => ({ id: 'c' + i, name: 'Cost ' + i, category_id: i % 2 ? 'food' : 'home', amount_cents: 100 + i, day: 20 - i }))
-  const plan = household({ months: {
-    '2023-07': month({ costs }), '2024-05': month({ costs: costs.slice(0, 3) }),
-    '2024-06': month({ costs: [...costs, { ...costs[0], id: 'undated', day: undefined }], wealth: [{ asset_id: 'loan', amount_cents: 5, day: 1 }], income_days: { lantern: 2 } }),
-  } }, [point('lantern', '2024-06', 10), point('lantern', '2024-05', 9)])
+test('the overview has the month, its categories and the totals of twelve months', () => {
+  const costs = Array.from({ length: 3 }, (_, i) => ({ id: 'c' + i, name: 'Cost ' + i, category_id: i % 2 ? 'food' : 'home', amount_cents: 100 + i, day: 20 - i }))
+  const plan = household({ months: { '2023-07': month({ costs }), '2024-05': month({ costs }), '2024-06': month({ costs }) } }, [point('lantern', '2024-05', 9)])
   const overview = budgetOverview(readBudget(plan.db, plan.points), '2024-05')
   assert.deepEqual([overview.history.length, overview.history[0].month, overview.history.at(-1)?.month, overview.history[1].filled], [12, '2023-06', '2024-05', true])
   assert.deepEqual(overview.history.at(-1)?.categories, [
     { category_id: 'home', category: 'Home', color: '#387adc', icon: 'house', amount_cents: 202 }, { category_id: 'food', category: 'Food', color: '#be8119', amount_cents: 101 },
   ])
-  assert.deepEqual(overview.following.map(row => [row.id, row.date]), [
-    ['wealth:loan:2024-06', '2024-06-01'], ['income:lantern:2024-06', '2024-06-02'], ...[5, 4, 3, 2].map(i => [`cost:c${i}:2024-06`, `2024-06-${20 - i}`]),
-  ])
-  assert.deepEqual(overview.following[1], { id: 'income:lantern:2024-06', kind: 'income', label: 'Lantern Works', detail: 'Alex', date: '2024-06-02', amount_cents: 1000, icon: 'briefcase' })
   assert.deepEqual(overview.month, show(plan, '2024-05'))
 })
 

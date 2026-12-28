@@ -123,7 +123,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 | `PATCH /months/YYYY-MM` | Changes only the named lines, returns the new month |
 | `POST /months/YYYY-MM/copy` | `{revision,from}`, returns the new month |
 | `POST /months/YYYY-MM/clear` | `{revision}`, returns the new month |
-| `GET /overview?month=YYYY-MM` | The month, the totals of the last twelve months and the first six dated lines of the next month, expected ones included |
+| `GET /overview?month=YYYY-MM` | The month and the totals of the last twelve months |
 | `POST /movements`, `PUT` or `DELETE /movements/:id` | Adds, replaces or deletes a move, and with it the [value](#moves-and-values) of the items it names |
 | `GET /pockets` | All pockets, archived ones too, without their balances |
 | `POST /pockets`, `PATCH` or `DELETE /pockets/:id` | Adds, changes or deletes a pocket. `starting: {date,amount_cents}` adds a move from `existing` |

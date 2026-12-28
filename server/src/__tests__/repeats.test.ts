@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Hono } from 'hono'
 import { stringify } from 'yaml'
 import type { RestorePreview } from '../../../contracts/backup.js'
-import type { Budget, BudgetMonth, BudgetOverview, BudgetState, CostEdit, IncomeEdit, MonthEdit, PocketHistory } from '../../../contracts/budget.js'
+import type { Budget, BudgetMonth, BudgetState, CostEdit, IncomeEdit, MonthEdit, PocketHistory } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 
 const root = await mkdtemp(join(tmpdir(), 'wealth-repeats-'))
@@ -99,15 +99,13 @@ test('one edit adds a repeating bill, paid from its pocket, and the monthly shar
   })
 })
 
-test('how a cost is paid goes along to its copies, its other due months and the next payments', async () => {
+test('how a cost is paid goes along to its copies and its other due months', async () => {
   await planned()
   await edited(0, { costs: [{ id: 'rent', payment: 'manual' }, { id: 'insurance', payment: 'direct-debit' }, { name: 'Groceries', category_id: 'home', amount_cents: 60000 }] })
   const paid = (rows: { name: string; payment?: string }[]) => rows.map(row => [row.name, row.payment])
   assert.deepEqual(paid((await month(0)).later.costs), [['Car insurance', 'direct-debit']])
   assert.deepEqual(paid((await month(3)).expected!.costs), [['Rent', 'manual'], ['Groceries', undefined], ['Car insurance', 'direct-debit']])
   assert.deepEqual(paid((await copy(3, 0)).costs), [['Rent', 'manual'], ['Groceries', undefined], ['Car insurance', 'direct-debit']])
-  const { following } = await ok<BudgetOverview>(get('/budget/overview?month=' + at(2)))
-  assert.deepEqual(following.map(row => [row.label, row.payment]), [['Rent', 'manual'], ['Car insurance', 'direct-debit'], ['Lantern Works', undefined]])
 
   const cleared = await edited(3, { costs: [{ id: 'rent', payment: null }] })
   assert.ok(!('payment' in cleared.costs[0]))
@@ -248,8 +246,6 @@ test('a price or an end planned for a later month is part of a household file an
   assert.deepEqual([dearer.filled, dearer.filled_months, dearer.expected?.costs.map(row => [row.id, row.amount_cents])], [false, [at(0)], [['rent', 110000]]])
   assert.deepEqual((await month(0)).costs.map(row => row.next_change), [{ from: at(3), amount_cents: 110000 }, { from: at(3), amount_cents: null }])
   await refused(patch(3, { revision, costs: [{ id: 'rent', amount_cents: 1, later: true }] }), 409, /Budget changed/)
-  const following = await ok<BudgetOverview>(get('/budget/overview?month=' + at(3)))
-  assert.deepEqual(following.following.map(row => [row.label, row.amount_cents]), [['Rent', 110000]])
 
   const saved = await budget()
   assert.deepEqual(saved.changes, [{ id: 'rent', from: at(3), amount_cents: 110000 }, { id: 'choir', from: at(3), amount_cents: null }])

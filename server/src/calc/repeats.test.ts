@@ -501,7 +501,6 @@ test('a month that is not filled yet shows what a copy would bring', () => {
   assert.deepEqual([show(copied, '2027-01').income.length + show(copied, '2027-01').costs.length + show(copied, '2027-01').wealth.length, expected(copied, '2027-01')], [5, undefined])
   assert.deepEqual(expected(plan, '2027-02')?.map(row => row.item_id), ['rent', 'fund'])
   assert.deepEqual([expected(plan, '2026-11'), expected(plan, '2026-12')], [undefined, undefined])
-  assert.deepEqual(budgetOverview(read(plan), '2026-12').following.map(row => row.id), ['cost:rent:2027-01', 'cost:fee:2027-01', 'income:bonus:2027-01', 'income:lantern:2027-01'])
 
   const { later, monthly_income } = show(plan, '2026-12')
   assert.deepEqual(monthly_income, ['lantern'])
