@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Baby, Banknote, BookOpen, BriefcaseBusiness, Bus, Car, ChartNoAxesCombined, Clapperboard, Coffee, CreditCard, Croissant, Droplets, Fuel, Gift, Hammer, Heart, HeartPulse, House, Landmark, LifeBuoy, Luggage, PawPrint, PiggyBank, ReceiptText, Scissors, Shirt, ShoppingBasket, Smartphone, Tag, Umbrella, Utensils, Wifi, Zap } from '@lucide/vue'
+import { Baby, Banknote, BookOpen, BriefcaseBusiness, Bus, Car, ChartNoAxesCombined, Clapperboard, Coffee, CreditCard, Croissant, Droplets, Fuel, Gift, Hammer, Heart, HeartPulse, House, Landmark, LifeBuoy, Luggage, PawPrint, PiggyBank, ReceiptText, Scissors, Shirt, ShoppingBasket, Smartphone, Tag, Tags, Umbrella, Users, Utensils, Wifi, Zap } from '@lucide/vue'
 import type { IconId } from '../types'
 import { readableInk } from '../utils/color'
 import { iconCatalog } from './icons'
 
-const props = defineProps<{ name: string; icon?: IconId | null; type?: 'income' | 'costs' | 'pocket' | 'asset' | 'liability'; index?: number; color?: string; itemColor?: string | null }>()
-const types = { income: Banknote, costs: ReceiptText, pocket: PiggyBank, asset: Landmark, liability: CreditCard }
+const props = defineProps<{ name: string; icon?: IconId | null; type?: 'income' | 'costs' | 'pocket' | 'asset' | 'liability' | 'category' | 'person'; index?: number; color?: string; itemColor?: string | null }>()
+const types = { income: Banknote, costs: ReceiptText, pocket: PiggyBank, asset: Landmark, liability: CreditCard, category: Tags, person: Users }
 const icons: [RegExp, typeof Tag][] = [
   [/stream|netflix|subscr|abo\b|entertain|media|cinema|movie|music|spotif|disney|youtube|hulu/i, Clapperboard],
   [/kita|kinderg|child|school meal|nursery|daycare|baby|kids/i, Baby],
