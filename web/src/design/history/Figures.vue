@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useSize } from '../size'
-import { chartEdge, type Cover } from '../wealth/wide'
+import { pageInset, type Cover } from '../wealth/wide'
 
 export interface Figure { label: string; value: string; extra?: string; tone?: 'up' | 'down' }
 defineProps<{ items: Figure[] }>()
@@ -9,7 +9,7 @@ const top = ref<HTMLElement>()
 const list = ref<HTMLElement>()
 const [topSize, listSize] = [useSize(top), useSize(list)]
 const laid = computed(() => topSize.value.width >= 950)
-const covers = computed((): Cover[] => laid.value ? [{ from: 0, to: chartEdge(topSize.value.width) + listSize.value.width, bottom: listSize.value.height }] : [])
+const covers = computed((): Cover[] => laid.value ? [{ from: 0, to: pageInset(topSize.value.width) + listSize.value.width, bottom: listSize.value.height }] : [])
 </script>
 
 <template>

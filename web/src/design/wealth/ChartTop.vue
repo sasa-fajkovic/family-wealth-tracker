@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useSize } from '../size'
-import { chartEdge, type Cover } from './wide'
+import { pageInset, type Cover } from './wide'
 
 const props = defineProps<{ charted: boolean }>()
 const [top, figures, tools] = [ref<HTMLElement>(), ref<HTMLElement>(), ref<HTMLElement>()]
@@ -10,7 +10,7 @@ const laid = computed(() => topSize.value.width >= 950 && props.charted)
 const covers = computed((): Cover[] | undefined => {
   if (!laid.value) return
   const { width } = topSize.value
-  const edge = chartEdge(width)
+  const edge = pageInset(width)
   return [
     { from: 0, to: edge + figuresSize.value.width, bottom: figuresSize.value.height },
     ...toolsSize.value.width ? [{ from: width - edge - toolsSize.value.width, to: width, bottom: toolsSize.value.height }] : [],
@@ -41,7 +41,7 @@ const covers = computed((): Cover[] | undefined => {
 .wealth-tools :deep(.p-select-label span) { overflow: hidden; text-overflow: ellipsis; }
 .wealth-head.laid { position: absolute; z-index: 1; inset: 0 0 auto; margin-bottom: 0; pointer-events: none; }
 .wealth-head.laid > :first-child { justify-self: start; }
-.laid :deep(:is(button, a, .p-select)) { pointer-events: auto; }
+.laid > .wealth-tools, .laid :deep(:is(button, a, .p-select)) { pointer-events: auto; }
 @media (max-width: 949px) {
   .wealth-head { grid-template-columns: minmax(0, 1fr); }
   .wealth-tools { justify-content: flex-start; }
