@@ -54,11 +54,11 @@ export function linesEdit(lines: { key: LineKey; cents: number; scope?: LineScop
   }
 }
 
-export function lineAmount({ income, costs, pockets, wealth }: BudgetMonth, key: LineKey) {
+export function lineAmount({ income, costs, pockets, wealth, open_debts = [] }: BudgetMonth, key: LineKey) {
   return income.find(row => lineKey('income', row.asset_id) === key)?.amount_cents
     ?? costs.find(row => lineKey('cost', row.id) === key)?.amount_cents
     ?? pockets.find(row => lineKey('pocket', row.id) === key)?.amount_cents
-    ?? wealth.find(row => lineKey('wealth', row.asset_id) === key)?.amount_cents
+    ?? [...wealth, ...open_debts].find(row => lineKey('wealth', row.asset_id) === key)?.amount_cents
 }
 
 export function sumCents(rows: { amount_cents: number; skipped?: boolean }[]) {
@@ -74,7 +74,7 @@ export function leftState({ income_cents, moved_in_cents, left_cents }: BudgetTo
 export function withAmounts(month: BudgetMonth, amounts: Amounts): BudgetMonth {
   const income = month.income.map(row => ({ ...row, amount_cents: amounts(lineKey('income', row.asset_id)) ?? row.amount_cents }))
   const costs = month.costs.map(row => ({ ...row, amount_cents: amounts(lineKey('cost', row.id)) ?? row.amount_cents }))
-  const wealth = month.wealth.map(row => ({ ...row, amount_cents: amounts(lineKey('wealth', row.asset_id)) ?? row.amount_cents }))
+  const [wealth, open_debts] = [month.wealth, month.open_debts ?? []].map(rows => rows.map(row => ({ ...row, amount_cents: amounts(lineKey('wealth', row.asset_id)) ?? row.amount_cents })))
   const paid = (rows: CostRow[], pocket?: string) => sumCents(rows.filter(row => row.pocket_id === pocket))
   const pockets = month.pockets.map(row => {
     const amount_cents = amounts(lineKey('pocket', row.id)) ?? row.amount_cents
@@ -91,10 +91,10 @@ export function withAmounts(month: BudgetMonth, amounts: Amounts): BudgetMonth {
   const income_cents = sumCents(income)
   const costs_cents = paid(costs)
   const pockets_cents = sumCents(pockets)
-  const wealth_cents = sumCents(wealth)
+  const wealth_cents = sumCents([...wealth, ...open_debts])
   const spent = spent_cents - sumCents(month.costs) + sumCents(costs)
   return {
-    ...month, income, costs, pockets, wealth,
+    ...month, income, costs, pockets, wealth, ...(open_debts.length && { open_debts }),
     totals: {
       income_cents, costs_cents, from_pockets_cents: sumCents(costs) - costs_cents, pockets_cents, wealth_cents, moved_in_cents, moved_out_cents,
       left_cents: income_cents - costs_cents - pockets_cents - wealth_cents + moved_in_cents - moved_out_cents,

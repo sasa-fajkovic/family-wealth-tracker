@@ -108,6 +108,7 @@ In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already 
 - `earlier` on a cost or income of the month is the first month before it that is not filled and in which the repeat is due. A change of the repeat changes that month too.
 - `expected` holds the income, costs and wealth lines that a copy of the last filled month would bring. Only a month from the current one on has it, and only until it is filled. Income that is already recorded and skipped costs are left out. Without an earlier filled month it holds only the repeating items. The plan shows it in grey, without a copy.
 - `skipped` lists the costs that are left out of this month only, as rows like those in `costs`.
+- `open_debts` lists the debts without a wealth line in the month, as rows like those in `wealth` with an `amount_cents` of 0. A debt is open from the month of its first balance through its `closed_at`. These rows are not saved: they do not fill the month and are in no total and not in the ledger. An amount for one of them in `PATCH` adds its line. The plan shows them under **Investing & loans**.
 - `next_change` on a monthly cost is the next entry in `changes` with another amount: the month `from` and the `amount_cents`, null for an end. It is there until the next filled month.
 - A pocket with monthly or repeating costs has `bills`. `amount_cents` is the amount in the month `next`, with the line of that month when it is filled. `share_cents` is the amount of the repeat divided by `every` and rounded up. `needed_cents` is the sum of the shares.
 - `short` says what to add to such a pocket so that it covers all its bills. The balance is followed from the end of the month, or of the last filled month before when the month is not filled, through the next 24 months. Filled months count with their own lines and moves. Months that are not filled count with the bills that a copy brings and with `needed_cents`, or with the carried pocket line when that is larger. `month` is the first month below zero, which can be the shown month itself, and `amount_cents` is the largest amount below zero in all these months.
@@ -119,7 +120,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 | Request | Result |
 | --- | --- |
 | `GET /` | `{revision,budget}` |
-| `GET /months/YYYY-MM` | The month with its totals, income, costs, pockets, wealth lines, ledger, `later`, `expected` and `skipped` |
+| `GET /months/YYYY-MM` | The month with its totals, income, costs, pockets, wealth lines, ledger, `later`, `expected`, `skipped` and `open_debts` |
 | `PATCH /months/YYYY-MM` | Changes only the named lines, returns the new month |
 | `POST /months/YYYY-MM/copy` | `{revision,from}`, returns the new month |
 | `POST /months/YYYY-MM/clear` | `{revision}`, returns the new month |

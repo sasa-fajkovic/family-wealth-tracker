@@ -214,6 +214,7 @@ export interface BudgetMonth {
   skipped?: CostRow[]
   pockets: PocketRow[]
   wealth: WealthRow[]
+  open_debts?: WealthRow[]
   ledger: LedgerLine[]
   later: { costs: RepeatRow[]; income: RepeatRow[] }
   monthly_income: string[]

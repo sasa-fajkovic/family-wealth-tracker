@@ -48,7 +48,7 @@ const cardPage = (part: PlanPart) => ({ path: '/budget', query: { month: month.v
 
 const planned = computed(() => !!view.value && !isEmptyMonth(view.value))
 const waiting = computed(() => view.value && expectedIn(view.value))
-const grey = computed(() => waiting.value && expectedLines(waiting.value, view.value!.month))
+const grey = computed(() => waiting.value && expectedLines(waiting.value, view.value!.month, view.value!.ledger))
 const started = computed(() => !!view.value && (planned.value || !!waiting.value || view.value.income.length > 0 || view.value.ledger.length > 0))
 const before = computed(() => {
   const { month, copy_from } = view.value ?? {}
@@ -64,7 +64,12 @@ const pockets = computed(() => {
   return ordered(pockets.flatMap(({ previous_cents, ...row }): PlanLine[] => previous_cents === null || row.archived ? []
     : [{ ...pocketLine({ ...row, previous_cents }, pocketColor.value(row), month), cents: previous_cents, detail: undefined, warning: undefined, expected: true }]))
 })
-const wealth = computed(() => ordered(grey.value?.wealth ?? view.value?.wealth.map(wealthLine) ?? []))
+const wealth = computed(() => {
+  const { wealth = [], open_debts = [], ledger } = view.value ?? {}
+  const lines = grey.value?.wealth ?? wealth.map(row => wealthLine(row, ledger))
+  const debts = open_debts.filter(row => !lines.some(({ id }) => id === row.asset_id))
+  return ordered([...lines, ...debts.map(row => ({ ...wealthLine(row, ledger), unplanned: true, expected: !!grey.value, fixed: !!grey.value }))])
+})
 const blocked = computed(() => {
   if (edits.changes.value.some(edits.invalid)) return tr('invalidMoney')
   if (!view.value || edits.balanced.value) return
@@ -157,6 +162,7 @@ function actions(line: PlanLine): LineAction[] {
   const left = view.value?.totals.left_cents ?? 0
   const balance = line.kind !== 'income' && !line.pocket && left && line.cents + left >= 0
     ? [{ label: tr(left > 0 ? 'addTheRest' : 'takeOff', { amount: budgetMoney(Math.abs(left)) }), icon: left > 0 ? 'plus' : 'minus', run: () => edits.setAmount(line.key, line.cents + left) }] : []
+  if (line.unplanned) return [...back, ...balance, change]
   if (line.kind !== 'pocket') return [...back, ...balance, ...goOn(line), change, { label: tr(line.repeats || (line.running && line.every !== 0) ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
   const needed = view.value?.pockets.find(({ id }) => id === line.id)?.needed_cents ?? 0
   return [

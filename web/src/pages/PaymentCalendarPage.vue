@@ -31,7 +31,7 @@ const lines = computed<PlanLine[]>(() => {
   if (!data.value) return []
   const { month, income, costs, wealth } = data.value
   return [
-    ...income.map(row => incomeLine(row)), ...costs.map(row => costLine(row, month)), ...wealth.map(wealthLine),
+    ...income.map(row => incomeLine(row)), ...costs.map(row => costLine(row, month)), ...wealth.map(row => wealthLine(row)),
     ...expected.value ? Object.values(expectedLines(expected.value, month)).flat() : [],
   ]
 })

@@ -22,8 +22,9 @@ const emit = defineEmits<{ close: [] }>()
 const removal = useRemoval()
 const removeInPlan = usePlanRemoval(() => emit('close'))
 const { month } = props.data
-const row = props.data.wealth.find(line => line.asset_id === props.action.id)
-const used = new Set(props.data.wealth.map(line => line.asset_id))
+const line = props.data.wealth.find(({ asset_id }) => asset_id === props.action.id)
+const row = line ?? props.data.open_debts?.find(({ asset_id }) => asset_id === props.action.id)
+const used = new Set(props.data.wealth.map(({ asset_id }) => asset_id))
 const kinds = new Set(props.household.categories.filter(({ type }) => type === 'asset' || type === 'liability').map(({ id }) => id))
 const itemName = itemNames(props.household)
 const options = props.household.assets
@@ -41,9 +42,9 @@ async function save() {
   await editMonth(month, { wealth: [{ asset_id, amount_cents: inputCents(amount.value), day: Number(day.value) || null, note: note.value.trim() }] })
   return { key: lineKey('wealth', asset_id) }
 }
-const remove = row && (async () => {
-  const removed = await removal({ name: row.name, month })
-  return removed && removeInPlan(lineKey('wealth', row.asset_id), month, removed)
+const remove = line && (async () => {
+  const removed = await removal({ name: line.name, month })
+  return removed && removeInPlan(lineKey('wealth', line.asset_id), month, removed)
 })
 </script>
 
@@ -55,7 +56,7 @@ const remove = row && (async () => {
       <DayField v-model="day" />
     </div>
     <NoteField v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
-    <UnfilledNote v-if="!row" :data="data" />
+    <UnfilledNote v-if="!line" :data="data" />
     <p class="form-hint">{{ name ? $t('wealthStaysNamed', { name }) : $t('wealthStays') }}</p>
   </BudgetForm>
 </template>
