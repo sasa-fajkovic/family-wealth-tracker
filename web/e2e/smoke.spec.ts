@@ -501,6 +501,20 @@ test.describe('Home this-month cards', () => {
     await expect(scheduled.locator('.scheduled-rows a')).toHaveCount(2)
   })
 
+  test('lists the next five scheduled items from today on, or the first five of another month', async ({ page, request }) => {
+    const { housing } = await willowHousehold(request)
+    const costs = [25, 6, 18, 8, 10, 20, 12, 14].map(day => ({ name: 'Bill ' + day, category_id: housing, amount_cents: 1000, day }))
+    for (const month of ['2031-01', '2031-02']) await editMonth(request, month, { costs })
+    await page.clock.setFixedTime(new Date('2031-01-10T12:00:00Z'))
+    const items = page.locator('.scheduled-rows a')
+    await page.goto('/?month=2031-01')
+    await expect(items).toContainText(['10 JanBill 10', '12 JanBill 12', '14 JanBill 14', '18 JanBill 18', '20 JanBill 20'])
+    await expect(items).toHaveCount(5)
+    await page.goto('/?month=2031-02')
+    await expect(items).toContainText(['6 FebBill 6', '8 FebBill 8', '10 FebBill 10', '12 FebBill 12', '14 FebBill 14'])
+    await expect(items).toHaveCount(5)
+  })
+
   test('a failed budget leaves wealth visible and can be retried', async ({ page, request }) => {
     await page.clock.setFixedTime(new Date('2027-01-15T12:00:00Z'))
     await createBalance(request)
