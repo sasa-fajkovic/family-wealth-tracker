@@ -6,6 +6,8 @@ const opened = reactive(new Set<string>())
 import { computed, reactive } from 'vue'
 import { RouterLink } from 'vue-router'
 import { ChevronRight } from '@lucide/vue'
+import FullCard from '../../components/ui/FullCard.vue'
+import FullTitle from '../../components/ui/FullTitle.vue'
 import { tr } from '../../i18n'
 import type { Person } from '../../types'
 import { formatEur } from '../../utils/format'
@@ -16,38 +18,40 @@ import Glyph from '../Glyph.vue'
 import Change from './Change.vue'
 import type { Row } from './timeline'
 
-const props = defineProps<{ title: string; note?: string; rows: Row[]; people: Pick<Person, 'id' | 'name'>[]; unfolded?: boolean }>()
+const props = defineProps<{ title: string; shows: string; note?: string; rows: Row[]; people: Pick<Person, 'id' | 'name'>[]; unfolded?: boolean }>()
 const names = computed(() => new Map(props.people.map(({ id, name }) => [id, name])))
 const whose = ({ owners }: Row) => owners.map(id => id ? names.value.get(id) ?? '' : tr('everyone')).filter(Boolean).sort(compareNames).join(', ')
 const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id) : opened.delete(id)
 </script>
 
 <template>
-  <section class="wt-card rows">
-    <header>
-      <h2>{{ title }}</h2>
-      <span v-if="note">{{ note }}</span>
-    </header>
-    <div class="groups">
-      <details v-for="row in rows" :key="row.id" class="group" :open="unfolded || opened.has(row.id)" @toggle="unfolded || keep(row.id, $event.currentTarget as HTMLDetailsElement)">
-        <summary class="line" :class="{ gone: !row.value, bare: !row.share }">
-          <Glyph :name="row.name" :icon="row.icon" :type="row.debt ? 'liability' : 'asset'" :color="row.color" />
-          <span class="name">{{ row.name }}<small v-if="row.debt">{{ $t('owed') }}</small><em>{{ whose(row) }}</em></span>
-          <span class="share">{{ row.share ? formatShare(row.share) : '' }}</span>
-          <Change v-if="row.change" class="moved" :value="row.change" :debt="row.debt" /><span v-else class="moved" />
-          <strong>{{ row.value ? formatEur(row.value) : '—' }}</strong>
-          <ChevronRight aria-hidden="true" />
-        </summary>
-        <RouterLink v-for="item in row.items" :key="item.id" class="item" :to="balancePage(item.id, 'overview', { query: $route.query })">
-          <Glyph :name="item.tint ? item.name : item.name + ' ' + row.name" :icon="item.icon" :type="item.tint ? 'pocket' : item.debt ? 'liability' : 'asset'" :color="item.tint ?? item.color" :item-color="item.iconColor" />
-          <span class="name">{{ item.name }}<em v-if="row.owners.length > 1">{{ whose(item) }}</em></span>
-          <Change v-if="item.change" class="moved" :value="item.change" :debt="item.debt" /><span v-else class="moved" />
-          <strong>{{ formatEur(item.value) }}</strong>
-        </RouterLink>
-        <RouterLink v-if="row.id === pocketGroup" class="item all" to="/pockets">{{ $t('openPockets') }}</RouterLink>
-      </details>
-    </div>
-  </section>
+  <FullCard v-slot="{ full, to }" name="own" :page="$t('overview')" :note="shows">
+    <section class="wt-card rows">
+      <header>
+        <FullTitle :title="title" :to="to" />
+        <span v-if="note">{{ note }}</span>
+      </header>
+      <div class="groups">
+        <details v-for="row in rows" :key="row.id + full" class="group" :open="full || unfolded || opened.has(row.id)" @toggle="full || unfolded || keep(row.id, $event.currentTarget as HTMLDetailsElement)">
+          <summary class="line" :class="{ gone: !row.value, bare: !row.share }">
+            <Glyph :name="row.name" :icon="row.icon" :type="row.debt ? 'liability' : 'asset'" :color="row.color" />
+            <span class="name">{{ row.name }}<small v-if="row.debt">{{ $t('owed') }}</small><em>{{ whose(row) }}</em></span>
+            <span class="share">{{ row.share ? formatShare(row.share) : '' }}</span>
+            <Change v-if="row.change" class="moved" :value="row.change" :debt="row.debt" /><span v-else class="moved" />
+            <strong>{{ row.value ? formatEur(row.value) : '—' }}</strong>
+            <ChevronRight aria-hidden="true" />
+          </summary>
+          <RouterLink v-for="item in row.items" :key="item.id" class="item" :to="balancePage(item.id, 'overview', { query: $route.query })">
+            <Glyph :name="item.tint ? item.name : item.name + ' ' + row.name" :icon="item.icon" :type="item.tint ? 'pocket' : item.debt ? 'liability' : 'asset'" :color="item.tint ?? item.color" :item-color="item.iconColor" />
+            <span class="name">{{ item.name }}<em v-if="row.owners.length > 1">{{ whose(item) }}</em></span>
+            <Change v-if="item.change" class="moved" :value="item.change" :debt="item.debt" /><span v-else class="moved" />
+            <strong>{{ formatEur(item.value) }}</strong>
+          </RouterLink>
+          <RouterLink v-if="row.id === pocketGroup" class="item all" to="/pockets">{{ $t('openPockets') }}</RouterLink>
+        </details>
+      </div>
+    </section>
+  </FullCard>
 </template>
 
 <style scoped>
@@ -71,6 +75,8 @@ strong { font-weight: 640; text-align: right; white-space: nowrap; }
 @media (min-width: 1100px) {
   .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr)); column-gap: calc(var(--panel-pad) * 2); align-items: start; }
   .group:nth-child(2) { border-top: 0; }
+  .full-card .groups { display: block; columns: 2; column-gap: calc(var(--panel-pad) * 2); }
+  .full-card .group { break-inside: avoid; border-top: 1px solid var(--wt-surface-border); }
 }
 .line > svg { width: 1rem; height: 1rem; color: var(--wt-text-muted); }
 [open] > .line > svg { transform: rotate(90deg); }

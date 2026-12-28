@@ -8,6 +8,7 @@ import ActionLink from '../components/ui/ActionLink.vue'
 import EmptyState from '../components/ui/EmptyState.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import { chosenMonth, useMonthLink } from '../composables/chosenMonth'
+import { provideFullCard } from '../composables/useFullCard'
 import { useMoney } from '../composables/useMoney'
 import { useQuery } from '../composables/useQuery'
 import { moneySpans, useSharedFilters } from '../composables/useSharedFilters'
@@ -47,6 +48,7 @@ const picked = useQuery()('year')
 const grouping = ref<Record<PlanPart, Grouping>>({ income: 'person', costs: 'category', pockets: 'pocket', wealth: 'item' })
 
 const kinds = computed(() => planParts.filter(kind => kind === 'income' || kind === 'costs' || entries.value?.[kind].length))
+const card = provideFullCard(() => months.value.length ? kinds.value : [])
 const spans = computed(() => kinds.value.map(kind => monthsOf(entries.value?.[kind] ?? [])))
 const last = computed(() => [now.value, ...spans.value.flatMap(({ last }) => last ?? [])].sort().pop()!)
 const months = computed(() => {
@@ -107,8 +109,8 @@ watch([picked, years], ([asked, all]) => {
 
 <template>
   <PageShell class="insights wide-page wealth-page">
-    <InsightsHeading />
-    <ChartTop :charted="charted">
+    <InsightsHeading v-if="!card" />
+    <ChartTop v-if="!card" :charted="charted">
       <template #figures>
         <div class="money-figures" :class="{ pair: shown.length > 1, many: views.length > 3 }">
           <WealthFigure v-for="view in shown" :key="view.kind" :tone="view.tone" :label="view.name + ' · ' + (year ?? formatMonth(now, shown.length > 1 ? 'short' : 'long'))" :amount="formatEur(year ? view.total : view.latest)">
@@ -134,7 +136,7 @@ watch([picked, years], ([asked, all]) => {
       <Button class="mt-2" :label="$t('retry')" text :disabled="reading" @click="reload" />
     </div>
     <template v-else-if="entries">
-      <div class="wide-field" :class="{ pair: months.length }">
+      <div class="wide-field" :class="{ pair: months.length && !card }">
         <EmptyState v-if="!months.length" class="wt-card" icon="pi pi-wallet" :title="$t('noIncomeDataYet')">
           <span>{{ $t('typeYourIncomeInThePlan') }}</span>
           <span class="money-next">
@@ -144,7 +146,7 @@ watch([picked, years], ([asked, all]) => {
         </EmptyState>
         <template v-else>
           <div v-for="(column, index) in columns" :key="index" class="money-column">
-            <MoneyList v-for="view in column" :key="view.kind" v-model="grouping[view.kind]" :title="view.name" :tone="view.tone" :rows="view.list.rows" :total="view.list.total" :period="period(view.list.first)"
+            <MoneyList v-for="view in column" :key="view.kind" :name="view.kind" v-model="grouping[view.kind]" :title="view.name" :tone="view.tone" :rows="view.list.rows" :total="view.list.total" :period="period(view.list.first)"
               :empty="year || recent ? $t('nothingIn', { period: period() }) : $t('noRecordedEntriesYet')" :groupings="groupings[view.kind]" :state="view.state" @toggle="toggle(view.kind, $event)" @all="toggle(view.kind, { entries: entries[view.kind].map(({ id }) => id), state: view.state })" />
           </div>
         </template>
@@ -163,8 +165,8 @@ watch([picked, years], ([asked, all]) => {
 .money-chart > p { position: absolute; inset: 0 0 2.45rem; display: grid; place-items: center; color: var(--wt-text-muted); }
 .money-next { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .money-column { display: contents; }
-.money-column > .fund { order: 1; }
-.money-column > .blue { order: 2; }
+.money-column :deep(.fund) { order: 1; }
+.money-column :deep(.blue) { order: 2; }
 @media (min-width: 641px) {
   .money-figures.pair.many { display: grid; grid-auto-flow: column; justify-content: start; gap: 0 clamp(.9rem, 2.6vw, 2.6rem); }
   .money-figures.many :deep(.wealth-amount) { font-size: clamp(1.2rem, 2.4vw, 2.1rem); }

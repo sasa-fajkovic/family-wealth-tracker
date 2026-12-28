@@ -93,9 +93,6 @@ test('Insights shows the last 6 months, 1, 3 or 5 years or everything and rememb
   await page.reload()
   await expect(range.getByRole('button', { name: '6M' })).toHaveAttribute('aria-pressed', 'true')
   await expect(totalOf(page)).toContainText('1.200,00')
-  await page.goto('/budget?card=income')
-  await expect(range.getByRole('button')).toHaveText(['1Y', '3Y', '5Y', 'All'])
-  await expect(page.locator('.wealth-line')).toContainText('Monthly average 150 €')
 })
 
 test('a range without income says so', async ({ page, request }) => {

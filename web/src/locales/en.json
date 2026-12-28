@@ -1066,5 +1066,6 @@
   "iconIdeas": "Ideas",
   "iconSummer": "Summer",
   "iconWinter": "Winter",
-  "iconUnknown": "Unknown"
+  "iconUnknown": "Unknown",
+  "fullScreen": "Full screen"
 }
