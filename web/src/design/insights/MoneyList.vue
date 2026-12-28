@@ -52,6 +52,7 @@ const listed = (full: boolean) => long.value && !whole.value && !full ? props.ro
 .money-list.fund { --tone: var(--chart-fund); }
 .money-list.blue { --tone: var(--chart-blue); }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem 1rem; min-height: 2.5rem; margin-bottom: .6rem; }
+.full-card > .money-list > header { margin-inline: -.5rem; padding-inline: .5rem; }
 .money-title { display: flex; align-items: center; gap: .9rem; min-height: 2.75rem; margin: -.15rem -.5rem; padding-inline: .5rem; border-radius: var(--wt-radius); text-align: left; }
 .money-title:hover { background: var(--wt-hover); }
 .full-link { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0 auto 0 -1.4rem; border-radius: 50%; }
