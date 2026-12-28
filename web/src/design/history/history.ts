@@ -1,4 +1,4 @@
-import { tr } from '../../i18n.ts'
+import { formatMonths, formatYears, tr } from '../../i18n.ts'
 import type { Asset, Category, DataPoint, Person } from '../../types'
 import type { Budget, PocketHistory } from '../../types/budget'
 import { currentMonth, monthIndex, shiftMonth } from '../../utils/budget.ts'
@@ -205,6 +205,19 @@ export function lastYear(rows: MonthRow[], end: string) {
   const start = first && first > from ? first : from
   const total = rows.reduce((sum, row) => row.month >= start && row.month <= end ? sum + cents(row.amount) : sum, 0)
   return { start, total: total / 100, average: Math.round(total / (monthIndex(end) - monthIndex(start) + 1)) / 100 }
+}
+
+function duration(months: number) {
+  const [years, rest] = [Math.floor(months / 12), months % 12]
+  return [years && formatYears(years), rest && formatMonths(rest)].filter(Boolean).join(' ')
+}
+
+export function endFigure(end: string, closed?: string | null): Figure {
+  const figure = { label: tr('expectedEnd'), value: formatMonth(end) }
+  if (!closed) return figure
+  const early = monthIndex(end) - monthIndex(closed)
+  const extra = early ? tr(early > 0 ? 'paidOffEarly' : 'paidOffLate', { time: duration(Math.abs(early)) }) : tr('paidOffOnTime')
+  return { ...figure, value: figure.value + ',', extra }
 }
 
 export function sinceFigure(debt: boolean, month: string, first: number, now: number): Figure {

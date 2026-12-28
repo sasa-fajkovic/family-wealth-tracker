@@ -24,7 +24,7 @@ import Figures, { type Figure } from './Figures.vue'
 import ItemFrame from './ItemFrame.vue'
 import LinkedMoney from './LinkedMoney.vue'
 import MonthList from './MonthList.vue'
-import { incomeRows, lastYear, monthsBetween, reached, sinceFigure, wealthHistory, type HistoryItem, type ItemLine, type MonthRow } from './history'
+import { endFigure, incomeRows, lastYear, monthsBetween, reached, sinceFigure, wealthHistory, type HistoryItem, type ItemLine, type MonthRow } from './history'
 
 const props = defineProps<{ item: HistoryItem; points: DataPoint[] }>()
 const { items } = inject(inventoryKey)!
@@ -62,7 +62,8 @@ watch([() => route.query.month, budgetVersion], async ([month], _, invalidate) =
   }).catch(() => undefined)
 }, { immediate: true })
 const until = computed(() => active.value && latest.value.month < today ? today : latest.value.month)
-const end = computed(() => props.item.debt && active.value ? asset.value.expected_end : undefined)
+const planned = computed(() => props.item.debt ? asset.value.expected_end : undefined)
+const end = computed(() => active.value ? planned.value : undefined)
 
 const trace = computed(() => {
   if (!latest.value) return
@@ -94,7 +95,7 @@ const figures = computed((): Figure[] => {
   const [first] = recorded.value
   const list: Figure[] = [{ label: tr(props.item.debt ? 'amountOwed' : 'amountLabel') + ' · ' + month, value: formatEur(row.amount) }]
   if (first !== row) list.push(sinceFigure(props.item.debt, first.month, first.amount, row.amount))
-  if (end.value) list.push({ label: tr('expectedEnd'), value: formatMonth(end.value) })
+  if (planned.value) list.push(endFigure(planned.value, active.value ? undefined : asset.value.closed_at))
   return list
 })
 

@@ -252,3 +252,20 @@ test('the chart of a debt falls from the first entry to zero in its expected end
     await expect(trace).toHaveAttribute('aria-valuetext', text)
   }
 })
+
+test('a closed debt shows its planned end and how early it was paid off', async ({ page, request }) => {
+  const person = await create(request, 'persons', { name: 'Robin' })
+  const category = await create(request, 'categories', { name: 'Loans', type: 'liability', projected_yearly_growth: 0, color: '#f43f5e' })
+  const debt = await create(request, 'assets', { name: 'Boat loan', category_id: category.id, person_id: person.id, projected_yearly_growth: null, expected_end: monthFromNow(18) })
+  await create(request, 'data-points', { asset_id: debt.id, year_month: monthFromNow(-6), value: -900 })
+  const figures = page.locator('.figures > div')
+  const months = page.locator('.wide-plot')
+  await page.goto('/data-points?asset=' + debt.id)
+  await expect(figures.last()).toHaveText(/^Expected end\s*\S+ \d{4}\s*$/)
+  await expect(months).toHaveAttribute('aria-valuemax', '25')
+  await create(request, 'data-points', { asset_id: debt.id, year_month: monthFromNow(-2), value: 0 })
+  await expect(await request.patch('/api/v1/assets/' + debt.id, { data: { closed_at: monthFromNow(-2) } })).toBeOK()
+  await page.reload()
+  await expect(figures.last()).toHaveText(new RegExp('^Expected end\\s*' + formatMonth(monthFromNow(18)) + ',\\s*paid off 1 year 8 months early$'))
+  await expect(months).toHaveAttribute('aria-valuemax', '5')
+})

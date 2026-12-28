@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { byYear, costRows, costTrace, historyItems, incomeRows, lastYear, pocketTrace, reached, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
+import { byYear, costRows, costTrace, endFigure, historyItems, incomeRows, lastYear, pocketTrace, reached, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
 import { balancePage, origin, pocketEntries, pocketGroup, pocketOf } from '../src/utils/pocketWealth.ts'
 
 const categories = [
@@ -107,6 +107,14 @@ test('a change since a month has a percentage above zero, and a debt that falls 
   assert.deepEqual(figure(true, 200, 100), ['Paid off since Jan 2026', '100,00 €', '50 %', 'up'])
   assert.deepEqual(figure(true, 200, 250), ['Since Jan 2026', '+50,00 €', '+25 %', 'down'])
   assert.deepEqual(figure(true, 200, 200), ['Since Jan 2026', '0,00 €', '', undefined])
+})
+
+test('a closed debt says how far from its planned end it was paid off', () => {
+  const figure = closed => Object.values(endFigure('2030-10', closed))
+  assert.deepEqual(figure(), ['Expected end', 'October 2030'])
+  assert.deepEqual(figure('2030-10'), ['Expected end', 'October 2030,', 'paid off on time'])
+  assert.deepEqual(['2028-02', '2029-10', '2030-09', '2030-10', '2030-11', '2032-11'].map(closed => figure(closed)[2]),
+    ['paid off 2 years 8 months early', 'paid off 1 year early', 'paid off 1 month early', 'paid off on time', 'paid off 1 month late', 'paid off 2 years 1 month late'])
 })
 
 test('a cost has a row for every month it is in, with the months between them empty in the chart', () => {
