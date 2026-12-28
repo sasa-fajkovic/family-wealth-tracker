@@ -24,7 +24,6 @@ export interface PlanLine {
   date: string | null
   cents: number
   previous: number | null
-  was?: 'lastSetAside'
   repeats?: boolean
   every?: Interval
   running?: boolean
@@ -75,7 +74,7 @@ export function pocketLine(row: PocketRow, color: string, month: string): PlanLi
     key: lineKey('pocket', id), kind: 'pocket', id, name, type: 'pocket', icon, color, itemColor: icon_color, date: null,
     detail: joined(archived && tr('archived'), tr('nowIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
     warning: pocketWarning(row, month),
-    cents: amount_cents, previous: previous_cents, was: 'lastSetAside', fixed: archived,
+    cents: amount_cents, previous: previous_cents, fixed: archived,
   }
 }
 

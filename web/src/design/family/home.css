@@ -100,6 +100,7 @@ html[data-family] .family-home :is(header a, .worth-change, .family-text-link) s
 .worth-change b:not(.warning) { color: var(--wt-positive); }
 .worth > .family-text-link { margin: 0 calc(var(--page-inset) - .5rem) .75rem; }
 .envelope-rows, .scheduled-rows { display: grid; flex: 1; grid-auto-rows: minmax(2.85rem, auto); gap: .4rem; }
+.scheduled-rows:not(:has(> :nth-child(4))) { align-content: start; }
 .envelope-rows a, .scheduled-rows a {
   display: grid;
   align-items: center;

@@ -237,6 +237,16 @@ test('a year with one month still gets its own button without covering the next'
   assert.deepEqual(yearLabels(wideChart({ months: some, values: some.map(() => 5), today: 25, width: 900, height: 200, edge: 20 }), some).map(({ year }) => year), ['2028', '2029'])
 })
 
+test('years to pick are all named inside the chart, however few months they have', () => {
+  const some = long.slice(11, 37)
+  for (const width of [120, 360, 900]) {
+    const labels = yearLabels(wideChart({ months: some, values: some.map(() => 5), today: 25, width, height: 200, edge: 20 }), some, undefined, ['2027', '2028', '2029', '2030'])
+    const half = width < 200 ? 12.5 : 23
+    assert.deepEqual(labels.map(({ year }) => year), ['2027', '2028', '2029', '2030'])
+    assert.ok(labels.every(({ x, wide }, i) => x >= half && x <= width - half && wide >= half * 2 && (!i || x - labels[i - 1].x >= half * 2 - .1)))
+  }
+})
+
 test('month names count back from today', () => {
   const chart = wideChart({ months: long.slice(0, 25), values: long.slice(0, 25).map(() => 5), today: 24, width: 1000, height: 300, edge: 50 })
   assert.deepEqual(monthLabels(chart, 24).map(({ month }) => month), ['2027-01', '2027-07', '2028-01', '2028-07', '2029-01'])

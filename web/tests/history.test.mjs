@@ -49,6 +49,8 @@ test('a debt shows the amount owed on its line and lowers the total', () => {
   const own = wealthHistory([loan], points, { today: '2026-02' })
   assert.deepEqual([history.debt, own.debt], [false, true])
   assert.deepEqual(own.rows.map(row => [row.amount, row.change]), [[600, null], [450, -150]])
+  const worth = wealthHistory([loan], points, { today: '2026-02', signed: true })
+  assert.deepEqual([worth.debt, worth.amounts, worth.rows[1].change, worth.rows[1].lines[0].amount], [false, [-600, -450], 150, 450])
 })
 
 test('items outside net worth are listed without changing the total, alone they show their own amount', () => {

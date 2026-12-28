@@ -16,7 +16,7 @@ import Glyph from '../Glyph.vue'
 import Change from './Change.vue'
 import type { Row } from './timeline'
 
-const props = defineProps<{ title: string; note?: string; rows: Row[]; people: Pick<Person, 'id' | 'name'>[] }>()
+const props = defineProps<{ title: string; note?: string; rows: Row[]; people: Pick<Person, 'id' | 'name'>[]; unfolded?: boolean }>()
 const names = computed(() => new Map(props.people.map(({ id, name }) => [id, name])))
 const whose = ({ owners }: Row) => owners.map(id => id ? names.value.get(id) ?? '' : tr('everyone')).filter(Boolean).sort(compareNames).join(', ')
 const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id) : opened.delete(id)
@@ -29,7 +29,7 @@ const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id)
       <span v-if="note">{{ note }}</span>
     </header>
     <div class="groups">
-      <details v-for="row in rows" :key="row.id" class="group" :open="opened.has(row.id)" @toggle="keep(row.id, $event.currentTarget as HTMLDetailsElement)">
+      <details v-for="row in rows" :key="row.id" class="group" :open="unfolded || opened.has(row.id)" @toggle="unfolded || keep(row.id, $event.currentTarget as HTMLDetailsElement)">
         <summary class="line" :class="{ gone: !row.value, bare: !row.share }">
           <Glyph :name="row.name" :icon="row.icon" :type="row.debt ? 'liability' : 'asset'" :color="row.color" />
           <span class="name">{{ row.name }}<small v-if="row.debt">{{ $t('owed') }}</small><em>{{ whose(row) }}</em></span>

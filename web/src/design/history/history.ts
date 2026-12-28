@@ -87,14 +87,14 @@ export function entriesByItem(points: DataPoint[]) {
   return items
 }
 
-export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today = currentMonth() } = {}): History | undefined {
+export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today = currentMonth(), signed = false } = {}): History | undefined {
   const entries = entriesByItem(points)
   const shown = items.filter(item => entries.has(item.id))
   const recorded = shown.flatMap(item => [...entries.get(item.id)!.keys()]).sort()
   if (!recorded.length) return
   const months = monthsBetween(recorded[0], [today, ...recorded].sort().pop()!)
 
-  const debt = shown.every(item => item.debt)
+  const debt = !signed && shown.every(item => item.debt)
   const outside = !shown.some(item => item.counted)
   const totals = months.map(() => 0)
   const lines = months.map((): ItemLine[] => [])

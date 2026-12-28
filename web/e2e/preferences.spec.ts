@@ -95,7 +95,7 @@ test('wealth tabs stay in place when switching pages', async ({ page }) => {
     if (width === 320) await page.addInitScript(() => localStorage.setItem('willow-language', 'de'))
     await page.goto('/analytics?month=2026-12')
     const tabs = page.locator('.wt-section-tabs a')
-    await expect(tabs).toHaveCount(4)
+    await expect(tabs).toHaveCount(3)
     await page.evaluate(() => document.fonts.ready)
     const strip = page.locator('.wt-section-tabs')
     const positions = () => strip.evaluate(nav => [nav, ...nav.scrollWidth > nav.clientWidth ? [] : nav.children].flatMap(box => {
@@ -112,7 +112,7 @@ test('wealth tabs stay in place when switching pages', async ({ page }) => {
       expect(nav.x).toBeCloseTo(title.x, 0)
     }
     const initial = await positions()
-    for (const index of [1, 2, 3, 0]) {
+    for (const index of [1, 2, 0]) {
       await tabs.nth(index).click()
       await expect(tabs.nth(index)).toHaveAttribute('aria-current', 'page')
       await expect(tabs.nth(index)).toBeInViewport({ ratio: 1 })

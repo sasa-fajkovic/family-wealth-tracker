@@ -296,18 +296,7 @@ export interface MonthSummary {
   totals: BudgetTotals
   categories: { category_id: string; category: string; color: string; icon?: IconId; amount_cents: number }[]
 }
-export interface UpcomingRow {
-  id: string
-  kind: 'income' | 'cost' | 'wealth'
-  label: string
-  detail: string
-  date: string
-  amount_cents: number
-  icon?: IconId
-  payment?: Payment
-}
 export interface BudgetOverview {
   month: BudgetMonth
   history: MonthSummary[]
-  following: UpcomingRow[]
 }

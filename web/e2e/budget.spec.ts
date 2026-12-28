@@ -99,11 +99,11 @@ test('an empty month starts from the last filled month', async ({ page, request 
   await expectMonths(page, 'February 2031, 400,00\u00a0€ left')
   await openCosts(page)
   await expect(page.locator('[data-line="cost:rent"]')).toContainText('28th')
-  await expect(page.locator('[data-line="cost:rent"]')).not.toContainText('was')
+  await expect(page.locator('[data-line="cost:rent"]')).not.toContainText('last month')
 
   await amount(page, 'Rent').fill('1500')
   await saveAmounts(page)
-  await expect(page.locator('[data-line="cost:rent"]')).toContainText('was 1.100,00 €')
+  await expect(page.locator('[data-line="cost:rent"]')).toContainText('last month: 1.100,00 €')
   expect((await getMonth(request, '2031-01')).totals.costs_cents).toBe(170000)
 
   await pickMonth(page, 'April 2031')
@@ -113,6 +113,7 @@ test('an empty month starts from the last filled month', async ({ page, request 
   await choose(copy.getByRole('combobox', { name: 'Copy from month' }), 'January 2031')
   await copy.getByRole('button', { name: 'Copy', exact: true }).click()
   await expect(amount(page, 'Rent')).toHaveValue('1100,00')
+  await expect(page.locator('[data-line="cost:rent"]')).toContainText('February 2031: 1.500,00 €')
 
   await pickMonth(page, 'July 2031')
   await page.getByRole('button', { name: 'Start empty' }).click()
@@ -1049,14 +1050,14 @@ test('pockets are made with a starting balance, listed from the largest and rena
   await expect(pockets.last()).toContainText('Presents')
 })
 
-test('History filtered by Pockets shows what all of them held each month', async ({ page, request }) => {
+test('the Overview filtered by Pockets shows what all of them held each month', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })
   const repairs = await addPocket(request, { name: 'Repairs', starting: { date: monthFromNow(-1) + '-01', amount_cents: 10000 } })
   for (const offset of [-2, -1, 0]) await editMonth(request, monthFromNow(offset), willowMonth(ids, holidays.id))
   await addMove(request, { date: monthFromNow(-1) + '-11', from: { kind: 'pocket', id: holidays.id }, to: { kind: 'spent' }, amount_cents: 7500 })
   await addMove(request, { date: monthFromNow(0) + '-01', from: { kind: 'pocket', id: repairs.id }, to: { kind: 'pocket', id: holidays.id }, amount_cents: 2500 })
-  await page.goto('/data-points')
+  await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Pockets')
   await expect(page.locator('.wealth-amount')).toHaveText('1.225,00 €')
   expect(await wideValues(page)).toEqual([[-2, 400], [-1, 825], [0, 1225]].map(([offset, amount]) => `${formatMonth(monthFromNow(offset))} ${formatEur(amount)}`))

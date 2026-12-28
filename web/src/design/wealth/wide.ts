@@ -138,25 +138,30 @@ function draw({ months, values, against = [], today, joined = true, bridged, fro
 
 export type WideChart = NonNullable<ReturnType<typeof wideChart>>
 
-export function yearLabels(chart: Pick<WideChart, 'points' | 'spacing' | 'width'> & { text?: number }, months: string[], chosen?: string, pickable = !!chosen) {
+export function yearLabels(chart: Pick<WideChart, 'points' | 'spacing' | 'width'> & { text?: number }, months: string[], chosen?: string, years = chosen ? [chosen] : undefined) {
   const { text = 1 } = chart
   const room = chart.spacing * 12
-  const short = pickable && room < 48 * text
+  const short = !!years && room < 48 * text
   const need = (short ? 25 : 46) * text
-  const every = Math.max(1, Math.ceil(need / Math.max(1, room)))
   const spans = yearSpans(months).map(span => {
     const start = chart.points[Math.max(0, span.from - 1)].x
     const end = chart.points[span.to].x
-    return { ...span, x: (start + end) / 2, wide: end - start, label: short ? "'" + span.year.slice(2) : span.year }
+    return { ...span, x: (start + end) / 2, wide: Math.max(need, end - start), label: short ? "'" + span.year.slice(2) : span.year }
   })
-  const whole = chosen ? spans : spans.filter(({ wide }) => wide >= room * .4)
+  const whole = chosen ? spans : spans.filter(({ year, from, to }) => years?.includes(year) || chart.points[to].x - chart.points[Math.max(0, from - 1)].x >= room * .4)
   const shown = whole.length ? whole : spans
   const anchor = Math.max(0, chosen ? shown.findIndex(({ year }) => year === chosen) : shown.length - 1)
+  const every = Math.max(1, Math.ceil(need / Math.max(1, room)), Math.ceil(shown.length * need / chart.width))
   const labels = shown.filter((_, i) => (anchor - i) % every === 0)
   let limit = chart.width - need / 2
   for (const label of [...labels].reverse()) {
     label.x = Math.min(label.x, limit)
     limit = label.x - need
+  }
+  let least = need / 2
+  for (const label of labels) {
+    label.x = Math.max(label.x, least)
+    least = label.x + need
   }
   return labels
 }

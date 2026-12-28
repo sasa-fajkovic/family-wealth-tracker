@@ -3,18 +3,18 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { getBudgetOverview, getSummary } from '../api/client'
 import { useDataRefresh } from './useDataRefresh'
 import { budgetVersion, usePlanningMonth } from './useBudgetMonth'
-import type { BudgetMonth, BudgetOverview, UpcomingRow } from '../types/budget'
+import type { BudgetMonth, BudgetOverview } from '../types/budget'
 import type { SummaryResponse } from '../types'
 import { currentMonth, today } from '../utils/budget'
 import { hasBalance } from '../utils/wealthComparisons'
 
 function datedRows({ expected, ...month }: BudgetMonth) {
   const rows = [month, ...expected ? [expected] : []].flatMap(({ income, costs, wealth }) => [
-    ...income.map(row => ({ id: row.asset_id, kind: 'income' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents })),
+    ...income.map(row => ({ id: row.asset_id, kind: 'income' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents, payment: undefined })),
     ...costs.map(row => ({ id: row.id, kind: 'cost' as const, label: row.name, detail: row.category, date: row.date, amount_cents: row.amount_cents, payment: row.payment })),
-    ...wealth.map(row => ({ id: row.asset_id, kind: 'wealth' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents })),
+    ...wealth.map(row => ({ id: row.asset_id, kind: 'wealth' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents, payment: undefined })),
   ])
-  return rows.flatMap(({ date, id, ...row }): UpcomingRow[] => date ? [{ ...row, date, id: `${row.kind}:${id}` }] : [])
+  return rows.flatMap(({ date, id, ...row }) => date ? [{ ...row, date, id: `${row.kind}:${id}` }] : [])
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 

@@ -38,7 +38,7 @@ const line = computed(() => lineKey(income.value ? 'income' : 'wealth', props.it
 const back = computed(() => origin(route.query) ?? (['plan', 'calendar', 'income', 'wealth'].includes(String(route.query.from))
   ? lineBack(line.value, chosenMonth(route.query.month), route.query.from)
   : income.value ? { to: { path: '/admin', query: { view: 'income' } }, label: tr('allIncomeSources') }
-  : { to: { path: '/data-points', query: { ...route.query, asset: undefined } }, label: tr('allHistory') }))
+  : origin({ ...route.query, from: 'overview' })!))
 const status = computed(() => asset.value.archived ? tr('archived')
   : asset.value.closed_at ? tr(active.value ? 'closesAfter' : 'closed') + ' ' + formatMonth(asset.value.closed_at, 'short') : '')
 

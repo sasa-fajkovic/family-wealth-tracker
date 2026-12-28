@@ -1,8 +1,8 @@
-import { tr } from '../i18n'
-import { budgetVersion } from '../composables/useBudgetMonth'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
-import { ApiError, getPersons, getSummary } from '../api/client'
-import type { Person, SummaryResponse } from '../types'
+import { ApiError, getSummary } from '../api/client'
+import { budgetVersion } from '../composables/useBudgetMonth'
+import { tr } from '../i18n'
+import type { SummaryResponse } from '../types'
 import { useDataRefresh } from './useDataRefresh'
 import { useSharedFilters } from './useSharedFilters'
 
@@ -14,63 +14,32 @@ export function getWealth() {
 
 export function useWealth() {
   const { referenceDataVersion, dataPointsVersion } = useDataRefresh()
-  const people = shallowRef<Person[]>([])
-  const peopleError = ref<string | null>(null)
-  const peopleLoading = ref(false)
-  const snapshot = shallowRef<{ owner: string | null; summary: SummaryResponse } | null>(null)
-  const current = computed(() => snapshot.value?.owner === person.value ? snapshot.value : null)
-  const summary = computed(() => current.value?.summary ?? null)
+  const snapshot = shallowRef<{ owner: string | null; summary: SummaryResponse }>()
+  const summary = computed(() => snapshot.value?.owner === person.value ? snapshot.value.summary : undefined)
   const loading = ref(true)
-  const error = ref<string | null>(null)
-  let peopleRequest = 0
-  let summaryRequest = 0
-
-  async function loadPeople() {
-    const id = ++peopleRequest
-    peopleLoading.value = true
-    try {
-      await getPersons().show(list => {
-        if (id !== peopleRequest) return
-        people.value = list
-        peopleError.value = null
-        if (person.value && !list.some(p => p.id === person.value)) person.value = null
-      })
-    } catch (err) {
-      if (id === peopleRequest) peopleError.value = err instanceof ApiError ? err.message : tr('couldNotLoadPeople')
-    } finally {
-      if (id === peopleRequest) peopleLoading.value = false
-    }
-  }
+  const error = ref('')
+  let request = 0
 
   async function reload() {
-    const id = ++summaryRequest
+    const id = ++request
     const owner = person.value
     loading.value = true
     try {
       await getWealth().show(summary => {
-        if (id !== summaryRequest) return
+        if (id !== request) return
         snapshot.value = { owner, summary }
-        error.value = null
+        error.value = ''
         loading.value = false
       })
     } catch (err) {
-      if (id !== summaryRequest) return
-      snapshot.value = null
-      error.value = err instanceof ApiError ? err.message : tr('couldNotLoadTheSelectedPeriod')
+      if (id === request) error.value = err instanceof ApiError ? err.message : tr('couldNotLoadTheSelectedPeriod')
     } finally {
-      if (id === summaryRequest) loading.value = false
+      if (id === request) loading.value = false
     }
   }
 
-  watch(referenceDataVersion, loadPeople, { immediate: true })
   watch([person, referenceDataVersion, dataPointsVersion, budgetVersion], reload, { immediate: true })
-  onScopeDispose(() => {
-    peopleRequest++
-    summaryRequest++
-  })
+  onScopeDispose(() => { request++ })
 
-  return {
-    person, people, peopleError, peopleLoading, loadPeople,
-    summary, loading, error, reload,
-  }
+  return { summary, loading, error, reload }
 }

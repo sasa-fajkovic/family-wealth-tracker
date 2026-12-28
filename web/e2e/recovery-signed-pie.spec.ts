@@ -23,13 +23,13 @@ test('setup failures persist through chart reloads and recover independently', a
   const { person, category, asset } = await fixture(request)
   await create(request, 'data-points/batch', { items: [{ asset_id: asset.id, year_month: monthFromNow(0), value: 55 }] })
   const worth = page.getByTestId('home-net-worth').locator('.wealth-amount')
-  for (const [path, button, error] of [
-    ['/', 'Try again', 'Could not load wealth history.'],
-    ['/insights', 'Retry', 'Could not load data'],
-    ['/analytics', 'Retry person filter', 'Person filter unavailable'],
-    ['/data-points', 'Retry', 'Could not load data'],
+  for (const [path, endpoint, button, error] of [
+    ['/', 'summary?*', 'Try again', 'Could not load wealth history.'],
+    ['/insights', 'summary?*', 'Retry', 'Could not load data'],
+    ['/analytics', 'data-points/months/*', 'Retry', 'Could not load data'],
+    ['/analytics', 'data-points', 'Retry', 'Could not load data'],
   ]) {
-    const unblock = await block(page, path === '/' || path === '/insights' ? 'summary?*' : path === '/data-points' ? 'data-points' : 'persons', path === '/insights' ? 500 : 0)
+    const unblock = await block(page, endpoint, path === '/insights' ? 500 : 0)
     await page.goto(path)
     await expect(page.getByText(error, { exact: false })).toBeVisible()
     if (path === '/') {
@@ -44,7 +44,7 @@ test('setup failures persist through chart reloads and recover independently', a
     await expect(page.getByText(error, { exact: false })).toHaveCount(0)
     if (path === '/') await expect(worth).not.toHaveText('—')
     else if (path === '/insights') await expect(page.getByText('No income data yet')).toBeVisible()
-    else if (path === '/analytics') {
+    else if (endpoint !== 'data-points') {
       await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
       await expect(page.getByRole('combobox', { name: 'Filter by person' })).toContainText(person.name)
     } else {

@@ -36,7 +36,7 @@ const chart = computed(() => wideChart({ ...props, against: props.against?.map((
 const stops = computed(() => props.months.map((_, i) => i).filter(i => !props.bridged || props.values[i] !== null))
 const { focus, near, down, drag, leave, onLabel } = useChartPointer(plot, () => chart.value ? stops.value.map(i => chart.value!.points[i]) : [])
 const byYear = computed(() => !!props.years || props.months.length > 48)
-const labels = computed(() => !chart.value ? [] : byYear.value ? yearLabels(chart.value, props.months, year.value, !!props.years) : monthLabels(chart.value, props.today))
+const labels = computed(() => !chart.value ? [] : byYear.value ? yearLabels(chart.value, props.months, year.value, props.years) : monthLabels(chart.value, props.today))
 const opens = computed(() => !byYear.value && !!props.onOpen)
 const half = (label: string) => label.length * 3.9 * size.value.text
 const reach = (label: string) => Math.max(22, half(label) + 8 * size.value.text)
@@ -144,7 +144,7 @@ watch(() => props.months.join(), () => { focus.value = undefined })
     </div>
     <div class="wide-axis" :class="{ picks: years || opens }" :role="years ? 'group' : undefined" :aria-label="years ? $t('pickAYear') : undefined">
       <template v-for="mark in labels" :key="'month' in mark ? mark.month : mark.year">
-        <button v-if="'year' in mark && pickable(mark)" type="button" :aria-pressed="mark.year === year" :aria-label="mark.year" :style="{ left: mark.x + 'px', '--room': Math.max(25, mark.wide) + 'px' }" @click="year = mark.year"><b>{{ mark.label }}</b></button>
+        <button v-if="'year' in mark && pickable(mark)" type="button" :aria-pressed="mark.year === year" :aria-label="mark.year" :style="{ left: mark.x + 'px', '--room': mark.wide + 'px' }" @click="year = mark.year"><b>{{ mark.label }}</b></button>
         <button v-else-if="'month' in mark && opens" type="button" :aria-label="formatMonth(mark.month)" :style="{ left: Math.min(mark.x, chart!.width - reach(mark.label)) + 'px', '--room': reach(mark.label) * 2 + 'px' }" @click="onOpen?.(mark.month)"><b>{{ mark.label }}</b></button>
         <span v-else :style="{ left: ('year' in mark ? mark.x : Math.min(mark.x, chart!.width - half(mark.label))) + 'px' }">{{ mark.label }}</span>
       </template>

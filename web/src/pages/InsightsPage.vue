@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
@@ -10,6 +9,7 @@ import EmptyState from '../components/ui/EmptyState.vue'
 import PageShell from '../components/ui/PageShell.vue'
 import { chosenMonth, useMonthLink } from '../composables/chosenMonth'
 import { useMoney } from '../composables/useMoney'
+import { useQuery } from '../composables/useQuery'
 import { moneySpans, useSharedFilters } from '../composables/useSharedFilters'
 import { monthsBetween } from '../design/history/history'
 import MoneyList from '../design/insights/MoneyList.vue'
@@ -22,6 +22,7 @@ import RangeTabs from '../design/wealth/RangeTabs.vue'
 import WealthFigure from '../design/wealth/WealthFigure.vue'
 import { yearSpans } from '../design/wealth/wide'
 import WideChart from '../design/wealth/WideChart.vue'
+import YearSwitch from '../design/wealth/YearSwitch.vue'
 import '../design/wealth/wealth.css'
 import { tr } from '../i18n'
 import { shiftMonth } from '../utils/budget'
@@ -42,10 +43,7 @@ const { moneyRange } = useSharedFilters()
 const monthLink = useMonthLink()
 const route = useRoute()
 const router = useRouter()
-const picked = computed({
-  get: () => String(route.query.year ?? ''),
-  set: year => void router.replace({ query: { ...route.query, year: year || undefined } }),
-})
+const picked = useQuery()('year')
 const grouping = ref<Record<Kind, Grouping>>({ income: 'person', costs: 'category', pockets: 'pocket' })
 
 const kinds = computed((): Kind[] => entries.value?.pockets.length ? ['income', 'costs', 'pockets'] : ['income', 'costs'])
@@ -58,7 +56,6 @@ const months = computed(() => {
 })
 const years = computed(() => yearSpans(months.value).map(({ year }) => year))
 const year = computed(() => years.value.find(year => year === picked.value))
-const step = (by: number) => year.value ? years.value[years.value.indexOf(year.value) + by] : undefined
 const recent = computed(() => year.value || moneyRange.value === 'max' ? undefined : moneySpans[moneyRange.value])
 const span = computed(() => {
   if (year.value) return months.value.filter(month => month.startsWith(year.value!))
@@ -102,8 +99,8 @@ function toggle(kind: Kind, { entries, state }: Pick<MoneyRow, 'entries' | 'stat
 function open(month: string) {
   void router.push({ path: '/budget', query: { month, focus: shown.value.length === 1 ? shown.value[0].kind : undefined } })
 }
-watch([() => route.query.year, years], ([asked, all]) => {
-  if (asked && all.length && !all.includes(String(asked))) picked.value = ''
+watch([picked, years], ([asked, all]) => {
+  if (asked && all.length && !all.includes(asked)) picked.value = null
 })
 </script>
 
@@ -121,16 +118,12 @@ watch([() => route.query.year, years], ([asked, all]) => {
         </div>
       </template>
       <template #tools>
-        <div v-if="year" class="wt-period-group money-year">
-          <button type="button" class="wt-period-arrow" :aria-label="$t('previousYear')" :disabled="!step(-1)" @click="picked = step(-1)!"><ChevronLeft aria-hidden="true" /></button>
-          <button type="button" class="money-all" :aria-label="year + ': ' + $t('clearFilters')" :title="$t('clearFilters')" @click="picked = ''">{{ year }}<X aria-hidden="true" /></button>
-          <button type="button" class="wt-period-arrow" :aria-label="$t('nextYear')" :disabled="!step(1)" @click="picked = step(1)!"><ChevronRight aria-hidden="true" /></button>
-        </div>
+        <YearSwitch v-if="year" v-model="picked" :years="years" />
         <RangeTabs v-else-if="!entries || months.length" v-model="moneyRange" :spans="moneySpans" />
       </template>
       <template #default="{ covers }">
         <div v-if="charted" class="money-chart">
-          <WideChart v-bind="chart" year="" joined from-zero :covers="covers" :inert="nothing" @update:year="picked = $event ?? ''" @open="open" />
+          <WideChart v-bind="chart" year="" joined from-zero :covers="covers" :inert="nothing" @update:year="picked = $event ?? null" @open="open" />
           <p v-if="nothing">{{ shown.every(({ rows }) => !rows.length) ? $t('nothingIn', { period: period() }) : $t('nothingSelected') }}</p>
         </div>
       </template>
@@ -161,9 +154,6 @@ watch([() => route.query.year, years], ([asked, all]) => {
 <style scoped>
 .money-figures.pair { display: flex; flex-wrap: wrap; gap: .3rem clamp(1.2rem, 4vw, 4rem); }
 .money-average b { color: var(--wt-text); font-weight: 640; font-variant-numeric: tabular-nums; }
-.money-year { border: 1px solid var(--wt-surface-border); border-radius: calc(var(--wt-radius) + 3px); background: var(--wt-surface); }
-.money-all { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; padding-inline: .3rem; font-size: .9rem; font-weight: 640; font-variant-numeric: tabular-nums; }
-.money-all:hover { color: var(--wt-accent); }
 .money-chart { position: relative; }
 .money-chart > p { position: absolute; inset: 0 0 2.45rem; display: grid; place-items: center; color: var(--wt-text-muted); }
 .money-next { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }

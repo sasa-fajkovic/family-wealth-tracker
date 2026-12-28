@@ -108,7 +108,7 @@ test('lists of categories show the icon of each category', async ({ page, reques
   await page.getByRole('dialog').getByRole('combobox', { name: 'Category', exact: true }).click()
   await withIcons(['Loans'])
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
-  await page.goto('/data-points')
+  await page.goto('/analytics')
   await page.getByRole('combobox', { name: 'Filter by category' }).click()
   await withIcons(['All categories', 'Savings', 'Loans'])
 })

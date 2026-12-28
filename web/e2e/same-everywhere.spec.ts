@@ -355,7 +355,7 @@ test('every way back is as large as the way in', async ({ page, request }) => {
     await page.goto('/budget?month=2031-01')
     const way = await size('.funnel .income span')
     for (const [address, label] of [
-      ['/budget?month=2031-01&card=income', 'Plan'], ['/pocket?month=2031-01&item=' + holidays.id, 'Pockets'], ['/data-points?asset=' + ids.fund, 'All history'],
+      ['/budget?month=2031-01&card=income', 'Plan'], ['/pocket?month=2031-01&item=' + holidays.id, 'Pockets'], ['/data-points?asset=' + ids.fund, 'Overview'],
     ]) {
       await page.goto(address)
       await expect(page.locator('main .back')).toHaveText(label)
@@ -368,7 +368,7 @@ test('every dropdown has the same space on both sides', async ({ page, request }
   await willowHousehold(request)
   for (const width of [393, 1510]) {
     await page.setViewportSize({ width, height: 852 })
-    for (const path of ['/analytics', '/data-points', '/projections', '/admin?view=categories', '/budget?add=cost']) {
+    for (const path of ['/analytics', '/projections', '/admin?view=categories', '/budget?add=cost']) {
       await page.goto(path)
       await expect(page.locator('.p-select:visible').first()).toBeVisible()
       const sides = await page.locator('.p-select:visible').evaluateAll(fields => fields.map(field => {
@@ -398,7 +398,7 @@ for (const [width, height] of [[393, 852], [641, 900], [744, 1133], [1290, 720]]
     await page.setViewportSize({ width, height })
     const session = await page.context().newCDPSession(page)
     await session.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } })
-    for (const path of ['/', '/budget', '/calendar', '/pockets', '/insights', '/analytics', '/monthly-update', '/data-points', '/projections', '/admin', '/pocket?item=' + id, '/data-points?asset=' + ids.fund, '/data-points?asset=' + ids.loan, '/data-points?asset=' + ids.salary]) {
+    for (const path of ['/', '/budget', '/calendar', '/pockets', '/insights', '/analytics', '/analytics?year=' + monthFromNow(-1).slice(0, 4), '/monthly-update', '/projections', '/admin', '/pocket?item=' + id, '/data-points?asset=' + ids.fund, '/data-points?asset=' + ids.loan, '/data-points?asset=' + ids.salary]) {
       await page.goto(path)
       await expect(page.getByRole('main')).toBeVisible()
       await page.waitForLoadState('networkidle')
@@ -409,7 +409,7 @@ for (const [width, height] of [[393, 852], [641, 900], [744, 1133], [1290, 720]]
   })
 }
 
-test('the month picked on the Overview is in view below the bar in History', async ({ page, request }) => {
+test('the month picked on the Overview is in view below the bar', async ({ page, request }) => {
   const { fund } = await willowHousehold(request)
   await balances(page, Array.from({ length: 12 }, (_, i) => [fund, i - 11, 1000 + 10 * i] as [string, number, number]))
   await page.setViewportSize({ width: 1290, height: 720 })
