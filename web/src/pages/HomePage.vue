@@ -63,10 +63,7 @@ const chart = computed(() => {
   return recent.length ? { months: recent.map(({ month }) => month), values: recent.map(({ value }) => value), today: recent.length - 1 } : undefined
 })
 const waiting = computed(() => !summary.value && !errors.value.length)
-const shown = computed(() => payments.value.slice(0, 4).map(row => {
-  const month = row.date.slice(0, 7)
-  return { ...row, to: plan.value?.filled_months.includes(month) ? target('/budget', { month, item: row.id }) : target('/calendar', { month }) }
-}))
+const shown = computed(() => payments.value.slice(0, 4).map(row => ({ ...row, to: plan.value?.filled ? target('/budget', { item: row.id }) : target('/calendar') })))
 </script>
 
 <template>
