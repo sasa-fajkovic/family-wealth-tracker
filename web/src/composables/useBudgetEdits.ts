@@ -5,8 +5,8 @@ import { chosenMonth } from './chosenMonth'
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import { amountInput, shiftMonth } from '../utils/budget'
-import { lineAmount, lineEdit, linesEdit, removalEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
-import { undoOf, type PlanLine, type Undo } from '../design/plan'
+import { lineAmount, lineEdit, linesEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
+import type { PlanLine, Undo } from '../design/plan'
 import type { Removed } from './useRemoval'
 import { changeBudgetMonth, isEmptyMonth, monthCopies, refreshBudget, startedMonths } from './useBudgetMonth'
 import { useUnsavedChoice } from './useUnsavedChoice'
@@ -18,6 +18,7 @@ export type BudgetEdits = ReturnType<typeof useBudgetEdits>
 
 export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undefined>) {
   const typed = reactive(new Map<LineKey, string>())
+  const removed = reactive(new Map<LineKey, Removed>())
   const running = ref(0)
   const problem = shallowRef<{ text: string; again?: () => unknown }>()
   const saved = ref(false)
@@ -41,9 +42,11 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const written = (key: LineKey) => typed.get(key)?.trim() ?? ''
   const amount = (key: LineKey) => typedCents(written(key))
   const invalid = (key: LineKey) => !!written(key) && amount(key) === undefined
-  const changed = (key: LineKey) => !!written(key) && amount(key) !== recorded(key)
-  const view = computed(() => data.value && withAmounts(data.value, amount))
-  const changes = computed(() => [...typed.keys()].filter(changed))
+  const edited = (key: LineKey) => !!written(key) && amount(key) !== recorded(key)
+  const changed = (key: LineKey) => removed.has(key) || edited(key)
+  const isGone = (key: LineKey) => removed.has(key) && !removed.get(key)!.scope.repeat
+  const view = computed(() => data.value && withAmounts(data.value, key => isGone(key) ? 0 : amount(key)))
+  const changes = computed(() => [...new Set([...typed.keys(), ...removed.keys()])].filter(changed))
   const balanced = computed(() => !view.value || isEmptyMonth(view.value) || !view.value.totals.left_cents)
   const status = computed(() => {
     if (running.value) return 'saving'
@@ -73,12 +76,15 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
 
   async function save() {
     if (running.value || !balanced.value || changes.value.some(invalid)) return
-    const lines = changes.value.map(key => ({ key, text: typed.get(key), cents: amount(key)! }))
+    const lines = changes.value.map(key => ({ key, text: typed.get(key), cents: amount(key) ?? recorded(key), removal: removed.get(key) }))
     if (!lines.length) return
     undo.value = undefined
-    const reason = await send(linesEdit(lines))
+    const reason = await send(linesEdit(lines.map(({ key, cents, removal }) => ({ key, cents, scope: removal?.scope }))))
     if (reason) problem.value = { text: reason }
-    else for (const { key, text } of lines) if (typed.get(key) === text) typed.delete(key)
+    else for (const { key, text, removal } of lines) {
+      if (typed.get(key) === text) typed.delete(key)
+      if (removed.get(key) === removal) removed.delete(key)
+    }
   }
 
   function type(key: LineKey, text: string) {
@@ -87,7 +93,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   }
 
   function leave(key: LineKey) {
-    if (!changed(key)) typed.delete(key)
+    if (!edited(key)) typed.delete(key)
   }
 
   function setAmount(key: LineKey, cents: number) {
@@ -95,13 +101,26 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     leave(key)
   }
 
+  function settleProblem() {
+    if (!typed.size && !removed.size && !problem.value?.again) problem.value = undefined
+  }
   function cancel(key: LineKey) {
     typed.delete(key)
-    if (!typed.size && !problem.value?.again) problem.value = undefined
+    settleProblem()
+  }
+  function remove(key: LineKey, removal: Removed) {
+    if (!removal.scope.repeat) typed.delete(key)
+    removed.set(key, removal)
+    if (!problem.value?.again) problem.value = undefined
+  }
+  function keep(key: LineKey) {
+    removed.delete(key)
+    settleProblem()
   }
 
   function discard() {
     typed.clear()
+    removed.clear()
     problem.value = undefined
   }
 
@@ -116,15 +135,9 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     }
   }
 
-  const bringBack = (line: PlanLine) => apply(undoOf(line, month.value, { skip: true })!.edit)
+  const bringBack = ({ key }: PlanLine) => apply(lineEdit(key, null, { skip: false }))
+  const skip = ({ key }: PlanLine, message: string) => apply(lineEdit(key, null, { skip: true }), message, { key, month: month.value })
   const goOn = ({ key, cents, last, expected }: PlanLine) => apply(lineEdit(key, expected ? cents : recorded(key), { later: true }), '', undefined, shiftMonth(last!, 1))
-
-  async function remove(line: PlanLine, { note: done, ...scope }: Removed) {
-    const { key } = line
-    const cents = recorded(key)
-    cancel(key)
-    await apply(removalEdit(key, cents, scope), done, undoOf({ ...line, cents }, month.value, scope))
-  }
 
   function settle(message = '', step?: Undo) {
     undo.value = step
@@ -136,21 +149,21 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     if (!step) return
     undo.value = undefined
     problem.value = undefined
-    const reason = await send(step.edit, step.month)
+    const reason = await send(lineEdit(step.key, null, { skip: false }), step.month)
     if (!reason) return
     undo.value = step
     problem.value = { text: reason, again: restore }
   }
 
   function dropLines() {
-    for (const key of [...typed.keys()].filter(key => !key.startsWith('income:'))) typed.delete(key)
+    for (const lines of [typed, removed]) for (const key of [...lines.keys()].filter(key => !key.startsWith('income:'))) lines.delete(key)
     problem.value = undefined
     note.value = ''
     undo.value = undefined
   }
   watch(monthCopies, dropLines)
   watch(data, next => {
-    for (const key of typed.keys()) if (next && lineAmount(next, key) === undefined) typed.delete(key)
+    for (const lines of [typed, removed]) for (const key of [...lines.keys()]) if (next && lineAmount(next, key) === undefined) lines.delete(key)
   })
 
   async function finished(wait = Infinity) {
@@ -192,7 +205,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   })
 
   return {
-    view, typed, changes, balanced, problem, status, note, undo, asking, choose,
-    recorded, invalid, changed, type, leave, cancel, escape, setAmount, save, discard, remove, bringBack, goOn, restore, settle, dropLines,
+    view, typed, removed, changes, balanced, problem, status, note, undo, asking, choose,
+    recorded, invalid, edited, changed, isGone, type, leave, cancel, escape, setAmount, save, discard, remove, keep, skip, bringBack, goOn, restore, settle, dropLines,
   }
 }

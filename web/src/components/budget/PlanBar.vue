@@ -14,7 +14,6 @@ const idle = computed(() => status.value === 'idle' && !undo.value)
 watch(idle, hidden => {
   if (!hidden) document.activeElement?.closest('.plan-row')?.scrollIntoView({ block: 'nearest' })
 }, { flush: 'post' })
-const undoButton = ref<HTMLButtonElement>()
 const saveButton = ref<HTMLButtonElement>()
 const statusText = ref<HTMLElement>()
 const canSave = computed(() => status.value !== 'saving' && balanced.value && changes.value.length > 0 && !changes.value.some(invalid))
@@ -51,7 +50,6 @@ onUnmounted(() => {
   window.visualViewport?.removeEventListener('scroll', measureKeyboard)
   document.documentElement.style.removeProperty('--keyboard')
 })
-defineExpose({ focusUndo: () => undoButton.value?.focus({ preventScroll: true }) })
 </script>
 
 <template>
@@ -73,6 +71,6 @@ defineExpose({ focusUndo: () => undoButton.value?.focus({ preventScroll: true })
       <button type="button" :disabled="status === 'saving'" @mousedown.prevent @click="finish(discard)">{{ $t('discard') }}</button>
       <button ref="saveButton" type="button" class="bar-save" :disabled="!canSave" @mousedown.prevent @click="finish(save)">{{ $t('save') }}</button>
     </div>
-    <button v-else-if="undo && status !== 'saving'" ref="undoButton" type="button" @mousedown.prevent @click="bringBack">{{ $t('undo') }}</button>
+    <button v-else-if="undo && status !== 'saving'" type="button" @mousedown.prevent @click="bringBack">{{ $t('undo') }}</button>
   </div>
 </template>

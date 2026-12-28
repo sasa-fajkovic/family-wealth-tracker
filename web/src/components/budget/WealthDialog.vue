@@ -2,10 +2,9 @@
 import { computed, ref } from 'vue'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth } from '../../composables/useBudgetMonth'
-import { undoOf, wealthLine } from '../../design/plan'
-import { tr } from '../../i18n'
+import { usePlanRemoval, useRemoval } from '../../composables/useRemoval'
 import type { HouseholdMonth } from '../../types'
-import type { BudgetMonth, WealthEdit } from '../../types/budget'
+import type { BudgetMonth } from '../../types/budget'
 import { amountInput, monthName } from '../../utils/budget'
 import { inputCents, lineKey } from '../../utils/budgetAmounts'
 import { isActiveItem } from '../../utils/household'
@@ -19,7 +18,9 @@ import DayField from './DayField.vue'
 import UnfilledNote from './UnfilledNote.vue'
 
 const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: HouseholdMonth }>()
-defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [] }>()
+const removal = useRemoval()
+const removeInPlan = usePlanRemoval(() => emit('close'))
 const { month } = props.data
 const row = props.data.wealth.find(line => line.asset_id === props.action.id)
 const used = new Set(props.data.wealth.map(line => line.asset_id))
@@ -35,15 +36,14 @@ const day = ref(String(row?.day ?? props.action.day ?? ''))
 const note = ref(row?.note ?? '')
 const name = computed(() => row?.name ?? options.find(({ value }) => value === item.value)?.label)
 
-const send = (line: WealthEdit) => editMonth(month, { wealth: [line] })
 async function save() {
   const asset_id = row?.asset_id ?? item.value
-  await send({ asset_id, amount_cents: inputCents(amount.value), day: Number(day.value) || null, note: note.value.trim() })
+  await editMonth(month, { wealth: [{ asset_id, amount_cents: inputCents(amount.value), day: Number(day.value) || null, note: note.value.trim() }] })
   return { key: lineKey('wealth', asset_id) }
 }
 const remove = row && (async () => {
-  await send({ asset_id: row.asset_id, amount_cents: null })
-  return { note: tr('nameRemoved', { name: row.name }), undo: undoOf(wealthLine(row), month) }
+  const removed = await removal({ name: row.name, month })
+  return removed && removeInPlan(lineKey('wealth', row.asset_id), month, removed)
 })
 </script>
 

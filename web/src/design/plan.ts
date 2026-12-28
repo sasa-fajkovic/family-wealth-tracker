@@ -1,9 +1,9 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { BudgetMonth, CostRow, IncomeRow, MonthEdit, Payment, PocketRow, WealthRow } from '../types/budget'
+import type { BudgetMonth, CostRow, IncomeRow, Payment, PocketRow, WealthRow } from '../types/budget'
 import type { IconId } from '../types'
 import { tr } from '../i18n.ts'
 import { budgetMoney } from '../utils/budget.ts'
-import { lineKey, pocketWarning, type LineKey, type LineKind, type LineScope } from '../utils/budgetAmounts.ts'
+import { lineKey, pocketWarning, type LineKey, type LineKind } from '../utils/budgetAmounts.ts'
 import { everyText, isRunning, planEnd, repeatText, type Interval } from '../utils/repeats.ts'
 
 export const planParts = ['income', 'costs', 'pockets', 'wealth'] as const
@@ -35,36 +35,28 @@ export interface PlanLine {
   expected?: boolean
   skipped?: boolean
   fixed?: boolean
-  restore?: (amount_cents: number) => MonthEdit
 }
 
-export type Undo = { key: LineKey; month: string; edit: MonthEdit }
-
-export function undoOf({ key, id, cents, restore }: Pick<PlanLine, 'key' | 'id' | 'cents' | 'restore'>, month: string, { skip, later }: LineScope = {}): Undo | undefined {
-  const edit = skip ? { costs: [{ id, skip: false }] } : later ? undefined : restore?.(cents)
-  return edit && { key, month, edit }
-}
+export type Undo = { key: LineKey; month: string }
 
 function joined(...parts: (string | false | undefined)[]) {
   return parts.filter(Boolean).join(' · ')
 }
 
 export function incomeLine(row: IncomeRow): PlanLine {
-  const { asset_id, name, owner, icon, color, icon_color, date, day, amount_cents, previous_cents, every, earlier, note } = row
+  const { asset_id, name, owner, icon, color, icon_color, date, amount_cents, previous_cents, every, earlier } = row
   return {
     key: lineKey('income', asset_id), kind: 'income', id: asset_id, name, detail: joined(owner, every !== undefined && everyText(every)), type: 'income', icon, color, itemColor: icon_color, date,
     cents: amount_cents, previous: previous_cents, repeats: !!every, every, earlier,
-    restore: every ? undefined : amount_cents => ({ income: [{ asset_id, amount_cents, day, note, repeat: every === 0 ? { every } : undefined }] }),
   }
 }
 
 export function costLine(row: CostRow, month: string): PlanLine {
-  const { id, name, category_id, icon, category_icon, color, date, day, property_id, payment, amount_cents, previous_cents, every, ended, pocket_id, pocket, continued, earlier, note } = row
+  const { id, name, icon, category_icon, color, date, payment, amount_cents, previous_cents, every, ended, pocket, continued, earlier } = row
   const next = ended ? 0 : every
   return {
     key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), repeatText(row, month)), type: 'costs', icon: icon ?? category_icon, color, date,
     cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, running: isRunning(row), continued, pocket, payment, earlier, last: planEnd(row),
-    restore: next ? undefined : amount_cents => ({ costs: [{ id, name, category_id, amount_cents, day, note, icon, property_id, payment, pocket_id, repeat: next === 0 ? { every: next } : undefined }] }),
   }
 }
 
@@ -79,10 +71,10 @@ export function pocketLine(row: PocketRow, color: string, month: string): PlanLi
 }
 
 export function wealthLine(row: WealthRow): PlanLine {
-  const { asset_id, name, owner, kind, icon, color, icon_color, date, day, amount_cents, previous_cents, note } = row
+  const { asset_id, name, owner, kind, icon, color, icon_color, date, amount_cents, previous_cents } = row
   return {
     key: lineKey('wealth', asset_id), kind: 'wealth', id: asset_id, name, detail: owner, type: kind, icon, color, itemColor: icon_color, date,
-    cents: amount_cents, previous: previous_cents, restore: amount_cents => ({ wealth: [{ asset_id, amount_cents, day, note }] }),
+    cents: amount_cents, previous: previous_cents,
   }
 }
 

@@ -2,8 +2,7 @@
 import { computed, ref } from 'vue'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth } from '../../composables/useBudgetMonth'
-import { useRemoval } from '../../composables/useRemoval'
-import { costLine, undoOf } from '../../design/plan'
+import { usePlanRemoval, useRemoval } from '../../composables/useRemoval'
 import { tr } from '../../i18n'
 import type { HouseholdMonth, IconId } from '../../types'
 import type { BudgetMonth, Payment } from '../../types/budget'
@@ -24,9 +23,10 @@ import RepeatFields from './RepeatFields.vue'
 import UnfilledNote from './UnfilledNote.vue'
 
 const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: HouseholdMonth }>()
-defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [] }>()
 const { month, pockets } = props.data
 const removal = useRemoval()
+const removeInPlan = usePlanRemoval(() => emit('close'))
 const listed = props.data.costs.find(cost => cost.id === props.action.id)
 const planned = listed ? undefined : props.data.later.costs.find(cost => cost.id === props.action.id)
 const row = listed ?? planned
@@ -83,9 +83,10 @@ async function remove() {
   const { every, next } = before!
   const removed = await removal({ name, month: next, listed: !!listed, every, running, continued: listed?.continued, earlier: listed?.earlier, pocket })
   if (!removed) return false
-  const { note, ...scope } = removed
-  await editMonth(scope.skip ? next : month, removalEdit(lineKey('cost', id), amount_cents, scope))
-  return { note, undo: listed && undoOf(costLine(listed, month), month, scope) }
+  const key = lineKey('cost', id)
+  if (listed) return removeInPlan(key, month, removed)
+  await editMonth(removed.scope.skip ? next : month, removalEdit(key, amount_cents, removed.scope))
+  return { note: removed.note }
 }
 </script>
 
