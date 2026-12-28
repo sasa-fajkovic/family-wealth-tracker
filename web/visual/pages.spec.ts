@@ -94,7 +94,7 @@ async function fillBill(page: Page) {
   await choose(form.getByRole('combobox', { name: 'Paid from' }), 'Bills')
 }
 
-const { plan, 'plan-open': planOpen, 'plan-changed': planChanged, cost, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections } = pages
+const { plan, 'plan-open': planOpen, 'plan-changed': planChanged, cost, calendar, 'calendar-expected': expected, 'wealth-year': wealthYear, 'item-briar-loan': loan, 'projections-open': projections } = pages
 
 async function settleCharts(page: Page) {
   const { width, height } = page.viewportSize()!
@@ -135,7 +135,7 @@ shoot(withRepeats, { fullPage: true, needsRepeats: true })
 shoot(dialogs)
 shoot({ ...repeating, 'add-bill': ['/budget?add=cost', fillBill] }, { needsRepeats: true })
 for (const language of ['de', 'hr']) {
-  shoot({ plan, 'plan-open': planOpen, 'plan-changed': planChanged, cost, calendar, 'calendar-expected': expected, history, 'item-briar-loan': loan, 'projections-open': projections }, { fullPage: true, language })
+  shoot({ plan, 'plan-open': planOpen, 'plan-changed': planChanged, cost, calendar, 'calendar-expected': expected, 'wealth-year': wealthYear, 'item-briar-loan': loan, 'projections-open': projections }, { fullPage: true, language })
   shoot({ 'edit-cost': dialogs['edit-cost'], 'stop-cost': dialogs['stop-cost'], 'unsaved-changes': dialogs['unsaved-changes'] }, { language })
   shoot(repeating, { language, needsRepeats: true })
 }
