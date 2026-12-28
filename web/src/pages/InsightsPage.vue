@@ -34,7 +34,7 @@ const names = { income: tr('income'), costs: tr('costs') }
 const tones = { income: 'main', costs: 'out' } as const
 const groupings: Record<Kind, { id: Grouping; label: string }[]> = {
   income: [{ id: 'person', label: tr('person') }, { id: 'category', label: tr('category') }, { id: 'source', label: tr('source') }],
-  costs: [{ id: 'category', label: tr('category') }],
+  costs: [{ id: 'category', label: tr('category') }, { id: 'cost', label: tr('cost') }],
 }
 
 const { now, entries, error, reading, reload } = useMoney()

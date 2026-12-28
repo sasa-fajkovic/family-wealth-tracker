@@ -5,7 +5,7 @@ import { isActiveItem } from '../../utils/household.ts'
 import { byName } from '../../utils/sorting.ts'
 
 type Amount = number | null
-export type Grouping = 'person' | 'category' | 'source'
+export type Grouping = 'person' | 'category' | 'source' | 'cost'
 
 export interface Entry {
   id: string
@@ -44,16 +44,22 @@ export function incomeEntries(summary: SummaryResponse, people: Pick<Person, 'id
   }).filter(({ amounts }) => amounts.size)
 }
 
-export function costEntries(months: Budget['months'], categories: Pick<Category, 'id' | 'name'>[]): Entry[] {
+export function costEntries(months: Budget['months'], categories: Pick<Category, 'id' | 'name'>[], assets: Pick<Asset, 'id' | 'name'>[]): Entry[] {
   const names = new Map(categories.map(({ id, name }) => [id, name]))
+  const owners = new Map(assets.map(({ id, name }) => [id, name]))
+  const lines = Object.keys(months).sort().flatMap(month => months[month].costs.filter(({ pocket_id }) => !pocket_id).map(line => ({ ...line, month })))
+  const costs = new Map(lines.map(({ id, name, category_id, property_id }) =>
+    [id, { name, full: name + ' · ' + (owners.get(property_id ?? '') ?? names.get(category_id) ?? category_id) }]))
+  const alike = (name: string) => new Set([...costs.values()].filter(cost => cost.name === name).map(({ full }) => full)).size > 1
   const entries = new Map<string, Entry>()
-  for (const month of Object.keys(months).sort()) {
-    for (const { category_id: id, amount_cents, pocket_id } of months[month].costs) {
-      if (pocket_id) continue
-      const entry = entries.get(id) ?? { id, groups: { category: { id, name: names.get(id) ?? id } }, amounts: new Map() }
-      entry.amounts.set(month, (entry.amounts.get(month) ?? 0) + amount_cents)
-      entries.set(id, entry)
+  for (const { id: cost, category_id, amount_cents, month } of lines) {
+    const id = category_id + ' ' + cost
+    const { name, full } = costs.get(cost)!
+    const entry = entries.get(id) ?? {
+      id, groups: { category: { id: category_id, name: names.get(category_id) ?? category_id }, cost: { id: full, name: alike(name) ? full : name } }, amounts: new Map(),
     }
+    entry.amounts.set(month, (entry.amounts.get(month) ?? 0) + amount_cents)
+    entries.set(id, entry)
   }
   return [...entries.values()]
 }
