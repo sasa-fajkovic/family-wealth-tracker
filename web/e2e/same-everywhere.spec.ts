@@ -146,7 +146,7 @@ test('a projection looks the same after a visit to one of its items', async ({ p
 test('a payment removed in its form waits for Save like one removed in its row', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const month = '2031-01'
-  await editMonth(request, month, { wealth: [{ asset_id: ids.fund, amount_cents: 50000, day: 5, note: 'Two funds' }], costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 110000, day: 3 }] })
+  await editMonth(request, month, { wealth: [{ asset_id: ids.fund, amount_cents: 50000, day: 5, note: 'Two funds' }], costs: [{ id: 'rent', name: 'Rent', category_id: ids.housing, amount_cents: 110000, day: 3 }] })
   await page.goto('/budget?month=' + month)
   await page.getByRole('button', { name: 'More options for Index fund', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
@@ -160,6 +160,13 @@ test('a payment removed in its form waits for Save like one removed in its row',
   await expect(fund.getByRole('textbox')).toHaveValue('500,00')
   await expect(fund).toContainText('5th')
   await expect(page.locator('.bar-status')).toHaveText('')
+
+  await page.goto(`/costs?month=${month}&item=rent`)
+  await page.locator('.item-actions').getByRole('button', { name: 'Edit', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page).toHaveURL('/budget?month=' + month)
+  await expect(page.locator('[data-line="cost:rent"]')).toContainText('Removed')
+  expect((await getMonth(request, month)).costs).toHaveLength(1)
 })
 
 test('a payment opened from another month is removed on the plan of its own month', async ({ page, request }) => {
