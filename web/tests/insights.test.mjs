@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { costEntries, incomeEntries, monthsOf, moneyView, pocketEntries } from '../src/design/insights/money.ts'
+import { costEntries, incomeEntries, monthsOf, moneyView, pocketEntries, wealthEntries } from '../src/design/insights/money.ts'
 
 const people = [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Blair' }]
 const months = ['2026-10', '2026-11', '2026-12', '2027-01']
@@ -105,4 +105,14 @@ test('pockets show what the plan puts into them, also when they are archived', (
   const all = view(pockets, { grouping: 'pocket' })
   assert.deepEqual(all.values, [250, 250.5, null, null])
   assert.deepEqual(rows(all), [['car', 50, 'on'], ['trip', 450.5, 'on']])
+})
+
+test('investing and loans show what the plan puts into each item, also when it is closed', () => {
+  const line = (asset_id, amount_cents) => ({ asset_id, amount_cents })
+  const wealth = wealthEntries({
+    '2026-10': { wealth: [line('loan', 23400), line('fund-a', 10000)] }, '2026-11': { wealth: [line('loan', 23400), line('fund-b', 5050)] }, '2026-12': { wealth: [] },
+  }, [{ id: 'loan', name: 'Flat loan', person_id: 'a', closed_at: '2026-11' }, { id: 'fund-a', name: 'Fund', person_id: 'a' }, { id: 'fund-b', name: 'Fund', person_id: 'b' }, { id: 'house', name: 'House', person_id: 'a' }], people)
+  const all = view(wealth, { grouping: 'item' })
+  assert.deepEqual(all.values, [334, 284.5, null, null])
+  assert.deepEqual(all.rows.map(({ name, total }) => [name, total]), [['Flat loan', 468], ['Fund · Alex', 100], ['Fund · Blair', 50.5]])
 })

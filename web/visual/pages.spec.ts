@@ -33,6 +33,8 @@ const pages: Record<string, View> = {
   calendar: ['/calendar'],
   'calendar-expected': ['/calendar?month=2024-03'],
   income: ['/income'],
+  insights: ['/insights'],
+  'insights-year': ['/insights?year=2023'],
   wealth: ['/analytics'],
   balances: ['/monthly-update'],
   'wealth-year': ['/analytics?year=2023'],
