@@ -87,6 +87,26 @@ test('forms only offer categories that were added before', async ({ page, reques
   await expect(dialog).toContainText('Add a category in Household → Categories first.')
 })
 
+for (const [view, title, button, name] of [['categories', 'Add your first category', 'Add category', 'Category name'], ['people', 'Add your first person', 'Add person', 'Name']]) {
+  test(`an empty ${view} page offers the first one in the middle`, async ({ page }) => {
+    await page.goto('/admin?view=' + view)
+    const add = page.getByRole('button', { name: button, exact: true })
+    await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    await expect(add).toHaveCount(1)
+    await expect(page.getByRole('searchbox')).toHaveCount(0)
+    await page.locator('.inventory-empty').getByRole('button', { name: button, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: button })
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(add).toBeFocused()
+    await add.click()
+    await dialog.getByLabel(name, { exact: true }).fill('Example')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('article')).toContainText('Example')
+    await expect(page.getByRole('heading', { name: title })).toHaveCount(0)
+    await expect(page.locator('.house-title').getByRole('button', { name: button, exact: true })).toBeVisible()
+  })
+}
+
 test('assets and debts share one page, each in a group of its own', async ({ page, request }) => {
   const owner = await create(request, 'persons', { name: 'Alex' })
   const things = await create(request, 'categories', { name: 'Vehicles', type: 'asset', color: '#0b8f8f', projected_yearly_growth: 0 })

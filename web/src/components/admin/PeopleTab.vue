@@ -15,7 +15,7 @@ import Message from 'primevue/message'
 import Skeleton from 'primevue/skeleton'
 import DeleteReference from './DeleteReference.vue'
 import { useDataRefresh } from '../../composables/useDataRefresh'
-import EmptyState from '../ui/EmptyState.vue'
+import Glyph from '../../design/Glyph.vue'
 
 const inventory = inject(inventoryKey)!
 const { month } = inventory
@@ -82,9 +82,11 @@ defineExpose({ openCreate })
 
     <Skeleton v-if="loading" height="8rem" border-radius="8px" />
 
-    <EmptyState v-else-if="!error && rows.length === 0" icon="pi pi-users" :title="$t('noPeopleYet')">
-      {{ $t('click') }} <strong>{{ $t('addPerson') }}</strong> {{ $t('toGetStarted') }}
-    </EmptyState>
+    <div v-else-if="!error && !rows.length" class="wt-card inventory-empty">
+      <Glyph type="person" name="" />
+      <h2>{{ $t('firstPerson') }}</h2>
+      <Button :label="$t('addPerson')" icon="pi pi-plus" @click="openCreate" />
+    </div>
 
     <div v-else-if="!error" class="house-members house-people">
       <article v-for="({person,active,items,monthly,entered,missing}, i) in members" :key="person.id" class="member-card wt-card person-card"

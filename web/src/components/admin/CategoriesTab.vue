@@ -17,7 +17,6 @@ import Select from 'primevue/select'
 import { useMonthLink } from '../../composables/chosenMonth'
 import { useMonthPlan } from '../../composables/useBudgetMonth'
 import { useDataRefresh } from '../../composables/useDataRefresh'
-import EmptyState from '../ui/EmptyState.vue'
 import { formatMonth } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
 
@@ -107,7 +106,7 @@ defineExpose({ openCreate })
 
 <template>
   <div>
-    <div class="house-tools">
+    <div v-if="rows.length" class="house-tools">
       <label class="house-search"><Search /><input v-model="query" type="search" @keydown.esc="query = ''; ($event.target as HTMLElement).blur()" :placeholder="$t('search')" :aria-label="$t('findACategoryOrItem')" /></label>
       <Select
         v-model="typeFilter"
@@ -129,9 +128,11 @@ defineExpose({ openCreate })
 
     <Skeleton v-if="loading" height="8rem" border-radius="8px" />
 
-    <EmptyState v-else-if="!error && rows.length === 0" icon="pi pi-tags" :title="$t('noCategoriesYet')">
-      {{ $t('click') }} <strong>{{ $t('addCategory') }}</strong> {{ $t('toGetStarted') }}
-    </EmptyState>
+    <div v-else-if="!error && !rows.length" class="wt-card inventory-empty">
+      <Glyph type="category" name="" />
+      <h2>{{ $t('firstCategory') }}</h2>
+      <Button :label="$t('addCategoryLabel')" icon="pi pi-plus" @click="openCreate" />
+    </div>
 
     <div v-else-if="!error" class="house-members house-categories">
       <article v-for="row in filteredRows" :key="row.id" class="wt-card member-card" :style="{ '--tint': row.color }">
