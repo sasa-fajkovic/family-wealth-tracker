@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Plus } from '@lucide/vue'
 import Button from 'primevue/button'
 import Skeleton from 'primevue/skeleton'
 import { updatePocket } from '../../api/client'
@@ -11,6 +10,7 @@ import { tr } from '../../i18n'
 import type { Pocket } from '../../types/budget'
 import { currentMonth } from '../../utils/budget'
 import { focusMonth } from '../../utils/budgetInput'
+import Glyph from '../../design/Glyph.vue'
 import PocketRow from '../budget/PocketRow.vue'
 
 const props = defineProps<{ pockets?: Pocket[] }>()
@@ -46,11 +46,11 @@ defineExpose({ openCreate })
   <div class="pockets-pane">
     <p v-if="error || problem" role="alert" class="plan-error">{{ error || problem }} <Button v-if="error" :label="$t('retry')" text @click="refreshBudget" /></p>
     <Skeleton v-if="!plan && !error" height="8rem" border-radius="8px" />
-    <section v-else-if="plan && !rows.length" class="wt-card wt-empty">
-      <h2 class="wt-empty-title">{{ $t('noPocketsYet') }}</h2>
-      <p>{{ $t('pocketExplanation') }}</p>
-      <Button @click="openCreate"><Plus aria-hidden="true" />{{ $t('newPocket') }}</Button>
-    </section>
+    <div v-else-if="plan && !rows.length" class="wt-card inventory-empty">
+      <Glyph type="pocket" name="" />
+      <h2>{{ $t('firstPocket') }}</h2>
+      <Button :label="$t('addPocket')" icon="pi pi-plus" @click="openCreate" />
+    </div>
     <ul v-else-if="plan" class="wt-card pocket-list" :aria-label="$t('pockets')">
       <PocketRow v-for="row in rows" :key="row.id" :row="row" :month="plan.month" :color="color(row)" />
     </ul>

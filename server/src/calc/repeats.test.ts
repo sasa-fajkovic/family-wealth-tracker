@@ -503,7 +503,8 @@ test('a month that is not filled yet shows what a copy would bring', () => {
   assert.deepEqual([expected(plan, '2026-11'), expected(plan, '2026-12')], [undefined, undefined])
   assert.deepEqual(budgetOverview(read(plan), '2026-12').following.map(row => row.id), ['cost:rent:2027-01', 'cost:fee:2027-01', 'income:bonus:2027-01', 'income:lantern:2027-01'])
 
-  const { later } = show(plan, '2026-12')
+  const { later, monthly_income } = show(plan, '2026-12')
+  assert.deepEqual(monthly_income, ['lantern'])
   assert.deepEqual([later.costs.map(row => [row.id, row.next, row.category]), later.income], [[['fee', '2027-01', 'Home']], [
     { id: 'bonus', name: 'Lantern bonus', every: 12, next: '2027-01', change_in: '2026-12', day: 20, amount_cents: 90000, category_id: 'salary', category: 'Salary', color: '#089981', icon: 'briefcase' }]])
   const cleared = { ...plan, db: clearMonth(plan.db, '2026-12') }
@@ -541,6 +542,7 @@ test('income repeats with its amounts and keeps what is already recorded', () =>
   assert.deepEqual([received(monthly), monthly.db.budget?.repeats, received(copyMonth(monthly, '2027-11', '2027-10')).at(-1)], [received(newest), undefined, '2027-11'])
   const once = change(newest, '2027-07', { asset_id: 'bonus', amount_cents: 80000, repeat: { every: 0 } })
   assert.deepEqual([received(once), once.db.budget?.repeats?.income, received(copyMonth(once, '2027-11', '2027-10')).at(-1)], [received(newest), [{ asset_id: 'bonus', every: 0 }], '2027-10'])
+  assert.deepEqual([quarterly, monthly, once].map(plan => show(plan, '2027-12').monthly_income), [[], ['bonus'], []])
 })
 
 test('income that is not recorded yet is recorded in its due month', () => {

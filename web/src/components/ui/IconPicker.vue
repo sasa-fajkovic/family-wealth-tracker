@@ -13,7 +13,7 @@ import ColorSwatches from './ColorSwatches.vue'
 const props = defineProps<{
   kind: 'item' | 'category'
   name: string
-  section: 'income' | 'costs' | 'pocket' | 'asset' | 'liability'
+  section: 'income' | 'costs' | 'pocket' | 'asset' | 'liability' | 'category'
   colored?: boolean
   fallback?: IconId | null
   automaticName?: string
@@ -22,8 +22,9 @@ const props = defineProps<{
   itemColor?: string
 }>()
 const emit = defineEmits<{ choose: [icon?: IconId]; color: [value?: string]; close: [] }>()
-const scope = computed(() => props.kind === 'category' ? tr('category')
-  : { income: tr('incomeSourceLabel'), pocket: tr('pocket'), asset: tr('asset'), liability: tr('debt'), costs: tr('cost') }[props.section])
+const scope = computed(() => ({
+  category: tr('category'), income: tr('incomeSourceLabel'), pocket: tr('pocket'), asset: tr('asset'), liability: tr('debt'), costs: tr('cost'),
+})[props.kind === 'category' ? 'category' : props.section])
 const search = ref('')
 const input = ref<HTMLInputElement>()
 const results = ref<HTMLElement>()
@@ -141,7 +142,7 @@ function move(event: KeyboardEvent) {
 .results h3 { font-weight: 620; font-size: .84rem; margin: 0 0 .45rem; color: var(--wt-text-muted); }
 .options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .3rem; }
 .options button { display: flex; flex-direction: column; justify-content: center; align-items: center; position: relative; gap: .45rem; min-height: 4.35rem;
-  border: 1px solid transparent; background: var(--paper); border-radius: .85rem; font-weight: 530; font-size: .76rem; line-height: 1.2; overflow-wrap: anywhere; }
+  border: 1px solid transparent; background: var(--paper); border-radius: .85rem; font-weight: 530; font-size: .76rem; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
 .options button > svg:first-child { color: var(--wt-accent); }
 .icon-picker button:not(.done):enabled:hover { background-color: var(--wt-selected); color: var(--wt-accent); }
 .icon-picker button[aria-pressed=true] { border-color: var(--wt-accent); background: var(--wt-selected); color: var(--wt-accent); }

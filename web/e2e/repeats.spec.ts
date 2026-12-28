@@ -499,7 +499,7 @@ test('a cost for one month stays there and a yearly income comes back on its own
   await expect(field(income, 'Repeats')).toHaveText('Every year')
   await choose(field(income, 'Income source'), 'Child support · Briar Willow')
   await expect(income.getByLabel('Amount (€)')).toHaveValue('')
-  await expect(field(income, 'Repeats')).toHaveText('Every month')
+  await expect(field(income, 'Repeats')).toHaveText('Just once')
   await income.getByRole('button', { name: 'Cancel' }).click()
 
   await copy(page, '2031-02')
@@ -508,6 +508,33 @@ test('a cost for one month stays there and a yearly income comes back on its own
   await copy(page, '2031-03')
   await expect(line(page, 'Tax refund')).toHaveCount(0)
   await expect(line(page, 'Lantern Works')).toHaveCount(1)
+})
+
+test('new income comes just once unless its source already comes every month', async ({ page, request }) => {
+  const { salary } = await household(request)
+  const repeats = field(dialog(page, 'Add income'), 'Repeats')
+  const pick = async (month: string, source: string) => {
+    await page.goto(`/budget?month=${month}&add=income`)
+    await choose(field(dialog(page, 'Add income'), 'Income source'), source)
+  }
+  await pick('2031-01', 'Child support · Briar Willow')
+  await expect(repeats).toHaveText('Just once')
+  await expect(dialog(page, 'Add income')).toContainText('This only changes January 2031.')
+  await dialog(page, 'Add income').getByLabel('Amount (€)').fill('250')
+  await save(dialog(page, 'Add income'))
+  await expect(line(page, 'Child support')).toContainText('just once')
+
+  await pick('2031-03', 'Child support · Briar Willow')
+  await expect(repeats).toHaveText('Just once')
+  await choose(field(dialog(page, 'Add income'), 'Income source'), 'Lantern Works · Aster Willow')
+  await expect(repeats).toHaveText('Every month')
+  await choose(field(dialog(page, 'Add income'), 'Income source'), 'New income source')
+  await expect(repeats).toHaveText('Just once')
+
+  await copy(page, '2031-02')
+  await expect(line(page, 'Lantern Works')).toHaveCount(1)
+  await expect(line(page, 'Child support')).toHaveCount(0)
+  expect((await getMonth(request, '2031-02')).monthly_income).toEqual([salary])
 })
 
 test('a pocket says what its bills need and when it runs short', async ({ page, request }) => {

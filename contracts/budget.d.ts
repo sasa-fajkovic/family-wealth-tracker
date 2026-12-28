@@ -216,6 +216,7 @@ export interface BudgetMonth {
   wealth: WealthRow[]
   ledger: LedgerLine[]
   later: { costs: RepeatRow[]; income: RepeatRow[] }
+  monthly_income: string[]
   expected?: Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>
 }
 

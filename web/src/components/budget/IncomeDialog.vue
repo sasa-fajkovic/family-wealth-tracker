@@ -45,13 +45,15 @@ const category = ref(categories.length === 1 ? categories[0].id : '')
 const amount = ref('')
 const day = ref('')
 const note = ref(listed?.note ?? '')
-const schedule = ref<Schedule>({ every: 1, next: month })
+const schedule = ref<Schedule>({ every: 0, next: month })
 const known = computed(() => row ?? later.find(({ id }) => id === source.value))
 const before = computed<Schedule | undefined>(() => known.value && { every: known.value.every ?? 1, next: 'next' in known.value ? known.value.next : month })
 watch(known, item => {
   amount.value = props.action.amount ?? (item ? amountInput(item.amount_cents) : '')
   day.value = String((item ?? props.action).day ?? '')
-  schedule.value = before.value ?? { every: 1, next: month }
+}, { immediate: true })
+watch(source, id => {
+  schedule.value = before.value ?? { every: props.data.monthly_income.includes(id) ? 1 : 0, next: month }
 }, { immediate: true })
 const noted = computed(() => schedule.value.every < 2 || schedule.value.next === month)
 const created = ref('')

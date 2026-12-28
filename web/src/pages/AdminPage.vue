@@ -43,12 +43,13 @@ watch(budgetVersion, (_, __, invalidate) => {
   invalidate(() => { current = false })
   getPockets().show(result => { if (current) pockets.value = result }).catch(() => undefined)
 }, { immediate: true })
+const activePockets = computed(() => pockets.value?.filter(pocket => !pocket.archived).length ?? null)
 const nothingIn = (count: number) => !count && !inventory.loading.value && !inventory.error.value
 const tab = ref<{ openCreate: () => void }>()
 
 const areas = computed(() => [
   { view: 'assets', title: tr('assetsAndDebts'), label: '', icon: Landmark, count: counts.value.wealth, help: tr('assetsAndDebtsHelp') },
-  { view: 'pockets', title: tr('pockets'), label: tr('addPocket'), icon: PiggyBank, count: pockets.value?.filter(pocket => !pocket.archived).length ?? null, help: tr('pocketsHelp') },
+  { view: 'pockets', title: tr('pockets'), label: activePockets.value === 0 ? '' : tr('addPocket'), icon: PiggyBank, count: activePockets.value, help: tr('pocketsHelp') },
   { view: 'income', title: tr('income'), label: '', icon: Banknote, count: counts.value.income, help: tr('incomeSourcesHelp') },
   { view: 'categories', title: tr('categories'), label: nothingIn(counts.value.category) ? '' : tr('addCategoryLabel'), icon: Tags, count: counts.value.category, help: tr('groupItemsByTypeTrySalaryUnderIncome') },
   { view: 'people', title: tr('people'), label: nothingIn(counts.value.person) ? '' : tr('addPerson'), icon: Users, count: counts.value.person, help: tr('seeWhoOwnsEachItemAndUpdateTheir') },

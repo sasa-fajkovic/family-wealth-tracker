@@ -46,8 +46,8 @@ export function provideInventory(month: Readonly<Ref<string>>) {
   return inventory
 }
 
-export async function saveAmount(assetId: string, month: string, value: number) {
-  const result = await batchUpsertDataPoints({ items: [{ asset_id: assetId, year_month: month, value }] })
+export async function saveAmount(assetId: string, months: string[], value: number) {
+  const result = await batchUpsertDataPoints({ items: months.map(month => ({ asset_id: assetId, year_month: month, value })) })
   if (result.failed) throw new Error(translateApiError(result.errors[0]?.error ?? '') || tr('couldNotSaveThisAmount'))
   useDataRefresh().notifyDataPointsChanged()
 }

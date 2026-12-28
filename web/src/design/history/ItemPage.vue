@@ -8,7 +8,7 @@ import EditItemDialog from '../../components/admin/EditItemDialog.vue'
 import { getBudgetMonth } from '../../api/client'
 import { budgetVersion } from '../../composables/useBudgetMonth'
 import type { DataPoint } from '../../types'
-import { currentMonth, isMonth } from '../../utils/budget'
+import { currentMonth, isMonth, shiftMonth } from '../../utils/budget'
 import { lineKey } from '../../utils/budgetAmounts'
 import { formatEur, formatMonth, formatMonthRange } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
@@ -104,6 +104,12 @@ const adding = ref(false)
 const own = computed(() => props.points.filter(point => point.asset_id === props.item.id))
 const list = ref<InstanceType<typeof MonthList>>()
 const added = ref<string>()
+const saved = ref<string>()
+const start = computed(() => {
+  const end = active.value ? today : asset.value.closed_at ?? today
+  const before = saved.value ?? latest.value?.month
+  return income.value && before && before < end ? shiftMonth(before, 1) : end
+})
 watch(() => props.points, () => {
   if (added.value) void list.value?.reveal(added.value, 'nearest')
   added.value = undefined
@@ -122,7 +128,7 @@ watch(() => props.points, () => {
       <span v-if="!income && !item.counted" class="chip">{{ $t('notInNetWorth') }}</span>
     </template>
     <template #actions>
-      <Button v-if="!income" severity="secondary" outlined @click="adding = true"><Plus aria-hidden="true" />{{ $t('addValue') }}</Button>
+      <Button severity="secondary" outlined @click="adding = true"><Plus aria-hidden="true" />{{ $t(income ? 'addIncome' : 'addValue') }}</Button>
       <Button severity="secondary" outlined @click="editing = true"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
     </template>
     <template v-if="trace">
@@ -143,7 +149,7 @@ watch(() => props.points, () => {
     </template>
   </ItemFrame>
   <EditItemDialog v-if="editing" :item="asset" @close="editing = false" />
-  <AmountDialog v-if="adding" :item="item" :month="active ? today : asset.closed_at ?? today" :debt="item.debt" :points="own" :until="asset.closed_at" @saved="added = $event" @close="adding = false" />
+  <AmountDialog v-if="adding" :item="item" :month="start" :debt="item.debt" :points="own" :until="asset.closed_at" :several="income" @saved="added = saved = $event" @close="adding = false" />
   <AmountDialog v-if="entry" :item="item" :month="entry.month" :debt="item.debt" :value="entry.line.amount" :entry="entry.line.entry?.derived ? undefined : entry.line.entry?.id" @close="entry = undefined" />
 </template>
 

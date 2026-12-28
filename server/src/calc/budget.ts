@@ -4,7 +4,7 @@ import type {
 import { costsOf, type Movement } from '../models/budget.js'
 import { contentOf, dated, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { pocketRows } from './pockets.js'
-import { carriedMonth, costMonths, earlierMonth, hasBegun, incomeMonths, isAwaited, laterRows, nextChange } from './repeats.js'
+import { carriedMonth, costMonths, earlierMonth, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
 function incomeRows(data: BudgetData, month: string, { entries, income } = contentOf(data, month)): IncomeRow[] {
@@ -144,7 +144,7 @@ export function budgetMonth(data: BudgetData, month: string): BudgetMonth {
     revision: data.revision, month, filled: data.filled.includes(month), ...(copied_from && { copied_from, uncopied_moves_cents: uncopiedMoves(data, copied_from) }), ...(copy_from && { copy_from }),
     filled_months: data.filled, unbalanced_months: unbalanced(data), totals: monthTotals(data, month), ...rows, ledger: monthLedger(data, month, rows),
     ...(left.length && { skipped: costRows(data, month, { entries: { ...entriesOf(data, month), costs: left } }) }),
-    later, ...(awaited && { expected: { income: incomeRows(data, month, awaited), costs: costRows(data, month, awaited), wealth: wealthRows(data, month, awaited) } }),
+    later, monthly_income: monthlyIncome(data), ...(awaited && { expected: { income: incomeRows(data, month, awaited), costs: costRows(data, month, awaited), wealth: wealthRows(data, month, awaited) } }),
   }
 }
 

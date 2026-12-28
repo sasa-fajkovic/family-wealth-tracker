@@ -11,7 +11,7 @@ import IconPicker from './IconPicker.vue'
 const props = defineProps<{
   kind: 'item' | 'category'
   name: string
-  section: 'income' | 'costs' | 'pocket' | 'asset' | 'liability'
+  section: 'income' | 'costs' | 'pocket' | 'asset' | 'liability' | 'category'
   color?: string
   category?: string
   fallback?: IconId | null

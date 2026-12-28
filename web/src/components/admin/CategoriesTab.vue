@@ -88,7 +88,7 @@ const TYPE_FILTER_OPTIONS = [
   ...categoryOptions,
 ]
 
-const typeFilter = ref<string | null>(null)
+const typeFilter = ref<Category['type'] | null>(null)
 
 const filteredRows = computed(() => {
   const term = query.value.toLocaleLowerCase().trim()

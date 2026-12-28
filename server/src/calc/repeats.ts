@@ -89,6 +89,11 @@ export function incomeMonths({ income }: BudgetData, id: string) {
   return [...income.keys()].filter(month => income.get(month)!.has(id)).sort()
 }
 
+export function monthlyIncome({ income, budget }: BudgetData) {
+  const planned = new Set(budget.repeats?.income.map(repeat => repeat.asset_id))
+  return [...new Set([...income.values()].flatMap(amounts => [...amounts.keys()]))].filter(id => !planned.has(id)).sort()
+}
+
 function nextDue({ every, first }: Schedule, month: string, taken: string[]) {
   let due = every ? first : undefined
   if (due && due < month) due = adjacentMonth(due, Math.ceil((monthIndex(month) - monthIndex(due)) / every) * every)

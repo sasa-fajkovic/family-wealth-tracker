@@ -30,7 +30,7 @@ async function save(payload: CreateAssetPayload | UpdateAssetPayload, balance?: 
     const item = await createAsset(payload as CreateAssetPayload)
     if (balance) {
       try {
-        await saveAmount(item.id, balance.month, balance.amount)
+        await saveAmount(item.id, [balance.month], balance.amount)
       } catch {
         partial.value = { ...balance, id: item.id }
       }
@@ -50,7 +50,7 @@ async function retryBalance() {
   const { id, month, amount } = partial.value
   saving.value = true
   try {
-    await saveAmount(id, month, amount)
+    await saveAmount(id, [month], amount)
     emit('close')
   } catch (e) {
     saveError.value = e instanceof Error ? e.message : tr('couldNotSaveThisAmount')
