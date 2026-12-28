@@ -46,9 +46,9 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .plan-section header > a:hover { text-decoration: underline; }
 .plan-add { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.1rem; padding: .25rem .7rem; border: 1px solid var(--wt-surface-border); border-radius: 2rem; color: var(--wt-text); font-size: .82rem; font-weight: 600; white-space: nowrap; }
 .plan-add:hover { background: var(--wt-hover); }
-.full-card .plan-section header strong { font-size: 1.2rem; }
-.full-card .plan-search { margin-block: .4rem .8rem; }
-.full-card .plan-row { min-height: 3.75rem; }
+.full-card .plan-section header strong { font-size: min(1.2rem, 4.9vw); }
+.full-card .plan-search { margin-block: 0 .8rem; }
+.full-card .plan-row { min-height: 3.75rem; scroll-margin-top: 0; }
 .full-card .plan-row .house-glyph { width: 2.5rem; height: 2.5rem; }
 .full-card .plan-name a { font-size: 1rem; }
 .full-card .cost-group { break-inside: avoid; border-top: 1px solid var(--wt-surface-border); }

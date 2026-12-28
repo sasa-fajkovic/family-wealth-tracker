@@ -12,7 +12,8 @@ html[data-design] :is(button:enabled,a) { transition: color .14s, background-col
 html[data-design] a.chosen { transition: none; }
 html[data-design] :where(a,button) > svg { flex: none; }
 html[data-design] .lucide { height: 1.15rem; width: 1.15rem; stroke-width: 1.85; }
-html[data-design] .wt-page { min-height: calc(100svh - var(--nav-height)); }
+/* #120: in the iPhone home-screen app 100svh is taller than the screen, so short pages scrolled */
+html[data-design] .wt-page { min-height: calc(100dvh - var(--nav-height)); }
 html[data-design] .wt-page-inner { padding-top: clamp(1rem, min(1.5vw, 2svh), 1.45rem); }
 html[data-design] .wt-page-title { font-family: var(--type); letter-spacing: -.04em; font-weight: var(--display-weight); font-size: clamp(1.68rem, 2.4vw, 2.15rem); }
 html[data-design] .wt-card { box-shadow: var(--shadow); border-radius: var(--card-radius); }

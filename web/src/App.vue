@@ -17,7 +17,7 @@ usePreload()
 </script>
 
 <template>
-  <div class="min-h-screen house-shell">
+  <div class="min-h-dvh house-shell">
     <HouseholdNav />
     <p v-if="failedPage" role="alert" class="wt-card mx-auto my-3 max-w-lg p-4 text-center">
       {{ $t('couldnTLoadThatPage') }} <a :href="failedPage" class="font-medium underline">{{ $t('reloadAndTryAgain') }}</a>
