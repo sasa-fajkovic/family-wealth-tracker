@@ -16,7 +16,7 @@ const changed = computed(() => props.edits.changed(props.line.key))
 const details = computed(() => {
   const { key, date, detail, previous, cents, skipped, was: text = 'wasAmount' } = props.line
   if (skipped) return tr('skippedThisMonth')
-  if (changed.value) return `${tr('notSavedYet')} · ${tr('wasAmount', { amount: budgetMoney(recorded(key)) })}`
+  if (changed.value) return tr('wasAmount', { amount: budgetMoney(recorded(key)) })
   const was = previous !== null && previous !== cents ? tr(text, { amount: budgetMoney(previous) }) : ''
   return [date && dayLabel(date), detail, was].filter(Boolean).join(' · ')
 })

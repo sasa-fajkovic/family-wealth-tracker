@@ -253,13 +253,13 @@ watch(month, () => { query.value = ''; clearError.value = '' })
         <EmptyMonth v-if="!planned" :data="view" />
         <div v-if="started" class="plan" @keydown="moveBetweenAmounts">
           <div class="plan-columns" :class="{ single: card || (!planned && !waiting), big: card }">
+            <PlanSection v-if="shows('income')" v-bind="head('income')" :class="{ grey: waiting && !view.income.length }" :add-label="$t('addIncome')" @add="add('income', $event)">
+              <ul v-if="income.length">
+                <PlanRow v-for="line in income" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+              </ul>
+              <p v-else>{{ $t('noIncomeYet') }}</p>
+            </PlanSection>
             <div class="plan-column">
-              <PlanSection v-if="shows('income')" v-bind="head('income')" :class="{ grey: waiting && !view.income.length }" :add-label="$t('addIncome')" @add="add('income', $event)">
-                <ul v-if="income.length">
-                  <PlanRow v-for="line in income" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
-                </ul>
-                <p v-else>{{ $t('noIncomeYet') }}</p>
-              </PlanSection>
               <PlanSection v-if="shows('costs') && (planned || (waiting && allCosts.length))" v-bind="head('costs')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addCost')" @add="add('costs', $event)">
                 <template v-if="long || groups.length > 1" #tool>
                   <button type="button" class="plan-all" :disabled="groups.length < 2" :aria-label="$t(allOpen ? 'closeAll' : 'openAll')" :title="$t(allOpen ? 'closeAll' : 'openAll')" @click="toggleAll">
@@ -276,6 +276,12 @@ watch(month, () => { query.value = ''; clearError.value = '' })
                 </div>
                 <p v-if="!costs.length" role="status">{{ searching ? $t('noCostMatches') : $t('noCostsYet') }}</p>
               </PlanSection>
+              <PlanSection v-if="shows('wealth') && (planned || (waiting && wealth.length))" v-bind="head('wealth')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addInvestmentOrPayment')" @add="add('wealth', $event)">
+                <ul v-if="wealth.length">
+                  <PlanRow v-for="line in wealth" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                </ul>
+                <p v-else>{{ $t('noWealthLinesYet') }}</p>
+              </PlanSection>
             </div>
             <div class="plan-column">
               <PlanSection v-if="shows('pockets') && (planned || (waiting && pockets.length))" v-bind="head('pockets')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addPocket')" @add="add('pockets', $event)">
@@ -283,12 +289,6 @@ watch(month, () => { query.value = ''; clearError.value = '' })
                   <PlanRow v-for="line in pockets" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
                 </ul>
                 <p v-else>{{ $t('noPocketsYet') }}</p>
-              </PlanSection>
-              <PlanSection v-if="shows('wealth') && (planned || (waiting && wealth.length))" v-bind="head('wealth')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addInvestmentOrPayment')" @add="add('wealth', $event)">
-                <ul v-if="wealth.length">
-                  <PlanRow v-for="line in wealth" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
-                </ul>
-                <p v-else>{{ $t('noWealthLinesYet') }}</p>
               </PlanSection>
               <MonthMoves v-if="!card" :data="view" />
             </div>

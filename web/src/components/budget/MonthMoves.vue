@@ -14,7 +14,7 @@ function amount({ from, to, amount_cents }: LedgerLine) {
 </script>
 
 <template>
-  <section v-if="moves.length" class="wt-card plan-section" aria-labelledby="moves-title">
+  <section v-if="moves.length" class="wt-card plan-section moves" aria-labelledby="moves-title">
     <header>
       <h2 id="moves-title">{{ $t('movesThisMonth') }}</h2>
       <RouterLink :to="{ path: '/ledger', query: { month: data.month, show: 'moves' } }">{{ $t('openLedger') }}<ArrowRight aria-hidden="true" /></RouterLink>
