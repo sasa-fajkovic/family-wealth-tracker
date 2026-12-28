@@ -7,7 +7,7 @@ export const palette = [
   '#60a5fa','#e879f9','#34d399','#fbbf24','#818cf8','#fb7185',
 ]
 
-export const itemSwatches = [
+export const swatches = [
   { value: '#ef4444', label: tr('colorRed') },
   { value: '#f97316', label: tr('colorOrange') },
   { value: '#fbbf24', label: tr('colorYellow') },

@@ -107,6 +107,48 @@ for (const [view, title, button, name] of [['categories', 'Add your first catego
   })
 }
 
+test('categories and pockets offer the same round colors, and only assets show a yearly rate', async ({ page, request }) => {
+  await page.goto(types)
+  await page.getByRole('button', { name: 'Add category', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Add category' })
+  const colors = form.getByRole('group', { name: 'Color', exact: true })
+  const offered = ['Red', 'Orange', 'Yellow', 'Lime', 'Teal', 'Blue', 'Indigo', 'Pink']
+  const names = (group: typeof colors) => group.locator('.color-swatches button').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))
+  expect(await names(colors)).toEqual(offered)
+  await expect(colors.locator('[aria-pressed=true]')).toHaveCount(1)
+  await form.getByLabel('Category name').fill('Boats')
+  await colors.getByRole('button', { name: 'Teal' }).click()
+  await expect(form.locator('.house-glyph')).toHaveAttribute('style', /#14b8a6/)
+  await colors.getByRole('textbox', { name: 'Custom color', exact: true }).click()
+  await page.locator('.p-colorpicker-color-background').click({ position: { x: 100, y: 100 } })
+  await expect(colors.getByRole('textbox', { name: /^Custom color #[0-9a-f]{6}$/ })).toBeVisible()
+  await expect(colors.locator('[aria-pressed=true]')).toHaveCount(0)
+  for (const shape of await colors.locator('button, input').all()) {
+    const { width, height } = (await shape.boundingBox())!
+    expect(Math.abs(width - height)).toBeLessThan(1)
+    await expect(shape).toHaveCSS('border-radius', '50%')
+  }
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.p-colorpicker-panel')).toHaveCount(0)
+  await expect(form.getByLabel('Category name')).toHaveValue('Boats')
+  await form.getByRole('button', { name: 'Save' }).click()
+  await expect(form).toHaveCount(0)
+  const [saved] = await (await request.get('/api/v1/categories')).json()
+  expect(saved.color).toMatch(/^#[0-9a-f]{6}$/)
+  expect(saved.color).not.toBe('#14b8a6')
+
+  await create(request, 'categories', { name: 'Loans', type: 'liability', color: '#c0365a', projected_yearly_growth: 0 })
+  await page.goto(types)
+  const line = (name: string) => page.getByRole('article').filter({ hasText: name }).locator('header p')
+  await expect(line('Boats')).toHaveText('Assets · 0% annual projection')
+  await expect(line('Loans')).toHaveText('Debts')
+
+  await page.goto('/pockets')
+  await page.getByRole('button', { name: 'New pocket' }).click()
+  await page.getByRole('button', { name: 'Change item icon, Automatic' }).click()
+  expect(await names(page.getByRole('group', { name: 'Icon color' }))).toEqual(offered)
+})
+
 test('assets and debts share one page, each in a group of its own', async ({ page, request }) => {
   const owner = await create(request, 'persons', { name: 'Alex' })
   const things = await create(request, 'categories', { name: 'Vehicles', type: 'asset', color: '#0b8f8f', projected_yearly_growth: 0 })
