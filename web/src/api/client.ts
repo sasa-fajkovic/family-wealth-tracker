@@ -375,7 +375,7 @@ export function getAccount(): Answer<Account> {
 }
 
 export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  return apiFetch('/account/password', { method: 'PUT', body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) })
+  return apiFetch('/account/password', { method: 'PUT', body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }), changesNothing: true })
 }
 
 export function getApiKeys(): Answer<ApiKeySummary[]> {

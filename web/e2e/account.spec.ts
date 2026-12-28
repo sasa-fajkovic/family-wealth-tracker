@@ -142,7 +142,15 @@ test('an AI app gets the access the owner allows until it is disconnected', asyn
 test('allows four characters and rejects three when changing a password in Settings', async ({ page, browser, baseURL }) => {
   const changed = E2E_CREDENTIALS.password === 'abcd' ? 'efgh' : 'abcd'
   const other = await browser.newContext({ baseURL, storageState: await page.context().storageState() })
+  const prepared = page.waitForResponse('**/api/v1/data-points')
   await openAccount(page)
+  await prepared
+  const asked: string[] = []
+  page.on('request', request => { if (request.url().includes('/api/') && request.method() === 'GET') asked.push(request.url()) })
+  await page.route('**/api/v1/account/password', async route => {
+    await new Promise(done => setTimeout(done, 500))
+    await route.continue()
+  })
 
   await page.getByRole('button', { name: 'Change password' }).click()
   const change = async (current: string, next: string, repeat = next) => {
@@ -161,6 +169,7 @@ test('allows four characters and rejects three when changing a password in Setti
   await change(E2E_CREDENTIALS.password, changed)
   await expect(page.getByText('Password changed. Your other devices are signed out.')).toBeVisible()
   await expect(page.getByLabel('Current password')).toHaveValue('')
+  expect(asked).toEqual([])
 
   expect((await page.request.get('/api/v1/assets')).status()).toBe(200)
   expect((await other.request.get('/api/v1/assets')).status()).toBe(401)
