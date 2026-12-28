@@ -28,13 +28,13 @@ import { shiftMonth } from '../utils/budget'
 import { formatEur, formatMonth, formatMonthRange } from '../utils/format'
 import { formatWholeEur } from '../utils/formatters'
 
-type Kind = 'income' | 'costs'
-const kinds: Kind[] = ['income', 'costs']
-const names = { income: tr('income'), costs: tr('costs') }
-const tones = { income: 'main', costs: 'out' } as const
+type Kind = 'income' | 'costs' | 'pockets'
+const names = { income: tr('income'), costs: tr('costs'), pockets: tr('pockets') }
+const tones = { income: 'main', costs: 'out', pockets: 'fund' } as const
 const groupings: Record<Kind, { id: Grouping; label: string }[]> = {
   income: [{ id: 'person', label: tr('person') }, { id: 'category', label: tr('category') }, { id: 'source', label: tr('source') }],
   costs: [{ id: 'category', label: tr('category') }, { id: 'cost', label: tr('cost') }],
+  pockets: [{ id: 'pocket', label: tr('pocket') }],
 }
 
 const { now, entries, error, reading, reload } = useMoney()
@@ -46,9 +46,10 @@ const picked = computed({
   get: () => String(route.query.year ?? ''),
   set: year => void router.replace({ query: { ...route.query, year: year || undefined } }),
 })
-const grouping = ref<Record<Kind, Grouping>>({ income: 'person', costs: 'category' })
+const grouping = ref<Record<Kind, Grouping>>({ income: 'person', costs: 'category', pockets: 'pocket' })
 
-const spans = computed(() => kinds.map(kind => monthsOf(entries.value?.[kind] ?? [])))
+const kinds = computed((): Kind[] => entries.value?.pockets.length ? ['income', 'costs', 'pockets'] : ['income', 'costs'])
+const spans = computed(() => kinds.value.map(kind => monthsOf(entries.value?.[kind] ?? [])))
 const last = computed(() => [now.value, ...spans.value.flatMap(({ last }) => last ?? [])].sort().pop()!)
 const months = computed(() => {
   const first = spans.value.flatMap(({ first }) => first ?? []).sort()[0]
@@ -71,7 +72,7 @@ const period = (first = '') => {
   const from = recent.value && first < span.value[0] ? span.value[0] : first || to
   return from < to ? formatMonthRange(from, to) : formatMonth(to, 'short')
 }
-const views = computed(() => kinds.map(kind => {
+const views = computed(() => kinds.value.map(kind => {
   const all = entries.value?.[kind] ?? []
   const facts = { months: span.value, end: end.value, grouping: grouping.value[kind], hidden: crossedOut[kind] }
   const view = moneyView(all, facts)
@@ -83,12 +84,12 @@ const shown = computed(() => {
   return on.length ? on : views.value
 })
 const chart = computed(() => {
-  const [main, against] = shown.value
+  const [main, ...others] = shown.value
   const start = year.value ? 0 : Math.max(0, span.value.findIndex(month => shown.value.some(({ first }) => first && month >= first)))
-  const split = against || main.rows.length > 8 ? undefined : main.rows.filter(({ state }) => state !== 'off')
+  const split = others.length || main.rows.length > 8 ? undefined : main.rows.filter(({ state }) => state !== 'off')
   return {
-    label: against ? names.income + ', ' + names.costs : main.name, names: shown.value.map(({ name }) => name), months: span.value.slice(start), today: end.value - 1 - start, marked: Math.max(0, (end.value || span.value.length) - 1 - start),
-    values: main.values.slice(start), against: against?.values.slice(start), tone: main.tone,
+    label: shown.value.map(({ name }) => name).join(', '), name: main.name, months: span.value.slice(start), today: end.value - 1 - start, marked: Math.max(0, (end.value || span.value.length) - 1 - start),
+    values: main.values.slice(start), against: others.map(({ name, tone, values }) => ({ name, tone, values: values.slice(start) })), tone: main.tone,
     split: split?.map(row => ({ ...row, values: row.values.slice(start) })), years: year.value || (recent.value && recent.value <= 12) ? undefined : yearSpans(span.value.slice(start)).map(({ year }) => year),
   }
 })
@@ -167,7 +168,8 @@ watch([() => route.query.year, years], ([asked, all]) => {
 .money-chart > p { position: absolute; inset: 0 0 2.45rem; display: grid; place-items: center; color: var(--wt-text-muted); }
 .money-next { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 @media (min-width: 1000px) {
-  .wealth-page .wide-field.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .wealth-page .wide-field.pair { grid-template: auto 1fr / repeat(2, minmax(0, 1fr)); align-items: start; }
+  .wide-field.pair > .out { grid-area: 1 / 2 / span 2; }
 }
 @media (max-width: 640px) {
   .money-figures.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }

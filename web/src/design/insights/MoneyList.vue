@@ -3,9 +3,10 @@ import { computed, ref } from 'vue'
 import { Check, Minus } from '@lucide/vue'
 import { formatEur } from '../../utils/format'
 import { formatShare } from '../../utils/formatters'
+import type { Tone } from '../wealth/wide'
 import type { Grouping, MoneyRow } from './money'
 
-const props = defineProps<{ title: string; tone: 'main' | 'out'; rows: MoneyRow[]; total: number | null; period: string; empty: string; groupings: { id: Grouping; label: string }[]; state: MoneyRow['state'] }>()
+const props = defineProps<{ title: string; tone: Tone; rows: MoneyRow[]; total: number | null; period: string; empty: string; groupings: { id: Grouping; label: string }[]; state: MoneyRow['state'] }>()
 const grouping = defineModel<Grouping>({ required: true })
 defineEmits<{ toggle: [row: MoneyRow]; all: [] }>()
 
@@ -44,6 +45,7 @@ const listed = computed(() => long.value && !whole.value ? props.rows.filter(row
 <style scoped>
 .money-list { --tone: var(--chart-main); container-type: inline-size; padding: var(--panel-pad); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .money-list.out { --tone: var(--chart-out); }
+.money-list.fund { --tone: var(--chart-fund); }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem 1rem; min-height: 2.5rem; margin-bottom: .6rem; }
 .money-title { display: flex; align-items: center; gap: .9rem; min-height: 2.75rem; margin: -.15rem -.5rem; padding-inline: .5rem; border-radius: var(--wt-radius); text-align: left; }
 .money-title:hover { background: var(--wt-hover); }
