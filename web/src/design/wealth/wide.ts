@@ -21,9 +21,8 @@ interface Input {
 interface Spot { index: number; x: number; y: number }
 export interface Cover { from: number; to: number; bottom: number }
 
-export function chartEdge(width: number) {
-  return Math.min(160, Math.max(20, Math.min(44, width * .0245), (width - 1280) / 2))
-}
+export const pageInset = (width: number) => Math.max(20, Math.min(44, width * .0245), (width - 1280) / 2)
+export const chartEdge = (width: number) => Math.min(160, pageInset(width))
 
 export function yearSpans(months: string[]) {
   const spans: { year: string; from: number; to: number }[] = []
@@ -55,7 +54,7 @@ function scaleOf(values: number[], height: number) {
 }
 
 const clear = 16
-export const coverAt = (x: number, covers: Cover[] = []) => Math.max(0, ...covers.filter(({ from, to }) => x > from - clear && x < to + clear).map(({ bottom }) => bottom))
+export const coverAt = (x: number, covers: Cover[] = [], end = x) => Math.max(0, ...covers.filter(({ from, to }) => end > from - clear && x < to + clear).map(({ bottom }) => bottom))
 
 function heightAt(points: { x: number; y: number }[], x: number) {
   const after = points.findIndex(point => point.x >= x)

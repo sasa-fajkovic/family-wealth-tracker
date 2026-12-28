@@ -185,6 +185,47 @@ test('investing and loans stand next to the other money of the plan, also after 
   await expect(figures).toHaveCount(3)
 })
 
+test('the label over the chart never covers the ranges above it or the years below it', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  for (const offset of [-62, -61, -60, -1, 0]) await editMonth(request, monthFromNow(offset), willowMonth(ids, holidays.id))
+  const box = page.locator('.chart-label')
+  const plot = page.locator('.wide-plot')
+  const range = (name: string) => page.getByRole('button', { name, exact: true })
+  for (const size of [{ width: 960, height: 700 }, { width: 1485, height: 812 }, { width: 1920, height: 1080 }, { width: 393, height: 852 }]) {
+    await page.setViewportSize(size)
+    await page.goto('/insights')
+    await range('All').click()
+    const area = (await plot.boundingBox())!
+    const tools = (await page.locator('.wealth-tools').boundingBox())!
+    for (let x = area.x + 3; x < area.x + area.width; x += 23) {
+      await page.mouse.move(x, area.y + area.height - 4)
+      await expect(box.locator('.wide-each')).toHaveCount(4)
+      const label = (await box.boundingBox())!
+      const place = `${size.width} ${x} ${await box.innerText()}`
+      expect(label.y, place).toBeGreaterThanOrEqual(area.y - 1)
+      expect(label.y + label.height, place).toBeLessThanOrEqual(area.y + area.height + 1)
+      expect(label.y >= tools.y + tools.height || label.x >= tools.x + tools.width || label.x + label.width <= tools.x, place).toBe(true)
+    }
+    const press = async (name: string) => {
+      const { x, y, width, height } = (await range(name).boundingBox())!
+      await page.mouse.move(x + width / 2, area.y + area.height / 2)
+      await expect(box).toBeVisible()
+      await page.mouse.move(x + width / 2, y + height / 2, { steps: 12 })
+      await expect(box).toHaveCount(0)
+      await page.mouse.down()
+      await page.mouse.up()
+    }
+    await press('3Y')
+    await expect(range('3Y')).toHaveAttribute('aria-pressed', 'true')
+    await press('All')
+    await expect(range('All')).toHaveAttribute('aria-pressed', 'true')
+    const year = monthFromNow(-24).slice(0, 4)
+    await press(year)
+    await expect(page).toHaveURL('/insights?year=' + year)
+  }
+})
+
 test('the numbers and the cards of Insights line up at every width', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const holidays = await addPocket(request, { name: 'Holidays' })

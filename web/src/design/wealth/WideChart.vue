@@ -80,6 +80,20 @@ const shares = computed(() => !selected.value || (props.split?.length ?? 0) < 2 
   .map(({ name, values }) => ({ name, value: values[selected.value!.index] ?? 0 }))
   .filter(({ value }) => value)
   .sort((a, b) => b.value - a.value))
+const popup = computed(() => {
+  if (!selected.value || !chart.value) return
+  const { width, height, text } = chart.value
+  const { x, y } = selected.value
+  const kinds = props.against?.length ? props.against.length + 1 : 0
+  const paired = !!kinds && !!props.covers
+  const tall = (kinds ? 33 + Math.ceil(paired ? kinds / 2 : kinds) * 21 : 56 + shares.value.length * 18) * text
+  const wide = (paired ? 480 : kinds || shares.value.length ? 320 : 160) * text
+  const from = x * (1 - wide / width)
+  const covered = coverAt(from, props.covers, from + wide)
+  const ceiling = covered && covered + 8
+  const under = y !== undefined && y - ceiling < Math.min(tall + 8 * text, height - y)
+  return { at: { x, y: y ?? height / 2 }, width, height, ceiling, paired, under }
+})
 const told = computed(() => focus.value ?? props.marked ?? Math.max(0, props.today))
 
 function move(step: number) {
@@ -130,13 +144,12 @@ watch(() => props.months.join(), () => { focus.value = undefined })
         </svg>
         <span v-for="tick in chart.ticks" :key="tick.y" class="wide-tick" :class="{ right: chart.onRight }" :style="{ top: tick.y + 'px', left: chart.axis + 'px' }">{{ tick.value }}</span>
         <span v-if="border" class="wide-now" :class="{ before: border.x > chart.width - 90 * chart.text }" :style="{ left: border.x + 'px', top: borderTop + 'px' }">{{ $t('todayLabel') }}</span>
-        <i v-if="selected" class="wide-guide" :style="{ left: selected.x + 'px', top: (selected.y ?? 0) + 'px' }" />
+        <i v-if="selected" class="wide-guide" :style="{ left: selected.x + 'px', top: (selected.y ?? coverAt(selected.x, covers)) + 'px' }" />
         <template v-for="line of lines" :key="line.tone">
           <i v-for="point in line.alone" :key="point.index" class="wide-alone" :class="line.tone" :style="{ left: point.x + 'px', top: point.y + 'px' }" />
           <i v-if="line.dot && line.dot.value !== null" class="wide-point" :class="line.tone" :style="{ left: line.dot.x + 'px', top: line.dot.y + 'px' }" />
         </template>
-        <ChartLabel v-if="selected" :month="selected.month" :amount="against?.length ? undefined : amount(selected.index)" :at="{ x: selected.x, y: selected.y ?? chart.height / 2 }" :width="chart.width"
-          :under="selected.y !== undefined && selected.y - coverAt(selected.x, covers) < (90 + (shares.length + (against?.length ?? 0)) * 18) * chart.text" :opens="!!onOpen">
+        <ChartLabel v-if="selected && popup" :month="selected.month" :amount="against?.length ? undefined : amount(selected.index)" v-bind="popup" :opens="!!onOpen">
           <span v-for="line in each(selected.index)" :key="line.tone" class="wide-each"><i :class="line.tone" />{{ line.name }} <b>{{ line.amount }}</b></span>
           <span v-for="share in shares" :key="share.name" class="wide-share"><span>{{ share.name }}</span> {{ money(share.value, selected.index) }}</span>
         </ChartLabel>
