@@ -78,9 +78,8 @@ export function useHousehold() {
   const coverage = computed(() => summary.value?.monthly_coverage)
   const period = computed(() => summary.value?.current_month ?? currentMonth())
   const payments = computed(() => {
-    if (!plan.value || !overview.value) return []
-    const from = month.value === currentMonth() ? today() : month.value + '-01'
-    return [...datedRows(plan.value), ...overview.value.following].filter(row => row.date >= from && row.amount_cents)
+    const from = month.value === currentMonth() ? today() : month.value
+    return plan.value ? datedRows(plan.value).filter(row => row.date >= from && row.amount_cents) : []
   })
   const categories = computed(() => {
     const { history } = overview.value ?? {}

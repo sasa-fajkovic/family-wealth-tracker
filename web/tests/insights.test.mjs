@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { costEntries, incomeEntries, monthsOf, moneyView } from '../src/design/insights/money.ts'
+import { costEntries, incomeEntries, monthsOf, moneyView, pocketEntries } from '../src/design/insights/money.ts'
 
 const people = [{ id: 'a', name: 'Alex' }, { id: 'b', name: 'Blair' }]
 const months = ['2026-10', '2026-11', '2026-12', '2027-01']
@@ -95,4 +95,14 @@ test('a cost typed again in another month is one row', () => {
     '2026-10': { costs: [cost('a', 'daily', 1000, { name: 'Clothes' })] }, '2026-11': { costs: [cost('b', 'daily', 2000, { name: 'Clothes' })] },
   }, categories, [])
   assert.deepEqual(view(costs, { grouping: 'cost' }).rows.map(({ name, total }) => [name, total]), [['Clothes', 30]])
+})
+
+test('pockets show what the plan puts into them, also when they are archived', () => {
+  const line = (pocket_id, amount_cents) => ({ pocket_id, amount_cents })
+  const pockets = pocketEntries({
+    '2026-10': { pockets: [line('trip', 20000), line('car', 5000)] }, '2026-11': { pockets: [line('trip', 25050)] }, '2026-12': { pockets: [] },
+  }, [{ id: 'trip', name: 'Trip' }, { id: 'car', name: 'Car', archived: true }, { id: 'new', name: 'New' }])
+  const all = view(pockets, { grouping: 'pocket' })
+  assert.deepEqual(all.values, [250, 250.5, null, null])
+  assert.deepEqual(rows(all), [['car', 50, 'on'], ['trip', 450.5, 'on']])
 })

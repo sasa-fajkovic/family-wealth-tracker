@@ -7,15 +7,15 @@ import { formatWholeEur } from '../../utils/formatters'
 import ChartLabel from '../ChartLabel.vue'
 import { useChartPointer } from '../chartPointer'
 import { useSize } from '../size'
-import { chartEdge, coverAt, monthLabels, wideChart, yearLabels, type Cover } from './wide'
+import { chartEdge, coverAt, monthLabels, wideChart, yearLabels, type Cover, type Tone } from './wide'
 
 const props = defineProps<{
   label: string
   months: string[]
   values: (number | null)[]
-  against?: (number | null)[]
-  names?: string[]
-  tone?: 'main' | 'out'
+  against?: { name: string; tone: Tone; values: (number | null)[] }[]
+  name?: string
+  tone?: Tone
   today: number
   joined?: boolean
   bridged?: boolean
@@ -32,7 +32,7 @@ const year = defineModel<string>('year')
 const gradient = 'wide-' + useId()
 const plot = ref<HTMLElement>()
 const size = useSize(plot)
-const chart = computed(() => wideChart({ ...props, joined: props.joined !== false, ...size.value, edge: chartEdge(size.value.width) }))
+const chart = computed(() => wideChart({ ...props, against: props.against?.map(({ values }) => values), joined: props.joined !== false, ...size.value, edge: chartEdge(size.value.width) }))
 const stops = computed(() => props.months.map((_, i) => i).filter(i => !props.bridged || props.values[i] !== null))
 const { focus, near, down, drag, leave, onLabel } = useChartPointer(plot, () => chart.value ? stops.value.map(i => chart.value!.points[i]) : [])
 const byYear = computed(() => !!props.years || props.months.length > 48)
@@ -44,7 +44,7 @@ const pickable = (label: { year?: string }) => !!label.year && !!props.years?.in
 const lines = computed(() => {
   if (!chart.value) return []
   const { points, parts, single, against } = chart.value
-  return [{ tone: props.tone ?? 'main', points, parts, single }, ...against ? [{ tone: 'out', ...against }] : []].map(({ tone, points, parts, single }) => ({
+  return [{ tone: props.tone ?? 'main', points, parts, single }, ...against.map((other, i) => ({ tone: props.against![i].tone, ...other }))].map(({ tone, points, parts, single }) => ({
     tone, parts,
     dot: points[focus.value ?? props.marked ?? props.today],
     alone: points.filter(({ index, value }) =>
@@ -55,7 +55,7 @@ const selected = computed(() => {
   if (focus.value === undefined || !chart.value) return
   const { points, against } = chart.value
   const { month, index, x } = points[focus.value]
-  const heights = [points[focus.value], ...against ? [against.points[focus.value]] : []].filter(({ value }) => value !== null).map(({ y }) => y)
+  const heights = [points, ...against.map(({ points }) => points)].map(points => points[focus.value!]).filter(({ value }) => value !== null).map(({ y }) => y)
   return { month, index, x, y: heights.length ? Math.min(...heights) : undefined }
 })
 const border = computed(() => props.today < props.months.length - 1 && props.months[props.today] <= currentMonth() ? chart.value?.points[props.today] : undefined)
@@ -74,8 +74,8 @@ const amount = (index: number, values = props.values) => {
   if (value === null) return tr('noData')
   return props.known && index > props.known.last && index <= props.known.now ? tr('noEntry') : money(value, index)
 }
-const both = (index: number) => !props.against ? [] : [props.values, props.against].map((values, i) => ({ name: props.names?.[i], tone: i ? 'out' : 'main', amount: amount(index, values) }))
-const spoken = (index: number) => props.against ? both(index).map(({ name, amount }) => name + ' ' + amount).join(', ') : amount(index)
+const each = (index: number) => !props.against?.length ? [] : [{ name: props.name, tone: props.tone ?? 'main', values: props.values }, ...props.against].map(({ name, tone, values }) => ({ name, tone, amount: amount(index, values) }))
+const spoken = (index: number) => props.against?.length ? each(index).map(({ name, amount }) => name + ' ' + amount).join(', ') : amount(index)
 const shares = computed(() => !selected.value || (props.split?.length ?? 0) < 2 ? [] : props.split!
   .map(({ name, values }) => ({ name, value: values[selected.value!.index] ?? 0 }))
   .filter(({ value }) => value)
@@ -110,17 +110,13 @@ watch(() => props.months.join(), () => { focus.value = undefined })
       <template v-if="chart">
         <svg class="house-trace" :viewBox="`0 0 ${chart.width} ${chart.height}`" aria-hidden="true">
           <defs>
-            <linearGradient :id="gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" :y2="chart.height">
-              <stop offset="0%" stop-color="var(--field-top)" />
-              <stop offset="100%" stop-color="var(--field)" />
-            </linearGradient>
-            <linearGradient :id="gradient + 'out'" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" :y2="chart.height">
-              <stop offset="0%" stop-color="var(--field-out)" />
+            <linearGradient v-for="line of lines" :id="gradient + line.tone" :key="line.tone" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" :y2="chart.height">
+              <stop offset="0%" :stop-color="`var(--field-${line.tone})`" />
               <stop offset="100%" stop-color="var(--field)" />
             </linearGradient>
           </defs>
           <template v-for="line of lines" :key="line.tone">
-            <path v-for="part of line.parts" :key="part.land" :d="part.land" :fill="`url(#${gradient}${line.tone === 'out' ? 'out' : ''})`" :opacity="part.next ? .6 : 1" />
+            <path v-for="part of line.parts" :key="part.land" :d="part.land" :fill="`url(#${gradient}${line.tone})`" :opacity="part.next ? .6 : 1" />
           </template>
           <template v-if="band">
             <clipPath :id="gradient + 'band'"><rect :x="band.x" y="0" :width="band.width" :height="chart.height" /></clipPath>
@@ -139,9 +135,9 @@ watch(() => props.months.join(), () => { focus.value = undefined })
           <i v-for="point in line.alone" :key="point.index" class="wide-alone" :class="line.tone" :style="{ left: point.x + 'px', top: point.y + 'px' }" />
           <i v-if="line.dot && line.dot.value !== null" class="wide-point" :class="line.tone" :style="{ left: line.dot.x + 'px', top: line.dot.y + 'px' }" />
         </template>
-        <ChartLabel v-if="selected" :month="selected.month" :amount="against ? undefined : amount(selected.index)" :at="{ x: selected.x, y: selected.y ?? chart.height / 2 }" :width="chart.width"
-          :under="selected.y !== undefined && selected.y - coverAt(selected.x, covers) < (90 + (shares.length + (against ? 1 : 0)) * 18) * chart.text" :opens="!!onOpen">
-          <span v-for="line in both(selected.index)" :key="line.tone" class="wide-both"><i :class="line.tone" />{{ line.name }} <b>{{ line.amount }}</b></span>
+        <ChartLabel v-if="selected" :month="selected.month" :amount="against?.length ? undefined : amount(selected.index)" :at="{ x: selected.x, y: selected.y ?? chart.height / 2 }" :width="chart.width"
+          :under="selected.y !== undefined && selected.y - coverAt(selected.x, covers) < (90 + (shares.length + (against?.length ?? 0)) * 18) * chart.text" :opens="!!onOpen">
+          <span v-for="line in each(selected.index)" :key="line.tone" class="wide-each"><i :class="line.tone" />{{ line.name }} <b>{{ line.amount }}</b></span>
           <span v-for="share in shares" :key="share.name" class="wide-share"><span>{{ share.name }}</span> {{ money(share.value, selected.index) }}</span>
         </ChartLabel>
       </template>
@@ -157,7 +153,7 @@ watch(() => props.months.join(), () => { focus.value = undefined })
 </template>
 
 <style scoped>
-.wide-chart { --field-out: color-mix(in srgb, var(--chart-out) 42%, var(--field)); margin-bottom: -1px; font-size: .76rem; color: var(--wt-text-muted); font-variant-numeric: tabular-nums; }
+.wide-chart { --field-main: var(--field-top); --field-out: color-mix(in srgb, var(--chart-out) 42%, var(--field)); --field-fund: color-mix(in srgb, var(--chart-fund) 42%, var(--field)); margin-bottom: -1px; font-size: .76rem; color: var(--wt-text-muted); font-variant-numeric: tabular-nums; }
 .wide-plot { position: relative; height: var(--chart-height); cursor: pointer; touch-action: pan-y pinch-zoom; }
 .wide-plot:focus-visible { outline: 2px solid var(--wt-accent); outline-offset: -3px; }
 .wide-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -171,11 +167,12 @@ watch(() => props.months.join(), () => { focus.value = undefined })
 .wide-now.before { translate: -100%; }
 .wide-point { width: .95rem; height: .95rem; background: var(--chart-main); border: 3px solid var(--wt-bg); border-radius: 50%; translate: -50% -50%; }
 .wide-alone { width: .5rem; height: .5rem; background: var(--chart-main); border-radius: 50%; translate: -50% -50%; }
-.wide-point.out, .wide-alone.out, .wide-both .out { background: var(--chart-out); }
 .wide-guide { bottom: 0; border-left: 1.5px dashed var(--wt-text-muted); translate: -50%; opacity: .7; }
-.wide-both { display: flex; align-items: center; gap: .45rem; font-size: .82rem; line-height: 1.6; }
-.wide-both i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--chart-main); }
-.wide-both b { margin-left: auto; padding-left: .8rem; font-weight: 680; }
+.wide-each { display: flex; align-items: center; gap: .45rem; font-size: .82rem; line-height: 1.6; }
+.wide-each i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--chart-main); }
+:is(.wide-point, .wide-alone, .wide-each i).out { background: var(--chart-out); }
+:is(.wide-point, .wide-alone, .wide-each i).fund { background: var(--chart-fund); }
+.wide-each b { margin-left: auto; padding-left: .8rem; font-weight: 680; }
 .wide-share { display: flex; justify-content: space-between; gap: 1rem; max-width: min(18rem, 70vw); }
 .wide-share > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wide-axis { position: relative; height: 2.45rem; background: var(--field); font-weight: 560; }

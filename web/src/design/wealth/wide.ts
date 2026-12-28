@@ -2,10 +2,12 @@ import { formatAxisValue } from '../../utils/formatters.ts'
 import { formatMonth, monthLabel } from '../../utils/format.ts'
 import { smooth } from '../spark.ts'
 
+export type Tone = 'main' | 'out' | 'fund'
+
 interface Input {
   months: string[]
   values: (number | null)[]
-  against?: (number | null)[]
+  against?: (number | null)[][]
   today: number
   joined?: boolean
   bridged?: boolean
@@ -66,7 +68,7 @@ export function wideChart(input: Input) {
   const plain = draw(input)
   if (!plain || !input.covers) return plain
   const { base } = plain
-  const spots = [plain, ...plain.against ? [plain.against] : []].flatMap(({ points }) => {
+  const spots = [plain, ...plain.against].flatMap(({ points }) => {
     const known = points.filter(({ value }) => value !== null)
     return !known.length ? [] : [...known, ...covers.flatMap(({ from, to }) => [from, to]).map(x => ({ x, y: heightAt(known, x) }))]
   })
@@ -77,8 +79,8 @@ export function wideChart(input: Input) {
   return { ...chart, ticks: chart.ticks.filter(({ y }) => y > coverAt(chart.axis, covers) + 8 * text) }
 }
 
-function draw({ months, values, against, today, joined = true, bridged, fromZero, width, height, edge, text = 1, covers }: Input, move = (y: number) => y) {
-  const known = [...values, ...against ?? []].filter(value => value !== null)
+function draw({ months, values, against = [], today, joined = true, bridged, fromZero, width, height, edge, text = 1, covers }: Input, move = (y: number) => y) {
+  const known = [values, ...against].flat().filter(value => value !== null)
   if (!known.length || !width) return null
   const scale = scaleOf(fromZero ? [0, ...known] : known, height)
   const y = (value: number) => move(scale.y(value))
@@ -123,13 +125,13 @@ function draw({ months, values, against, today, joined = true, bridged, fromZero
     return { points, parts, single }
   }
   const { points, parts, single } = trace(values)
-  const second = against && trace(against)
-  const nearest = [points, ...second ? [second.points] : []].map(points => {
+  const others = against.map(trace)
+  const nearest = [points, ...others.map(({ points }) => points)].map(points => {
     const ordered = onRight ? [...points].reverse() : points
     return bridged && onRight ? ordered.find(({ value }) => value !== null)! : ordered[0]
   }).filter(point => point && point.value !== null)
   return {
-    width, height, text, base: scale.base, left, axis: onRight ? width - right + 12 : left - 12, onRight, spacing, y, points, parts, single, against: second,
+    width, height, text, base: scale.base, left, axis: onRight ? width - right + 12 : left - 12, onRight, spacing, y, points, parts, single, against: others,
     ticks: ticks.filter(tick => nearest.every(({ y }) => Math.abs(tick.y - y) > (onRight ? 14 : 12) * text)),
   }
 }

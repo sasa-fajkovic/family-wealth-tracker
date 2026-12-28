@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { ApiError, getBudgetState, getSummary } from '../api/client'
-import { costEntries, incomeEntries } from '../design/insights/money'
+import { costEntries, incomeEntries, pocketEntries } from '../design/insights/money'
 import { tr } from '../i18n'
 import type { SummaryResponse } from '../types'
 import type { Budget } from '../types/budget'
@@ -45,6 +45,7 @@ export function useMoney() {
     entries: computed(() => !ready.value ? undefined : {
       income: incomeEntries(summary.value!, household.people.value, household.items.value, now.value),
       costs: costEntries(budget.value!.months, household.categories.value, household.items.value),
+      pockets: pocketEntries(budget.value!.months, budget.value!.pockets),
     }),
     reload() {
       retry.value++

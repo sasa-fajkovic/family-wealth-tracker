@@ -1,4 +1,4 @@
-import { create, editMonth, monthFromNow, willowHousehold } from './budget-household'
+import { addPocket, create, editMonth, monthFromNow, willowHousehold } from './budget-household'
 import { choose } from './choose'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { expect, test } from './household-fixture'
@@ -131,6 +131,30 @@ test('costs are listed by category or one by one, and what is left out stays lef
   await expect(rows.filter({ hasText: 'Rent' })).toHaveAttribute('aria-pressed', 'false')
   await expect(rows.filter({ hasText: 'Groceries' })).toHaveAttribute('aria-pressed', 'true')
   await expect(costs.locator('.money-total')).toContainText('400,00')
+})
+
+test('pockets stand next to income and costs once the plan puts money into one', async ({ page, request }) => {
+  const { housing } = await willowHousehold(request)
+  const { source } = await incomeSource(request, 'Harbour Studio')
+  const [holidays, car] = [await addPocket(request, { name: 'Holidays' }), await addPocket(request, { name: 'New car' })]
+  const costs = [{ name: 'Rent', category_id: housing, amount_cents: 90000 }]
+  await editMonth(request, monthFromNow(0), { income: [{ asset_id: source.id, amount_cents: 200000 }], costs: [...costs, { name: 'Flights', category_id: housing, amount_cents: 7000, pocket_id: holidays.id }] })
+  await page.goto('/insights')
+  const figures = page.locator('.wealth-amount')
+  await expect(figures).toHaveText(['2.000,00 €', '900,00 €'])
+  await expect(page.locator('.money-list')).toHaveCount(2)
+
+  await editMonth(request, monthFromNow(0), { pockets: [{ pocket_id: holidays.id, amount_cents: 30000 }, { pocket_id: car.id, amount_cents: 80000 }] })
+  await page.reload()
+  await expect(figures).toHaveText(['2.000,00 €', '900,00 €', '1.100,00 €'])
+  const pockets = page.locator('.money-list').filter({ has: page.getByRole('heading', { name: 'Pockets' }) })
+  await expect(pockets.locator('.money-row')).toHaveText([/^Holidays.*300,00/, /^New car.*800,00/])
+  await expect(page.getByRole('slider', { name: 'Income, Costs, Pockets' })).toHaveAttribute('aria-valuetext', /Income 2\.000,00\s€, Costs 900,00\s€, Pockets 1\.100,00\s€$/)
+  await pockets.locator('.money-row').first().click()
+  await expect(figures).toHaveText(['2.000,00 €', '900,00 €', '800,00 €'])
+  await pockets.getByRole('button', { name: 'Pockets' }).click()
+  await pockets.getByRole('button', { name: 'Pockets' }).click()
+  await expect(figures).toHaveText(['2.000,00 €', '900,00 €'])
 })
 
 test('Insights fits 320px in both themes', async ({ page, request }) => {

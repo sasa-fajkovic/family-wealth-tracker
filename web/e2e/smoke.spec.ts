@@ -490,9 +490,14 @@ test.describe('Home this-month cards', () => {
     await expect(panel.getByRole('link', { name: 'Income 1.500,00 €' })).toBeVisible()
     const next = page.getByRole('heading', { name: 'Up next' }).locator('../..')
     await expect(next).toContainText('900,00')
-    await expect(next.locator('.scheduled-rows a')).toContainText(['20 JanRent', '2 FebPhone', '20 FebRent'])
-    await expect(next.locator('.scheduled-rows a')).toHaveCount(3)
+    await expect(next.locator('.scheduled-rows a')).toContainText(['20 JanRent'])
+    await expect(next.locator('.scheduled-rows a')).toHaveCount(1)
     await expect(page.getByRole('link', { name: 'Calendar', exact: true })).toHaveAttribute('href', '/calendar?month=2031-01')
+    await page.clock.setFixedTime(new Date('2031-02-15T12:00:00Z'))
+    await page.goto('/?month=2031-01')
+    const scheduled = page.getByRole('heading', { name: 'Scheduled items' }).locator('../..')
+    await expect(scheduled.locator('.scheduled-rows a')).toContainText(['2 JanPhone', '20 JanRent'])
+    await expect(scheduled.locator('.scheduled-rows a')).toHaveCount(2)
   })
 
   test('a failed budget leaves wealth visible and can be retried', async ({ page, request }) => {

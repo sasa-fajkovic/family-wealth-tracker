@@ -241,3 +241,12 @@ test('month names count back from today', () => {
   const chart = wideChart({ months: long.slice(0, 25), values: long.slice(0, 25).map(() => 5), today: 24, width: 1000, height: 300, edge: 50 })
   assert.deepEqual(monthLabels(chart, 24).map(({ month }) => month), ['2027-01', '2027-07', '2028-01', '2028-07', '2029-01'])
 })
+
+test('further lines share the scale of the first one', () => {
+  const { points, against } = draw(long.map(() => 3000), { fromZero: true, against: [long.map(() => 2000), long.map(() => 500)] })
+  const alone = draw(long.map(() => 3000), { fromZero: true })
+  assert.deepEqual(alone.against, [])
+  assert.equal(points[0].y, alone.points[0].y)
+  assert.deepEqual(against.map(({ points }) => points[0].value), [2000, 500])
+  assert.ok(points[0].y < against[0].points[0].y && against[0].points[0].y < against[1].points[0].y)
+})

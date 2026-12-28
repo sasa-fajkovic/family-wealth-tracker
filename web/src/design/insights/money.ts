@@ -5,7 +5,7 @@ import { isActiveItem } from '../../utils/household.ts'
 import { byName } from '../../utils/sorting.ts'
 
 type Amount = number | null
-export type Grouping = 'person' | 'category' | 'source' | 'cost'
+export type Grouping = 'person' | 'category' | 'source' | 'cost' | 'pocket'
 
 export interface Entry {
   id: string
@@ -24,7 +24,7 @@ export interface MoneyRow {
   state: 'on' | 'part' | 'off'
 }
 
-export const crossedOut = reactive({ income: new Set<string>(), costs: new Set<string>() })
+export const crossedOut = reactive({ income: new Set<string>(), costs: new Set<string>(), pockets: new Set<string>() })
 
 export function incomeEntries(summary: SummaryResponse, people: Pick<Person, 'id' | 'name'>[], sources: Pick<Asset, 'id' | 'archived' | 'closed_at' | 'show_until'>[], now: string): Entry[] {
   const names = new Map(people.map(({ id, name }) => [id, name]))
@@ -62,6 +62,16 @@ export function costEntries(months: Budget['months'], categories: Pick<Category,
     entries.set(id, entry)
   }
   return [...entries.values()]
+}
+
+export function pocketEntries(months: Budget['months'], pockets: Budget['pockets']): Entry[] {
+  return pockets.map(({ id, name }) => ({
+    id, groups: { pocket: { id, name } },
+    amounts: new Map(Object.entries(months).flatMap(([month, entries]): [string, number][] => {
+      const lines = entries.pockets.filter(({ pocket_id }) => pocket_id === id)
+      return lines.length ? [[month, lines.reduce((total, { amount_cents }) => total + amount_cents, 0)]] : []
+    })),
+  })).filter(({ amounts }) => amounts.size)
 }
 
 export function monthsOf(entries: Entry[]) {

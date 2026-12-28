@@ -156,13 +156,13 @@ test('typed amounts wait for Save, which stores all of them in one request', asy
   await page.keyboard.press('Enter')
   await expect(groceries).toBeFocused()
   await expect(status(page)).toHaveText('1 unsaved change You can save at 0,00 €')
-  await expect(rentRow).toContainText(/Not saved yet · was 1\.100,00\s€/)
+  await expect(rentRow.locator('.plan-name small')).toHaveText('was 1.100,00 €')
   await expect(rentRow.locator('.amount-cell')).toHaveClass(/changed/)
   await expect(rentRow.locator('.amount-cell span')).toHaveText('1.200,00 €')
   await expect(left(page)).toHaveText('300,00 €')
   await page.keyboard.type('650,5')
   await groceries.blur()
-  for (const [name, value] of [['Lantern Works', '3100'], ['Holidays', '759,5'], ['Index fund', '490']]) {
+  for (const [name, value] of [['Lantern Works', '3100'], ['Index fund', '490'], ['Holidays', '759,5']]) {
     await amount(page, name).fill(value)
     await page.keyboard.press('Enter')
   }
@@ -175,7 +175,7 @@ test('typed amounts wait for Save, which stores all of them in one request', asy
   await expect(status(page)).toBeFocused()
   await expect(bar(page).getByRole('button')).toHaveCount(0)
   await expect(page.locator('.amount-cell.changed')).toHaveCount(0)
-  await expect(rentRow).not.toContainText('Not saved yet')
+  await expect(rentRow).not.toContainText('was')
   expect(edits).toHaveLength(1)
   expect(edits[0]).toMatchObject({
     income: [{ asset_id: ids.salary, amount_cents: 310000 }],
@@ -1358,7 +1358,7 @@ test('a month can be planned with the keyboard alone', async ({ page, request })
   await page.getByRole('button', { name: 'Open all' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: 'Close all' })).toBeFocused()
-  const order = ['Lantern Works', 'Rent', 'Groceries', 'Holidays', 'Index fund']
+  const order = ['Lantern Works', 'Rent', 'Groceries', 'Index fund', 'Holidays']
   await amount(page, order[0]).focus()
   for (const name of order.slice(1)) {
     await page.keyboard.press('Tab')
@@ -1371,7 +1371,7 @@ test('a month can be planned with the keyboard alone', async ({ page, request })
   await page.keyboard.press('ArrowDown')
   await page.keyboard.type('1500')
   for (let step = 0; step < 4; step++) await page.keyboard.press('Tab')
-  for (const name of ['More options for Index fund', 'Discard', 'Save']) {
+  for (const name of ['More options for Holidays', 'Discard', 'Save']) {
     await expect(page.getByRole('button', { name, exact: true })).toBeFocused()
     await page.keyboard.press(name === 'Save' ? 'Enter' : 'Tab')
   }
@@ -1726,6 +1726,40 @@ test('a big card changes the month, keeps unsaved amounts safe and gets its line
   await page.locator('.item-head .back').click()
   await expect(page).toHaveURL('/budget?month=2031-01&card=costs')
   await expect(lineLink(page, 'Groceries')).toBeFocused()
+})
+
+test('each column of the plan stands on its own, with the moves under the pockets', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  const plan = willowMonth(ids, holidays.id)
+  const sources = []
+  for (let index = 1; index <= 8; index++) {
+    const { id } = await create(request, 'assets', { name: `Bonus ${index}`, category_id: ids.wages, person_id: ids.aster, projected_yearly_growth: null })
+    sources.push({ asset_id: id, amount_cents: 1000 })
+  }
+  await editMonth(request, '2031-01', { ...plan, income: [...plan.income!, ...sources] })
+  await addMove(request, { date: '2031-01-11', from: { kind: 'available' }, to: { kind: 'spent' }, amount_cents: 4500 })
+  const box = async (name: string) => (await part(page, name).boundingBox())!
+  const all = async () => ({ income: await box('Income'), costs: await box('Costs'), pockets: await box('Pockets'), investing: await box('Investing & loans'), moves: await box('Moves this month') })
+  const under = (lower: { y: number }, upper: { y: number; height: number }) => lower.y - upper.y - upper.height
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/budget?month=2031-01')
+  await expect(part(page, 'Moves this month')).toBeVisible()
+  const wide = await all()
+  expect(wide.income.height).toBeGreaterThan(wide.costs.height)
+  expect(wide.costs.y).toBe(wide.income.y)
+  expect(wide.pockets.x).toBe(wide.income.x)
+  expect(wide.moves.x).toBe(wide.income.x)
+  expect(wide.investing.x).toBe(wide.costs.x)
+  const gap = wide.costs.x - wide.income.x - wide.income.width
+  expect(gap).toBeGreaterThan(0)
+  for (const [lower, upper] of [[wide.pockets, wide.income], [wide.moves, wide.pockets], [wide.investing, wide.costs]]) expect(under(lower, upper)).toBeCloseTo(gap, 0)
+
+  await page.setViewportSize({ width: 390, height: 900 })
+  const narrow = await all()
+  const order = [narrow.income, narrow.costs, narrow.pockets, narrow.investing, narrow.moves]
+  order.slice(1).forEach((lower, index) => expect(under(lower, order[index])).toBeCloseTo(under(narrow.costs, narrow.income), 0))
 })
 
 test('the chart at the top of the plan keeps its height when the month changes', async ({ page, request }) => {
