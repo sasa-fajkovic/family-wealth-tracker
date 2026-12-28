@@ -4,8 +4,7 @@ import { createAsset, createPerson } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth } from '../../composables/useBudgetMonth'
 import { useDataRefresh } from '../../composables/useDataRefresh'
-import { useRemoval } from '../../composables/useRemoval'
-import { incomeLine, undoOf } from '../../design/plan'
+import { usePlanRemoval, useRemoval } from '../../composables/useRemoval'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, MonthEdit } from '../../types/budget'
@@ -23,13 +22,14 @@ import DayField from './DayField.vue'
 import RepeatFields from './RepeatFields.vue'
 
 const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: HouseholdMonth }>()
-defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [] }>()
 const { month } = props.data
 const listed = props.data.income.find(income => income.asset_id === props.action.id)
 const later = props.data.later.income
 const row = listed ? { ...listed, id: listed.asset_id } : later.find(income => income.id === props.action.id)
 const { notifyDataPointsChanged, notifyReferenceDataChanged } = useDataRefresh()
 const removal = useRemoval()
+const removeInPlan = usePlanRemoval(() => emit('close'))
 const people = props.household.persons
 const categories = props.household.categories.filter(category => category.type === 'cash-inflow')
 const elsewhere = later.filter(({ change_in }) => change_in !== month)
@@ -95,9 +95,10 @@ async function remove() {
   const { every, next } = before.value!
   const removed = await removal({ name, month: next, listed: !!listed, income: true, every, earlier: listed?.earlier })
   if (!removed) return false
-  const { note, ...scope } = removed
-  await send(removalEdit(lineKey('income', id), amount_cents, scope))
-  return { note, undo: listed && undoOf(incomeLine(listed), month, scope) }
+  const key = lineKey('income', id)
+  if (listed) return removeInPlan(key, month, removed)
+  await send(removalEdit(key, amount_cents, removed.scope))
+  return { note: removed.note }
 }
 </script>
 

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { costGroups, inputCents, leftState, lineAmount, lineEdit, linesEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
-import { costLine, incomeLine, undoOf } from '../src/design/plan.ts'
 
 const month = {
   month: '2026-11',
@@ -114,17 +113,21 @@ test('costs are grouped by category ID in the order of their names', () => {
   assert.deepEqual(costGroups([...month.costs, { ...month.costs[1], id: 'c4', skipped: true }]).map(({ total, rows }) => [total, rows.length]), [[62000, 2], [49500, 2]])
 })
 
-test('a removed line comes back with everything it had, a skipped one only gets its month back', () => {
-  const row = { id: 'c9', name: 'Bakery', category_id: 'food', color: '#0f8a6c', amount_cents: 1200, day: 4, note: 'Bread', previous_cents: null, date: '2026-11-04' }
-  const single = undoOf(costLine(row, '2026-11'), '2026-11')
-  assert.deepEqual([single.key, single.month], ['cost:c9', '2026-11'])
-  assert.deepEqual(JSON.parse(JSON.stringify(single.edit)), { costs: [{ id: 'c9', name: 'Bakery', category_id: 'food', amount_cents: 1200, day: 4, note: 'Bread' }] })
-  const monthly = costLine({ ...row, every: 1 }, '2026-11')
-  assert.equal(undoOf(monthly, '2026-11'), undefined)
-  assert.deepEqual(undoOf(monthly, '2026-11', { skip: true }), { key: 'cost:c9', month: '2026-11', edit: { costs: [{ id: 'c9', skip: false }] } })
-  assert.equal(undoOf(costLine(row, '2026-11'), '2026-11', { later: true }), undefined)
-  assert.equal(undoOf({ ...costLine(row, '2026-11'), cents: 900 }, '2026-11').edit.costs[0].amount_cents, 900)
-  assert.deepEqual(undoOf(incomeLine({ asset_id: 'lantern', name: 'Lantern', owner: 'Fern', color: '#0f8a6c', amount_cents: 300000, previous_cents: null, day: 1 }), '2026-11').edit.income[0].amount_cents, 300000)
+test('amounts and removals of one month are saved together', () => {
+  assert.deepEqual(linesEdit([
+    { key: 'income:lantern', cents: 0, scope: {} },
+    { key: 'cost:rent', cents: 110000, scope: { repeat: { every: 0 }, later: true } },
+    { key: 'cost:choir', cents: 0, scope: { skip: true } },
+    { key: 'cost:fee', cents: 0, scope: { later: true } },
+    { key: 'pocket:holidays', cents: 200 },
+    { key: 'wealth:fund', cents: 0, scope: {} },
+  ]), {
+    income: [{ asset_id: 'lantern', amount_cents: null }],
+    costs: [{ id: 'rent', amount_cents: 110000, repeat: { every: 0 }, later: true }, { id: 'choir', skip: true }, { id: 'fee', amount_cents: null, later: true }],
+    pockets: [{ pocket_id: 'holidays', amount_cents: 200 }],
+    wealth: [{ asset_id: 'fund', amount_cents: null }],
+  })
+  assert.deepEqual(lineEdit('cost:choir', null, { skip: false }), { costs: [{ id: 'choir', skip: false }] })
 })
 
 test('a short pocket says how much to add and by when', () => {

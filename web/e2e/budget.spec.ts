@@ -20,6 +20,7 @@ const isEdit = (request: Request) => request.method() === 'PATCH'
 const bar = (page: Page) => page.locator('.plan-bar')
 const unsaved = (page: Page) => page.getByRole('dialog', { name: 'Unsaved changes' })
 const lineLink = (page: Page, name: string) => page.locator('.plan-row').getByRole('link', { name, exact: true })
+const row = (page: Page, name: string) => page.locator('.plan-row').filter({ has: page.getByRole('link', { name, exact: true }) })
 const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Budget views' }).getByRole('link', { name, exact: true })
 const tool = (page: Page, name: string) => page.locator('.month-tools').getByRole('button', { name, exact: true })
 const total = (page: Page, name: string) => page.locator('.funnel').getByRole('button', { name })
@@ -355,10 +356,10 @@ test('the edit form starts with the typed amount and leaves the other amounts al
 
   await menu(page, 'Rent', 'Remove')
   await expect(amount(page, 'Rent')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  await expect(status(page)).toContainText('2 unsaved changes')
   await bar(page).getByRole('button', { name: 'Discard', exact: true }).click()
-  await page.getByRole('button', { name: 'Undo' }).click()
   await expect(amount(page, 'Rent')).toHaveValue('1250,00')
+  await expect(amount(page, 'Groceries')).toHaveValue('600,00')
 })
 
 test('leaving the plan waits for the running save and keeps the amount', async ({ page, request }) => {
@@ -622,7 +623,7 @@ test('the bar below the plan is there only while it has something to say', async
   await expect(bar(page)).toHaveCount(0)
   await menu(page, 'Rent', 'Remove')
   await page.clock.fastForward(8000)
-  await expect(bar(page).getByRole('button', { name: 'Undo', exact: true })).toBeVisible()
+  await expect(status(page)).toContainText('1 unsaved change')
 })
 
 test('the income left reaches zero, goes below zero and can be added to a pocket', async ({ page, request }) => {
@@ -705,18 +706,23 @@ test('a cost is added to a category, edited, removed and brought back', async ({
   expect((await getMonth(request, '2031-01')).costs).toHaveLength(2)
 
   await menu(page, 'Vet and food', 'Remove')
-  await expect(status(page)).toHaveText('Vet and food removed')
-  await expect(lineLink(page, 'Vet and food')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(page.locator(`[data-group="${ids.food}"]`)).toContainText('Vet and food')
-  await expect(amount(page, 'Vet and food')).toBeFocused()
+  await expect(row(page, 'Vet and food')).toContainText('Removed')
+  await expect(row(page, 'Vet and food').locator('s')).toHaveText('45,90 €')
+  await expect(left(page)).toHaveText('400,00 €')
+  await menu(page, 'Vet and food', 'Bring back')
+  await expect(amount(page, 'Vet and food')).toHaveValue('45,90')
   await expect(left(page)).toHaveText('354,10 €')
+  await expect(status(page)).not.toContainText('unsaved')
 
   await menu(page, 'Vet and food', 'Edit')
   await dialog(page, 'Edit Vet and food').getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(dialog(page)).toHaveCount(0)
+  await expect(row(page, 'Vet and food').locator('s')).toHaveText('45,90 €')
+  expect((await getMonth(request, '2031-02')).costs).toHaveLength(3)
+  await menu(page, 'Holidays', 'Add the rest (400,00\u00a0€)')
+  await saveAmounts(page)
   await expect(lineLink(page, 'Vet and food')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
   expect((await getMonth(request, '2031-02')).costs).toHaveLength(2)
 })
 
@@ -839,17 +845,14 @@ test('income is added from a known or a new source, edited and removed', async (
   await save(edit)
   await expect(left(page)).toHaveText('1.550,00 €')
 
-  await menu(page, 'Weekend market', 'Remove')
-  await expect(confirmation(page)).toContainText('Remove Weekend market from January 2031?')
-  await expect(confirmation(page)).toContainText('also removed from your income history')
-  await confirmation(page).getByRole('button', { name: 'Cancel' }).click()
-  await expect(amount(page, 'Weekend market')).toBeVisible()
-  await menu(page, 'Weekend market', 'Remove')
-  await confirmation(page).getByRole('button', { name: 'Remove', exact: true }).click()
-  await expect(amount(page, 'Weekend market')).toHaveCount(0)
+  await menu(page, 'Weekend market', 'Edit')
+  await edit.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(edit).toBeHidden()
+  await expect(row(page, 'Weekend market')).toContainText('Removed')
   await expect(left(page)).toHaveText('1.400,00 €')
-  await page.getByRole('button', { name: 'Undo' }).click()
+  await menu(page, 'Weekend market', 'Bring back')
   await expect(amount(page, 'Weekend market')).toHaveValue('150,00')
+  await expect(left(page)).toHaveText('1.550,00 €')
 })
 
 test('an income source with the name New can be planned', async ({ page, request }) => {
@@ -907,35 +910,66 @@ test('investments and debt payments are planned without changing recorded balanc
   await save(edit)
   await expect(wealth).toContainText('3rd · Briar Willow')
   await menu(page, 'Index fund', 'Remove')
-  await expect(status(page)).toHaveText('Index fund removed')
   await expect(left(page)).toHaveText('740,00 €')
-  expect((await getMonth(request, '2031-01')).wealth.map(row => row.amount_cents)).toEqual([25000])
+  await menu(page, 'Car loan', 'Add the rest (740,00\u00a0€)')
+  await saveAmounts(page)
+  await expect(wealth.getByRole('listitem')).toHaveCount(1)
+  expect((await getMonth(request, '2031-01')).wealth.map(row => row.amount_cents)).toEqual([99000])
   const points = await (await request.get('/api/v1/data-points')).json()
   expect(points.filter((row: { asset_id: string }) => [ids.fund, ids.loan].includes(row.asset_id))).toEqual([])
 })
 
-test('undo brings a removed line back with its day and note', async ({ page, request }) => {
+test('a removed line waits for Save until every euro has a purpose again', async ({ page, request }) => {
   const ids = await willowHousehold(request)
-  await editMonth(request, '2031-01', {
-    income: [{ asset_id: ids.salary, amount_cents: 300000, day: 1, note: 'With the bonus' }],
-    costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 110000, day: 3, note: 'New contract' }],
-    wealth: [{ asset_id: ids.fund, amount_cents: 50000, day: 5, note: 'Two funds' }],
-  })
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  const plan = willowMonth(ids, holidays.id)
+  await editMonth(request, '2031-01', { ...plan, income: [...plan.income!, { asset_id: ids.support, amount_cents: 25000 }], pockets: [{ pocket_id: holidays.id, amount_cents: 105000 }] })
   const lines = async () => {
-    const { income, costs, wealth } = await getMonth(request, '2031-01')
-    return [income, costs, wealth].map(([row]) => row && [row.amount_cents, row.day, row.note])
+    const { income, costs, wealth, pockets } = await getMonth(request, '2031-01')
+    return [income, costs, wealth, pockets].map(rows => rows.map(row => row.amount_cents))
   }
-  const before = await lines()
-  expect(before).toEqual([[300000, 1, 'With the bonus'], [110000, 3, 'New contract'], [50000, 5, 'Two funds']])
+  const before = [[300000, 25000], [110000, 60000], [50000], [105000]]
+  const edits: Request[] = []
+  page.on('request', sent => { if (isEdit(sent)) edits.push(sent) })
   await openPlan(page, '2031-01')
-  for (const [index, name] of ['Lantern Works', 'Rent', 'Index fund'].entries()) {
+  await expect(left(page)).toHaveText('0,00 €')
+  await expect(bar(page)).toHaveCount(0)
+
+  await menu(page, 'Child support', 'Remove')
+  await expect(confirmation(page)).toHaveCount(0)
+  await expect(row(page, 'Child support')).toContainText('Removed')
+  await expect(row(page, 'Child support').locator('s')).toHaveText('250,00 €')
+  await expect(part(page, 'Income').locator('header strong')).toHaveText('3.000,00 €')
+  await expect(left(page)).toHaveText('−250,00 €')
+  await expect(status(page)).toContainText('1 unsaved change')
+  await expect(bar(page).getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  await page.keyboard.press('Control+s')
+  expect(await lines()).toEqual(before)
+  await page.getByRole('button', { name: 'More options for Child support', exact: true }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Bring back'])
+  await page.keyboard.press('Escape')
+
+  await tab(page, 'Calendar').click()
+  await expect(unsaved(page)).toBeVisible()
+  await unsaved(page).getByRole('button', { name: 'Stay', exact: true }).click()
+  for (const name of ['Rent', 'Index fund']) {
     await menu(page, name, 'Remove')
-    if (!index) await confirmation(page).getByRole('button', { name: 'Remove', exact: true }).click()
-    await expect(amount(page, name)).toHaveCount(0)
-    await page.getByRole('button', { name: 'Undo' }).click()
-    await expect(amount(page, name)).toBeVisible()
-    await expect.poll(lines).toEqual(before)
+    await expect(page.getByRole('menuitem')).toHaveCount(0)
   }
+  await expect(status(page)).toContainText('3 unsaved changes')
+  await bar(page).getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(page.locator('.plan-row s')).toHaveCount(0)
+  await expect(left(page)).toHaveText('0,00 €')
+
+  await menu(page, 'Child support', 'Remove')
+  await amount(page, 'Holidays').fill('800')
+  await expect(left(page)).toHaveText('0,00 €')
+  expect(edits).toEqual([])
+  await saveAmounts(page)
+  expect(edits).toHaveLength(1)
+  await expect(lineLink(page, 'Child support')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0)
+  expect(await lines()).toEqual([[300000], [110000, 60000], [50000], [80000]])
 })
 
 test('a filled month is replaced by a copy only after a clear warning, and can be cleared', async ({ page, request }) => {

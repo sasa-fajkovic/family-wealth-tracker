@@ -17,7 +17,7 @@ import { useActionDialog, type BudgetAction } from '../composables/useActionDial
 import { useBudgetEdits } from '../composables/useBudgetEdits'
 import { changeBudgetMonth, expectedIn, isEmptyMonth, lastSaved, startedMonths, useBudgetMonth } from '../composables/useBudgetMonth'
 import { useDangerConfirm } from '../composables/useDangerConfirm'
-import { useRemoval } from '../composables/useRemoval'
+import { planRemoval, useRemoval } from '../composables/useRemoval'
 import type { LineAction } from '../design/family/BudgetActions.vue'
 import BudgetFunnel from '../design/BudgetFunnel.vue'
 import PartHead from '../design/PartHead.vue'
@@ -41,7 +41,6 @@ const removal = useRemoval()
 const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
 const edits = useBudgetEdits(month, data)
 const { view, status, undo } = edits
-const bar = ref<InstanceType<typeof PlanBar>>()
 const query = ref('')
 const card = computed(() => planParts.find(part => part === route.query.card))
 const shows = (part: PlanPart) => !card.value || card.value === part
@@ -118,7 +117,6 @@ const head = (part: PlanPart) => card.value ? { part, title: formatMonth(month.v
   : { part, title: tr(partLabels[part]), total: partTotals.value[part], to: cardPage(part) }
 const page = (line: PlanLine) => linePage(line, month.value, card.value)
 const forms = { income: 'income', costs: 'cost', pockets: 'pocket', wealth: 'wealth' } as const
-const parts = { income: 'income', cost: 'costs', pocket: 'pockets', wealth: 'wealth' } as const
 function openForm(request: Omit<BudgetAction, 'kind' | 'month'>, opener: HTMLElement) {
   show({ kind: 'budget', month: month.value, ...request }, opener)
 }
@@ -126,22 +124,18 @@ function add(part: PlanPart, opener: HTMLElement, category?: string) {
   openForm({ form: forms[part], category }, opener)
 }
 function edit(line: PlanLine, opener: HTMLElement) {
-  openForm({ form: line.kind, id: line.id, amount: edits.changed(line.key) ? edits.typed.get(line.key) : undefined }, opener)
+  openForm({ form: line.kind, id: line.id, amount: edits.edited(line.key) ? edits.typed.get(line.key) : undefined }, opener)
 }
 async function remove(line: PlanLine) {
   const { name, every, running, continued, earlier, pocket } = line
   const removed = await removal({ name, month: month.value, listed: true, income: line.kind === 'income', every, running, continued, earlier, pocket })
-  if (!removed) return
-  await edits.remove(line, removed)
-  await nextTick()
-  if (document.activeElement !== document.body) return
-  if (undo.value) bar.value?.focusUndo()
-  else focusHeading(parts[line.kind])
+  if (removed) edits.remove(line.key, removed)
 }
 function skip(line: PlanLine) {
-  return edits.remove(line, { skip: true, note: tr('nameSkippedIn', { name: line.name, month: monthName(month.value) }) })
+  return edits.skip(line, tr('nameSkippedIn', { name: line.name, month: monthName(month.value) }))
 }
 function goOn(line: PlanLine): LineAction[] {
+  if (edits.removed.has(line.key)) return [{ label: tr('keepAfter', { month: monthName(month.value) }), icon: 'undo', run: () => edits.keep(line.key) }]
   return line.last ? [{ label: tr('keepAfter', { month: monthName(line.last) }), icon: 'undo', run: () => void edits.goOn(line) }] : []
 }
 function greyActions(line: PlanLine): LineAction[] {
@@ -157,8 +151,9 @@ function greyActions(line: PlanLine): LineAction[] {
 function actions(line: PlanLine): LineAction[] {
   if (line.fixed) return []
   if (line.expected || line.skipped) return greyActions(line)
+  if (edits.isGone(line.key)) return [{ label: tr('bringBack'), icon: 'undo', run: () => edits.keep(line.key) }]
   const change = { label: tr(line.kind === 'pocket' ? 'editPocket' : 'edit'), icon: 'pencil', run: (opener: HTMLElement) => edit(line, opener) }
-  const back = edits.changed(line.key) ? [{ label: tr('backTo', { amount: budgetMoney(edits.recorded(line.key)) }), icon: 'undo', run: () => edits.cancel(line.key) }] : []
+  const back = edits.edited(line.key) ? [{ label: tr('backTo', { amount: budgetMoney(edits.recorded(line.key)) }), icon: 'undo', run: () => edits.cancel(line.key) }] : []
   const left = view.value?.totals.left_cents ?? 0
   const balance = line.kind !== 'income' && !line.pocket && left && line.cents + left >= 0
     ? [{ label: tr(left > 0 ? 'addTheRest' : 'takeOff', { amount: budgetMoney(Math.abs(left)) }), icon: left > 0 ? 'plus' : 'minus', run: () => edits.setAmount(line.key, line.cents + left) }] : []
@@ -223,15 +218,26 @@ function savedMonth(key?: LineKey) {
   const next = later?.costs.find(row => lineKey('cost', row.id) === key) ?? later?.income.find(row => lineKey('income', row.id) === key)
   return next && tr('savedForMonth', { month: monthName(next.next) })
 }
+async function showRow(key: LineKey) {
+  const row = await findRow(key)
+  row?.scrollIntoView({ block: 'nearest' })
+  if (row) highlight(row)
+}
 watch(lastSaved, async saved => {
   edits.settle(saved?.movedIn ? '' : saved?.note ?? savedMonth(saved?.key), saved?.undo)
   if (!saved?.key) return
   edits.cancel(saved.key)
-  const row = await findRow(saved.key)
-  row?.scrollIntoView({ block: 'nearest' })
-  if (row) highlight(row)
+  edits.keep(saved.key)
+  await showRow(saved.key)
 }, { flush: 'post' })
-watch([() => route.fullPath, () => !!view.value && !switching.value], ([path, ready]) => {
+const ready = computed(() => !!view.value && !switching.value)
+watch([planRemoval, ready, month], async ([request]) => {
+  if (!request || !ready.value || request.month !== month.value) return
+  planRemoval.value = undefined
+  edits.remove(request.key, request.removed)
+  await showRow(request.key)
+}, { immediate: true, flush: 'post' })
+watch([() => route.fullPath, ready], ([path, ready]) => {
   if (!ready) return
   const { add: form, item, copy, focus } = route.query
   if (![form, item, copy, focus].some(Boolean)) return
@@ -298,7 +304,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
             </div>
           </div>
         </div>
-        <PlanBar v-if="planned || status !== 'idle' || undo" ref="bar" :month="view.month" :totals="planned ? view.totals : undefined" :edits="edits" @restored="findRow" />
+        <PlanBar v-if="planned || status !== 'idle' || undo" :month="view.month" :totals="planned ? view.totals : undefined" :edits="edits" @restored="findRow" />
         <UnsavedDialog :visible="edits.asking.value" :blocked="blocked" @choose="edits.choose" />
       </template>
     </div>

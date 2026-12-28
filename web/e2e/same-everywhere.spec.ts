@@ -143,20 +143,33 @@ test('a projection looks the same after a visit to one of its items', async ({ p
   await expect(page).toHaveURL(/years=2/)
 })
 
-test('a payment removed in its form can be brought back like one removed in its row', async ({ page, request }) => {
+test('a payment removed in its form waits for Save like one removed in its row', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const month = '2031-01'
-  await editMonth(request, month, { wealth: [{ asset_id: ids.fund, amount_cents: 50000, day: 5, note: 'Two funds' }], costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 110000, day: 3 }] })
+  await editMonth(request, month, { wealth: [{ asset_id: ids.fund, amount_cents: 50000, day: 5, note: 'Two funds' }], costs: [{ id: 'rent', name: 'Rent', category_id: ids.housing, amount_cents: 110000, day: 3 }] })
   await page.goto('/budget?month=' + month)
   await page.getByRole('button', { name: 'More options for Index fund', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
   await dialog(page).getByRole('button', { name: 'Remove', exact: true }).click()
-  await expect.poll(async () => (await getMonth(request, month)).wealth.length).toBe(0)
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect.poll(async () => (await getMonth(request, month)).wealth.map(row => [row.amount_cents, row.day, row.note])).toEqual([[50000, 5, 'Two funds']])
+  await expect(dialog(page)).toHaveCount(0)
+  const fund = page.locator('[data-line="wealth:index-fund"]')
+  await expect(fund).toContainText('Removed')
+  expect((await getMonth(request, month)).wealth.map(row => [row.amount_cents, row.day, row.note])).toEqual([[50000, 5, 'Two funds']])
+  await page.getByRole('button', { name: 'More options for Index fund', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Bring back', exact: true }).click()
+  await expect(fund.getByRole('textbox')).toHaveValue('500,00')
+  await expect(fund).toContainText('5th')
+  await expect(page.locator('.bar-status')).toHaveText('')
+
+  await page.goto(`/costs?month=${month}&item=rent`)
+  await page.locator('.item-actions').getByRole('button', { name: 'Edit', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page).toHaveURL('/budget?month=' + month)
+  await expect(page.locator('[data-line="cost:rent"]')).toContainText('Removed')
+  expect((await getMonth(request, month)).costs).toHaveLength(1)
 })
 
-test('undo brings back the saved payment in the month it was taken from', async ({ page, request }) => {
+test('a payment opened from another month is removed on the plan of its own month', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const [month, next] = ['2031-01', '2031-02']
   const costs = [{ id: 'rent', name: 'Rent', category_id: ids.housing, amount_cents: 110000, day: 3 }]
@@ -171,21 +184,20 @@ test('undo brings back the saved payment in the month it was taken from', async 
   const invested = async () => (await getMonth(request, month)).wealth.map(row => row.amount_cents)
   const rent = page.locator('.plan-row').filter({ hasText: 'Rent' })
 
-  await page.goto('/budget?month=' + month)
-  await page.getByRole('textbox', { name: 'Index fund (€)', exact: true }).fill('900')
-  await menu('Index fund', 'Remove')
-  await expect.poll(invested).toEqual([])
-  await undo()
-  await expect.poll(invested).toEqual([50000])
+  const fund = page.locator('[data-line="wealth:index-fund"]')
 
   await page.goto('/budget?month=' + next)
   await menu('Index fund', 'Edit in January 2031')
   await dialog(page).getByRole('button', { name: 'Remove', exact: true }).click()
-  await expect.poll(invested).toEqual([])
-  await undo()
-  await expect.poll(invested).toEqual([50000])
+  await expect(page).toHaveURL(/month=2031-01/)
+  await expect(fund).toContainText('Removed')
+  await expect(page.getByTestId('budget-remaining')).toHaveText('500,00 €')
+  expect(await invested()).toEqual([50000])
+  await page.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(fund.getByRole('textbox')).toHaveValue('500,00')
   expect((await getMonth(request, next)).filled).toBe(false)
 
+  await page.goto('/budget?month=' + next)
   await openCosts(page)
   await menu('Rent', 'Edit')
   await dialog(page).getByRole('button', { name: 'Stop or remove…' }).click()
@@ -198,10 +210,14 @@ test('undo brings back the saved payment in the month it was taken from', async 
   await dialog(page).getByRole('button', { name: 'Change anything else in January 2031' }).click()
   await dialog(page).getByRole('button', { name: 'Stop or remove…' }).click()
   await confirm('Skip January 2031 only')
+  await expect(page).toHaveURL(/month=2031-01/)
+  await expect(rent).toContainText('Skipped this month')
   const costsOf = async () => (await getMonth(request, month)).costs.map(row => row.id)
+  expect(await costsOf()).toEqual(['rent'])
+  await page.getByRole('textbox', { name: 'Index fund (€)', exact: true }).fill('1600')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect.poll(costsOf).toEqual([])
-  await undo()
-  await expect.poll(costsOf).toEqual(['rent'])
+  expect(await invested()).toEqual([160000])
 })
 
 test('a link to an income that is gone never opens another one', async ({ page, request }) => {

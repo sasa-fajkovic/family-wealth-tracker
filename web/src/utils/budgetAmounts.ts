@@ -29,13 +29,13 @@ export function lineKey(kind: LineKind, id: string): LineKey {
 export interface LineScope {
   later?: true
   repeat?: { every: 0 }
-  skip?: true
+  skip?: boolean
 }
 
 export function lineEdit(key: LineKey, amount_cents: number | null, scope: LineScope = {}): MonthEdit {
   const [kind, id] = key.split(':')
   if (kind === 'income') return { income: [{ asset_id: id, amount_cents, ...scope }] }
-  if (kind === 'cost') return { costs: [scope.skip ? { id, skip: true } : { id, amount_cents, ...scope }] }
+  if (kind === 'cost') return { costs: [scope.skip !== undefined ? { id, skip: scope.skip } : { id, amount_cents, ...scope }] }
   if (kind === 'pocket') return { pockets: [{ pocket_id: id, amount_cents }] }
   return { wealth: [{ asset_id: id, amount_cents }] }
 }
@@ -44,8 +44,8 @@ export function removalEdit(key: LineKey, amount_cents: number, scope: LineScope
   return lineEdit(key, scope.repeat ? amount_cents : null, scope)
 }
 
-export function linesEdit(lines: { key: LineKey; cents: number }[]): MonthEdit {
-  const edits = lines.map(({ key, cents }) => lineEdit(key, cents))
+export function linesEdit(lines: { key: LineKey; cents: number; scope?: LineScope }[]): MonthEdit {
+  const edits = lines.map(({ key, cents, scope }) => scope ? removalEdit(key, cents, scope) : lineEdit(key, cents))
   return {
     income: edits.flatMap(({ income = [] }) => income),
     costs: edits.flatMap(({ costs = [] }) => costs),
