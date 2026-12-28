@@ -1654,6 +1654,27 @@ test('the budget tabs keep their place and the selected month', async ({ page, r
   }
 })
 
+test('a calendar row has the color of its type and ends with a circle in the color of its category', async ({ page, request }) => {
+  const ids = await willowHousehold(request)
+  const holidays = await addPocket(request, { name: 'Holidays' })
+  await editMonth(request, '2032-02', willowMonth(ids, holidays.id))
+  const line = (key: string) => page.locator(`.calendar-frame [data-line="${key}"]`)
+  const fill = (key: string) => line(key).evaluate(row => getComputedStyle(row).backgroundImage)
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/calendar?month=2032-02')
+    for (const [key, color] of [['income:' + ids.salary, 'rgb(8, 153, 129)'], ['cost:rent', 'rgb(56, 122, 220)'], ['cost:groceries', 'rgb(190, 129, 25)'], ['wealth:' + ids.fund, 'rgb(53, 115, 108)']]) {
+      const circle = line(key).locator('.payment-end i')
+      await expect(circle).toHaveCSS('background-color', color)
+      const [row, dot] = [(await line(key).boundingBox())!, (await circle.boundingBox())!]
+      expect(row.x + row.width - dot.x - dot.width).toBeLessThan(16)
+    }
+    const costs = await fill('cost:rent')
+    expect(await fill('cost:groceries')).toBe(costs)
+    expect(new Set([costs, await fill('income:' + ids.salary), await fill('wealth:' + ids.fund)]).size).toBe(3)
+  }
+})
+
 test('a busy six-week calendar fits a laptop and keeps every payment accessible', async ({ page, request }) => {
   const month = '2027-05'
   const { housing } = await willowHousehold(request)

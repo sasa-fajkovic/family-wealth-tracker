@@ -3,6 +3,7 @@ import { tr } from '../../i18n'
 import { computed } from 'vue'
 import { List } from '@lucide/vue'
 import type { PlanLine } from '../../design/plan'
+import { kindColors } from '../../design/planColors'
 
 const props = defineProps<{
   days: { iso: string; number: number; title: string; rows: PlanLine[] }[]
@@ -14,7 +15,7 @@ const props = defineProps<{
 const selected = defineModel<string>({ required: true })
 const items = computed(() => props.days.map(day => ({
   ...day,
-  colors: Array.from(new Set(day.rows.map(row => row.kind === 'income' ? 'var(--chart-in)' : row.color))).slice(0, 3),
+  colors: Array.from(new Set(day.rows.map(row => kindColors[row.kind]))),
   label: tr(day.rows.length === 1 ? 'showPaymentOn' : 'showPaymentsOn', { count: day.rows.length, day: day.title }),
 })))
 function select(key: string) {
