@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useRoute } from 'vue-router'
 import Glyph from '../Glyph.vue'
 import { formatEur, formatMonth, formatSignedEur } from '../../utils/format'
 import { balancePage, pocketOf } from '../../utils/pocketWealth'
@@ -7,19 +6,18 @@ import type { ItemLine } from './history'
 
 defineProps<{ lines: ItemLine[]; month: string }>()
 defineEmits<{ edit: [line: ItemLine] }>()
-const route = useRoute()
 </script>
 
 <template>
   <ul class="item-lines">
     <li v-for="line in lines" :key="line.item.id" class="item-line" :class="{ outside: !line.item.counted }">
-      <RouterLink v-if="pocketOf(line.item.id)" class="cover" :to="balancePage(line.item.id, 'history', { month, query: $route.query })" :aria-label="line.item.name + ', ' + formatMonth(month)" />
+      <RouterLink v-if="pocketOf(line.item.id)" class="cover" :to="balancePage(line.item.id, 'overview', { month, query: $route.query })" :aria-label="line.item.name + ', ' + formatMonth(month)" />
       <button v-else-if="!line.ended" type="button" :aria-label="$t('editAmountFor') + ' ' + line.item.name + ', ' + formatMonth(month)" @click="$emit('edit', line)"></button>
       <Glyph :name="line.item.name + ' ' + line.item.category?.name" :icon="line.item.asset.icon ?? line.item.category?.icon"
         :color="line.item.category?.color" :item-color="line.item.asset.icon_color" :type="line.item.debt ? 'liability' : 'asset'" />
       <div class="item-text">
         <b v-if="pocketOf(line.item.id)">{{ line.item.name }}</b>
-        <RouterLink v-else :to="{ path: '/data-points', query: { ...route.query, asset: line.item.id } }">{{ line.item.name }}</RouterLink>
+        <RouterLink v-else :to="balancePage(line.item.id, 'overview', { query: $route.query })">{{ line.item.name }}</RouterLink>
         <p>{{ line.item.category?.name }} <template v-if="line.item.person"> · {{ line.item.person }}</template><template v-if="line.ended"> · {{ $t('closed') }}</template><template v-else-if="!line.entry"> · {{ $t('carriedFrom') }} {{ formatMonth(line.since, 'short') }}</template></p>
         <p v-if="line.entry?.notes" class="note-text">{{ line.entry.notes }}</p>
       </div>

@@ -29,7 +29,7 @@ test('home links to missing entries for the current month', async ({ page, reque
 
 test('tablet navigation and page layouts fit in both themes', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 })
-  for (const path of ['/', '/budget', '/pockets', '/ledger', '/calendar', '/insights', '/analytics', '/projections', '/monthly-update', '/data-points', '/admin']) {
+  for (const path of ['/', '/budget', '/pockets', '/ledger', '/calendar', '/insights', '/analytics', '/projections', '/monthly-update', '/admin']) {
     await page.goto(path)
     for (let i = 0; i < 2; i++) {
       const nav = page.getByRole('navigation', { name: 'Primary' })

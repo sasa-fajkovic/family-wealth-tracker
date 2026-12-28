@@ -10,15 +10,15 @@ import { budgetMoney, dayLabel } from '../../utils/budget'
 import AmountCell from './AmountCell.vue'
 import PaymentMark from './PaymentMark.vue'
 
-const props = defineProps<{ line: PlanLine; edits: BudgetEdits; actions: LineAction[]; to: RouteLocationRaw }>()
+const props = defineProps<{ line: PlanLine; before?: string; edits: BudgetEdits; actions: LineAction[]; to: RouteLocationRaw }>()
 const { typed, recorded, invalid, type, leave, escape } = props.edits
 const changed = computed(() => props.edits.changed(props.line.key))
 const details = computed(() => {
-  const { key, date, detail, previous, cents, skipped, was: text = 'wasAmount' } = props.line
+  const { key, date, detail, previous, cents, skipped } = props.line
   if (skipped) return tr('skippedThisMonth')
   if (changed.value) return tr('wasAmount', { amount: budgetMoney(recorded(key)) })
-  const was = previous !== null && previous !== cents ? tr(text, { amount: budgetMoney(previous) }) : ''
-  return [date && dayLabel(date), detail, was].filter(Boolean).join(' · ')
+  const before = previous !== null && previous !== cents && `${props.before ?? tr('lastMonth')}: ${budgetMoney(previous)}`
+  return [date && dayLabel(date), detail, before].filter(Boolean).join(' · ')
 })
 </script>
 

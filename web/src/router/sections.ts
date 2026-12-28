@@ -31,9 +31,9 @@ export const sections: Section[] = [
     tabs: [
       { label: tr('overview'), path: '/analytics' },
       { label: tr('updateBalances'), path: '/monthly-update' },
-      { label: tr('history'), path: '/data-points' },
       { label: tr('projections'), path: '/projections' },
     ],
+    inside: ['/data-points'],
   },
   { label: tr('household'), path: '/admin', tabs: [], inside: ['/pockets', '/ledger'] },
 ]

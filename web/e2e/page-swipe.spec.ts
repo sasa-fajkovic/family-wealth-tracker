@@ -87,8 +87,8 @@ test('a tap turns the page once and a finger that slides away does nothing', asy
   await page.goto('/analytics')
   const steps = () => page.evaluate(() => history.length)
   const before = await steps()
-  await page.locator('.wt-section-tabs').getByRole('link', { name: 'History' }).tap()
-  await expect(page).toHaveURL(/\/data-points/)
+  await page.locator('.wt-section-tabs').getByRole('link', { name: 'Projections' }).tap()
+  await expect(page).toHaveURL(/\/projections/)
   await atRest(page)
   expect(await steps()).toBe(before + 1)
   const { x, y } = (await page.locator('.house-dock').getByRole('link', { name: 'Budget' }).boundingBox())!
@@ -168,7 +168,7 @@ test('by touch a tap on the line reads the month and a tap on its label opens it
     const box = (await label.boundingBox())!
     const [, name, inYear] = (await label.innerText()).match(/^(\w+) (\d{4})/)!
     await swipe(page, [box.x + 8, box.y + 8], [box.x + 11, box.y + 8], 60)
-    await expect(page).toHaveURL('/data-points?year=' + inYear)
+    await expect(page).toHaveURL('/analytics?year=' + inYear)
     await expect(page.locator('.month', { hasText: `${name} ${inYear}` }).locator('.month-line')).toHaveAttribute('aria-expanded', 'true')
   }
 })

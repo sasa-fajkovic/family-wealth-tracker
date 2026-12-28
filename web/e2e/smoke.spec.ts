@@ -59,12 +59,13 @@ test.describe('Home', () => {
   })
 })
 
-test.describe('Data Points page', () => {
-  test('History route renders the corrections surface', async ({ page }) => {
-    await page.goto('/data-points')
-    await expect(page).toHaveTitle('Wealth · History — WealthTrack')
+test.describe('Wealth overview', () => {
+  test('the old address of the history opens the Overview', async ({ page }) => {
+    await page.goto('/data-points?month=2026-12&year=2026')
+    await expect(page).toHaveURL('/analytics?month=2026-12&year=2026')
+    await expect(page).toHaveTitle('Wealth · Overview — WealthTrack')
     await expect(page.getByRole('heading', { name: 'Wealth', level: 1 })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Wealth views' }).getByRole('link', { name: 'History', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('navigation', { name: 'Wealth views' }).getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('link', { name: 'Wealth', exact: true })).toHaveAttribute('aria-current', 'page')
   })
 
@@ -84,8 +85,8 @@ test.describe('Data Points page', () => {
       value: 12345,
     })
 
-    await page.goto('/data-points')
-    await expect(page).toHaveTitle(/Wealth · History/)
+    await page.goto('/analytics?year=' + monthFromNow(0).slice(0, 4))
+    await expect(page).toHaveTitle(/Wealth · Overview/)
     await expect(page.getByRole('heading', { name: 'Wealth', level: 1 })).toBeVisible()
 
     await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
@@ -147,14 +148,14 @@ test.describe('Admin page', () => {
       value: -1000,
     })
 
-    await page.goto('/data-points')
+    await page.goto('/analytics?year=' + monthFromNow(0).slice(0, 4))
     await choose(page.getByRole('combobox', { name: 'Filter by person' }), person.name)
-    await expect(page.locator('.wealth-head')).toContainText(/Amount owed.*1\.000,00/)
+    await expect(page.locator('.wealth-head')).toContainText(/Net worth.*−1\.000,00/)
     const row = page.locator(`[data-month="${monthFromNow(0)}"]`)
-    await row.getByRole('button').click()
+    await row.getByRole('button').first().click()
     await expect(row).toContainText(asset.name)
-    await expect(row).toContainText('1.000,00 €')
-    await expect(page.getByRole('main')).not.toContainText('−1.000,00')
+    await expect(row.locator('.item-line')).toContainText('1.000,00 €')
+    await expect(row.locator('.item-line')).not.toContainText('−1.000,00')
   })
 })
 
@@ -169,7 +170,7 @@ test.describe('Monthly Update page', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     const tabs = page.getByRole('navigation', { name: 'Wealth views' })
     await expect(tabs.getByRole('link', { name: 'Update balances', exact: true })).toHaveAttribute('aria-current', 'page')
-    await expect(tabs.getByRole('link', { name: 'History' })).toHaveAttribute('href', /^\/data-points(?:\?|$)/)
+    await expect(tabs.getByRole('link', { name: 'Projections' })).toHaveAttribute('href', /^\/projections(?:\?|$)/)
   })
 
   test('can jump directly to old years without month-by-month navigation', async ({ page }) => {
@@ -628,10 +629,10 @@ test.describe('Accessibility — keyboard and ARIA', () => {
     await expect(page.getByRole('combobox', { name: 'Years ahead' })).toBeVisible()
   })
 
-  test('Data Points page filter dropdowns are keyboard-focusable', async ({ page, request }) => {
+  test('the filters of the Overview are keyboard-focusable', async ({ page, request }) => {
     await createBalance(request)
     await page.setViewportSize({ width: 320, height: 760 })
-    await page.goto('/data-points')
+    await page.goto('/analytics')
     await page.waitForLoadState('networkidle')
     // Filter dropdowns should be reachable and have accessible labels
     const personFilter = page.getByRole('combobox', { name: 'Filter by person' })

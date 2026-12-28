@@ -758,7 +758,7 @@ test.describe('Willow', () => {
     await expect(page).toHaveURL('/admin?view=categories')
     await main.getByRole('link', { name: 'Wealth' }).click()
     const tabs = page.getByRole('navigation', { name: 'Wealth views' })
-    await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Update balances', 'History', 'Projections'])
+    await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Update balances', 'Projections'])
     await tabs.getByRole('link', { name: 'Projections' }).click()
     await expect(page).toHaveURL(/projections\?month=2027-04/)
     await page.goto('/projections?month=2027-04&view=goal')

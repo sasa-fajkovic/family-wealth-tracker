@@ -20,7 +20,7 @@ const router = createRouter({
     { path: '/projections',  component: () => import('../pages/ProjectionsPage.vue') },
     { path: '/insights',     component: () => import('../pages/InsightsPage.vue') },
     { path: '/income',       redirect: '/insights' },
-    { path: '/data-points',  component: () => import('../pages/DataPointsPage.vue') },
+    { path: '/data-points',  component: () => import('../pages/DataPointsPage.vue'), beforeEnter: ({ query }) => !!query.asset || { path: '/analytics', query } },
     { path: '/monthly-update', component: () => import('../pages/MonthlyUpdatePage.vue') },
     { path: '/admin',        component: () => import('../pages/AdminPage.vue') },
     { path: '/:rest(.*)*',   redirect: '/' },

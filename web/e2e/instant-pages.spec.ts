@@ -54,8 +54,6 @@ test('every page and tab shows its content before the server has answered again'
   await expect(page.locator('.wide-field')).toHaveAttribute('aria-busy', 'false')
   await tab(page, 'Update balances')
   await expect(amount(page)).toHaveValue('1200')
-  await tab(page, 'History')
-  await expect(page.locator('.history-page').getByRole('button', { name: /1.600,00/ })).toBeVisible()
   await tab(page, 'Projections')
   await expect(page.locator('.wealth-amount')).toBeVisible()
 

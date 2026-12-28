@@ -142,8 +142,8 @@ test('missing months and explicitly observed zero remain distinct in chart data'
     }
     await route.fulfill({ response, json })
   })
-  await page.goto('/analytics')
-  await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
-  expect((await wideValues(page)).map(text => text.replace(/^\w+ \d{4} /, '').replace(/\s/g, ' '))).toEqual(['0,00 €', '0,00 €', 'No data', '0,00 €', '0,00 €'])
+  await page.goto('/')
+  await expect(page.getByTestId('home-net-worth').locator('.wealth-amount')).toHaveText('0,00 €')
+  expect((await wideValues(page)).map(text => text.replace(/^\w+ \d{4} /, '').replace(/\s/g, ' '))).toEqual(Array.from({ length: 12 }, (_, i) => i === 2 ? 'No data' : '0,00 €'))
   await page.unrouteAll({ behavior: 'wait' })
 })

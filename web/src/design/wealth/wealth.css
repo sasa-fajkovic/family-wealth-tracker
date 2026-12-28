@@ -4,3 +4,4 @@
 .wealth-page .wealth-tools svg { width: 1rem; height: 1rem; flex: none; color: var(--wt-text-muted); }
 .wealth-page .wealth-none { padding: 2.5rem 1rem; text-align: center; color: var(--wt-text-muted); }
 .wealth-page .wide-field[aria-busy=true] { opacity: .6; }
+.wealth-page .chip { display: inline-block; padding: .15rem .6rem; border-radius: 1rem; font-size: .75rem; font-weight: 600; line-height: 1.4; white-space: nowrap; background: var(--wt-surface-border); color: var(--wt-control-text); }

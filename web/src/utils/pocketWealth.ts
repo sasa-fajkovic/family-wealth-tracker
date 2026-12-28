@@ -20,7 +20,6 @@ export function origin(query: LocationQuery) {
   const back = (path: string, label: string) => ({ to: { path, query: view(query) }, label })
   if (query.from === 'overview') return back('/analytics', tr('overview'))
   if (query.from === 'projections') return back('/projections', tr('projections'))
-  if (query.from === 'history') return back('/data-points', tr('allHistory'))
 }
 
 export function pocketEntries({ asset_series, months }: Pick<SummaryResponse, 'asset_series' | 'months'>) {

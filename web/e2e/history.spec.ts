@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
+import { monthIndex } from '../src/utils/budget'
 import { formatMonth } from '../src/utils/format'
 import { create, editMonth, monthFromNow } from './budget-household'
 import { choose } from './choose'
@@ -41,25 +42,31 @@ const plain = (text: string) => text.replace(/\s/g, ' ')
 const said = ([offset, value]: (number | string)[]) => formatMonth(monthFromNow(Number(offset))) + ' ' + value
 const amount = (page: Page) => page.locator('.wealth-amount')
 const year = (offset: number) => monthFromNow(offset).slice(0, 4)
-const pickYear = (page: Page, offset: number) => page.getByRole('group', { name: 'Pick a year' }).getByRole('button', { name: year(offset) }).click()
+const chosenYear = (page: Page) => page.locator('.year-all')
+async function pickYear(page: Page, offset: number) {
+  if (await chosenYear(page).count()) await chosenYear(page).click()
+  await page.getByRole('button', { name: /^(All|Alle)$/ }).click()
+  await page.getByRole('group', { name: /^(Pick a year|Jahr wählen)$/ }).getByRole('button', { name: year(offset) }).click()
+}
 
-test('History shows the same net worth as the Overview for every month, planned ones included', async ({ page, request }) => {
+test('the Overview has the net worth of every month and year, planned ones included', async ({ page, request }) => {
   await ledger(request)
   const { months, totals } = await (await request.get('/api/v1/summary?range=max&planned=true')).json() as { months: string[]; totals: number[] }
   const euros = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
   const said = (month: string) => formatMonth(month) + ' ' + euros.format(totals[months.indexOf(month)]).replace(/\s/g, ' ')
-  await page.goto('/data-points?month=2018-01')
+  await page.goto('/analytics?month=2018-01')
+  await page.getByRole('button', { name: 'All', exact: true }).click()
   await expect(amount(page)).toHaveText('1.600,50 €')
-  await expect(page.locator('.wealth-head h2')).toHaveText('Net worth · ' + formatMonth(monthFromNow(0)))
+  await expect(page.locator('.wealth-head h2')).toHaveText('Net worth')
   const read = async () => (await wideValues(page)).map(text => text.replace(/\s/g, ' '))
   expect(await read()).toEqual(months.map(said))
   await pickYear(page, 2)
   await expect(line(page, 2)).toContainText('+700,00')
   await expect(line(page, 2)).toContainText(euros.format(totals.at(-1)!))
   const recorded = [2, 0, -1, -2, -3, -4, -5, -6, -10, -14].map(monthFromNow)
-  for (const year of new Set(recorded.map(month => month.slice(0, 4)))) {
-    await page.getByRole('group', { name: 'Pick a year' }).getByRole('button', { name: year }).click()
-    const shown = recorded.filter(month => month.startsWith(year))
+  for (const last of recorded.filter((month, i) => month.slice(0, 4) !== recorded[i - 1]?.slice(0, 4))) {
+    await pickYear(page, monthIndex(last) - monthIndex(monthFromNow(0)))
+    const shown = recorded.filter(month => month.startsWith(last.slice(0, 4)))
     const rows = page.locator('[data-month]:visible')
     const own = rows.filter({ hasNot: page.locator('small:not(.sr-only)') })
     await expect(own).toHaveCount(shown.length)
@@ -67,15 +74,14 @@ test('History shows the same net worth as the Overview for every month, planned 
       .toEqual(shown.map(month => [month, euros.format(totals[months.indexOf(month)])]))
     await expect(page.locator('.year header strong')).toHaveText(euros.format(totals[months.indexOf(shown[0])]))
   }
-  await page.goto('/analytics')
-  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await chosenYear(page).click()
   await expect(amount(page)).toHaveText('1.600,50 €')
-  expect(await read()).toEqual(months.map(said))
 })
 
 test('a month opens to all its items, and a click on an amount edits or deletes the entry', async ({ page, request }) => {
   const { holdings, plan } = await ledger(request)
-  await page.goto('/data-points')
+  await page.goto('/analytics')
+  await pickYear(page, 0)
   await expect(line(page, 0)).toHaveAttribute('aria-expanded', 'false')
   await line(page, 0).click()
   await expect(items(page, 0).filter({ visible: true })).toHaveText([
@@ -120,7 +126,9 @@ test('a month opens to all its items, and a click on an amount edits or deletes 
   await expect(dialog.getByRole('button', { name: 'Delete entry' })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await items(page, 0).getByRole('link', { name: 'Company plan' }).click()
-  await expect(page).toHaveURL('/data-points?asset=' + plan)
+  await expect(page).toHaveURL(new RegExp('/data-points\\?.*asset=' + plan))
+  await page.locator('.item-head .back').click()
+  await expect(page).toHaveURL('/analytics?year=' + year(0))
 })
 
 test('deleting an imported entry leaves the one with a similar id alone', async ({ page, request }) => {
@@ -143,10 +151,10 @@ test('deleting an imported entry leaves the one with a similar id alone', async 
   expect(left.map((point: { id: string }) => point.id)).toEqual(['p'])
 })
 
-test('filters follow the person and category, and a click on the chart picks that year', async ({ page, request }) => {
+test('filters follow the person and category, and a month of the chart opens its year', async ({ page, request }) => {
   const { pension } = await ledger(request)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.goto('/data-points')
+  await page.goto('/analytics')
   const person = page.getByRole('combobox', { name: 'Filter by person' })
   const category = page.getByRole('combobox', { name: 'Filter by category' })
   await choose(person, 'Sam')
@@ -158,12 +166,13 @@ test('filters follow the person and category, and a click on the chart picks tha
   const chart = page.getByRole('slider', { name: 'Net worth' })
   await chart.press('End')
   await chart.press('Enter')
-  await expect(page.getByRole('button', { name: year(0), exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await chart.press('Escape')
-  const start = (await page.locator('.house-trace path').first().boundingBox())!
-  await chart.click({ position: { x: start.x + 90, y: 40 } })
-  await expect(page.getByRole('button', { name: year(-14), exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page).toHaveURL('/data-points?year=' + year(-14))
+  await expect(chosenYear(page)).toHaveText(year(0))
+  await chosenYear(page).click()
+  await chart.press('Home')
+  await chart.press('Enter')
+  await expect(chosenYear(page)).toHaveText(year(-14))
+  await expect(page).toHaveURL('/analytics?year=' + year(-14))
+  await expect(line(page, -14)).toHaveAttribute('aria-expanded', 'true')
   await pickYear(page, 0)
   await choose(person, 'Everyone')
   await choose(category, 'Pension')
@@ -173,6 +182,7 @@ test('filters follow the person and category, and a click on the chart picks tha
   await expect(page.getByText('Not counted in net worth')).toBeVisible()
   await choose(category, 'Loans')
   await expect(amount(page)).toHaveText('600,00 €')
+  await chosenYear(page).click()
   expect((await wideValues(page)).map(text => text.replace(/^\w+ \d{4} /, '').replace(/\s/g, ' '))).toEqual(['900,00 €', '900,00 €', '600,00 €', '600,00 €'])
   await pickYear(page, -1)
   await expect(line(page, -1)).toHaveText(/−300,00\s€\s*600,00\s€$/)
@@ -386,9 +396,9 @@ test('items with only planned, unchanged or uncounted amounts say what they are'
   await item('Later plan', pension, [[-2, 700], [0, 750]])
   const bonds = await item('Harbour bonds', group('Investments'), [])
   const boat = await item('Paper boat', group('Investments'), [])
-  await page.goto('/data-points')
+  await page.goto('/analytics')
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), 'Robin')
-  await expect(page.locator('.wealth-head h2')).toHaveText('Amount · ' + formatMonth(monthFromNow(0)))
+  await expect(page.locator('.wealth-head h2')).toHaveText('Amount')
   await expect(amount(page)).toHaveText('750,00 €')
   await expect(page.getByText('Not counted in net worth')).toBeVisible()
 
@@ -410,22 +420,22 @@ test('items with only planned, unchanged or uncounted amounts say what they are'
   await expect(figures(page)).toHaveText([/^Amount owed .*500,00/, new RegExp('^Since ' + short(-3) + ' ?0,00\\s€\\s*$')])
 })
 
-test('History retries a failed load and fits a phone in German with long names', async ({ page, request }) => {
+test('the Overview retries a failed load and fits a phone in German with long names', async ({ page, request }) => {
   const { violin } = await ledger(request)
   await expect(await request.patch('/api/v1/assets/' + violin, { data: { name: 'Finanzierungsvereinbarung für die Geigenrestaurierung' } })).toBeOK()
   await page.setViewportSize({ width: 320, height: 740 })
   await page.route(url => url.pathname === '/api/v1/data-points', route =>
     route.fulfill({ status: 503, json: { error: 'Offline' } }), { times: 1 })
-  await page.goto('/data-points')
+  await page.goto('/analytics?year=' + year(0))
   await expect(page.getByRole('alert')).toContainText('Offline')
   await expect(page.locator('[data-month]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(month(page, 0)).toBeVisible()
   await page.evaluate(() => localStorage.setItem('willow-language', 'de'))
-  for (const path of ['/data-points', '/data-points?asset=' + violin, '/admin?view=debts']) {
+  for (const path of ['/analytics', '/data-points?asset=' + violin, '/admin?view=debts']) {
     await page.goto(path)
-    if (path === '/data-points') {
-      await page.getByRole('group', { name: 'Jahr wählen' }).getByRole('button', { name: year(-1) }).click()
+    if (path === '/analytics') {
+      await pickYear(page, -1)
       await line(page, -1).click()
     }
     await expect(page.getByText('Geigenrestaurierung').first()).toBeAttached()

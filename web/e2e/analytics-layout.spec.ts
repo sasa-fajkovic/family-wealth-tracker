@@ -30,7 +30,7 @@ test('the net worth chart runs from one window edge to the other on Home and eve
   const category = await create(request, 'categories', { name: `Wide category ${randomUUID()}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' })
   const asset = await create(request, 'assets', { name: 'Wide asset', category_id: category.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points/batch', { items: [{ asset_id: asset.id, year_month: monthFromNow(-1), value: 1000 }, { asset_id: asset.id, year_month: monthFromNow(0), value: 1500 }] })
-  for (const path of ['/', '/analytics', '/data-points', '/projections']) {
+  for (const path of ['/', '/analytics', '/projections']) {
     await page.goto(path)
     for (const width of [1920, 1280, 390]) {
       await page.setViewportSize({ width, height: 900 })

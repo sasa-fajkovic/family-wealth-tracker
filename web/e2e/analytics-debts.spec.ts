@@ -30,9 +30,8 @@ test('debts show what is still owed, and a paid off loan leaves no gap before th
   expect(await wideValues(page)).toEqual([-500, -200, 100, 100, 100, 100, -800, -800, -700].map((amount, i) =>
     `${formatMonth(monthFromNow(i - 8))} ${formatEur(amount)}`))
 
-  await page.goto('/data-points')
   await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Private loans')
-  await expect(page.locator('.wealth-head')).toContainText('Private loans · ')
+  await expect(page.locator('.wealth-head')).toContainText('Private loans')
   await expect(page.locator('.wealth-head')).toContainText('800,00 €')
   expect(await wideValues(page)).toEqual([600, 300, 0, 0, 0, 0, 900, 900, 800].map((amount, i) =>
     `${formatMonth(monthFromNow(i - 8))} ${formatEur(amount)}`))

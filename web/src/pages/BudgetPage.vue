@@ -25,7 +25,7 @@ import { costLine, expectedLines, incomeLine, linePage, partLabels, planParts, p
 import { pocketColors } from '../design/planColors'
 import { tr } from '../i18n'
 import type { CostRow } from '../types/budget'
-import { budgetMoney, currentMonth, monthName } from '../utils/budget'
+import { budgetMoney, currentMonth, monthName, shiftMonth } from '../utils/budget'
 import { costGroups, lineKey, sumCents, type LineKey } from '../utils/budgetAmounts'
 import { focusMonth, moveBetweenAmounts } from '../utils/budgetInput'
 import { formatMonth } from '../utils/format'
@@ -51,6 +51,10 @@ const planned = computed(() => !!view.value && !isEmptyMonth(view.value))
 const waiting = computed(() => view.value && expectedIn(view.value))
 const grey = computed(() => waiting.value && expectedLines(waiting.value, view.value!.month))
 const started = computed(() => !!view.value && (planned.value || !!waiting.value || view.value.income.length > 0 || view.value.ledger.length > 0))
+const before = computed(() => {
+  const { month, copy_from } = view.value ?? {}
+  return month && copy_from && copy_from !== shiftMonth(month, -1) ? formatMonth(copy_from) : undefined
+})
 const pocketColor = computed(() => pocketColors(view.value?.pockets ?? []))
 const saved = ({ key, cents, expected, skipped }: PlanLine) => expected || skipped ? cents : edits.recorded(key)
 const ordered = (lines: PlanLine[]) => [...lines].sort((a, b) => saved(b) - saved(a))
@@ -271,14 +275,14 @@ watch(month, () => { query.value = ''; clearError.value = '' })
                 </label>
                 <div class="cost-groups">
                   <CostGroup v-for="group in groups" :key="group.id" :group="group" :open="isOpen(group)" :fixed="!!waiting" @toggle="setOpen(group, !isOpen(group))" @add="add('costs', $event, group.id)">
-                    <PlanRow v-for="line in linesOf(group)" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                    <PlanRow v-for="line in linesOf(group)" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" />
                   </CostGroup>
                 </div>
                 <p v-if="!costs.length" role="status">{{ searching ? $t('noCostMatches') : $t('noCostsYet') }}</p>
               </PlanSection>
               <PlanSection v-if="shows('wealth') && (planned || (waiting && wealth.length))" v-bind="head('wealth')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addInvestmentOrPayment')" @add="add('wealth', $event)">
                 <ul v-if="wealth.length">
-                  <PlanRow v-for="line in wealth" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                  <PlanRow v-for="line in wealth" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" />
                 </ul>
                 <p v-else>{{ $t('noWealthLinesYet') }}</p>
               </PlanSection>
@@ -286,7 +290,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
             <div class="plan-column">
               <PlanSection v-if="shows('pockets') && (planned || (waiting && pockets.length))" v-bind="head('pockets')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addPocket')" @add="add('pockets', $event)">
                 <ul v-if="pockets.length">
-                  <PlanRow v-for="line in pockets" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                  <PlanRow v-for="line in pockets" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" />
                 </ul>
                 <p v-else>{{ $t('noPocketsYet') }}</p>
               </PlanSection>

@@ -264,7 +264,7 @@ WealthTrack uses the Willow interface on desktop and mobile. Choose light or dar
 3. Choose a month under **Budget › Plan**. Enter your income and give every euro a purpose: a cost, a pocket, an investment or a debt payment. New income counts for this month only; for a salary, choose **Every month** under **Repeats**. Changed amounts are marked until you press **Save**, and **Discard** takes them back. Click a name to open its page with every month, or a card's title, such as **Costs**, to see that part large with a chart of all months.
 4. Start the next month with **Copy** and change what is different. Every month has its own amounts, so earlier months stay as they are. A bill or income that repeats every few months or years is added when it is due. A month that is not filled yet already shows all of this in grey. To leave a cost out of one month only, for example a course in the summer break, open its menu and choose **Skip** with the name of the month. When the month is already filled, it is under **Stop or remove…**. The cost comes back in the next month. When a monthly cost gets a new price or ends later in the year, open that month, choose the cost and **Edit**: the new amount counts from there on and earlier months keep the old one. **Stop or remove…** in the same place ends it. See [planned changes](docs/budget-contract.md#planned-changes) and [copy or clear one month](docs/budget-contract.md#copy-or-clear-one-month).
 5. Under **Household › Pockets**, add the pockets that costs can be paid from and see what you have set aside. Click a pocket to see its history, move money and record what you spent. Choose an investment as the destination to buy: the pocket goes down and the investment goes up. Selling is the same move back. **Household › Ledger** lists the whole month. Click a line to change it or add a note.
-6. Under **Wealth**, update balances, review history and open projections.
+6. Under **Wealth**, update balances, see your net worth over time and open projections. With **3Y**, **5Y** or **All**, click a year below the chart to see its months. Click a month there to see or correct its amounts.
 
 Press **⌘ K** or **Ctrl K** for quick entry. In **Budget › Plan** and **Wealth › Update balances**, press **⌘ S** or **Ctrl S** to save changes.
 
@@ -437,8 +437,9 @@ Assets inherit each setting when its override is missing or `null`; explicit
 | No | No | Keep the records without contributing to wealth or projections. |
 
 Current-wealth inclusion classifies all recorded months, so changing it also
-recalculates historical wealth charts, shares and period changes. Inventory,
-Wealth › Update balances and Wealth › History remain accessible. The wealth chart's
+recalculates historical wealth charts, shares and period changes. Inventory
+and Wealth › Update balances remain accessible, and the category filter of
+Wealth › Overview still shows an excluded category on its own. The wealth chart's
 planned timeline follows current-wealth membership too.
 
 Projection-only assets ignore every past and current-month estimate. Their
