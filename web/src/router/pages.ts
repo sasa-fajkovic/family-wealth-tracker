@@ -1,6 +1,6 @@
 import { computed, nextTick, shallowRef } from 'vue'
 import {
-  loadRouteLocation, type RouteLocationNormalizedLoaded, type RouteLocationRaw, type RouteLocationResolved, type Router,
+  loadRouteLocation, type RouteLocationNormalized, type RouteLocationNormalizedLoaded, type RouteLocationRaw, type RouteLocationResolved, type Router,
 } from 'vue-router'
 import { sectionOf, sections } from './sections'
 
@@ -10,6 +10,7 @@ const forgetPress = 500
 const order = sections.flatMap(({ path, tabs, inside = [] }) => [...tabs.length ? tabs.map(tab => tab.path) : [path], ...inside])
 export const stillMotion = matchMedia('(prefers-reduced-motion: reduce)')
 export const aimed = shallowRef<RouteLocationResolved>()
+export const loading = shallowRef<RouteLocationNormalized>()
 export const behind = shallowRef<Page>()
 const ahead = shallowRef<Page>()
 let router: Router
@@ -79,8 +80,14 @@ export function followPages(instance: Router) {
     clearTimeout(lifted)
     if (aimed.value) lifted = window.setTimeout(dropPage, forgetPress)
   })
-  router.beforeEach(() => clearTimeout(lifted))
+  const loaded = (to: RouteLocationNormalized) => { if (loading.value === to) loading.value = undefined }
+  router.beforeEach(to => {
+    clearTimeout(lifted)
+    loading.value = to
+  })
+  router.onError((_error, to) => loaded(to))
   router.afterEach((to, from, failure) => {
+    loaded(to)
     const led = !failure && to.path !== from.path && aimed.value?.path === to.path
     if (!failure || aimed.value) dropPage()
     if (led && !stillMotion.matches) void arrive(to, from)

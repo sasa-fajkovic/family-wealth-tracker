@@ -59,6 +59,46 @@ test('Quick add opens directly on its actions and leaves people in Household', a
   await expect(page.getByRole('button', { name: 'Add person', exact: true }).first()).toBeVisible()
 })
 
+for (const [start, name] of [['/budget?month=2031-01', 'the first page'], ['/?month=2031-01', 'the next page']]) {
+  for (const key of [false, true]) {
+    test(`Quick add ${key ? 'by keyboard' : 'by click'} waits for ${name} and stays open`, async ({ page }) => {
+      let release = () => {}
+      const gate = new Promise<void>(resolve => { release = resolve })
+      const held = page.waitForRequest(/BudgetPage-.*\.js/)
+      await page.route('**/assets/BudgetPage-*.js', async route => {
+        await gate
+        await route.continue()
+      })
+      await page.goto(start, { waitUntil: 'commit' })
+      if (name === 'the next page') {
+        await expect(page.locator('main h1')).toHaveText('Home')
+        await page.locator('.house-nav').getByRole('link', { name: 'Budget', exact: true }).click()
+      }
+      await held
+      const add = page.getByRole('button', { name: 'Quick add' })
+      await add.waitFor()
+      if (key) await page.keyboard.press('Control+k')
+      else await add.click()
+      const chooser = page.getByRole('dialog', { name: 'Quick add' })
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done))))
+      await expect(chooser).toHaveCount(0)
+      release()
+      await expect(page.locator('main h1')).toHaveText('Budget')
+      await expect(chooser.getByRole('button', { name: 'Income', exact: true })).toBeFocused()
+      await chooser.getByRole('button', { name: 'Cost', exact: true }).click()
+      await expect(page.getByRole('dialog', { name: 'Add cost' })).toContainText('This only changes January 2031.')
+    })
+  }
+}
+
+test('Quick add opens although the page could not be loaded', async ({ page }) => {
+  await page.route('**/assets/BudgetPage-*.js', route => route.abort())
+  await page.goto('/budget?month=2031-01')
+  await expect(page.getByRole('link', { name: 'Reload and try again' })).toBeVisible()
+  await page.getByRole('button', { name: 'Quick add' }).click()
+  await expect(page.getByRole('dialog', { name: 'Quick add' })).toBeVisible()
+})
+
 for (const updated of [true, false]) {
   test(updated ? 'an update opens Calendar in the selected month' : 'an interrupted Calendar download offers a manual retry', async ({ page }) => {
     await page.goto('/budget?month=2026-12')

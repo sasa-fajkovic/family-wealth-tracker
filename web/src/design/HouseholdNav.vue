@@ -8,7 +8,7 @@ import {
   Moon, PiggyBank, Plus, ReceiptText, Sun, Users, Wallet,
 } from '@lucide/vue'
 import { useTheme } from '../composables/useTheme'
-import { aimed } from '../router/pages'
+import { aimed, loading } from '../router/pages'
 import { sectionOf } from '../router/sections'
 import PageLink from '../components/ui/PageLink.vue'
 import { usePlanningMonth } from '../composables/useBudgetMonth'
@@ -25,6 +25,7 @@ const { theme, toggle } = useTheme()
 const night = computed(() => theme.value === 'dark')
 const themeLabel = computed(() => night.value ? tr('switchToLightMode') : tr('switchToDarkMode'))
 const dialog = ref(false)
+const asked = ref(false)
 const section = computed(() => sectionOf(route.path))
 const chosen = computed(() => aimed.value ? sectionOf(aimed.value.path) : section.value)
 const { month } = usePlanningMonth()
@@ -58,9 +59,15 @@ function command(event: KeyboardEvent) {
   if ((!event.metaKey && !event.ctrlKey) || event.key.toLowerCase() !== 'k') return
   if (document.querySelector('[aria-modal="true"]') && !dialog.value) return
   event.preventDefault()
-  dialog.value = !dialog.value
+  if (dialog.value) dialog.value = false
+  else asked.value = true
 }
 watch(() => route.fullPath, () => { dialog.value = false })
+watch(() => asked.value && !loading.value, open => {
+  if (!open) return
+  asked.value = false
+  dialog.value = true
+}, { flush: 'post' })
 onMounted(() => window.addEventListener('keydown', command))
 onUnmounted(() => window.removeEventListener('keydown', command))
 </script>
@@ -68,7 +75,7 @@ onUnmounted(() => window.removeEventListener('keydown', command))
 <template>
   <header class="house-nav">
     <RouterLink class="house-brand" :to="destination('/')" :aria-label="$t('wealthtrackHome')"><Mark /><span>{{ $t('wealthtrack') }}</span></RouterLink>
-    <button ref="quickAdd" class="house-add" :aria-label="$t('quickAdd')" :title="$t('quickAddKOrCtrlK')" @click="dialog = true">
+    <button ref="quickAdd" class="house-add" :aria-label="$t('quickAdd')" :title="$t('quickAddKOrCtrlK')" @click="asked = true">
       <Plus /><span>{{ $t('add') }}</span>
     </button>
     <nav :aria-label="$t('primary')">
