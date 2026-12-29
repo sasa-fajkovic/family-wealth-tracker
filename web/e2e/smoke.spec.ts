@@ -104,9 +104,8 @@ test.describe('Admin page', () => {
     await expect(page.getByRole('heading', { name: 'Assets & debts', level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: 'History', exact: true })).toHaveCount(0)
     await expect(page.locator('.house-manage a')).toHaveText([/^Assets & debts\s*\d+$/, /^Pockets\s*\d+$/, /^Income\s*\d+$/, /^Categories\s*\d+$/, /^People\s*\d+$/, 'Ledger', 'Settings'])
-    const colors = await page.locator('.house-manage a:not(.chosen) svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).color))
-    expect(new Set(colors).size).toBe(3)
-    expect(new Set(colors.slice(2)).size).toBe(1)
+    const colors = await page.locator('.house-manage svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).color))
+    expect(new Set(colors).size).toBe(7)
   })
 
   for (const [item, view, title] of [['Asset', 'assets', 'Add asset'], ['Debt', 'debts', 'Add debt'], ['Income source', 'income', 'Add income source']]) {
