@@ -5,7 +5,7 @@ import { costsOf, type Movement } from '../models/budget.js'
 import { isActiveInMonth } from '../shared/household.js'
 import { contentOf, costOwner, dated, emptyMonth, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { pocketRows } from './pockets.js'
-import { carriedMonth, costMonths, earlierMonth, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange } from './repeats.js'
+import { carriedMonth, costMonths, earlierMonth, endsRun, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
 function incomeRows(data: BudgetData, month: string, { entries, income } = contentOf(data, month)): IncomeRow[] {
@@ -27,16 +27,14 @@ function incomeRows(data: BudgetData, month: string, { entries, income } = conte
 
 function costRows(data: BudgetData, month: string, { entries }: Pick<MonthContent, 'entries'> = contentOf(data, month)): CostRow[] {
   const previous = new Map(costsOf(entriesOf(data, lastFilled(data, month) ?? '')).map(line => [line.id, line.amount_cents]))
-  const inMonths = (months: string[]) => new Set(months.flatMap(key => costsOf(entriesOf(data, key)).map(line => line.id)))
-  const begun = inMonths(data.filled.filter(key => key < month))
-  const continued = inMonths(data.filled.filter(key => key > month))
+  const continued = new Set(data.filled.filter(key => key > month).flatMap(key => costsOf(entriesOf(data, key)).map(line => line.id)))
   const repeats = new Map(data.budget.repeats?.costs.map(repeat => [repeat.id, repeat]))
   return entries.costs.map(line => {
     const category = data.categories.get(line.category_id)!
     return {
       ...line, ...costOwner(data, line), category: category.name, color: category.color, ...(category.icon && { category_icon: category.icon }),
       ...pocketName(data, line.pocket_id), previous_cents: previous.get(line.id) ?? null, ...dated(month, line.day),
-      ...((line.every || (line.every === 0 && begun.has(line.id) && !continued.has(line.id))) && !repeats.has(line.id) && { ended: true }), ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
+      ...((line.every || endsRun(data, line, month)) && !repeats.has(line.id) && { ended: true }), ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
       ...nextChange(data, line, month),
     }
   })

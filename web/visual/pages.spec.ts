@@ -55,6 +55,10 @@ const dialogs: Record<string, View> = {
   'add-income': ['/budget?add=income'],
   'edit-income': ['/budget?item=income:lantern'],
   'add-cost': ['/budget?add=cost'],
+  'earlier-costs': ['/budget?month=2023-07&add=cost', async page => {
+    await page.getByRole('combobox', { name: 'Name', exact: true }).fill('s')
+    await page.getByRole('option').nth(1).hover()
+  }],
   'edit-cost': ['/budget?item=cost:studio-upkeep'],
   'stop-cost': ['/budget?item=cost:studio-upkeep', click('.form-remove')],
   'add-pocket': ['/budget?add=pocket'],

@@ -10,7 +10,7 @@ import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { dropEmptyMonths, filledMonths } from './budgetState.js'
 import { findCategory, uniqueId } from './categories.js'
 import { pocketBalances } from './pockets.js'
-import { carriedMonth, hasBegun, isAwaited, isDue } from './repeats.js'
+import { carriedMonth, endsRun, hasBegun, isAwaited, isDue } from './repeats.js'
 import { adjacentMonth, currentMonth } from './utils.js'
 
 export interface Household {
@@ -235,6 +235,11 @@ function editCost(draft: Draft, edit: CostEdit) {
   const values = { name, category_id: group, amount_cents, day, icon, person_id, property_id, payment, pocket_id: from?.id ?? pocket_id }
   const created = { id: id ?? randomUUID(), name: name!, category_id: group!, amount_cents: amount_cents! }
   const continued = later.some(plannedIn)
+  const adding = !stop && !saved && !plannedIn(month)
+  const kept = later.filter(key => {
+    const current = plannedIn(key)
+    return current && !stop && (adding || (current.every === 0 && !endsRun(draft, current, key)))
+  })
   const returns = !line && schedule?.first === month && !isAwaited(draft, month)
   if (schedule) checkFirst(schedule, month)
   if (line) change<CostLine>(line, values)
@@ -243,14 +248,14 @@ function editCost(draft: Draft, edit: CostEdit) {
       drop(month)
       entriesIn(budget, month).costs.push(change<ScheduledLine>({ ...repeat ?? created }, { ...values, first: null, since: null }))
     }
-    if (repeat && !(continued && (line || returns))) change<CostLine>(repeat, values)
+    if (repeat && line?.every !== 0 && !(continued && (line || returns))) change<CostLine>(repeat, values)
     return created.id
   }
   const { every, first } = schedule
   const latest = continued ? repeat ?? line : line ?? repeat
   const next = change<ScheduledLine>({ ...latest ?? created }, { ...values, every: every === 1 ? null : every, note: null, first: null, since: null })
   const expected = every > 1 && !!repeat && isAwaited(draft, month)
-  for (const key of [month, ...later]) {
+  for (const key of [month, ...later].filter(key => !kept.includes(key))) {
     const current = plannedIn(key)
     if (!(every > 1 ? isDue(schedule, key) : key === month || (every && current))) drop(key)
     else if (current) change(current, { every: next.every ?? null })
@@ -260,7 +265,7 @@ function editCost(draft: Draft, edit: CostEdit) {
     const monthlyBefore = Object.keys(budget.months).some(key => key < month && costsOf(budget.months[key]).some(row => row.id === id && row.every === undefined))
     put(repeats.costs, saved, change<CostRepeat>({ ...next, every, first: first! }, { since: sinceMonth(saved, month, monthlyBefore) }))
   } else remove(repeats.costs, saved)
-  if (every !== 1) dropChanges()
+  if (every !== 1 && !(adding && continued)) dropChanges()
   return created.id
 }
 

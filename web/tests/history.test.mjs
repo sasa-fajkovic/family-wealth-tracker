@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { byYear, costRows, costTrace, endFigure, historyItems, incomeRows, lastYear, pocketTrace, reached, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
+import { byYear, costRows, costTrace, endFigure, historyItems, incomeRows, lastYear, monthlyEnd, pocketTrace, reached, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
 import { balancePage, origin, pocketEntries, pocketGroup, pocketOf } from '../src/utils/pocketWealth.ts'
 
 const categories = [
@@ -164,4 +164,16 @@ test('a pocket opens its own page, everything else its balances', () => {
   assert.deepEqual(balancePage('account', 'projections', { query }), { path: '/data-points', query: { years: '5', year: '2029', asset: 'account', from: 'projections' } })
   assert.deepEqual(origin({ ...query, asset: 'account', from: 'projections' }), { to: { path: '/projections', query: { years: '5', year: '2029' } }, label: 'Projections' })
   assert.equal(origin({ from: 'plan' }), undefined)
+})
+
+test('a monthly cost ends with its last month in a row, whatever is paid later', () => {
+  const month = (...costs) => ({ costs: [{ id: 'food', amount_cents: 1 }, ...costs], pockets: [], wealth: [] })
+  const line = { id: 'club', amount_cents: 1 }
+  const once = { ...line, every: 0 }
+  assert.equal(monthlyEnd({ '2026-01': month(line), '2026-02': month(line) }, 'club'), undefined)
+  assert.equal(monthlyEnd({ '2026-01': month(line), '2026-02': month(), '2026-03': month(line) }, 'club'), undefined)
+  assert.equal(monthlyEnd({ '2026-01': month(line), '2026-02': month(), '2026-05': month(once) }, 'club'), '2026-01')
+  assert.equal(monthlyEnd({ '2026-01': month(line), '2026-02': month(once), '2026-05': month(once) }, 'club'), '2026-02')
+  assert.equal(monthlyEnd({ '2026-01': month(line), '2026-02': { ...month(), skipped: [line] } }, 'club'), undefined)
+  assert.equal(monthlyEnd({ '2026-01': month(once), '2026-02': month() }, 'club'), undefined)
 })

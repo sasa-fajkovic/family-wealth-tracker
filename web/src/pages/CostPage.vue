@@ -16,7 +16,7 @@ import Figures, { type Figure } from '../design/history/Figures.vue'
 import ItemFrame from '../design/history/ItemFrame.vue'
 import MonthList from '../design/history/MonthList.vue'
 import WideChart from '../design/wealth/WideChart.vue'
-import { costRows, costTrace, lastYear, rowNear, type MonthRow } from '../design/history/history'
+import { costRows, costTrace, lastYear, monthlyEnd, rowNear, type MonthRow } from '../design/history/history'
 import { provideInventory } from '../composables/useInventory'
 import { chosenMonth } from '../composables/chosenMonth'
 import { tr } from '../i18n'
@@ -58,8 +58,9 @@ function present({ budget: { months, repeats } }: BudgetState, plans: BudgetMont
   const line = plan?.costs.find(same) ?? plan?.expected?.costs.find(same)
   const repeat = repeats?.costs.find(same)
   const last = rows[rows.length - 1]?.month
-  const over = !repeat && !!plan?.filled && (line?.ended || (line?.every !== 0 && Object.keys(months).some(key => key > last && months[key].costs.length && !months[key].skipped?.some(same))))
-  cost.value = { rows, line, month: plan?.month, next: plan && repeat && nextDue(repeat, plan.month), end: over ? last : line && planEnd(line) }
+  const ended = line?.ended && (line.every ? last : plan?.month)
+  const end = ended || (!repeat && plan?.filled && line && line.every === undefined ? monthlyEnd(months, id) : undefined)
+  cost.value = { rows, line, month: plan?.month, next: plan && repeat && nextDue(repeat, plan.month), end: end ?? (line && planEnd(line)) }
 }
 watch([budgetVersion, retry], async (_, __, invalidate) => {
   let current = true

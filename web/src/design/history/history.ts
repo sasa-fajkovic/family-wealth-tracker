@@ -148,6 +148,14 @@ export function costRows(months: Budget['months'], id: string): MonthRow[] {
     .map(cost => ({ month, amount: cost.amount_cents / 100, change: null, lines: [] })))
 }
 
+export function monthlyEnd(months: Budget['months'], id: string) {
+  const lineIn = (month: string) => months[month].costs.find(cost => cost.id === id)
+  const filled = Object.keys(months).sort().filter(month => months[month].costs.length && !months[month].skipped?.some(cost => cost.id === id))
+  const last = filled.filter(month => { const line = lineIn(month); return line && line.every === undefined }).pop()
+  const next = filled.find(month => last && month > last)
+  return next && (lineIn(next) ? next : last)
+}
+
 type PocketLine = PocketHistory['lines'][number]
 export function pocketRows(lines: PocketLine[], { describe, dated, open }: {
   describe: (line: PocketLine) => string | undefined

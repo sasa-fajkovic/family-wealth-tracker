@@ -294,6 +294,39 @@ test('a monthly cost ends after a month and stays in the earlier ones', () => {
   assert.deepEqual([rent(once, '2026-12')?.every, rent(once, '2026-12')?.ended], [0, undefined])
 })
 
+test('a cost of another month is added to one month and leaves the others alone', () => {
+  const keys = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05']
+  const flights = { id: 'fee', name: 'Flights', category_id: 'home', amount_cents: 20000, repeat: { every: 0 as const } }
+  const line = (source: Household, key: string) => show(source, key).costs.find(row => row.id === 'fee')
+  const lines = (source: Household) => withFee(source).map(key => [key, line(source, key)!.amount_cents, line(source, key)!.every, line(source, key)!.ended])
+  const april = edit(household({ months: filled(keys) }), '2027-04', { costs: [flights] })
+  const twice = edit(april, '2027-02', { costs: [{ ...flights, amount_cents: 15000 }] })
+  const often = edit(twice, '2027-05', { costs: [{ ...flights, amount_cents: 9000 }] })
+  assert.deepEqual(lines(often), [['2027-02', 15000, 0, undefined], ['2027-04', 20000, 0, undefined], ['2027-05', 9000, 0, undefined]])
+
+  const monthly = edit(april, '2027-02', { costs: [{ ...flights, repeat: { every: 1 } }] })
+  assert.deepEqual(lines(monthly), [['2027-02', 20000, undefined, undefined], ['2027-04', 20000, 0, undefined]])
+  const before = edit(household({ months: { ...filled(keys.slice(0, 3)), ...filled(keys.slice(3), [rent, fee]) }, changes: [{ id: 'fee', from: '2027-08', amount_cents: 6000 }] }), '2027-02', { costs: [flights] })
+  assert.deepEqual([lines(before), before.db.budget?.changes?.length], [[['2027-02', 20000, 0, undefined], ['2027-04', 5508, undefined, undefined], ['2027-05', 5508, undefined, undefined]], 1])
+
+  const second = edit(often, '2027-02', { costs: [{ id: 'fee', repeat: { every: 3, first: '2027-02' } }] })
+  assert.deepEqual(lines(second), [['2027-02', 15000, 3, undefined], ['2027-04', 20000, 0, undefined], ['2027-05', 9000, 0, undefined]])
+  assert.equal(edit(second, '2027-05', { costs: [{ id: 'fee', amount_cents: 1 }] }).db.budget?.repeats?.costs[0].amount_cents, 15000)
+  assert.deepEqual(withFee(edit(often, '2027-02', { costs: [{ id: 'fee', repeat: { every: 0 }, later: true }] })), ['2027-02'])
+})
+
+test('a payment after the end of a cost does not move that end', () => {
+  const keys = ['2027-01', '2027-02', '2027-03', '2027-04', '2027-05', '2027-06', '2027-07']
+  const ended = (source: Household) => withFee(source).filter(key => show(source, key).costs.find(row => row.id === 'fee')!.ended)
+  const again = { ...fee, repeat: { every: 0 as const } }
+  const monthly = edit(household({ months: filled(keys, [rent, fee]) }), '2027-02', { costs: [{ id: 'fee', repeat: { every: 0 }, later: true }] })
+  assert.deepEqual([ended(monthly), ended(edit(monthly, '2027-05', { costs: [again] })), ended(edit(monthly, '2027-03', { costs: [again] }))], [['2027-02'], ['2027-02'], ['2027-02']])
+  const quarterly = edit(schedule(household({ months: filled(keys) }), '2027-01', { every: 3, first: '2027-01' }), '2027-01', { costs: [{ id: 'fee', repeat: { every: 0 }, later: true }] })
+  assert.deepEqual([ended(quarterly), ended(edit(quarterly, '2027-07', { costs: [again] }))], [[], []])
+  const removed = edit(schedule(household({ months: filled(keys) }), '2027-01', { every: 3, first: '2027-01' }), '2027-04', { costs: [{ id: 'fee', amount_cents: null, later: true }] })
+  assert.deepEqual(ended(edit(removed, '2027-07', { costs: [again] })), ['2027-01'])
+})
+
 test('a line that comes back to its month leaves the coming months alone', () => {
   let plan = schedule(household({ months: filled(['2026-12', '2027-01', '2027-04', '2027-07']) }), '2027-01', { every: 3, first: '2027-01' })
   plan = edit(plan, '2027-07', { costs: [{ id: 'fee', amount_cents: 6000 }] })
