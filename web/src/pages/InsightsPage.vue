@@ -34,7 +34,7 @@ import { formatWholeEur } from '../utils/formatters'
 const tones = { income: 'main', costs: 'out', pockets: 'fund', wealth: 'blue' } as const
 const groupings: Record<PlanPart, { id: Grouping; label: string }[]> = {
   income: [{ id: 'person', label: tr('person') }, { id: 'category', label: tr('category') }, { id: 'source', label: tr('source') }],
-  costs: [{ id: 'category', label: tr('category') }, { id: 'cost', label: tr('cost') }],
+  costs: [{ id: 'person', label: tr('person') }, { id: 'category', label: tr('category') }, { id: 'cost', label: tr('cost') }],
   pockets: [],
   wealth: [],
 }

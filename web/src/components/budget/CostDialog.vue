@@ -40,14 +40,16 @@ const amount = ref(props.action.amount ?? (row ? amountInput(row.amount_cents) :
 const day = ref(String(row?.day ?? props.action.day ?? ''))
 const note = ref(listed?.note ?? '')
 const icon = ref<IconId | undefined>(row?.icon)
+const person = ref(row?.person_id ?? '')
 const owner = ref(row?.property_id ?? '')
 const payment = ref<Payment | ''>(row?.payment ?? '')
 const before: Schedule | undefined = row && { every: listed?.ended ? 0 : row.every ?? 1, next: planned?.next ?? month }
 const running = !!listed && isRunning(listed)
-const schedule = ref<Schedule>(before ?? { every: 1, next: month })
+const schedule = ref<Schedule>(before ?? { every: 0, next: month })
 const paidFrom = ref(row?.pocket_id ?? '')
 const saving = ref(true)
 const group = computed(() => categories.find(({ id }) => id === category.value))
+const people = [{ value: '', label: tr('shared') }, ...props.household.persons.map(({ id, name }) => ({ value: id, label: name }))]
 const owners = [{ value: '', label: tr('noAsset') }, ...assets.map(({ id, name }) => ({ value: id, label: name }))]
 
 const ways = [{ value: '' as const, label: tr('notSet') }, ...(['direct-debit', 'manual'] as const).map(value => ({ value, label: tr(paymentLabels[value]) }))]
@@ -72,7 +74,7 @@ const laterFilled = props.data.filled_months.some(key => key > month)
 async function save() {
   const { costs, later } = await editMonth(month, { costs: [{
     id: row?.id, name: name.value.trim(), category_id: category.value, amount_cents: inputCents(amount.value), day: Number(day.value) || null,
-    icon: icon.value ?? null, property_id: owner.value || null, payment: payment.value || null, repeat: repeatEdit(schedule.value, before), pocket_id: paidFrom.value || null,
+    icon: icon.value ?? null, person_id: person.value || null, property_id: owner.value || null, payment: payment.value || null, repeat: repeatEdit(schedule.value, before), pocket_id: paidFrom.value || null,
     ...(share.value && saving.value && { share_cents: share.value }), ...(noted.value && { note: note.value.trim() }),
   }] })
   const id = row?.id ?? [...costs, ...later.costs].find(cost => !known.has(cost.id))?.id
@@ -111,6 +113,7 @@ async function remove() {
     <ChoiceField v-model="payment" :label="$t('payment')" :options="ways">
       <template #option="{ option }"><PaymentMark v-if="option.value" :payment="option.value" worded /><template v-else>{{ option.label }}</template></template>
     </ChoiceField>
+    <ChoiceField v-if="household.persons.length > 1" v-model="person" :label="$t('person')" :options="people" />
     <ChoiceField v-if="assets.length" v-model="owner" :label="$t('linkedToOptional')" :options="owners" />
     <NoteField v-if="noted" v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
     <UnfilledNote v-if="!row" :data="data" />

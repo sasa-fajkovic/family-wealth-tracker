@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { Repeat } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
-import type { PlanLine } from '../../design/plan'
+import { joined, type PlanLine } from '../../design/plan'
 import { kindColors } from '../../design/planColors'
 import { tr } from '../../i18n'
 import { budgetMoney, paymentLabels } from '../../utils/budget'
@@ -11,15 +11,16 @@ import PaymentMark from './PaymentMark.vue'
 
 const props = defineProps<{ line: PlanLine; to: RouteLocationRaw; expanded: boolean }>()
 const kinds = { income: tr('income'), cost: tr('cost'), pocket: tr('pocket'), wealth: tr('investingAndLoans') }
+const name = computed(() => joined(props.line.name, props.line.owner))
 const amount = computed(() => budgetMoney(props.line.cents))
 const payment = computed(() => props.line.payment && tr(paymentLabels[props.line.payment]))
 </script>
 
 <template>
   <RouterLink :to="to" class="calendar-payment" :class="{ 'calendar-income': line.kind === 'income', expected: line.expected }" :style="{ '--tint': kindColors[line.kind], '--category': line.color }"
-    :title="[line.name, amount, kinds[line.kind], payment].filter(Boolean).join(' · ')" :aria-label="`${line.name} ${line.date ? formatDay(line.date, true) : $t('noDay')}, ${kinds[line.kind]} ${amount}${payment ? `, ${payment}` : ''}${line.repeats ? `, ${$t('repeats')}` : ''}`"
+    :title="joined(name, amount, kinds[line.kind], payment)" :aria-label="`${name} ${line.date ? formatDay(line.date, true) : $t('noDay')}, ${kinds[line.kind]} ${amount}${payment ? `, ${payment}` : ''}${line.repeats ? `, ${$t('repeats')}` : ''}`"
     :data-line="line.key">
-    <span :class="{ 'md:truncate': !expanded }">{{ line.name }}</span>
+    <span class="payment-name" :class="{ cut: !expanded }"><span>{{ line.name }}</span><span v-if="line.owner"> · {{ line.owner }}</span></span>
     <PaymentMark :payment="line.payment" />
     <Repeat v-if="line.repeats" aria-hidden="true" />
     <span class="payment-end"><b>{{ amount }}</b><i aria-hidden="true" /></span>
@@ -50,5 +51,8 @@ const payment = computed(() => props.line.payment && tr(paymentLabels[props.line
 }
 @media (min-width: 768px) {
   .calendar-payment { min-height: var(--payment-height, 1.5rem); font-size: .8125rem; padding-block: 0; }
+  .payment-name.cut { display: flex; min-width: 0; }
+  .cut > span { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+  .cut > span + span { flex: none; max-width: 50%; }
 }
 </style>

@@ -15,7 +15,7 @@ import Figures, { type Figure } from '../design/history/Figures.vue'
 import ItemFrame from '../design/history/ItemFrame.vue'
 import MonthList from '../design/history/MonthList.vue'
 import { pocketRows, pocketTrace } from '../design/history/history'
-import { lineBack } from '../design/plan'
+import { joined, lineBack } from '../design/plan'
 import { pocketColors } from '../design/planColors'
 import WideChart from '../design/wealth/WideChart.vue'
 import { tr } from '../i18n'
@@ -125,7 +125,7 @@ function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: stri
             <li v-for="bill in row.bills" :key="bill.id">
               <span>
                 <button type="button" :disabled="bill.every === 1 && !plan?.filled" :aria-label="$t('editName', { name: bill.name })" @click="openForm({ form: 'cost', id: bill.id }, $event.currentTarget)">{{ bill.name }}</button>
-                <small>{{ everyText(bill.every) }}<template v-if="bill.every > 1">, {{ $t('nextIn', { month: monthName(bill.next) }) }}</template></small>
+                <small>{{ joined(bill.owner, everyText(bill.every)) }}<template v-if="bill.every > 1">, {{ $t('nextIn', { month: monthName(bill.next) }) }}</template></small>
               </span>
               <span><b>{{ budgetMoney(bill.amount_cents) }}</b><small v-if="bill.every > 1">{{ $t('amountAMonth', { amount: budgetMoney(bill.share_cents) }) }}</small></span>
             </li>

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { Pencil } from '@lucide/vue'
 import { useActionDialog } from '../../composables/useActionDialog'
 import Glyph from '../../design/Glyph.vue'
+import { joined } from '../../design/plan'
 import { tr } from '../../i18n'
 import type { PocketRow } from '../../types/budget'
 import { budgetMoney, monthName, signedMoney } from '../../utils/budget'
@@ -17,7 +18,7 @@ const changes = computed(() => {
 })
 const next = computed(() => {
   const bill = props.row.bills?.find(({ every }) => every > 1)
-  return bill && tr('nextBill', { name: bill.name, month: monthName(bill.next), amount: budgetMoney(bill.amount_cents) })
+  return bill && tr('nextBill', { name: joined(bill.name, bill.owner), month: monthName(bill.next), amount: budgetMoney(bill.amount_cents) })
 })
 const warning = computed(() => pocketWarning(props.row, props.month))
 

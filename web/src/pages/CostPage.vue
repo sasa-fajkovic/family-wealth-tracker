@@ -11,7 +11,7 @@ import PaymentMark from '../components/budget/PaymentMark.vue'
 import { useActionDialog } from '../composables/useActionDialog'
 import { budgetVersion, editMonth, refreshBudget } from '../composables/useBudgetMonth'
 import Glyph from '../design/Glyph.vue'
-import { lineBack } from '../design/plan'
+import { joined, lineBack } from '../design/plan'
 import Figures, { type Figure } from '../design/history/Figures.vue'
 import ItemFrame from '../design/history/ItemFrame.vue'
 import MonthList from '../design/history/MonthList.vue'
@@ -139,7 +139,7 @@ async function goOn() {
     <template v-else-if="cost && line">
       <ItemFrame :name="line.name" :back="back">
         <template #glyph><Glyph :name="line.name" :icon="line.icon ?? line.category_icon" type="costs" :color="line.color" /></template>
-        <template #facts>{{ line.category }}</template>
+        <template #facts>{{ joined(line.category, line.owner) }}</template>
         <template #actions>
           <Button v-if="last" severity="secondary" outlined :label="$t('keepAfter', { month: formatMonth(last) })" @click="goOn" />
           <Button severity="secondary" outlined @click="edit"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>

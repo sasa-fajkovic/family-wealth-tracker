@@ -348,7 +348,7 @@ test('a month started by hand says what is missing and gets what is due', async 
   await expect(line(page, 'Broadcast fee')).toContainText('from Bills · every 3 months')
   await expect(line(page, 'Child support')).toContainText('every year')
   await page.locator('#plan-costs .plan-add').click()
-  await expect(form).toContainText('This changes February 2031 and later months that are not filled yet.')
+  await expect(form).toContainText('This only changes February 2031.')
   await expect(form).not.toContainText(note)
 })
 

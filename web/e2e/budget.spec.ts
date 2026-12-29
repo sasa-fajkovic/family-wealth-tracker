@@ -673,7 +673,8 @@ test('a cost is added to a category, edited, removed and brought back', async ({
   await add.click()
   const form = dialog(page, 'Add cost')
   await expect(form.getByLabel('Name', { exact: true })).toBeFocused()
-  await expect(form).toContainText('This changes February 2031 and later months that are not filled yet.')
+  await expect(form.getByRole('combobox', { name: 'Repeats', exact: true })).toHaveText('Just once')
+  await expect(form).toContainText('This only changes February 2031.')
   await form.getByLabel('Name', { exact: true }).fill('Vet visit')
   await choose(form.getByRole('combobox', { name: 'Category', exact: true }), 'Pets')
   await form.getByLabel('Amount (€)', { exact: true }).fill('45,90')
@@ -743,6 +744,7 @@ test('a cost shows whether it is a direct debit or a payment made by hand', asyn
   await choose(form.getByRole('combobox', { name: 'Category', exact: true }), 'Food')
   await form.getByLabel('Amount (€)', { exact: true }).fill('45,90')
   await choose(payment, 'Direct debit')
+  await choose(form.getByRole('combobox', { name: 'Repeats', exact: true }), 'Every month')
   await save(form)
   await expect(mark('Nursery meals', 'Direct debit')).toBeVisible()
 
@@ -773,12 +775,12 @@ test('a cost shows whether it is a direct debit or a payment made by hand', asyn
   expect((await getMonth(request, '2031-02')).costs.find(cost => cost.name === 'Nursery meals')).toHaveProperty('payment', 'direct-debit')
 })
 
-test('many costs can be searched by name, category and pocket', async ({ page, request }) => {
-  const { housing, food } = await willowHousehold(request)
+test('many costs can be searched by name, category, pocket and person', async ({ page, request }) => {
+  const { housing, food, briar } = await willowHousehold(request)
   const { id: pocket_id } = await addPocket(request, { name: 'Yearly costs' })
   await editMonth(request, '2031-01', { costs: [
     ...Array.from({ length: 15 }, (_, index) => ({ name: 'Bill ' + (index + 1), category_id: housing, amount_cents: 1000 })),
-    { name: 'Bakery', category_id: food, amount_cents: 1000 },
+    { name: 'Bakery', category_id: food, amount_cents: 1000, person_id: briar },
     { name: 'Vehicle inspection', category_id: housing, amount_cents: 16500, pocket_id, repeat: { every: 12, first: '2031-01' } },
   ] })
   await page.goto('/budget?month=2031-01')
@@ -787,7 +789,7 @@ test('many costs can be searched by name, category and pocket', async ({ page, r
   const rows = costs.getByRole('listitem')
   await expect(search).toBeVisible()
   await expect(rows).toHaveCount(0)
-  for (const [text, found] of [['foo', 'Bakery'], ['yea co', 'Vehicle inspection']] as const) {
+  for (const [text, found] of [['foo', 'Bakery'], ['bria', 'Bakery'], ['yea co', 'Vehicle inspection']] as const) {
     await search.fill(text)
     await expect(rows).toHaveCount(1)
     await expect(rows).toContainText(found)
@@ -1389,6 +1391,7 @@ test('the calendar puts day 31 on the last day of February and lists lines witho
   await add.getByLabel('Name', { exact: true }).fill('Concert')
   await choose(add.getByRole('combobox', { name: 'Category', exact: true }), 'Food')
   await add.getByLabel('Amount (€)', { exact: true }).fill('60')
+  await choose(add.getByRole('combobox', { name: 'Repeats', exact: true }), 'Every month')
   await save(add)
   await expect(page.locator('[data-date="2032-02-17"]').getByRole('link', { name: /^Concert / })).toBeVisible()
   await page.getByRole('button', { name: 'Agenda view' }).click()
@@ -1801,13 +1804,13 @@ test('the amounts at the top of the plan open the full-screen card of their part
       await total(page, title).click()
       await expect(page).toHaveURL(`/budget?month=2031-01&card=${card}`)
       await expect(page.locator('.funnel')).toHaveCount(0)
-      await expect(page.locator('.full-top')).toContainText(/Plan\s*January 2031/)
-      await expect(page.locator('#plan-' + card).locator('header')).toContainText(new RegExp(`${title}\\s*${cents}\\s€`))
+      await expect(page.locator('.full-card').getByText('January 2031', { exact: true }).filter({ visible: true })).toHaveCount(1)
+      await expect(page.locator('#plan-' + card).locator('header')).toContainText(new RegExp(`${title}\\s*(January 2031)?\\s*${cents}\\s€`))
       await expect(page.locator('.plan-section')).toHaveCount(1)
       await expect(page.locator('.full-card')).toBeFocused()
       await expect(amount(page, line)).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
-      await page.getByRole('button', { name: 'Plan', exact: true }).click()
+      await page.getByRole('button', { name: width > 949 ? 'Close' : 'Plan', exact: true }).click()
       await expect(page).toHaveURL('/budget?month=2031-01')
       await expect(page.locator('.plan-section')).toHaveCount(4)
       await expect(page.locator('#plan-' + card).getByRole('link', { name: title, exact: true })).toBeFocused()
@@ -1825,7 +1828,7 @@ test('a full-screen card keeps unsaved amounts safe, saves them and gets its lin
   await amount(page, 'Rent').fill('1000')
   await expect(page.locator('#plan-costs header').first()).toContainText('1.600,00 €')
   await expect(page.locator('.plan-bar')).toBeInViewport({ ratio: 1 })
-  await page.getByRole('button', { name: 'Plan', exact: true }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(unsaved(page)).toHaveCount(0)
   await expect(amount(page, 'Rent')).toHaveValue('1000')
   await amount(page, 'Rent').fill('1100')
