@@ -29,6 +29,7 @@ const pages: Record<string, View> = {
   ...Object.fromEntries(['income', 'costs', 'pockets', 'wealth', 'moves'].map((card): [string, View] => ['full-' + card, ['/budget?card=' + card]])),
   'full-changed': ['/budget?card=costs', type({ Rent: '1300', Groceries: '580,5' })],
   'full-insights': ['/insights?card=costs'],
+  'full-insights-person': ['/insights?card=costs', button('Person')],
   'full-overview': ['/analytics?card=own'],
   'full-projections': ['/projections?card=own'],
   pockets: ['/pockets'],

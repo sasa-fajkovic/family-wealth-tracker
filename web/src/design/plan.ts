@@ -15,6 +15,7 @@ export interface PlanLine {
   kind: LineKind
   id: string
   name: string
+  owner?: string
   detail?: string
   warning?: string
   type: 'income' | 'costs' | 'pocket' | 'asset' | 'liability'
@@ -40,7 +41,7 @@ export interface PlanLine {
 
 export type Undo = { key: LineKey; month: string }
 
-function joined(...parts: (string | false | undefined)[]) {
+export function joined(...parts: (string | false | undefined)[]) {
   return parts.filter(Boolean).join(' · ')
 }
 
@@ -53,10 +54,10 @@ export function incomeLine(row: IncomeRow): PlanLine {
 }
 
 export function costLine(row: CostRow, month: string): PlanLine {
-  const { id, name, icon, category_icon, color, date, payment, amount_cents, previous_cents, every, ended, pocket, continued, earlier } = row
+  const { id, name, owner, icon, category_icon, color, date, payment, amount_cents, previous_cents, every, ended, pocket, continued, earlier } = row
   const next = ended ? 0 : every
   return {
-    key: lineKey('cost', id), kind: 'cost', id, name, detail: joined(pocket && tr('fromPocket', { name: pocket }), repeatText(row, month)), type: 'costs', icon: icon ?? category_icon, color, date,
+    key: lineKey('cost', id), kind: 'cost', id, name, owner, detail: joined(owner, pocket && tr('fromPocket', { name: pocket }), repeatText(row, month)), type: 'costs', icon: icon ?? category_icon, color, date,
     cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, running: isRunning(row), continued, pocket, payment, earlier, last: planEnd(row),
   }
 }

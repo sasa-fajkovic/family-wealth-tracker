@@ -11,14 +11,16 @@ export function sortedBy<T>(rows: T[], ...texts: ((row: T) => string)[]) {
 export const byName = <T extends { name: string }>(rows: T[]) => sortedBy(rows, ({ name }) => name)
 export const byLabel = <T extends { label: string }>(rows: T[]) => sortedBy(rows, ({ label }) => label)
 
+const sortedCosts = <T extends { name: string; owner?: string }>(rows: T[]) => sortedBy(rows, ({ name }) => name, ({ owner }) => owner ?? '')
+
 function sortedLines<T extends Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>>(lines: T): T {
-  return { ...lines, income: sortedBy(lines.income, ({ name }) => name, ({ owner }) => owner), costs: byName(lines.costs), wealth: byName(lines.wealth) }
+  return { ...lines, income: sortedBy(lines.income, ({ name }) => name, ({ owner }) => owner), costs: sortedCosts(lines.costs), wealth: byName(lines.wealth) }
 }
 
 export function sortedMonth(month: BudgetMonth): BudgetMonth {
   return {
     ...sortedLines(month), pockets: byName(month.pockets),
-    ...month.skipped && { skipped: byName(month.skipped) },
+    ...month.skipped && { skipped: sortedCosts(month.skipped) },
     ...month.expected && { expected: sortedLines(month.expected) },
   }
 }

@@ -29,7 +29,7 @@ function item(id: string, category_id: string, name: string): Asset {
   return { id, name, category_id, person_id: 'alex', projected_yearly_growth: null, created_at: time }
 }
 const willow: Database = {
-  persons: [{ id: 'alex', name: 'Alex' }],
+  persons: [{ id: 'alex', name: 'Alex' }, { id: 'sam', name: 'Sam' }],
   categories: [
     { id: 'salary', name: 'Salary', type: 'cash-inflow', color: '#089981', projected_yearly_growth: 0 },
     { id: 'home', name: 'Home', type: 'expense', color: '#387adc', projected_yearly_growth: 0 },
@@ -111,6 +111,22 @@ test('how a cost is paid goes along to its copies and its other due months', asy
   assert.ok(!('payment' in cleared.costs[0]))
   assert.equal((await month(0)).costs[0].payment, 'manual')
   await refused(patch(0, { costs: [{ id: 'rent', payment: 'cash' as never }] }), 400, /payment|Invalid/)
+})
+
+test('the person of a cost goes along to its other due months, its bills and a skipped month', async () => {
+  await planned()
+  await edited(0, { costs: [{ id: 'rent', person_id: 'alex' }, { id: 'insurance', person_id: 'sam' }] })
+  const now = await month(0)
+  assert.deepEqual([now.costs[0].owner, now.later.costs[0].owner, now.pockets[0].bills?.[0].owner], ['Alex', 'Sam', 'Sam'])
+  assert.deepEqual((await month(3)).expected!.costs.map(row => [row.id, row.owner]), [['rent', 'Alex'], ['insurance', 'Sam']])
+  assert.deepEqual((await copy(3, 0)).costs.map(row => [row.id, row.owner]), [['rent', 'Alex'], ['insurance', 'Sam']])
+
+  await edited(3, { costs: [{ id: 'insurance', skip: true }] })
+  assert.equal((await send('DELETE', '/persons/sam?reassign_to=alex&expected_count=1')).status, 204)
+  const { months, repeats } = await budget()
+  assert.deepEqual([months[at(3)].skipped?.[0].person_id, repeats?.costs[0].person_id], ['alex', 'alex'])
+  const cleared = await edited(0, { costs: [{ id: 'insurance', person_id: null }] })
+  assert.ok(!('person_id' in cleared.later.costs[0]) && !('owner' in cleared.later.costs[0]))
 })
 
 test('copies bring a repeating bill and income only when they are due', async () => {
@@ -212,7 +228,7 @@ test('a pocket, category or asset used only by a repeating bill is guarded', asy
 
 test('a cost skipped in one month is still guarded, moves with its category and is part of a household file', async () => {
   await ok(send('POST', '/budget/pockets', { name: 'Bills' }))
-  const lunch: CostEdit = { id: 'lunch', name: 'School lunch', category_id: 'car', amount_cents: 9500, pocket: 'Bills', property_id: 'cottage' }
+  const lunch: CostEdit = { id: 'lunch', name: 'School lunch', category_id: 'car', amount_cents: 9500, pocket: 'Bills', person_id: 'sam', property_id: 'cottage' }
   await edited(0, { costs: [rent, lunch] })
   const now = await edited(0, { costs: [{ id: 'lunch', skip: true }] })
   assert.deepEqual([now.costs.map(row => row.id), now.skipped?.map(row => row.id), now.totals.spent_cents], [['rent'], ['lunch'], 100000])

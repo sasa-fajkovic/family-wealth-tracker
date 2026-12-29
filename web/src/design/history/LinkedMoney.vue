@@ -3,6 +3,7 @@ import { tr } from '../../i18n'
 import { computed, inject } from 'vue'
 import ActionLink from '../../components/ui/ActionLink.vue'
 import { useMonthPlan } from '../../composables/useBudgetMonth'
+import { joined } from '../plan'
 import type { Asset } from '../../types'
 import { budgetMoney, signedMoney } from '../../utils/budget'
 import { formatMonth } from '../../utils/format'
@@ -10,11 +11,12 @@ import { isActiveItem } from '../../utils/household'
 import { inventoryKey } from '../../composables/useInventory'
 
 const props = defineProps<{ asset: Asset }>()
-const { items, categories, month, balances, propertyExpenses } = inject(inventoryKey)!
+const { items, categories, people, month, balances, propertyExpenses } = inject(inventoryKey)!
 const { plan, error } = useMonthPlan(month)
 const linked = computed(() => items.value.filter(item => item.property_id === props.asset.id))
 const linkedIds = computed(() => new Set(linked.value.map(item => item.id)))
 const debtTypes = computed(() => new Set(categories.value.filter(type => type.type === 'liability').map(type => type.id)))
+const names = computed(() => new Map(people.value.map(({ id, name }) => [id, name])))
 const costs = computed(() => propertyExpenses.value.filter(cost => cost.property_id === props.asset.id && cost.amount_cents))
 
 function latest(item: Asset) {
@@ -37,7 +39,7 @@ const payments = computed(() => {
       .map(line => row('income:' + line.asset_id, line.name, tr('income'), line.amount_cents)),
     ...plan.value.wealth.filter(line => linkedIds.value.has(line.asset_id) && line.amount_cents)
       .map(line => row('wealth:' + line.asset_id, line.name, tr('loanPayment'), -line.amount_cents)),
-    ...costs.value.map(line => row('cost:' + line.id, line.label, tr('cost'), -line.amount_cents)),
+    ...costs.value.map(line => row('cost:' + line.id, line.label, joined(names.value.get(line.person_id ?? ''), tr('cost')), -line.amount_cents)),
   ]
 })
 const net = computed(() => payments.value.reduce((sum, row) => sum + row.cents, 0))

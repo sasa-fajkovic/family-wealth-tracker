@@ -56,7 +56,7 @@ test('costs add up by category and leave out what a pocket pays', () => {
   const costs = costEntries({
     '2026-10': { costs: [cost('rent', 'home', 60000), cost('power', 'home', 30000), cost('food', 'daily', 30050)] },
     '2026-12': { costs: [cost('rent', 'home', 95000), cost('fuel', 'car', 40000, { pocket_id: 'car' })] },
-  }, categories, [])
+  }, categories, [], [])
   const all = view(costs, { grouping: 'category' })
   assert.deepEqual(all.values, [1200.5, null, 950, null])
   assert.deepEqual(all.rows.map(({ name, total }) => [name, total]), [['Day to day', 300.5], ['Home', 1850]])
@@ -66,7 +66,7 @@ test('every cost has a row of its own that follows its category', () => {
   const costs = costEntries({
     '2026-10': { costs: [cost('rent', 'home', 60000), cost('power', 'home', 3000), cost('food', 'daily', 20000)] },
     '2026-11': { costs: [cost('rent', 'home', 61000, { name: 'New rent' }), cost('food', 'daily', 10000)] },
-  }, categories, [])
+  }, categories, [], [])
   const names = change => view(costs, change).rows.map(({ name, total, state }) => [name, total, state])
   assert.deepEqual(names({ grouping: 'cost' }), [['food', 300, 'on'], ['New rent', 1210, 'on'], ['power', 30, 'on']])
   const [, home] = view(costs, { grouping: 'category' }).rows
@@ -78,7 +78,7 @@ test('every cost has a row of its own that follows its category', () => {
 test('a cost that moved to another category counts in both and stays one cost', () => {
   const costs = costEntries({
     '2026-10': { costs: [cost('food', 'home', 1000)] }, '2026-11': { costs: [cost('food', 'daily', 2000)] },
-  }, categories, [])
+  }, categories, [], [])
   assert.deepEqual(rows(view(costs, { grouping: 'category' })), [['daily', 20, 'on'], ['home', 10, 'on']])
   assert.deepEqual(view(costs, { grouping: 'cost' }).rows.map(({ name, total }) => [name, total]), [['food', 30]])
 })
@@ -86,14 +86,26 @@ test('a cost that moved to another category counts in both and stays one cost', 
 test('costs with the same name show what they belong to', () => {
   const costs = costEntries({ '2026-10': { costs: [
     cost('a', 'home', 100, { name: 'Power', property_id: 'flat' }), cost('b', 'home', 200, { name: 'Power' }), cost('c', 'daily', 300, { name: 'Food' }),
-  ] } }, categories, [{ id: 'flat', name: 'Harbour flat' }, { id: 'home', name: 'Home account' }])
+  ] } }, categories, [{ id: 'flat', name: 'Harbour flat' }, { id: 'home', name: 'Home account' }], [])
   assert.deepEqual(view(costs, { grouping: 'cost' }).rows.map(({ name }) => name), ['Food', 'Power · Harbour flat', 'Power · Home'])
+})
+
+test('costs are shown per person, with one row for what the household shares', () => {
+  const people = [{ id: 'aster', name: 'Aster' }, { id: 'reed', name: 'Reed' }]
+  const lesson = (id, more) => cost(id, 'daily', 1000, { name: 'Lessons', ...more })
+  const costs = costEntries({
+    '2026-10': { costs: [lesson('a', { person_id: 'aster' }), lesson('b', { person_id: 'reed' }), cost('c', 'home', 5000, { name: 'Rent' })] },
+    '2026-11': { costs: [lesson('a', { person_id: 'aster' }), lesson('b'), lesson('d', { person_id: 'aster', property_id: 'flat' })] },
+  }, categories, [{ id: 'flat', name: 'Harbour flat' }], people)
+  const totals = grouping => view(costs, { grouping }).rows.map(({ name, total }) => [name, total])
+  assert.deepEqual(totals('person'), [['Aster', 30], ['Reed', 10], ['Shared', 60]])
+  assert.deepEqual(totals('cost'), [['Lessons · Aster · Day to day', 20], ['Lessons · Aster · Harbour flat', 10], ['Lessons · Shared', 20], ['Rent', 50]])
 })
 
 test('a cost typed again in another month is one row', () => {
   const costs = costEntries({
     '2026-10': { costs: [cost('a', 'daily', 1000, { name: 'Clothes' })] }, '2026-11': { costs: [cost('b', 'daily', 2000, { name: 'Clothes' })] },
-  }, categories, [])
+  }, categories, [], [])
   assert.deepEqual(view(costs, { grouping: 'cost' }).rows.map(({ name, total }) => [name, total]), [['Clothes', 30]])
 })
 

@@ -25,10 +25,10 @@ const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id)
 </script>
 
 <template>
-  <FullCard v-slot="{ full, to }" name="own" :page="$t('overview')" :note="shows">
+  <FullCard v-slot="{ full, to, shown }" name="own" :page="$t('overview')" :note="shows">
     <section class="wt-card rows">
       <header>
-        <FullTitle :title="title" :to="to" />
+        <FullTitle :title="title" :to="to" :note="shown" />
         <span v-if="note">{{ note }}</span>
       </header>
       <div class="groups">

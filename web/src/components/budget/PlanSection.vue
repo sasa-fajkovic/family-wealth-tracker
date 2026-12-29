@@ -13,11 +13,11 @@ defineEmits<{ add: [opener: HTMLElement] }>()
 </script>
 
 <template>
-  <FullCard v-slot="{ to }" :name="part" :page="$t('plan')" :note="formatMonth(month)">
+  <FullCard v-slot="{ to, shown }" :name="part" :page="$t('plan')" :note="formatMonth(month)">
     <section :id="'plan-' + part" v-bind="$attrs" class="wt-card plan-section" :class="part" :aria-labelledby="'plan-title-' + part">
       <header>
         <PlanIcon :part="part" />
-        <FullTitle :id="'plan-title-' + part" :title="$t(partLabels[part])" :to="to" />
+        <FullTitle :id="'plan-title-' + part" :title="$t(partLabels[part])" :to="to" :note="shown" />
         <strong>{{ budgetMoney(total) }}</strong>
         <button v-if="addLabel" type="button" class="plan-add" :aria-label="addLabel" @click="$emit('add', $event.currentTarget as HTMLElement)">
           <Plus aria-hidden="true" /><span>{{ $t('add') }}</span>

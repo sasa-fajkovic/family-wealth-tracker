@@ -4,6 +4,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Person } from '../models/index.js'
+import { costLines, distinctCosts } from '../models/budget.js'
 import { displayName } from '../models/validation.js'
 import { uniqueId } from '../calc/categories.js'
 import { toSlug } from '../shared/slug.js'
@@ -65,16 +66,17 @@ router.patch('/:id', zValidator('json', patchSchema, hook), async (c) => {
 })
 
 // DELETE /api/v1/persons/:id?reassign_to=<person_id>
-// Assets assigned to this person must be reassigned to another person before deletion
-// (person_id is required on all assets — "unassign" is not allowed).
+// Assets and costs of this person must be reassigned to another person before deletion.
 router.delete('/:id', zValidator('query', deleteQuery, hook), async (c) => {
   const id = c.req.param('id')
   const { reassign_to: reassignTo, expected_count: expected } = c.req.valid('query')
   await mutateDb(db => {
     if (!db.persons.some(record => record.id === id)) throw new HTTPException(404, { message: 'Person not found' })
-    const affected = db.assets.filter(a => a.person_id === id)
+    const costs = costLines(db.budget).filter(line => line.person_id === id)
+    const affected = [...db.assets.filter(a => a.person_id === id), ...distinctCosts(costs)]
     if ((affected.length && !reassignTo) || (expected !== undefined && String(affected.length) !== expected)) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected, error: 'Move the linked items to another person with reassign_to.' }, 409) })
     if (reassignTo && (reassignTo === id || !db.persons.some(record => record.id === reassignTo))) throw invalidField('reassign_to', 'Invalid reassign_to person')
+    for (const line of costs) line.person_id = reassignTo
     return { ...db, persons: db.persons.filter(record => record.id !== id),
       assets: db.assets.map(a => a.person_id === id ? { ...a, person_id: reassignTo! } : a) }
   }, { action: 'person.delete', meta: { id, reassigned_to: reassignTo ?? null } })

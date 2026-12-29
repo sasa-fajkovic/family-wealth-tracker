@@ -2,11 +2,13 @@
 import type { RouteLocationRaw } from 'vue-router'
 import { Maximize2 } from '@lucide/vue'
 
-defineProps<{ title: string; to?: RouteLocationRaw }>()
+defineOptions({ inheritAttrs: false })
+defineProps<{ title: string; to?: RouteLocationRaw; note?: string }>()
 </script>
 
 <template>
-  <h2 tabindex="-1"><RouterLink v-if="to" class="full-link" :to="to">{{ title }}<Maximize2 aria-hidden="true" /></RouterLink><template v-else>{{ title }}</template></h2>
+  <h2 v-bind="$attrs" tabindex="-1"><RouterLink v-if="to" class="full-link" :to="to">{{ title }}<Maximize2 aria-hidden="true" /></RouterLink><template v-else>{{ title }}</template></h2>
+  <span v-if="note" class="full-note">{{ note }}</span>
 </template>
 
 <style>

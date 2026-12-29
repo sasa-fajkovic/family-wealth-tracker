@@ -17,10 +17,10 @@ function amount({ from, to, amount_cents }: LedgerLine) {
 </script>
 
 <template>
-  <FullCard v-if="moves.length" v-slot="{ to }" name="moves" :page="$t('plan')" :note="formatMonth(data.month)">
+  <FullCard v-if="moves.length" v-slot="{ to, shown }" name="moves" :page="$t('plan')" :note="formatMonth(data.month)">
     <section class="wt-card plan-section moves" aria-labelledby="moves-title">
       <header>
-        <FullTitle id="moves-title" :title="$t('movesThisMonth')" :to="to" />
+        <FullTitle id="moves-title" :title="$t('movesThisMonth')" :to="to" :note="shown" />
         <RouterLink :to="{ path: '/ledger', query: { month: data.month, show: 'moves' } }">{{ $t('openLedger') }}<ArrowRight aria-hidden="true" /></RouterLink>
       </header>
       <ul class="month-moves">

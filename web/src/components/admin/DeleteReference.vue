@@ -8,6 +8,7 @@ import { ApiError, deleteCategory, deletePerson, getBudgetState } from '../../ap
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { inventoryKey } from '../../composables/useInventory'
+import { joined } from '../../design/plan'
 import CategoryOption from '../ui/CategoryOption.vue'
 import { formatDay } from '../../utils/format'
 import type { Category, Person } from '../../types'
@@ -25,12 +26,12 @@ const budget = shallowRef<Budget>()
 const costs = computed(() => {
   if (!budget.value) return []
   const { months, movements, repeats } = budget.value
-  const lines = [...Object.values(months).flatMap(month => month.costs), ...repeats?.costs ?? []].filter(cost => cost.category_id === id)
+  const people = new Map(inventory.people.value.map(({ id, name }) => [id, name]))
+  const lines = [...Object.values(months).flatMap(({ costs, skipped = [] }) => [...costs, ...skipped]), ...repeats?.costs ?? []].filter(cost => (kind ? cost.category_id : cost.person_id) === id)
   const spent = movements.filter(({ to }) => to.kind === 'spent' && to.category_id === id)
-  return [...new Map(lines.map(({ id, name }) => [id, { id, name }])).values(), ...spent.map(({ id, note, date }) => ({ id, name: note || formatDay(date) }))]
+  return [...new Map(lines.map(({ id, name, person_id }) => [id, { id, name: joined(name, kind && people.get(person_id ?? '')) }])).values(), ...spent.map(({ id, note, date }) => ({ id, name: note || formatDay(date) }))]
 })
-const linked = computed(() => kind === 'expense' ? costs.value
-  : inventory.items.value.filter(item => (kind ? item.category_id : item.person_id) === id))
+const linked = computed(() => [...inventory.items.value.filter(item => (kind ? item.category_id : item.person_id) === id), ...costs.value])
 const options = computed(() => kind
   ? inventory.categories.value.filter(item => item.id !== id && item.type === kind)
   : inventory.people.value.filter(item => item.id !== id))
@@ -38,11 +39,12 @@ const selected = ref<string>()
 const destination = computed(() => options.value.find(item => item.id === selected.value))
 const saving = ref(false)
 const error = ref('')
-const loading = computed(() => kind === 'expense' && !budget.value)
+const inBudget = !kind || kind === 'expense'
+const loading = computed(() => inBudget && !budget.value)
 const ready = computed(() => !saving.value && !loading.value && !inventory.reading.value && (!linked.value.length || !!destination.value))
 
 async function loadBudget() {
-  if (kind !== 'expense') return
+  if (!inBudget) return
   try {
     budget.value = (await getBudgetState().load()).budget
   } catch (e) {

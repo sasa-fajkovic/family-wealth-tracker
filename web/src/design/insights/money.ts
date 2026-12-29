@@ -1,9 +1,11 @@
 import { reactive } from 'vue'
 import type { Asset, Category, Person, SummaryResponse } from '../../types'
 import type { Budget, MonthEntries } from '../../types/budget'
+import { tr } from '../../i18n.ts'
 import { isActiveItem } from '../../utils/household.ts'
 import { itemNames } from '../../utils/itemNames.ts'
 import { byName } from '../../utils/sorting.ts'
+import { joined } from '../plan.ts'
 
 type Amount = number | null
 export type Grouping = 'person' | 'category' | 'source' | 'cost' | 'pocket' | 'item'
@@ -45,19 +47,25 @@ export function incomeEntries(summary: SummaryResponse, people: Pick<Person, 'id
   }).filter(({ amounts }) => amounts.size)
 }
 
-export function costEntries(months: Budget['months'], categories: Pick<Category, 'id' | 'name'>[], assets: Pick<Asset, 'id' | 'name'>[]): Entry[] {
+export function costEntries(months: Budget['months'], categories: Pick<Category, 'id' | 'name'>[], assets: Pick<Asset, 'id' | 'name'>[], people: Pick<Person, 'id' | 'name'>[]): Entry[] {
   const names = new Map(categories.map(({ id, name }) => [id, name]))
   const owners = new Map(assets.map(({ id, name }) => [id, name]))
+  const persons = new Map(people.map(({ id, name }) => [id, name]))
+  const personOf = (id = '') => persons.get(id) ?? tr('shared')
   const lines = Object.keys(months).sort().flatMap(month => months[month].costs.filter(({ pocket_id }) => !pocket_id).map(line => ({ ...line, month })))
-  const costs = new Map(lines.map(({ id, name, category_id, property_id }) =>
-    [id, { name, full: name + ' · ' + (owners.get(property_id ?? '') ?? names.get(category_id) ?? category_id) }]))
-  const alike = (name: string) => new Set([...costs.values()].filter(cost => cost.name === name).map(({ full }) => full)).size > 1
+  const costs = new Map(lines.map(({ id, name, category_id, person_id, property_id }) =>
+    [id, { name, person: personOf(person_id), place: owners.get(property_id ?? '') ?? names.get(category_id) ?? category_id }]))
+  const label = ({ name, person, place }: { name: string; person: string; place: string }) => {
+    const alike = [...costs.values()].filter(cost => cost.name === name)
+    const theirs = alike.filter(cost => cost.person === person)
+    return joined(name, theirs.length < alike.length && person, theirs.some(cost => cost.place !== place) && place)
+  }
   const entries = new Map<string, Entry>()
-  for (const { id: cost, category_id, amount_cents, month } of lines) {
-    const id = category_id + ' ' + cost
-    const { name, full } = costs.get(cost)!
+  for (const { id: cost, category_id, person_id = '', amount_cents, month } of lines) {
+    const id = [category_id, cost, person_id].join(' ')
+    const name = label(costs.get(cost)!)
     const entry = entries.get(id) ?? {
-      id, groups: { category: { id: category_id, name: names.get(category_id) ?? category_id }, cost: { id: full, name: alike(name) ? full : name } }, amounts: new Map(),
+      id, groups: { person: { id: person_id, name: personOf(person_id) }, category: { id: category_id, name: names.get(category_id) ?? category_id }, cost: { id: name, name } }, amounts: new Map(),
     }
     entry.amounts.set(month, (entry.amounts.get(month) ?? 0) + amount_cents)
     entries.set(id, entry)

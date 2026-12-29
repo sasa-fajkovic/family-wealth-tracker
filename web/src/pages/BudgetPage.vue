@@ -83,7 +83,7 @@ const long = computed(() => allCosts.value.length > searchable)
 const searching = computed(() => long.value && !!query.value.trim())
 const costs = computed(() => {
   const rows = allCosts.value
-  return searching.value ? rows.filter(row => startsWords(query.value, row.name, row.category, row.pocket)) : rows
+  return searching.value ? rows.filter(row => startsWords(query.value, row.name, row.category, row.pocket, row.owner)) : rows
 })
 const groups = computed(() => {
   const paid = costs.value.filter(row => row.pocket_id)

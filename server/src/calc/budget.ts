@@ -3,7 +3,7 @@ import type {
 } from '../../../contracts/budget.js'
 import { costsOf, type Movement } from '../models/budget.js'
 import { isActiveInMonth } from '../shared/household.js'
-import { contentOf, dated, emptyMonth, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
+import { contentOf, costOwner, dated, emptyMonth, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { pocketRows } from './pockets.js'
 import { carriedMonth, costMonths, earlierMonth, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange } from './repeats.js'
 import { adjacentMonth } from './utils.js'
@@ -34,7 +34,7 @@ function costRows(data: BudgetData, month: string, { entries }: Pick<MonthConten
   return entries.costs.map(line => {
     const category = data.categories.get(line.category_id)!
     return {
-      ...line, category: category.name, color: category.color, ...(category.icon && { category_icon: category.icon }),
+      ...line, ...costOwner(data, line), category: category.name, color: category.color, ...(category.icon && { category_icon: category.icon }),
       ...pocketName(data, line.pocket_id), previous_cents: previous.get(line.id) ?? null, ...dated(month, line.day),
       ...((line.every || (line.every === 0 && begun.has(line.id) && !continued.has(line.id))) && !repeats.has(line.id) && { ended: true }), ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
       ...nextChange(data, line, month),
@@ -84,9 +84,9 @@ function planLine(id: string, { date, amount_cents, note = '' }: Planned, end: P
 }
 
 function costLine(month: string, row: CostRow) {
-  const { id, name, category, pocket_id, pocket } = row
+  const { id, name, owner, category, pocket_id, pocket } = row
   return planLine(`cost:${id}:${month}`, row,
-    { to: { kind: 'cost', id, label: name, category }, ...(pocket_id && { from: { kind: 'pocket', id: pocket_id, label: pocket } }) })
+    { to: { kind: 'cost', id, label: name, ...(owner && { owner }), category }, ...(pocket_id && { from: { kind: 'pocket', id: pocket_id, label: pocket } }) })
 }
 
 function pocketLine(month: string, row: Planned & { id: string; name: string }) {

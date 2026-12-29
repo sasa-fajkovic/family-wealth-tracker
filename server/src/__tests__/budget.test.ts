@@ -433,6 +433,37 @@ test('replacing or renaming a cost category follows every month and move', async
   assert.equal((await send('DELETE', '/categories/homes?reassign_to=funds&expected_count=1')).status, 204)
 })
 
+test('a cost belongs to one person or to the whole household, in every month on its own', async () => {
+  const lesson = { name: 'Lessons', category_id: 'home', amount_cents: 4000 }
+  await edited('2024-01', { costs: [{ ...lesson, id: 'one', person_id: 'alex', property_id: 'cottage' }, { ...lesson, id: 'two', person_id: 'sam' }, { ...lesson, id: 'all' }] })
+  const owners = (rows: { name: string; owner?: string }[]) => rows.map(row => [row.name, row.owner])
+  const names = [['Lessons', 'Alex'], ['Lessons', 'Sam'], ['Lessons', undefined]]
+  const january = await month('2024-01')
+  assert.deepEqual(owners(january.costs), names)
+  assert.deepEqual(january.ledger.filter(line => line.to.kind === 'cost').map(({ to }) => [to.label, to.owner]), names)
+  assert.ok(!('owner' in january.costs[2]) && !('person_id' in january.costs[2]))
+  assert.deepEqual(owners((await ok<BudgetMonth>(copy('2024-02', '2024-01'))).costs), names)
+  const household = await ok<{ property_expenses: { person_id?: string }[] }>(get('/data-points/months/2024-01?include=household'))
+  assert.deepEqual(household.property_expenses.map(row => row.person_id), ['alex'])
+
+  const past = await edited('2024-01', { costs: [{ id: 'one', person_id: null }, { id: 'all', person_id: 'sam' }] })
+  assert.deepEqual(owners(past.costs), [['Lessons', undefined], ['Lessons', 'Sam'], ['Lessons', 'Sam']])
+  assert.deepEqual(owners((await month('2024-02')).costs), names)
+  await refused(patch('2024-01', { costs: [{ id: 'one', person_id: 'nobody' }] }), 400, /This person does not exist/)
+})
+
+test('a person with costs is only deleted when someone else takes them over', async () => {
+  await edited('2024-01', { costs: [{ id: 'club', name: 'Club', category_id: 'home', amount_cents: 4000, person_id: 'sam' }] })
+  await ok(copy('2024-02', '2024-01'))
+  const items = (await ok<{ id: string; person_id: string }[]>(get('/assets'))).filter(item => item.person_id === 'sam')
+  for (const item of items) await ok(send('PATCH', '/assets/' + item.id, { person_id: 'alex' }))
+  await refused(send('DELETE', '/persons/sam'), 409, /Move the linked items to another person/)
+  const blocked = await send('DELETE', '/persons/sam')
+  assert.deepEqual(((await blocked.json()) as { assets: unknown[] }).assets, [{ id: 'club', name: 'Club' }])
+  assert.equal((await send('DELETE', '/persons/sam?reassign_to=alex&expected_count=1')).status, 204)
+  assert.deepEqual(Object.values((await state()).budget.months).map(entries => entries.costs[0].person_id), ['alex', 'alex'])
+})
+
 test('the overview shows the month, the property only its own costs', async () => {
   await edited('2024-01', january)
   const household = await ok<{ property_expenses: { label: string; property_id: string }[] }>(get('/data-points/months/2024-01?include=household'))

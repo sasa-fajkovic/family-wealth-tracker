@@ -1,3 +1,4 @@
+import type { CostLine } from '../../../contracts/budget.js'
 import type { Database, DataPoint } from '../models/index.js'
 import { daysInMonth, type MonthEntries, type Movement } from '../models/budget.js'
 import { sharesName } from '../shared/household.js'
@@ -39,7 +40,7 @@ export function readBudget(db: Database, points: readonly DataPoint[], current =
     if (rows) rows.push(move)
     else moves.set(move.date.slice(0, 7), [move])
   }
-  return { revision, budget, categories, items, observations, income, moves, current, filled: filledMonths(budget.months) }
+  return { revision, budget, categories, people, items, observations, income, moves, current, filled: filledMonths(budget.months) }
 }
 
 export type BudgetData = ReturnType<typeof readBudget>
@@ -63,6 +64,10 @@ export function lastFilled({ filled }: BudgetData, before: string) {
 export function itemOwner({ items }: BudgetData, id: string) {
   const { asset, owner } = items.get(id)!
   return sharesName([...items.values()].map(item => item.asset), asset) ? { owner } : undefined
+}
+
+export function costOwner({ people }: BudgetData, { person_id }: Pick<CostLine, 'person_id'>) {
+  return person_id ? { owner: people.get(person_id) } : undefined
 }
 
 export function pocketName({ budget }: BudgetData, id?: string) {

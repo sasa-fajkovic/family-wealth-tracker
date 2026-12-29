@@ -510,7 +510,7 @@ describe('MCP write tools', () => {
     assert.deepEqual(created.asset.id, 'cold-wallet')
     data(await call(client, 'record_balances', { items: [{ asset_id: 'cold-wallet', month: '2026-11', value: 50 }] }))
 
-    assert.match(errorText(await call(client, 'delete_person', { id: 'carol' })), /owns 1 asset.*reassign_to/)
+    assert.match(errorText(await call(client, 'delete_person', { id: 'carol' })), /1 item.*belong to this person.*reassign_to/)
     assert.match(errorText(await call(client, 'delete_category', { id: 'crypto' })), /1 item.*reassign_to/)
     assert.match(errorText(await call(client, 'delete_asset', { id: 'cold-wallet' })), /1 recorded balance.*delete_balances/)
     data(await call(client, 'delete_asset', { id: 'cold-wallet', delete_balances: true }))

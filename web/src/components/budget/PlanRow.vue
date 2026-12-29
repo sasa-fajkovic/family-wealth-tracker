@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { BudgetEdits } from '../../composables/useBudgetEdits'
-import type { PlanLine } from '../../design/plan'
+import { joined, type PlanLine } from '../../design/plan'
 import BudgetActions, { type LineAction } from '../../design/family/BudgetActions.vue'
 import Glyph from '../../design/Glyph.vue'
 import { tr } from '../../i18n'
@@ -16,11 +16,11 @@ const changed = computed(() => props.edits.edited(props.line.key))
 const removal = computed(() => removed.get(props.line.key))
 const gone = computed(() => props.edits.isGone(props.line.key))
 const details = computed(() => {
-  const { key, date, detail, previous, cents, skipped } = props.line
-  if (skipped) return tr('skippedThisMonth')
-  if (changed.value || removal.value) return [changed.value && tr('wasAmount', { amount: budgetMoney(recorded(key)) }), removal.value?.label].filter(Boolean).join(' · ')
+  const { key, owner, date, detail, previous, cents, skipped } = props.line
+  if (skipped) return joined(owner, tr('skippedThisMonth'))
+  if (changed.value || removal.value) return joined(owner, changed.value && tr('wasAmount', { amount: budgetMoney(recorded(key)) }), removal.value?.label)
   const before = previous !== null && previous !== cents && `${props.before ?? tr('lastMonth')}: ${budgetMoney(previous)}`
-  return [date && dayLabel(date), detail, before].filter(Boolean).join(' · ')
+  return joined(!!date && dayLabel(date), detail, before)
 })
 </script>
 

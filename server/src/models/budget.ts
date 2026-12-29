@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Budget, CostChange, MonthEntries, MovementInput, MoveFrom, MoveTo, Repeats } from '../../../contracts/budget.js'
+import type { Budget, CostChange, CostLine, MonthEntries, MovementInput, MoveFrom, MoveTo, Repeats } from '../../../contracts/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema } from './fields.js'
 
 export type { Budget, MonthEntries, Movement, Pocket } from '../../../contracts/budget.js'
@@ -23,10 +23,18 @@ export function costsOf({ costs, skipped = [] }: Pick<MonthEntries, 'costs' | 's
   return [...costs, ...skipped]
 }
 
+export function costLines(budget?: Budget) {
+  return [...Object.values(budget?.months ?? {}).flatMap(costsOf), ...budget?.repeats?.costs ?? []]
+}
+
+export function distinctCosts(lines: CostLine[]) {
+  return [...new Map(lines.map(({ id, name }) => [id, { id, name }])).values()]
+}
+
 const noteSchema = z.string().optional()
 const costLine = z.object({
   id: idSchema, name: displayName, category_id: idSchema, amount_cents: centsSchema,
-  day: daySchema.optional(), icon: iconSchema.optional(), property_id: idSchema.optional(), payment: paymentSchema.optional(),
+  day: daySchema.optional(), icon: iconSchema.optional(), person_id: idSchema.optional(), property_id: idSchema.optional(), payment: paymentSchema.optional(),
   every: z.literal([0, 2, 3, 6, 12, 24]).optional(), pocket_id: idSchema.optional(),
 }).strict()
 const repeats = z.object({

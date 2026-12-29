@@ -1,7 +1,7 @@
 import type { BudgetMonth, CostLine, RepeatRow } from '../../../contracts/budget.js'
 import { costsOf } from '../models/budget.js'
 import { acceptsMonthlyEntry } from '../shared/household.js'
-import { contentOf, entriesOf, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
+import { contentOf, costOwner, entriesOf, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { adjacentMonth, monthIndex } from './utils.js'
 
 type Schedule = { every: number; first?: string; since?: string }
@@ -130,7 +130,7 @@ export function laterRows(data: BudgetData, month: string): BudgetMonth['later']
       if (!coming || entriesOf(data, month).costs.some(cost => cost.id === line.id)) return []
       const planned = withoutNote<CostLine>(entriesOf(data, coming.next).costs.find(cost => cost.id === line.id) ?? line)
       const { name, color, icon } = data.categories.get(planned.category_id)!
-      return [{ ...planned, every: line.every, ...coming, category: name, color, ...(icon && { category_icon: icon }), ...pocketName(data, planned.pocket_id) }]
+      return [{ ...planned, ...costOwner(data, planned), every: line.every, ...coming, category: name, color, ...(icon && { category_icon: icon }), ...pocketName(data, planned.pocket_id) }]
     })),
     income: sorted(income.flatMap(({ asset_id, every, first, amount_cents = 0, day }): RepeatRow[] => {
       if (!every || data.income.get(month)?.has(asset_id)) return []

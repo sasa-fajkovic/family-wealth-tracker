@@ -30,8 +30,8 @@ function balanceReader(points: readonly DataPoint[], month: string) {
 
 export function householdMonth(db: Database, points: readonly DataPoint[], month: string): HouseholdMonth {
   const read = balanceReader(points, month)
-  const expenses = (db.budget?.months[month]?.costs ?? []).flatMap(({ id, property_id, name, amount_cents }) =>
-    property_id ? [{ id, property_id, label: name, amount_cents }] : [])
+  const expenses = (db.budget?.months[month]?.costs ?? []).flatMap(({ id, property_id, person_id, name, amount_cents }) =>
+    property_id ? [{ id, property_id, ...(person_id && { person_id }), label: name, amount_cents }] : [])
   return {
     month,
     ...(expenses.length && { property_expenses: expenses }),

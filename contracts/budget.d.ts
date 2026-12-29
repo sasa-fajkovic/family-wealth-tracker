@@ -10,6 +10,7 @@ export interface CostLine {
   amount_cents: number
   day?: number
   icon?: IconId
+  person_id?: string
   property_id?: string
   payment?: Payment
   every?: 0 | Every
@@ -123,6 +124,7 @@ export interface IncomeRow extends Dated, Compared {
   earlier?: string
 }
 export interface CostRow extends CostLine, Dated, Compared {
+  owner?: string
   category: string
   color: string
   category_icon?: IconId
@@ -147,6 +149,8 @@ export interface RepeatRow {
   icon?: IconId
   category_icon?: IconId
   icon_color?: string
+  person_id?: string
+  owner?: string
   property_id?: string
   payment?: Payment
   pocket_id?: string
@@ -155,6 +159,7 @@ export interface RepeatRow {
 export interface PocketBill {
   id: string
   name: string
+  owner?: string
   amount_cents: number
   every: 1 | Every
   next: string
@@ -242,6 +247,7 @@ export interface CostEdit {
   day?: number | null
   note?: string | null
   icon?: IconId | null
+  person_id?: string | null
   property_id?: string | null
   payment?: Payment | null
   repeat?: RepeatEdit
