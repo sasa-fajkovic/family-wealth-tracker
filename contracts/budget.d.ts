@@ -232,7 +232,7 @@ export interface RepeatEdit {
 }
 export interface IncomeEdit {
   asset_id: string
-  amount_cents: number | null
+  amount_cents?: number | null
   day?: number | null
   note?: string | null
   repeat?: RepeatEdit

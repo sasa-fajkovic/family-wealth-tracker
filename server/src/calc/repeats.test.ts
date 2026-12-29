@@ -189,6 +189,16 @@ test('a note on repeating income stays in its month', () => {
   assert.deepEqual([notes(moved), moved.db.budget?.months['2026-12'].income_notes], [{ '2027-01': undefined }, undefined])
 })
 
+test('only a note on income leaves its amount, its day and its repeat alone', () => {
+  const plan = edit(household({ months: filled(['2026-12']) }), '2026-12', { income: [{ asset_id: 'bonus', amount_cents: 90000, day: 5, repeat: { every: 3, first: '2026-12' } }] })
+  const recorded = { ...plan, points: [point('bonus', '2026-12', 950.1)] }
+  const noted = edit(recorded, '2026-12', { income: [{ asset_id: 'bonus', note: 'Year end' }] })
+  const [row] = show(noted, '2026-12').income
+  assert.deepEqual([row.amount_cents, row.day, row.note, noted.db.budget!.repeats], [95010, 5, 'Year end', plan.db.budget!.repeats])
+  assert.equal(show(edit(noted, '2026-12', { income: [{ asset_id: 'bonus', note: '' }] }), '2026-12').income[0].note, undefined)
+  assert.throws(() => edit(noted, '2027-01', { income: [{ asset_id: 'bonus', note: 'Too early' }] }), /Enter an amount for this income/)
+})
+
 test('the first line in an awaited month brings what is due without notes', () => {
   let plan = edit(household({ months: filled(['2026-12']) }), '2026-12', { costs: [{ ...fee, note: 'First bill', repeat: { every: 2, first: '2026-12' } }] })
   plan = edit(plan, '2027-02', { costs: [{ id: 'sofa', name: 'Sofa', category_id: 'home', amount_cents: 1, note: 'New' }] })

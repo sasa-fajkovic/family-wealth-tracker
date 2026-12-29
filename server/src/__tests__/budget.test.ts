@@ -133,7 +133,7 @@ test('an edit touches only the named lines and fields', async () => {
 test('every kind of line takes a note, which is trimmed, kept, changed and cleared', async () => {
   await withPocket('Holiday')
   const lines = (note?: string | null): MonthEdit => ({
-    costs: [{ id: 'rent', note }], pockets: [{ pocket_id: 'holiday', note }], wealth: [{ asset_id: 'loan', note }], income: [{ asset_id: 'lantern', amount_cents: 300000, note }],
+    costs: [{ id: 'rent', note }], pockets: [{ pocket_id: 'holiday', note }], wealth: [{ asset_id: 'loan', note }], income: [{ asset_id: 'lantern', note }],
   })
   const notes = ({ income, costs, pockets, wealth }: BudgetMonth) => [income[0], costs[0], pockets[0], wealth[0]].map(row => row.note)
   const long = 'word '.repeat(500).trim()

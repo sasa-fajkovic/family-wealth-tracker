@@ -101,6 +101,8 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 :lang(de) :is(.group-head span, .plan-name a) { hyphens: auto; hyphenate-limit-chars: 14; }
 .plan-name small { color: var(--wt-text-muted); font-size: .77rem; overflow-wrap: anywhere; }
 .plan-name .changed { color: var(--wt-accent); font-weight: 570; }
+.note-open { position: relative; pointer-events: auto; }
+.note-open:hover svg { color: var(--wt-accent); }
 .month-moves li { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding-block: .4rem; font-size: .88rem; }
 .month-moves li + li { border-top: 1px solid var(--wt-surface-border); }
 .month-moves svg { display: inline; vertical-align: -.1em; color: var(--wt-text-muted); }
@@ -115,6 +117,7 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
   .plan-name a { min-height: 2.75rem; align-content: center; }
   .plan-name a:has(+ small) { padding-block: .35rem 1.25rem; }
   .plan-name a + small { margin-top: -1.25rem; pointer-events: none; }
+  .note-open::after { content: ''; position: absolute; inset: 0 -.55rem -.9rem; }
   .plan-add { min-height: 2.5rem; }
   .group-head { grid-template-columns: minmax(0,1fr) 2.75rem; }
   .group-head .group-add { width: 2.75rem; height: 2.75rem; }

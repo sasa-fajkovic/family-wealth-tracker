@@ -11,9 +11,9 @@ import { hasBalance } from '../utils/wealthComparisons'
 
 function datedRows({ expected, ...month }: BudgetMonth) {
   const rows = [month, ...expected ? [expected] : []].flatMap(({ income, costs, wealth }) => [
-    ...income.map(row => ({ id: row.asset_id, kind: 'income' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents, payment: undefined })),
-    ...costs.map(row => ({ id: row.id, kind: 'cost' as const, label: row.name, detail: joined(row.owner, row.category), date: row.date, amount_cents: row.amount_cents, payment: row.payment })),
-    ...wealth.map(row => ({ id: row.asset_id, kind: 'wealth' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents, payment: undefined })),
+    ...income.map(row => ({ id: row.asset_id, kind: 'income' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents, payment: undefined, note: row.note })),
+    ...costs.map(row => ({ id: row.id, kind: 'cost' as const, label: row.name, detail: joined(row.owner, row.category), date: row.date, amount_cents: row.amount_cents, payment: row.payment, note: row.note })),
+    ...wealth.map(row => ({ id: row.asset_id, kind: 'wealth' as const, label: row.name, detail: row.owner, date: row.date, amount_cents: row.amount_cents, payment: undefined, note: row.note })),
   ])
   return rows.flatMap(({ date, id, ...row }) => date ? [{ ...row, date, id: `${row.kind}:${id}` }] : [])
     .sort((a, b) => a.date.localeCompare(b.date))

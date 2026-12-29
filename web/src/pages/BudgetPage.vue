@@ -134,6 +134,9 @@ function add(part: PlanPart, opener: HTMLElement, category?: string) {
 function edit(line: PlanLine, opener: HTMLElement) {
   openForm({ form: line.kind, id: line.id, amount: edits.edited(line.key) ? edits.typed.get(line.key) : undefined }, opener)
 }
+function openNote(line: PlanLine, opener: HTMLElement) {
+  openForm({ form: 'note', id: line.key }, opener)
+}
 async function remove(line: PlanLine) {
   const { name, every, running, continued, earlier, pocket } = line
   const removed = await removal({ name, month: month.value, listed: true, income: line.kind === 'income', every, running, continued, earlier, pocket })
@@ -161,12 +164,13 @@ function actions(line: PlanLine): LineAction[] {
   if (line.expected || line.skipped) return greyActions(line)
   if (edits.isGone(line.key)) return [{ label: tr('bringBack'), icon: 'undo', run: () => edits.keep(line.key) }]
   const change = { label: tr(line.kind === 'pocket' ? 'editPocket' : 'edit'), icon: 'pencil', run: (opener: HTMLElement) => edit(line, opener) }
+  const note = line.kind === 'income' || view.value?.filled ? [{ label: tr(line.note ? 'editNote' : 'addNote'), icon: 'comment', run: (opener: HTMLElement) => openNote(line, opener) }] : []
   const back = edits.edited(line.key) ? [{ label: tr('backTo', { amount: budgetMoney(edits.recorded(line.key)) }), icon: 'undo', run: () => edits.cancel(line.key) }] : []
   const left = view.value?.totals.left_cents ?? 0
   const balance = line.kind !== 'income' && !line.pocket && left && line.cents + left >= 0
     ? [{ label: tr(left > 0 ? 'addTheRest' : 'takeOff', { amount: budgetMoney(Math.abs(left)) }), icon: left > 0 ? 'plus' : 'minus', run: () => edits.setAmount(line.key, line.cents + left) }] : []
-  if (line.unplanned) return [...back, ...balance, change]
-  if (line.kind !== 'pocket') return [...back, ...balance, ...goOn(line), change, { label: tr(line.repeats || (line.running && line.every !== 0) ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
+  if (line.unplanned) return [...back, ...balance, change, ...note]
+  if (line.kind !== 'pocket') return [...back, ...balance, ...goOn(line), change, ...note, { label: tr(line.repeats || (line.running && line.every !== 0) ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
   const needed = view.value?.pockets.find(({ id }) => id === line.id)?.needed_cents ?? 0
   return [
     ...back,
@@ -174,6 +178,7 @@ function actions(line: PlanLine): LineAction[] {
     ...balance,
     { label: tr('moveMoney'), icon: 'arrow-right-arrow-left', run: opener => openForm({ form: 'move', from: line.key }, opener) },
     change,
+    ...note,
   ]
 }
 const copyMonth = (opener: HTMLElement) => openForm({ form: 'copy' }, opener)
@@ -269,7 +274,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
           <div class="plan-columns" :class="{ single: card || (!planned && !waiting) }">
             <PlanSection v-bind="head('income')" :class="{ grey: waiting && !view.income.length }" :add-label="$t('addIncome')" @add="add('income', $event)">
               <ul v-if="income.length">
-                <PlanRow v-for="line in income" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                <PlanRow v-for="line in income" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" @note="openNote(line, $event)" />
               </ul>
               <p v-else>{{ $t('noIncomeYet') }}</p>
             </PlanSection>
@@ -285,14 +290,14 @@ watch(month, () => { query.value = ''; clearError.value = '' })
                 </label>
                 <div class="cost-groups">
                   <CostGroup v-for="group in groups" :key="group.id" :group="group" :open="isOpen(group)" :fixed="!!waiting" @toggle="setOpen(group, !isOpen(group))" @add="add('costs', $event, group.id)">
-                    <PlanRow v-for="line in linesOf(group)" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                    <PlanRow v-for="line in linesOf(group)" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" @note="openNote(line, $event)" />
                   </CostGroup>
                 </div>
                 <p v-if="!costs.length" role="status">{{ searching ? $t('noCostMatches') : $t('noCostsYet') }}</p>
               </PlanSection>
               <PlanSection v-if="shows.wealth" v-bind="head('wealth')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addInvestmentOrPayment')" @add="add('wealth', $event)">
                 <ul v-if="wealth.length">
-                  <PlanRow v-for="line in wealth" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                  <PlanRow v-for="line in wealth" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" @note="openNote(line, $event)" />
                 </ul>
                 <p v-else>{{ $t('noWealthLinesYet') }}</p>
               </PlanSection>
@@ -300,7 +305,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
             <div class="plan-column">
               <PlanSection v-if="shows.pockets" v-bind="head('pockets')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addPocket')" @add="add('pockets', $event)">
                 <ul v-if="pockets.length">
-                  <PlanRow v-for="line in pockets" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" />
+                  <PlanRow v-for="line in pockets" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" @note="openNote(line, $event)" />
                 </ul>
                 <p v-else>{{ $t('noPocketsYet') }}</p>
               </PlanSection>

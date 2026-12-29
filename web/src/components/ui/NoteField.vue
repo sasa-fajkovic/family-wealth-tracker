@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ label: string }>()
+defineProps<{ label: string; autofocus?: boolean }>()
 const model = defineModel<string>({ required: true })
 
 function submit(event: KeyboardEvent) {
@@ -11,7 +11,7 @@ function submit(event: KeyboardEvent) {
   <label class="note-field">
     <span>{{ label }}</span>
     <span class="note-space" :data-text="model + ' '">
-      <textarea v-model="model" class="wt-field" rows="3" autocomplete="off" @keydown.ctrl.enter.prevent="submit" @keydown.meta.enter.prevent="submit"></textarea>
+      <textarea v-model="model" class="wt-field" rows="3" autocomplete="off" :autofocus="autofocus" @keydown.ctrl.enter.prevent="submit" @keydown.meta.enter.prevent="submit"></textarea>
     </span>
   </label>
 </template>
