@@ -38,6 +38,7 @@
   --chart-blue: #548ec6;
   --chart-pink: #ce6983;
   --chart-rest: #65b496;
+  --chart-teal: #1f9fae;
   --shadow: 0 2px 3px #3c301105, 0 5px 16px #33302003;
   --wt-radius: .8rem;
   --card-radius: 1.35rem;
@@ -95,6 +96,7 @@
   --chart-blue: #4f8cf0;
   --chart-pink: #f18eae;
   --chart-rest: #7899f7;
+  --chart-teal: #5fd6b4;
   --shadow: none;
   --p-primary-hover-color: var(--wt-action-hover);
   --p-primary-active-color: var(--chart-main);
