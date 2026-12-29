@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import { ArrowLeftRight, ArrowRight, Copy, Plus, TrendingDown, TrendingUp } from '@lucide/vue'
 import PageShell from '../components/ui/PageShell.vue'
 import MonthPicker from '../components/ui/MonthPicker.vue'
+import NoteMark from '../components/budget/NoteMark.vue'
 import PaymentMark from '../components/budget/PaymentMark.vue'
 import { budgetMoney, currentMonth, signedMoney } from '../utils/budget'
 import { formatDay, formatEur, formatMonth, formatSignedEur } from '../utils/format'
@@ -146,7 +147,7 @@ const shown = computed(() => payments.value.slice(0, 5).map(row => ({ ...row, to
         <div v-if="shown.length" class="scheduled-rows">
           <ActionLink v-for="row in shown" :key="row.id" :to="row.to">
             <time :datetime="row.date">{{ formatDay(row.date) }}</time>
-            <span :title="row.label">{{ row.label }}<small><PaymentMark :payment="row.payment" /> {{ row.detail }}</small></span>
+            <span :title="row.label">{{ row.label }}<small><PaymentMark :payment="row.payment" /><NoteMark :note="row.note" /> {{ row.detail }}</small></span>
             <b :class="{ receiving: row.kind === 'income' }">{{ signedMoney(row.kind === 'income' ? row.amount_cents : -row.amount_cents) }}</b>
           </ActionLink>
         </div>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { wealthLine } from '../src/design/plan.ts'
-import { costGroups, inputCents, leftState, lineAmount, lineEdit, linesEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
+import { costGroups, inputCents, leftState, lineAmount, lineEdit, linesEdit, noteEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
 
 const month = {
   month: '2026-11',
@@ -60,6 +60,14 @@ test('several changed lines go into one edit', () => {
     wealth: [{ asset_id: 'etf', amount_cents: 5 }],
   })
   assert.deepEqual(linesEdit([{ key: 'pocket:holidays', cents: 2 }]), { income: [], costs: [], pockets: [{ pocket_id: 'holidays', amount_cents: 2 }], wealth: [] })
+})
+
+test('a note goes with nothing else, only a line without an amount starts at 0', () => {
+  const plan = { ...month, open_debts: [{ asset_id: 'boat', amount_cents: 0 }] }
+  assert.deepEqual(noteEdit(plan, 'income:lantern', 'n'), { income: [{ asset_id: 'lantern', note: 'n' }] })
+  assert.deepEqual(noteEdit(plan, 'cost:c2', ''), { costs: [{ id: 'c2', note: '' }] })
+  assert.deepEqual(noteEdit(plan, 'pocket:holidays', 'n'), { pockets: [{ pocket_id: 'holidays', note: 'n' }] })
+  assert.deepEqual(noteEdit(plan, 'wealth:boat', 'n'), { wealth: [{ asset_id: 'boat', note: 'n', amount_cents: 0 }] })
 })
 
 test('unchanged amounts keep the totals of the server', () => {

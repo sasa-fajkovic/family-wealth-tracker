@@ -127,6 +127,10 @@ function newPoint(asset_id: string, year_month: string, amount_cents: number): D
   return { id: randomUUID(), asset_id, year_month, value: amount_cents / 100, created_at: now, updated_at: now }
 }
 
+function centsOf(point: DataPoint | undefined) {
+  return point && Math.round(point.value * 100)
+}
+
 function isSameSchedule(repeat: { every: number; first?: string } | undefined, { every, first = '' }: RepeatEdit) {
   return every > 1 && repeat?.every === every && isDue(repeat, first)
 }
@@ -141,7 +145,8 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, note, repeat: s
   const source = db.assets.find(a => a.id === asset_id)
   if (!source || kindOf(db, source) !== 'cash-inflow') throw new RangeError('Choose an income source.')
   const saved = repeats.income.find(row => row.asset_id === asset_id)
-  const recorded = draft.points.filter(p => p.asset_id === asset_id).map(p => p.year_month)
+  const points = draft.points.filter(p => p.asset_id === asset_id)
+  const recorded = points.map(p => p.year_month)
   const here = recorded.filter(key => key === month).length
   const repeat = saved && here && !hasBegun(saved, month) ? undefined : saved
   const since = sinceMonth(saved, month, recorded.some(key => key < month))
@@ -162,11 +167,13 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, note, repeat: s
   checkOpen(source, month)
   if (source.archived && !here) throw new RangeError('Restore this archived income source before adding entries.')
   if (here > 1) throw new RangeError('Two amounts exist for this income source and month. Delete one of them first.')
+  const cents = amount_cents ?? centsOf(points.find(p => p.year_month === month))
+  if (cents === undefined) throw new RangeError('Enter an amount for this income.')
   if (schedule) checkFirst(schedule, month)
   const usualDay = day === undefined ? repeat?.day ?? entriesIn(budget, month).income_days?.[asset_id] : day
   const record = (key: string) => {
     const known = recorded.includes(key)
-    const point = newPoint(asset_id, key, amount_cents)
+    const point = newPoint(asset_id, key, cents)
     draft.points = known ? draft.points.map(p => p.asset_id === asset_id && p.year_month === key ? { ...p, value: point.value, updated_at: point.updated_at } : p)
       : [...draft.points, point]
     change(entriesIn(budget, key).income_days ??= {}, { [asset_id]: known ? day : usualDay })
@@ -186,7 +193,7 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, note, repeat: s
     else put(repeats.income, saved, change<IncomeRepeat>({ asset_id, every: 0 }, { since }))
     return
   }
-  const next = change<IncomeRepeat>({ asset_id, every, first, amount_cents }, { since, day: usualDay })
+  const next = change<IncomeRepeat>({ asset_id, every, first, amount_cents: cents }, { since, day: usualDay })
   for (const key of new Set([month, ...later, ...ahead])) {
     if (!isDue(next, key)) {
       if (key === month || key > current) clear(key)

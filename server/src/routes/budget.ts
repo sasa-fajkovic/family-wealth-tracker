@@ -36,7 +36,7 @@ const wrongSchedule = 'Use later only to remove or stop a line, and repeat only 
 
 export const monthEdit = z.object({
   revision: revisionSchema.optional(),
-  income: z.array(z.object({ asset_id: idSchema, amount_cents: amount, day, note, repeat, later }).strict().refine(changesSchedule, wrongSchedule)).optional(),
+  income: z.array(z.object({ asset_id: idSchema, amount_cents: amount.optional(), day, note, repeat, later }).strict().refine(changesSchedule, wrongSchedule)).optional(),
   costs: z.array(z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
     amount_cents: amount.optional(), day, note, icon: iconSchema.nullable().optional(),

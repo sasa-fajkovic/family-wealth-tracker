@@ -61,6 +61,7 @@ const dialogs: Record<string, View> = {
   }],
   'edit-cost': ['/budget?item=cost:studio-upkeep'],
   'stop-cost': ['/budget?item=cost:studio-upkeep', click('.form-remove')],
+  note: ['/budget', inTurn(click('.plan-all'), menu('Rent', 'Add note'))],
   'add-pocket': ['/budget?add=pocket'],
   'edit-pocket': ['/budget?item=pocket:holiday'],
   'add-wealth': ['/budget?add=wealth'],

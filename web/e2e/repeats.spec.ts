@@ -443,7 +443,7 @@ test('a monthly cost stops and the earlier months keep it', async ({ page, reque
   const planned = async (month: string) => (await getMonth(request, month)).costs.some(({ id }) => id === 'music')
   await openPlan(page, '2031-01')
   await page.getByRole('button', { name: 'More options for Music club', exact: true }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Edit', 'Remove'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Edit', 'Add note', 'Remove'])
   await page.keyboard.press('Escape')
   for (const month of ['2031-02', '2031-03']) await copy(page, month)
 

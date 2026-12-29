@@ -6,7 +6,7 @@ import { currentMonth } from '../utils/budget'
 import { focusMonth, focusPlan } from '../utils/budgetInput'
 
 const budgetForms = ['income', 'cost', 'wealth', 'pocket', 'move', 'copy'] as const
-export type BudgetForm = typeof budgetForms[number]
+export type BudgetForm = typeof budgetForms[number] | 'note'
 export type ItemAction = { kind: Exclude<Category['type'], 'expense'>; month: string; person?: string; category?: string }
 export interface BudgetAction {
   kind: 'budget'

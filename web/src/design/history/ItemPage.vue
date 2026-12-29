@@ -8,13 +8,14 @@ import EditItemDialog from '../../components/admin/EditItemDialog.vue'
 import { getBudgetMonth } from '../../api/client'
 import { budgetVersion } from '../../composables/useBudgetMonth'
 import type { DataPoint } from '../../types'
+import type { BudgetMonth } from '../../types/budget'
 import { currentMonth, isMonth, shiftMonth } from '../../utils/budget'
 import { lineKey } from '../../utils/budgetAmounts'
 import { formatEur, formatMonth, formatMonthRange } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
 import { origin } from '../../utils/pocketWealth'
 import Glyph from '../Glyph.vue'
-import { lineBack } from '../plan'
+import { joined, lineBack } from '../plan'
 import WideChart from '../wealth/WideChart.vue'
 import { inventoryKey } from '../../composables/useInventory'
 import { chosenMonth } from '../../composables/chosenMonth'
@@ -50,16 +51,19 @@ const recorded = computed(() => {
   return past.length ? past : entries.value.slice(0, 1)
 })
 const latest = computed(() => recorded.value[recorded.value.length - 1])
-const expected = shallowRef<MonthRow>()
+const plan = shallowRef<BudgetMonth>()
+const mine = (row: { asset_id: string }) => row.asset_id === props.item.id
+const noted = computed(() => [...plan.value?.income ?? [], ...plan.value?.wealth ?? []].find(mine)?.note)
+const expected = computed((): MonthRow | undefined => {
+  const row = plan.value?.expected?.income.find(mine)
+  return row && { month: plan.value!.month, amount: row.amount_cents / 100, change: null, lines: [] }
+})
 const chosen = computed(() => income.value ? entries.value.find(row => row.month === route.query.month) ?? expected.value ?? latest.value : latest.value)
 watch([() => route.query.month, budgetVersion], async ([month], _, invalidate) => {
-  if (!income.value || !isMonth(month) || entries.value.some(row => row.month === month)) return
+  if (!isMonth(month)) return
   let current = true
   invalidate(() => { current = false })
-  await getBudgetMonth(month).show(plan => {
-    const row = plan.expected?.income.find(({ asset_id }) => asset_id === props.item.id)
-    if (current) expected.value = row && { month, amount: row.amount_cents / 100, change: null, lines: [] }
-  }).catch(() => undefined)
+  await getBudgetMonth(month).show(result => { if (current) plan.value = result }).catch(() => undefined)
 }, { immediate: true })
 const until = computed(() => active.value && latest.value.month < today ? today : latest.value.month)
 const planned = computed(() => props.item.debt ? asset.value.expected_end : undefined)
@@ -140,6 +144,10 @@ watch(() => props.points, () => {
     <p v-else class="none">{{ $t('noEntriesYet') }}</p>
     <template #side>
       <LinkedMoney v-if="!income && !item.debt" :asset="asset" />
+      <section v-if="noted" class="wt-card notes">
+        <h2>{{ joined($t('note'), formatMonth(plan!.month)) }}</h2>
+        <p class="note-text">{{ noted }}</p>
+      </section>
       <section v-if="asset.notes" class="wt-card notes">
         <h2>{{ $t('notes') }}</h2>
         <p class="note-text">{{ asset.notes }}</p>

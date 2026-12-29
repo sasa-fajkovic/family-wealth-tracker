@@ -9,10 +9,12 @@ import { tr } from '../../i18n'
 import { isActiveItem } from '../../utils/household'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth } from '../../types/budget'
+import { lineRow, type LineKey } from '../../utils/budgetAmounts'
 import CopyDialog from './CopyDialog.vue'
 import CostDialog from './CostDialog.vue'
 import IncomeDialog from './IncomeDialog.vue'
 import MoveDialog from './MoveDialog.vue'
+import NoteDialog from './NoteDialog.vue'
 import PocketDialog from './PocketDialog.vue'
 import PriceDialog from './PriceDialog.vue'
 import WealthDialog from './WealthDialog.vue'
@@ -20,7 +22,7 @@ import WealthDialog from './WealthDialog.vue'
 const props = defineProps<{ action: BudgetAction }>()
 const emit = defineEmits<{ close: [] }>()
 const { month, form, id } = props.action
-const forms = { copy: CopyDialog, cost: CostDialog, income: IncomeDialog, move: MoveDialog, pocket: PocketDialog, wealth: WealthDialog }
+const forms = { copy: CopyDialog, cost: CostDialog, income: IncomeDialog, move: MoveDialog, note: NoteDialog, pocket: PocketDialog, wealth: WealthDialog }
 const ready = shallowRef<{ data: BudgetMonth; household: HouseholdMonth }>()
 const error = ref('')
 const slow = ref(false)
@@ -36,6 +38,7 @@ function missing(data: BudgetMonth, { assets }: HouseholdMonth) {
   if (!id || monthly(data)) return false
   if (form === 'income' || form === 'wealth') return !planned(data) && ![...data.income, ...data.wealth].some(row => row.asset_id === id) && !assets.some(asset => asset.id === id && isActiveItem(asset, month))
   if (form === 'cost') return !planned(data) && !data.costs.some(row => row.id === id)
+  if (form === 'note') return !lineRow(data, id as LineKey)
   if (form === 'pocket') return !data.pockets.some(row => row.id === id)
   return form === 'move' && !data.ledger.some(line => line.source === 'move' && line.id === id)
 }

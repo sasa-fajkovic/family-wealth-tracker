@@ -54,11 +54,23 @@ export function linesEdit(lines: { key: LineKey; cents: number; scope?: LineScop
   }
 }
 
-export function lineAmount({ income, costs, pockets, wealth, open_debts = [] }: BudgetMonth, key: LineKey) {
-  return income.find(row => lineKey('income', row.asset_id) === key)?.amount_cents
-    ?? costs.find(row => lineKey('cost', row.id) === key)?.amount_cents
-    ?? pockets.find(row => lineKey('pocket', row.id) === key)?.amount_cents
-    ?? [...wealth, ...open_debts].find(row => lineKey('wealth', row.asset_id) === key)?.amount_cents
+export function lineRow({ income, costs, pockets, wealth, open_debts = [] }: BudgetMonth, key: LineKey) {
+  return income.find(row => lineKey('income', row.asset_id) === key)
+    ?? costs.find(row => lineKey('cost', row.id) === key)
+    ?? pockets.find(row => lineKey('pocket', row.id) === key)
+    ?? [...wealth, ...open_debts].find(row => lineKey('wealth', row.asset_id) === key)
+}
+
+export function lineAmount(month: BudgetMonth, key: LineKey) {
+  return lineRow(month, key)?.amount_cents
+}
+
+export function noteEdit(month: BudgetMonth, key: LineKey, note: string): MonthEdit {
+  const [kind, id] = key.split(':')
+  if (kind === 'income') return { income: [{ asset_id: id, note }] }
+  if (kind === 'cost') return { costs: [{ id, note }] }
+  const line = { note, ...(!lineAmount(month, key) && { amount_cents: 0 }) }
+  return kind === 'pocket' ? { pockets: [{ pocket_id: id, ...line }] } : { wealth: [{ asset_id: id, ...line }] }
 }
 
 export function sumCents(rows: { amount_cents: number; skipped?: boolean }[]) {

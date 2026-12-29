@@ -7,6 +7,7 @@ import { kindColors } from '../../design/planColors'
 import { tr } from '../../i18n'
 import { budgetMoney, paymentLabels } from '../../utils/budget'
 import { formatDay } from '../../utils/format'
+import NoteMark from './NoteMark.vue'
 import PaymentMark from './PaymentMark.vue'
 
 const props = defineProps<{ line: PlanLine; to: RouteLocationRaw; expanded: boolean }>()
@@ -18,10 +19,11 @@ const payment = computed(() => props.line.payment && tr(paymentLabels[props.line
 
 <template>
   <RouterLink :to="to" class="calendar-payment" :class="{ 'calendar-income': line.kind === 'income', expected: line.expected }" :style="{ '--tint': kindColors[line.kind], '--category': line.color }"
-    :title="joined(name, amount, kinds[line.kind], payment)" :aria-label="`${name} ${line.date ? formatDay(line.date, true) : $t('noDay')}, ${kinds[line.kind]} ${amount}${payment ? `, ${payment}` : ''}${line.repeats ? `, ${$t('repeats')}` : ''}`"
+    :title="[joined(name, amount, kinds[line.kind], payment), line.note].filter(Boolean).join('\n')" :aria-label="`${name} ${line.date ? formatDay(line.date, true) : $t('noDay')}, ${kinds[line.kind]} ${amount}${payment ? `, ${payment}` : ''}${line.repeats ? `, ${$t('repeats')}` : ''}${line.note ? `, ${$t('note')}: ${line.note}` : ''}`"
     :data-line="line.key">
     <span class="payment-name" :class="{ cut: !expanded }"><span>{{ line.name }}</span><span v-if="line.owner"> · {{ line.owner }}</span></span>
     <PaymentMark :payment="line.payment" />
+    <NoteMark :note="line.note" />
     <Repeat v-if="line.repeats" aria-hidden="true" />
     <span class="payment-end"><b>{{ amount }}</b><i aria-hidden="true" /></span>
   </RouterLink>
