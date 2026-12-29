@@ -78,6 +78,51 @@ test('the title and the amount of a full-screen card stay in place while its row
   await expect.poll(async () => (await rent.boundingBox())!.y).toBeGreaterThan(before)
 })
 
+test('on a computer the full card is a box with a close button in its title row', async ({ page, request }) => {
+  await editMonth(request, month, { costs: Array.from({ length: 40 }, (_, i) => ({ name: 'Cost ' + (i + 1), category_id: ids.housing, amount_cents: 1000 })) })
+  const [width, height] = [1440, 800]
+  await page.setViewportSize({ width, height })
+  for (const [path, label, title] of [
+    ['/budget', 'Plan', 'Income'], ['/budget', 'Plan', 'Costs'], ['/budget', 'Plan', 'Moves this month'],
+    ['/insights', 'Insights', 'Costs'], ['/analytics', 'Overview', 'What you own and owe'], ['/projections', 'Projections', /^What you would own and owe/],
+  ] as const) {
+    await page.goto(`${path}?month=${month}`)
+    const way = page.getByRole('main').getByRole('link', { name: path === '/insights' ? title + ': Full screen' : title, exact: true })
+    await way.click()
+    await expectOnly(page, title)
+    await expect(back(page, label)).toBeHidden()
+    await page.evaluate(() => Promise.all(document.getAnimations().map(({ finished }) => finished)))
+    const box = (await card(page).locator('.wt-card').boundingBox())!
+    expect(box.x).toBeGreaterThan(30)
+    expect(box.x * 2 + box.width).toBeCloseTo(width, 0)
+    expect(box.y).toBe(24)
+    const close = card(page).getByRole('button', { name: 'Close', exact: true })
+    const header = card(page).locator('.wt-card > header')
+    const inTitle = async () => {
+      const [x, row] = [(await close.boundingBox())!, (await header.boundingBox())!]
+      expect(Math.abs(x.y + x.height / 2 - row.y - row.height / 2)).toBeLessThanOrEqual(3)
+      expect(box.x + box.width - x.x - x.width).toBeLessThan(24)
+      for (const part of await header.locator(':scope > *').filter({ visible: true }).all()) {
+        const { x: start, y, width, height } = (await part.boundingBox())!
+        expect(start + width).toBeLessThanOrEqual(x.x)
+        expect(Math.abs(y + height / 2 - row.y - row.height / 2)).toBeLessThanOrEqual(4)
+      }
+      return row.y
+    }
+    const before = await inTitle()
+    if (path === '/budget' && title === 'Costs') {
+      await page.mouse.move(width / 2, height / 2)
+      await page.mouse.wheel(0, 600)
+      await expect.poll(() => top(page)).toBeGreaterThan(300)
+      expect(Math.abs(await inTitle() - before)).toBeLessThanOrEqual(1)
+    }
+    await close.click()
+    await expect(card(page)).toHaveCount(0)
+    await expect(way).toBeFocused()
+    await expect(page.locator('.house-nav')).toBeVisible()
+  }
+})
+
 test('Escape and the browser leave a full-screen card, but not while an amount is typed or a menu is open', async ({ page }) => {
   await page.goto('/budget?month=' + month)
   await link(page, 'Costs').click()

@@ -20,12 +20,13 @@ const listed = (full: boolean) => long.value && !whole.value && !full ? props.ro
 </script>
 
 <template>
-  <FullCard v-slot="{ full, to }" :name="name" :page="$t('insights')" :note="period">
+  <FullCard v-slot="{ full, to, shown }" :name="name" :page="$t('insights')" :note="period">
     <section class="wt-card money-list" :class="tone">
       <header>
         <h2><button type="button" class="money-title" :class="state" :aria-pressed="pressed(state)" @click="$emit('all')">
           <span class="money-check" aria-hidden="true"><Check v-if="state === 'on'" /><Minus v-else-if="state === 'part'" /></span><span class="money-name">{{ title }}</span>
         </button></h2>
+        <span v-if="shown" class="full-note">{{ shown }}</span>
         <RouterLink v-if="to" class="full-link" :to="to" :title="$t('fullScreen')" :aria-label="title + ': ' + $t('fullScreen')"><Maximize2 aria-hidden="true" /></RouterLink>
         <div v-if="groupings.length > 1" class="money-groups" role="group" :aria-label="title + ': ' + $t('groupBy')">
           <button v-for="{ id, label } in groupings" :key="id" type="button" :aria-pressed="grouping === id" @click="grouping = id">{{ label }}</button>
@@ -81,6 +82,7 @@ small { margin-left: .35rem; color: var(--wt-text-muted); font-size: .82rem; fon
 footer { margin: .3rem 0 -.6rem; font-size: .84rem; }
 footer button { min-height: 2.75rem; color: var(--wt-accent); font-weight: 600; }
 footer button:hover { text-decoration: underline; }
+@media (min-width: 950px) { .full-card .money-groups { margin-inline: 0; } }
 @container (max-width: 34rem) {
   header { column-gap: .25rem; }
   .money-title { gap: .7rem; }
