@@ -48,9 +48,9 @@ const nothingIn = (count: number) => !count && !inventory.loading.value && !inve
 const tab = ref<{ openCreate: () => void }>()
 
 const areas = computed(() => [
-  { view: 'assets', title: tr('assetsAndDebts'), label: '', icon: Landmark, count: counts.value.wealth, help: tr('assetsAndDebtsHelp') },
-  { view: 'pockets', title: tr('pockets'), label: activePockets.value === 0 ? '' : tr('addPocket'), icon: PiggyBank, count: activePockets.value, help: tr('pocketsHelp') },
-  { view: 'income', title: tr('income'), label: '', icon: Banknote, count: counts.value.income, help: tr('incomeSourcesHelp') },
+  { view: 'assets', title: tr('assetsAndDebts'), label: '', icon: Landmark, tone: 'blue', count: counts.value.wealth, help: tr('assetsAndDebtsHelp') },
+  { view: 'pockets', title: tr('pockets'), label: activePockets.value === 0 ? '' : tr('addPocket'), icon: PiggyBank, tone: 'fund', count: activePockets.value, help: tr('pocketsHelp') },
+  { view: 'income', title: tr('income'), label: '', icon: Banknote, tone: 'in', count: counts.value.income, help: tr('incomeSourcesHelp') },
   { view: 'categories', title: tr('categories'), label: nothingIn(counts.value.category) ? '' : tr('addCategoryLabel'), icon: Tags, count: counts.value.category, help: tr('groupItemsByTypeTrySalaryUnderIncome') },
   { view: 'people', title: tr('people'), label: nothingIn(counts.value.person) ? '' : tr('addPerson'), icon: Users, count: counts.value.person, help: tr('seeWhoOwnsEachItemAndUpdateTheir') },
   { view: 'ledger', title: tr('ledger'), label: '', icon: BookText, count: null, help: tr('everyAmountAndMove') },
@@ -101,7 +101,7 @@ function onImported() {
     </header>
     <nav class="house-manage" :aria-label="$t('householdManagement')">
       <PageLink v-for="item in areas" :key="item.title" :to="ownPage[item.view] ? monthLink(ownPage[item.view]) : {path:'/admin', query:{ view:item.view }}" :current="view === item.view" :chosen="chosen === item.view">
-        <component :is="item.icon" aria-hidden="true" />
+        <component :is="item.icon" aria-hidden="true" :style="item.tone && { color: `color-mix(in srgb, var(--chart-${item.tone}) 75%, var(--wt-text))` }" />
         <span>{{ item.title }}</span><b v-if="item.count !== null">{{ item.count }}</b>
       </PageLink>
     </nav>
