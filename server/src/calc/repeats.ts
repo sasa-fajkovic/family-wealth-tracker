@@ -16,6 +16,15 @@ export function hasBegun({ since = '' }: Schedule, month: string) {
   return month >= since
 }
 
+export function endsRun({ filled, budget }: Pick<BudgetData, 'filled' | 'budget'>, { id, every }: CostLine, month: string) {
+  const before = filled.filter(key => key < month)
+  const lineIn = (key: string) => costsOf(budget.months[key]).find(line => line.id === id)
+  const last = before.filter(lineIn).at(-1)
+  if (every !== 0 || !last) return false
+  const run = { every: lineIn(last)!.every ?? 1, first: last }
+  return isDue(run, month) && !before.some(key => key > last && isDue(run, key))
+}
+
 export function isAwaited({ filled, current }: Pick<BudgetData, 'filled' | 'current'>, month: string) {
   return month >= current && !filled.includes(month)
 }

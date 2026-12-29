@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
+import { getBudgetState } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
-import { editMonth } from '../../composables/useBudgetMonth'
+import { editMonth, expectedIn } from '../../composables/useBudgetMonth'
 import { usePlanRemoval, useRemoval } from '../../composables/useRemoval'
 import { tr } from '../../i18n'
 import type { HouseholdMonth, IconId } from '../../types'
-import type { BudgetMonth, Payment } from '../../types/budget'
+import type { BudgetMonth, CostLine, Payment } from '../../types/budget'
 import { amountInput, budgetMoney, monthName, paymentLabels } from '../../utils/budget'
 import { inputCents, lineKey, removalEdit, typedCents } from '../../utils/budgetAmounts'
+import { costKey, earlierCosts } from '../../utils/earlierCosts'
 import { assetsIn } from '../../utils/household'
-import { hasKeyboard } from '../../utils/keyboard'
 import { changedMonths, isRunning, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
 import CategoryField from '../ui/CategoryField.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
@@ -17,6 +18,7 @@ import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
+import CostName from './CostName.vue'
 import DayField from './DayField.vue'
 import PaymentMark from './PaymentMark.vue'
 import RepeatFields from './RepeatFields.vue'
@@ -71,9 +73,23 @@ const noted = computed(() => {
 const setAside = computed(() => pocket.value?.amount_cents ?? 0)
 const laterFilled = props.data.filled_months.some(key => key > month)
 
+const earlier = shallowRef<CostLine[]>([])
+if (!row) {
+  const { costs, later, skipped = [] } = props.data
+  const here = [...costs, ...later.costs, ...skipped, ...expectedIn(props.data)?.costs ?? []]
+  getBudgetState().show(({ budget }) => { earlier.value = earlierCosts(budget, here) }).catch(() => {})
+}
+function reuse(cost: CostLine) {
+  name.value = cost.name
+  category.value = cost.category_id
+  icon.value = cost.icon
+  person.value = cost.person_id ?? ''
+}
+
 async function save() {
+  const key = costKey({ name: name.value, category_id: category.value, person_id: person.value })
   const { costs, later } = await editMonth(month, { costs: [{
-    id: row?.id, name: name.value.trim(), category_id: category.value, amount_cents: inputCents(amount.value), day: Number(day.value) || null,
+    id: row?.id ?? earlier.value.find(cost => costKey(cost) === key)?.id, name: name.value.trim(), category_id: category.value, amount_cents: inputCents(amount.value), day: Number(day.value) || null,
     icon: icon.value ?? null, person_id: person.value || null, property_id: owner.value || null, payment: payment.value || null, repeat: repeatEdit(schedule.value, before), pocket_id: paidFrom.value || null,
     ...(share.value && saving.value && { share_cents: share.value }), ...(noted.value && { note: note.value.trim() }),
   }] })
@@ -96,14 +112,14 @@ async function remove() {
   <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addCost')" :save="save" :remove="row && remove" :remove-label="removeLabel(before, running)" @close="$emit('close')">
     <div class="name-pair">
       <IconField v-model="icon" kind="item" section="costs" :name="name" :category="group?.name" :color="group?.color ?? row?.color" :fallback="group?.icon" />
-      <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('costExample')"></label>
+      <CostName v-model="name" :earlier="earlier" :household="household" @pick="reuse" />
     </div>
     <CategoryField v-model="category" :categories="categories" />
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" />
       <DayField v-model="day" />
     </div>
-    <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :ends="running && !(listed?.ended && listed.continued)" :before="before" />
+    <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :ends="running && !(listed?.every && listed.ended && listed.continued)" :before="before" />
     <p class="form-hint">{{ changedMonths(data, schedule, before, listed, { running }) }}</p>
     <ChoiceField v-model="paidFrom" :label="$t('paidFrom')" :options="payers" />
     <label v-if="share" class="form-check">
