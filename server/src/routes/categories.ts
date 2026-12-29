@@ -7,7 +7,7 @@ import { categoryId } from '../calc/categories.js'
 import { itemRoles } from '../shared/itemRoles.js'
 import { readDb, mutateDb } from '../storage/index.js'
 import type { Category, Database } from '../models/index.js'
-import { costsOf } from '../models/budget.js'
+import { costLines, distinctCosts } from '../models/budget.js'
 import { categoryTypeSchema, colorSchema, iconSchema } from '../models/fields.js'
 import { toSlug } from '../shared/slug.js'
 import { created } from '../util/responses.js'
@@ -74,14 +74,10 @@ function categoryIndex(db: Database, id: string): number {
   return idx
 }
 
-function costLines({ budget }: Database) {
-  return [...Object.values(budget?.months ?? {}).flatMap(costsOf), ...budget?.repeats?.costs ?? []]
-}
-
 function budgetUses(db: Database, id: string) {
-  const costs = costLines(db).filter(line => line.category_id === id)
+  const costs = costLines(db.budget).filter(line => line.category_id === id)
   const spent = (db.budget?.movements ?? []).filter(({ to }) => to.kind === 'spent' && to.category_id === id)
-  return [...new Map(costs.map(({ id, name }) => [id, { id, name }])).values(), ...spent.map(({ id, note, date }) => ({ id, name: note || date }))]
+  return [...distinctCosts(costs), ...spent.map(({ id, note, date }) => ({ id, name: note || date }))]
 }
 
 function withCategory(db: Database, idx: number, category: Category): Database {
@@ -131,7 +127,7 @@ router.delete('/:id', zValidator('query', deleteQuery, hook), async (c) => {
     const affected = [...db.assets.filter(a => a.category_id === id), ...budgetUses(db, id)]
     if ((affected.length && !reassignTo) || (expected !== undefined && String(affected.length) !== expected)) throw new HTTPException(409, { res: c.json({ needs_reassign: true, assets: affected, error: 'Move the linked items to another category with reassign_to.' }, 409) })
     if (reassignTo && (reassignTo === id || target?.type !== current.type)) throw invalidField('reassign_to', 'Invalid reassign_to category')
-    for (const line of [...costLines(db), ...(db.budget?.movements ?? []).map(({ to }) => to)]) {
+    for (const line of [...costLines(db.budget), ...(db.budget?.movements ?? []).map(({ to }) => to)]) {
       if ('category_id' in line && line.category_id === id) line.category_id = reassignTo
     }
     return { ...db, categories: db.categories.filter(record => record.id !== id),

@@ -69,7 +69,7 @@ export interface BalanceEntry extends MonthlyBalance {
 }
 
 export interface HouseholdMonth {
-  property_expenses?: { id: string; property_id: string; label: string; amount_cents: number }[]
+  property_expenses?: { id: string; property_id: string; person_id?: string; label: string; amount_cents: number }[]
   month: string
   persons: Person[]
   categories: Category[]

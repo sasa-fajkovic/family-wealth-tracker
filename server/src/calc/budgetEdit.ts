@@ -197,7 +197,7 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, note, repeat: s
 
 function editCost(draft: Draft, edit: CostEdit) {
   const { db, budget, repeats, month, later } = draft
-  const { id, name, amount_cents, category, category_id, day, icon, property_id, payment, pocket_id, pocket, repeat: schedule, later: stop, skip } = edit
+  const { id, name, amount_cents, category, category_id, day, icon, person_id, property_id, payment, pocket_id, pocket, repeat: schedule, later: stop, skip } = edit
   if (id && skip !== undefined) {
     skipCost(draft, id, skip)
     return
@@ -232,7 +232,7 @@ function editCost(draft: Draft, edit: CostEdit) {
   if (category && !group) throw new RangeError(`There is no cost category "${category}". Add the category first.`)
   const from = pocket_id || (pocket && pocket_id !== null) ? findPocket(budget.pockets, pocket_id ?? undefined, pocket) : undefined
   if (from?.archived && from.id !== line?.pocket_id) throw new RangeError(`Restore the pocket "${from.name}" before changing its money.`)
-  const values = { name, category_id: group, amount_cents, day, icon, property_id, payment, pocket_id: from?.id ?? pocket_id }
+  const values = { name, category_id: group, amount_cents, day, icon, person_id, property_id, payment, pocket_id: from?.id ?? pocket_id }
   const created = { id: id ?? randomUUID(), name: name!, category_id: group!, amount_cents: amount_cents! }
   const continued = later.some(plannedIn)
   const returns = !line && schedule?.first === month && !isAwaited(draft, month)

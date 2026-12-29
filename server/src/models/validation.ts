@@ -84,6 +84,7 @@ function validateLinks(db: Database) {
   for (const item of db.assets) checkLink(item.id, item.property_id, items.get(item.id) !== 'asset')
   if (!db.budget) return
   const pockets = new Set(db.budget.pockets.map(pocket => pocket.id))
+  const people = new Set(db.persons.map(person => person.id))
   const checkCategory = (record: string, id: string) => check(kinds.get(id) === 'expense', 'category_id', record, 'Choose an expense category.')
   const checkWealth = (record: string, id: string) => check(['asset', 'liability'].includes(items.get(id) ?? ''), 'asset_id', record, 'Choose an asset or a debt.')
   const checkPocket = (record: string, id: string) => check(pockets.has(id), 'pocket_id', record, 'This pocket does not exist.')
@@ -91,6 +92,7 @@ function validateLinks(db: Database) {
   const checkCost = (line: CostLine) => {
     checkCategory(line.id, line.category_id)
     checkLink(line.id, line.property_id)
+    check(!line.person_id || people.has(line.person_id), 'person_id', line.id, 'This person does not exist.')
     if (line.pocket_id) checkPocket(line.id, line.pocket_id)
   }
   db.budget.repeats?.costs.forEach(checkCost)

@@ -40,7 +40,7 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
 ```
 
 - **Income** amounts are not part of the budget. They are the data points of `cash-inflow` items in `datapoints.csv`. The budget keeps only an optional payment day in `income_days` and an optional note in `income_notes`. A day or a note without a recorded amount in its month is removed. Both move with the amount when its month changes.
-- **Costs** use a category of type `expense`. The `id` is unique in its month and stays the same when a month is copied, so the same `id` in two months is the same cost. `property_id` links a cost to an asset, such as a home or a car. `payment` is `direct-debit` or `manual`, a payment you start yourself; it is left out when it is neither, such as a card payment. `pocket_id` means the cost is paid from that pocket and not from the income of the month.
+- **Costs** use a category of type `expense`. The `id` is unique in its month and stays the same when a month is copied, so the same `id` in two months is the same cost. `person_id` is the person the cost belongs to; it is left out when the whole household shares the cost. `property_id` links a cost to an asset, such as a home or a car. `payment` is `direct-debit` or `manual`, a payment you start yourself; it is left out when it is neither, such as a card payment. `pocket_id` means the cost is paid from that pocket and not from the income of the month.
 - **Skipped** are the repeating costs that are left out of this month only. They keep their values, count in no total and come back in later months. The same `id` is never in `costs` too.
 - **Repeats** are the costs and income that are not due every month. See [repeating items](#repeating-items).
 - **Changes** are the new amounts of monthly costs from a later month on. See [planned changes](#planned-changes).
@@ -97,7 +97,7 @@ A monthly cost takes its values from the last filled month. An entry in `changes
 
 In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already set aside. `left_cents` should be 0. A negative value means that more is planned than the income of the month. A pocket balance can be negative too.
 
-`previous_cents` is the same line in the last filled month before, for income the month before. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. `unbalanced_months` lists the filled months with a `left_cents` other than 0. `uncopied_moves_cents` is what the moves of the month in `copied_from` took out of `available` minus what they brought in: the copy has that much left, because moves are not copied. The ledger lists the plan lines without a day first, then everything by date. An item that shares its name with an item of someone else has its `owner` there. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost. A ledger line has the note of its plan line or move, and an empty one without it.
+`previous_cents` is the same line in the last filled month before, for income the month before. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. `unbalanced_months` lists the filled months with a `left_cents` other than 0. `uncopied_moves_cents` is what the moves of the month in `copied_from` took out of `available` minus what they brought in: the copy has that much left, because moves are not copied. The ledger lists the plan lines without a day first, then everything by date. An item that shares its name with an item of someone else has its `owner` there, and so has every cost that belongs to a person. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost. A ledger line has the note of its plan line or move, and an empty one without it.
 
 ### What comes next
 
@@ -147,7 +147,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 ```
 
 - `amount_cents: null` removes the line. For income it deletes the data point.
-- An existing cost, pocket line or wealth line changes only in the given fields. `null` clears `day`, `note`, `icon`, `property_id`, `payment` and `pocket_id`. An empty `note` clears it too.
+- An existing cost, pocket line or wealth line changes only in the given fields. `null` clears `day`, `note`, `icon`, `person_id`, `property_id`, `payment` and `pocket_id`. An empty `note` clears it too.
 - A `note` belongs to the line of this month, also when the same edit changes later months. It is ignored when the month has no such line after the edit.
 - A new cost needs a name, an amount and `category_id` or `category`. A `category` or `pocket` name is matched ignoring case. Both must exist, an unknown name returns 400.
 - An income amount updates the data point of that month and keeps its id and notes.
@@ -183,12 +183,13 @@ Clear removes the costs, pocket lines, wealth lines, days and notes. Income, mov
 - A pocket with an amount, a move or a cost cannot be deleted. Archive it instead.
 - An asset or debt in a wealth line or a move cannot be deleted. Close it instead. Deleting an income source also removes its amounts, days, notes and repeats, and needs a confirmation when it has any amount or repeat.
 - Deleting a cost category needs `reassign_to` when it is in use. All months, moves and repeats follow.
+- Deleting a person needs `reassign_to` when items or costs belong to them. All months and repeats follow.
 - An income source with later amounts, or an asset or debt with later budget amounts or moves, can be closed only after those are removed.
 - An item with recorded or repeating amounts cannot move between an income category and an asset or debt category. Add a new item instead.
 
 ## Older data
 
-A budget from an earlier version is converted at startup, or when a full household backup is restored. The code is in [`upgradeBudget.ts`](../server/src/storage/upgradeBudget.ts). An earlier version of the app does not start with a file that was converted or that has a repeating item, a planned change, a skipped cost, a cost paid from a pocket, a note on a line, a day on a pocket line, a move to investing and loans in general or an expected end of a debt, so going back needs the backup made before the upgrade.
+A budget from an earlier version is converted at startup, or when a full household backup is restored. The code is in [`upgradeBudget.ts`](../server/src/storage/upgradeBudget.ts). An earlier version of the app does not start with a file that was converted or that has a repeating item, a planned change, a skipped cost, a cost of one person, a cost paid from a pocket, a note on a line, a day on a pocket line, a move to investing and loans in general or an expected end of a debt, so going back needs the backup made before the upgrade.
 
 - Every payment becomes a line in each month it was due. A weekly payment becomes one line with the sum of the month. Months more than ten years ahead are filled only when a payment, a change or a target names them.
 - Planned income becomes a data point only where none was recorded. Income without a household item gets a new income source.

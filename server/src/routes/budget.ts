@@ -39,7 +39,8 @@ export const monthEdit = z.object({
   income: z.array(z.object({ asset_id: idSchema, amount_cents: amount, day, note, repeat, later }).strict().refine(changesSchedule, wrongSchedule)).optional(),
   costs: z.array(z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
-    amount_cents: amount.optional(), day, note, icon: iconSchema.nullable().optional(), property_id: idSchema.nullable().optional(), payment: paymentSchema.nullable().optional(),
+    amount_cents: amount.optional(), day, note, icon: iconSchema.nullable().optional(),
+    person_id: idSchema.nullable().optional(), property_id: idSchema.nullable().optional(), payment: paymentSchema.nullable().optional(),
     repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later, skip: z.boolean().optional(),
   }).strict().refine(row => changesSchedule(row) || changesAmount(row), 'Use later only to remove or stop a cost or with only its id and a new amount, and repeat only to keep it.')
     .refine(row => row.skip === undefined || (row.id && Object.keys(row).length === 2), 'Use skip only together with the id of a cost.')).optional(),

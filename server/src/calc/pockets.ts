@@ -1,6 +1,6 @@
 import type { PocketBill, PocketRow, RepeatRow } from '../../../contracts/budget.js'
 import type { Budget, MonthEntries, Movement } from '../models/budget.js'
-import { dated, emptyMonth, entriesOf, lastFilled, type BudgetData } from './budgetData.js'
+import { costOwner, dated, emptyMonth, entriesOf, lastFilled, type BudgetData } from './budgetData.js'
 import { carriedMonth, isAwaited, plannedMonth } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
@@ -42,10 +42,10 @@ function pocketBills(data: BudgetData, month: string, later: RepeatRow[]) {
   const monthly = entries.costs.filter(line => line.every === undefined && !repeats.some(repeat => repeat.id === line.id))
   const planned = new Map([...entries.costs.map(line => ({ ...line, next: month })), ...later].map(row => [row.id, row]))
   const bills = new Map<string, PocketBill[]>()
-  for (const { id, name, amount_cents, day, pocket_id, every } of [...monthly.map(line => ({ ...line, every: 1 as const })), ...repeats]) {
+  for (const { id, name, person_id, amount_cents, day, pocket_id, every } of [...monthly.map(line => ({ ...line, every: 1 as const })), ...repeats]) {
     if (!pocket_id) continue
     const { next, amount_cents: due } = planned.get(id) ?? { next: month, amount_cents }
-    const bill = { id, name, amount_cents: due, every, next, ...(day && { day }), share_cents: Math.ceil(amount_cents / every) }
+    const bill = { id, name, ...costOwner(data, { person_id }), amount_cents: due, every, next, ...(day && { day }), share_cents: Math.ceil(amount_cents / every) }
     bills.set(pocket_id, [...bills.get(pocket_id) ?? [], bill].sort((a, b) => a.next.localeCompare(b.next)))
   }
   return bills
