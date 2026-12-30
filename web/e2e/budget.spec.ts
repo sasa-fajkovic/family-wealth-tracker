@@ -733,7 +733,7 @@ test('a cost shows whether it is a direct debit or a payment made by hand', asyn
   await editMonth(request, '2031-02', willowMonth(ids, holidays.id))
   await openPlan(page, '2031-02')
   const row = (name: string) => page.locator('.plan-row').filter({ has: page.getByRole('link', { name, exact: true }) })
-  const mark = (name: string, kind: string) => row(name).getByTitle(kind, { exact: true })
+  const mark = (name: string, kind: string) => row(name).locator('.payment-mark').filter({ hasText: kind })
   await expect(page.locator('.payment-mark')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Add cost', exact: true }).click()
@@ -752,7 +752,12 @@ test('a cost shows whether it is a direct debit or a payment made by hand', asyn
   const rent = dialog(page, 'Edit Rent')
   await choose(rent.getByRole('combobox', { name: 'Payment', exact: true }), 'Manual payment')
   await save(rent)
-  await expect(mark('Rent', 'Manual payment')).toBeVisible()
+  await mark('Rent', 'Manual payment').hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Manual payment', { timeout: 500 })
+  await mark('Nursery meals', 'Direct debit').hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Direct debit', { timeout: 500 })
+  await page.mouse.move(0, 0)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
   await expect(row('Groceries').locator('.payment-mark')).toHaveCount(0)
 
   await page.goto('/budget?month=2031-03')
