@@ -59,7 +59,7 @@ const details = computed(() => {
       </li>
       <li v-for="payment in line.paid" :key="payment.id">
         <button type="button" aria-haspopup="dialog" @click="$emit('payment', payment.id, $event.currentTarget as HTMLElement)">
-          <NoteMark :note="payment.note" />{{ joined($t('fromPocket', { name: payment.pocket }), dayLabel(payment.date)) }}
+          <NoteMark :note="payment.note" /> {{ joined($t('fromPocket', { name: payment.pocket }), dayLabel(payment.date)) }}
         </button>
         <span v-if="!single" class="plan-amount">{{ budgetMoney(payment.amount_cents) }}</span>
       </li>

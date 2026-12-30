@@ -28,6 +28,7 @@ const router = createRouter({
 })
 
 followPages(router)
+rememberMonth(new URLSearchParams(window.location.search).get('month'))
 
 const preloadErrors = new WeakSet<Error>()
 window.addEventListener('vite:preloadError', event => preloadErrors.add(event.payload))
