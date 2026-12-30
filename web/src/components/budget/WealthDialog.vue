@@ -6,7 +6,7 @@ import { usePlanRemoval, useRemoval } from '../../composables/useRemoval'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth } from '../../types/budget'
 import { amountInput, monthName } from '../../utils/budget'
-import { inputCents, lineKey } from '../../utils/budgetAmounts'
+import { inputCents, lineKey, unplannedItems } from '../../utils/budgetAmounts'
 import { isActiveItem } from '../../utils/household'
 import { itemNames } from '../../utils/itemNames'
 import { hasKeyboard } from '../../utils/keyboard'
@@ -23,7 +23,7 @@ const removal = useRemoval()
 const removeInPlan = usePlanRemoval(() => emit('close'))
 const { month } = props.data
 const line = props.data.wealth.find(({ asset_id }) => asset_id === props.action.id)
-const row = line ?? props.data.open_debts?.find(({ asset_id }) => asset_id === props.action.id)
+const row = line ?? unplannedItems(props.data).find(({ asset_id }) => asset_id === props.action.id)
 const used = new Set(props.data.wealth.map(({ asset_id }) => asset_id))
 const kinds = new Set(props.household.categories.filter(({ type }) => type === 'asset' || type === 'liability').map(({ id }) => id))
 const itemName = itemNames(props.household)

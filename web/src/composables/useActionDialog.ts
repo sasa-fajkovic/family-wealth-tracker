@@ -18,6 +18,7 @@ export interface BudgetAction {
   day?: number
   from?: string
   to?: string
+  pay?: true
 }
 const key: InjectionKey<ReturnType<typeof provideActionDialog>> = Symbol('action-dialog')
 const text = (value: unknown) => typeof value === 'string' ? value : undefined

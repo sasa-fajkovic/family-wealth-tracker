@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { byYear, costRows, costTrace, endFigure, historyItems, incomeRows, lastYear, monthlyEnd, pocketTrace, reached, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
+import { byYear, costRows, costTrace, endFigure, historyItems, incomeRows, itemPayments, lastYear, monthlyEnd, pocketTrace, reached, rowNear, sinceFigure, wealthHistory } from '../src/design/history/history.ts'
 import { balancePage, origin, pocketEntries, pocketGroup, pocketOf } from '../src/utils/pocketWealth.ts'
 
 const categories = [
@@ -178,4 +178,22 @@ test('a monthly cost ends with its last month in a row, whatever is paid later',
   assert.equal(monthlyEnd({ '2026-01': month(line), '2026-02': month(once), '2026-05': month(once) }, 'club'), '2026-02')
   assert.equal(monthlyEnd({ '2026-01': month(line), '2026-02': { ...month(), skipped: [line] } }, 'club'), undefined)
   assert.equal(monthlyEnd({ '2026-01': month(once), '2026-02': month() }, 'club'), undefined)
+})
+
+test('payments of an item come from the plan and from moves, the newest first', () => {
+  const wealth = (amount_cents, more) => ({ wealth: [{ asset_id: 'loan', amount_cents, ...more }, { asset_id: 'fund', amount_cents: 700 }] })
+  const move = (id, date, from, to, amount_cents, note = '') => ({ id, date, from, to: { kind: 'wealth', id: to }, amount_cents, note })
+  const payments = itemPayments({
+    months: { '2026-01': wealth(65000), '2026-02': wealth(65000, { day: 31, note: 'By hand' }), '2026-03': wealth(0) },
+    pockets: [{ id: 'reserve', name: 'Reserve' }],
+    movements: [
+      move('a', '2026-01-20', { kind: 'pocket', id: 'reserve' }, 'loan', 10000, 'Extra'), move('b', '2026-03-02', { kind: 'existing' }, 'loan', 5000), move('c', '2026-03-05', { kind: 'available' }, 'loan', 300),
+      move('d', '2026-03-09', { kind: 'wealth', id: 'fund' }, 'loan', 200), move('e', '2026-03-09', { kind: 'pocket', id: 'reserve' }, 'fund', 900),
+      { ...move('f', '2026-03-10', { kind: 'wealth', id: 'loan' }, '', 100), to: { kind: 'pocket', id: 'reserve' } },
+    ],
+  }, 'loan', [{ id: 'fund', name: 'Fund' }])
+  assert.deepEqual(payments.map(({ item, month, date, source, note, cents }) => [item, date ?? month, source, note || undefined, cents]), [
+    ['move:d', '2026-03-09', 'Fund', undefined, 200], ['move:c', '2026-03-05', 'Income', undefined, 300], ['move:b', '2026-03-02', 'Money you already had', undefined, 5000],
+    ['wealth:loan', '2026-02-28', 'Income', 'By hand', 65000], ['move:a', '2026-01-20', 'Reserve', 'Extra', 10000], ['wealth:loan', '2026-01', 'Income', undefined, 65000],
+  ])
 })

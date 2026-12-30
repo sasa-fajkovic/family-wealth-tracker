@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { wealthLine } from '../src/design/plan.ts'
+import { paidFromPockets, wealthLine } from '../src/design/plan.ts'
 import { costGroups, inputCents, leftState, lineAmount, lineEdit, linesEdit, noteEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
 
 const month = {
@@ -82,15 +82,16 @@ test('an open debt without a line counts only once it has an amount', () => {
   assert.deepEqual([totals.wealth_cents, totals.left_cents], [62500, 100000])
 })
 
-test('a debt says what was paid from pockets this month', () => {
-  const move = (from, to, amount_cents) => ({ source: 'move', from, to, amount_cents })
-  const [holidays, reserve] = ['Holidays', 'Reserve'].map(label => ({ kind: 'pocket', id: label, label }))
-  const [boat, etf] = ['boat', 'etf'].map(id => ({ kind: 'wealth', id }))
-  const ledger = [move(holidays, boat, 20000), move(reserve, boat, 5000), move(holidays, boat, 6500), move(holidays, etf, 100), move(boat, holidays, 300), move({ kind: 'available' }, boat, 700)]
-  const detail = (id, kind, lines) => wealthLine({ asset_id: id, name: id, owner: 'Robin', kind, date: null, amount_cents: 0, previous_cents: null }, lines).detail.replaceAll('\u00a0', ' ')
-  assert.equal(detail('boat', 'liability', ledger), 'Robin · 265,00 € from Holidays · 50,00 € from Reserve')
-  assert.equal(detail('boat', 'liability'), 'Robin')
-  assert.equal(detail('etf', 'asset', ledger), 'Robin')
+test('what pockets paid comes on top of the planned amount and changes no total', () => {
+  const paid = [{ id: 'm1', date: '2027-01-03', pocket_id: 'holidays', pocket: 'Holidays', amount_cents: 20000, note: '' }, { id: 'm2', date: '2027-01-09', pocket_id: 'reserve', pocket: 'Reserve', amount_cents: 5000, note: '' }]
+  const row = { asset_id: 'boat', name: 'Boat', owner: 'Robin', kind: 'liability', color: '#111111', date: null, amount_cents: 100000, previous_cents: null, paid }
+  const line = wealthLine(row)
+  assert.deepEqual([line.cents, line.detail, paidFromPockets(line), paidFromPockets({})], [100000, 'Robin', 25000, 0])
+  const plan = { ...month, open_debts: [{ asset_id: 'boat', amount_cents: 0, paid }], paid_items: [{ asset_id: 'bonds', amount_cents: 0, paid }] }
+  assert.deepEqual(withAmounts(plan, () => undefined), plan)
+  assert.equal(lineAmount(plan, 'wealth:bonds'), 0)
+  const { totals, paid_items } = withAmounts(plan, key => key === 'wealth:bonds' ? 2500 : undefined)
+  assert.deepEqual([totals.wealth_cents, totals.left_cents, paid_items[0].amount_cents, paid_items[0].paid], [62500, 100000, 2500, paid])
 })
 
 test('typed amounts update the totals and the pocket balance before they are saved', () => {

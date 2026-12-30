@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import type { BudgetEdits } from '../../composables/useBudgetEdits'
-import { joined, type PlanLine } from '../../design/plan'
+import { joined, paidFromPockets, type PlanLine } from '../../design/plan'
 import BudgetActions, { type LineAction } from '../../design/family/BudgetActions.vue'
 import Glyph from '../../design/Glyph.vue'
 import { tr } from '../../i18n'
@@ -12,37 +12,57 @@ import NoteMark from './NoteMark.vue'
 import PaymentMark from './PaymentMark.vue'
 
 const props = defineProps<{ line: PlanLine; before?: string; edits: BudgetEdits; actions: LineAction[]; to: RouteLocationRaw }>()
-defineEmits<{ note: [opener: HTMLElement] }>()
+defineEmits<{ note: [opener: HTMLElement]; payment: [id: string, opener: HTMLElement] }>()
 const { typed, removed, recorded, invalid, type, leave, escape } = props.edits
 const changed = computed(() => props.edits.edited(props.line.key))
 const removal = computed(() => removed.get(props.line.key))
 const gone = computed(() => props.edits.isGone(props.line.key))
 const noted = computed(() => !!props.line.note && !props.line.skipped && !gone.value)
+const change = computed(() => joined(changed.value && tr('wasAmount', { amount: budgetMoney(recorded(props.line.key)) }), removal.value?.label))
+const fixed = computed(() => props.line.expected || props.line.skipped || props.line.fixed || gone.value)
+const total = computed(() => props.line.cents + paidFromPockets(props.line))
+const planned = computed(() => !!props.line.cents || !!change.value)
+const single = computed(() => !planned.value && props.line.paid?.length === 1)
 const details = computed(() => {
-  const { key, owner, date, detail, previous, cents, expected, skipped } = props.line
+  const { owner, date, detail, previous, cents, expected, skipped, paid } = props.line
   if (skipped) return joined(owner, tr('skippedThisMonth'))
-  if (changed.value || removal.value) return joined(owner, changed.value && tr('wasAmount', { amount: budgetMoney(recorded(key)) }), removal.value?.label)
+  if (change.value && !paid) return joined(owner, change.value)
   const before = previous !== null && !(expected && previous === cents) && `${props.before ?? tr('lastMonth')}: ${budgetMoney(previous)}`
-  return joined(!!date && dayLabel(date), detail, before)
+  return joined(!paid && !!date && dayLabel(date), detail, before)
 })
 </script>
 
 <template>
-  <li class="plan-row" :class="{ grey: line.expected || line.skipped || gone }" :data-line="line.key">
+  <li class="plan-row" :class="{ grey: line.expected || line.skipped || (gone && !line.paid), split: line.paid }" :data-line="line.key">
     <Glyph :name="line.name" :icon="line.icon" :type="line.type" :color="line.color" :item-color="line.itemColor" />
     <div class="plan-name">
       <RouterLink :to="to">{{ line.name }}</RouterLink>
-      <small v-if="details || line.payment || noted" :class="{ changed: changed || removal }">
+      <small v-if="details || line.payment || noted" :class="{ changed: change && !line.paid }">
         <PaymentMark :payment="line.payment" />
         <button v-if="noted" type="button" class="note-open" :aria-label="$t('noteFor', { name: line.name })" @click="$emit('note', $event.currentTarget as HTMLElement)"><NoteMark :note="line.note" /></button>
         {{ details }}
       </small>
       <small v-if="line.warning" class="short">{{ line.warning }}</small>
     </div>
-    <component :is="line.skipped || gone ? 's' : 'span'" v-if="line.expected || line.skipped || line.fixed || gone" class="plan-amount">{{ budgetMoney(gone ? recorded(line.key) : line.cents) }}</component>
+    <strong v-if="line.paid" class="plan-amount">{{ budgetMoney(total) }}</strong>
+    <component :is="line.skipped || gone ? 's' : 'span'" v-else-if="fixed" class="plan-amount">{{ budgetMoney(gone ? recorded(line.key) : line.cents) }}</component>
     <AmountCell v-else :label="line.name" :cents="line.cents" :draft="typed.get(line.key)" :invalid="invalid(line.key)" :changed="changed"
       @type="type(line.key, $event)" @leave="leave(line.key)" @escape="escape(line.key, $event)" />
-    <i v-if="line.fixed" class="line-menu" />
-    <BudgetActions v-else :name="line.name" :actions="actions" />
+    <BudgetActions v-if="actions.length" :name="line.name" :actions="actions" />
+    <i v-else class="line-menu" />
+    <ul v-if="line.paid" class="plan-parts">
+      <li v-if="planned">
+        <small :class="{ changed: change }">{{ joined($t('fromIncome'), change || (!!line.date && dayLabel(line.date))) }}</small>
+        <component :is="gone ? 's' : 'span'" v-if="fixed" class="plan-amount">{{ budgetMoney(gone ? recorded(line.key) : line.cents) }}</component>
+        <AmountCell v-else :label="line.name" :cents="line.cents" :draft="typed.get(line.key)" :invalid="invalid(line.key)" :changed="changed"
+          @type="type(line.key, $event)" @leave="leave(line.key)" @escape="escape(line.key, $event)" />
+      </li>
+      <li v-for="payment in line.paid" :key="payment.id">
+        <button type="button" aria-haspopup="dialog" @click="$emit('payment', payment.id, $event.currentTarget as HTMLElement)">
+          <NoteMark :note="payment.note" />{{ joined($t('fromPocket', { name: payment.pocket }), dayLabel(payment.date)) }}
+        </button>
+        <span v-if="!single" class="plan-amount">{{ budgetMoney(payment.amount_cents) }}</span>
+      </li>
+    </ul>
   </li>
 </template>

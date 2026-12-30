@@ -1,5 +1,5 @@
 import type {
-  BudgetMonth, BudgetOverview, BudgetTotals, CostRow, IncomeRow, LedgerEnd, LedgerLine, MonthSummary, PocketHistory, WealthRow,
+  BudgetMonth, BudgetOverview, BudgetTotals, CostRow, IncomeRow, LedgerEnd, LedgerLine, MonthSummary, PocketHistory, PocketPayment, WealthRow,
 } from '../../../contracts/budget.js'
 import { costsOf, type Movement } from '../models/budget.js'
 import { isActiveInMonth } from '../shared/household.js'
@@ -40,24 +40,47 @@ function costRows(data: BudgetData, month: string, { entries }: Pick<MonthConten
   })
 }
 
+function pocketPayments(data: BudgetData, month: string) {
+  const paid = new Map<string, PocketPayment[]>()
+  for (const { id, date, from, to, amount_cents, note } of data.moves.get(month) ?? []) {
+    if (from.kind !== 'pocket' || to.kind !== 'wealth' || !to.id) continue
+    paid.set(to.id, [...paid.get(to.id) ?? [], { id, date, pocket_id: from.id, ...pocketName(data, from.id)!, amount_cents, note }])
+  }
+  for (const rows of paid.values()) rows.sort((a, b) => a.date.localeCompare(b.date))
+  return paid
+}
+
+function wealthAmounts(data: BudgetData, month: string) {
+  const amounts = new Map(entriesOf(data, month).wealth.map(line => [line.asset_id, line.amount_cents]))
+  for (const [id, rows] of pocketPayments(data, month)) amounts.set(id, (amounts.get(id) ?? 0) + sum(rows.map(row => row.amount_cents)))
+  return amounts
+}
+
 function wealthRows(data: BudgetData, month: string, { entries }: Pick<MonthContent, 'entries'> = contentOf(data, month)): WealthRow[] {
-  const previous = new Map(entriesOf(data, lastFilled(data, month) ?? '').wealth.map(line => [line.asset_id, line.amount_cents]))
+  const previous = wealthAmounts(data, lastFilled(data, month) ?? '')
+  const payments = pocketPayments(data, month)
   return entries.wealth.map(line => {
     const { asset, category, owner, style } = data.items.get(line.asset_id)!
+    const paid = payments.get(asset.id)
     return {
       ...line, name: asset.name, owner, kind: category.type === 'liability' ? 'liability' : 'asset', ...style,
-      previous_cents: previous.get(line.asset_id) ?? null, ...dated(month, line.day),
+      previous_cents: previous.get(line.asset_id) ?? null, ...dated(month, line.day), ...(paid && { paid }),
     }
   })
 }
 
-function openDebts(data: BudgetData, month: string) {
+function unplannedItems(data: BudgetData, month: string) {
   const planned = new Set(entriesOf(data, month).wealth.map(line => line.asset_id))
-  const wealth = [...data.items.values()].filter(({ asset, category }) => {
+  const paid = pocketPayments(data, month)
+  const items = [...data.items.values()].filter(({ asset }) => !planned.has(asset.id))
+  const open = items.filter(({ asset, category }) => {
     const [first] = data.observations.history(asset.id)
-    return category.type === 'liability' && !planned.has(asset.id) && first && first.year_month <= month && isActiveInMonth(asset, month)
-  }).map(({ asset }) => ({ asset_id: asset.id, amount_cents: 0 }))
-  return wealthRows(data, month, { entries: { ...emptyMonth, wealth } })
+    return category.type === 'liability' && first && first.year_month <= month && isActiveInMonth(asset, month)
+  })
+  const rows = (some: typeof items) => wealthRows(data, month, { entries: { ...emptyMonth, wealth: some.map(({ asset }) => ({ asset_id: asset.id, amount_cents: 0 })) } })
+  const open_debts = rows(open)
+  const paid_items = rows(items.filter(item => !open.includes(item) && paid.has(item.asset.id)))
+  return { ...(open_debts.length && { open_debts }), ...(paid_items.length && { paid_items }) }
 }
 
 function moveEnd(data: BudgetData, end: Movement['from'] | Movement['to']): LedgerEnd {
@@ -148,10 +171,9 @@ export function budgetMonth(data: BudgetData, month: string): BudgetMonth {
   }
   const awaited = isAwaited(data, month) ? expectedContent(data, month) : undefined
   const left = awaited ? awaited.entries.skipped ?? [] : skipped
-  const open_debts = openDebts(data, month)
   return {
     revision: data.revision, month, filled: data.filled.includes(month), ...(copied_from && { copied_from, uncopied_moves_cents: uncopiedMoves(data, copied_from) }), ...(copy_from && { copy_from }),
-    filled_months: data.filled, unbalanced_months: unbalanced(data), totals: monthTotals(data, month), ...rows, ...(open_debts.length && { open_debts }), ledger: monthLedger(data, month, rows),
+    filled_months: data.filled, unbalanced_months: unbalanced(data), totals: monthTotals(data, month), ...rows, ...unplannedItems(data, month), ledger: monthLedger(data, month, rows),
     ...(left.length && { skipped: costRows(data, month, { entries: { ...entriesOf(data, month), costs: left } }) }),
     later, monthly_income: monthlyIncome(data), ...(awaited && { expected: { income: incomeRows(data, month, awaited), costs: costRows(data, month, awaited), wealth: wealthRows(data, month, awaited) } }),
   }

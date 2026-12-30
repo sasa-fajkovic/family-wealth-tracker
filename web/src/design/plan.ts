@@ -1,9 +1,9 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { BudgetMonth, CostRow, IncomeRow, LedgerLine, Payment, PocketRow, WealthRow } from '../types/budget'
+import type { BudgetMonth, CostRow, IncomeRow, Payment, PocketPayment, PocketRow, WealthRow } from '../types/budget'
 import type { IconId } from '../types'
 import { tr } from '../i18n.ts'
 import { budgetMoney } from '../utils/budget.ts'
-import { lineKey, pocketWarning, type LineKey, type LineKind } from '../utils/budgetAmounts.ts'
+import { lineKey, pocketWarning, sumCents, type LineKey, type LineKind } from '../utils/budgetAmounts.ts'
 import { everyText, isRunning, planEnd, repeatText, type Interval } from '../utils/repeats.ts'
 
 export const planParts = ['income', 'costs', 'pockets', 'wealth'] as const
@@ -31,6 +31,7 @@ export interface PlanLine {
   continued?: boolean
   pocket?: string
   payment?: Payment
+  paid?: PocketPayment[]
   note?: string
   earlier?: string
   last?: string
@@ -73,25 +74,21 @@ export function pocketLine(row: PocketRow, color: string, month: string): PlanLi
   }
 }
 
-function pocketPayments(ledger: LedgerLine[], id: string) {
-  const paid = new Map<string, number>()
-  for (const { from, to, amount_cents } of ledger) {
-    if (from.kind === 'pocket' && from.label && to.kind === 'wealth' && to.id === id) paid.set(from.label, (paid.get(from.label) ?? 0) + amount_cents)
-  }
-  return [...paid].map(([name, cents]) => `${budgetMoney(cents)} ${tr('fromPocket', { name })}`)
-}
-
-export function wealthLine(row: WealthRow, ledger: LedgerLine[] = []): PlanLine {
-  const { asset_id, name, owner, kind, icon, color, icon_color, date, note, amount_cents, previous_cents } = row
+export function wealthLine(row: WealthRow): PlanLine {
+  const { asset_id, name, owner, kind, icon, color, icon_color, date, note, amount_cents, previous_cents, paid } = row
   return {
-    key: lineKey('wealth', asset_id), kind: 'wealth', id: asset_id, name, detail: joined(owner, ...kind === 'liability' ? pocketPayments(ledger, asset_id) : []), type: kind, icon, color, itemColor: icon_color, date,
-    cents: amount_cents, previous: previous_cents, note,
+    key: lineKey('wealth', asset_id), kind: 'wealth', id: asset_id, name, detail: owner, type: kind, icon, color, itemColor: icon_color, date,
+    cents: amount_cents, previous: previous_cents, note, paid,
   }
 }
 
-export function expectedLines({ income, costs, wealth }: Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>, month: string, ledger?: LedgerLine[]) {
+export function paidFromPockets({ paid = [] }: Pick<PlanLine, 'paid'>) {
+  return sumCents(paid)
+}
+
+export function expectedLines({ income, costs, wealth }: Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>, month: string) {
   const expected = (line: PlanLine) => ({ ...line, expected: true })
-  return { income: income.map(row => expected(incomeLine(row))), costs: costs.map(row => expected(costLine(row, month))), wealth: wealth.map(row => expected(wealthLine(row, ledger))) }
+  return { income: income.map(row => expected(incomeLine(row))), costs: costs.map(row => expected(costLine(row, month))), wealth: wealth.map(row => expected(wealthLine(row))) }
 }
 
 export function linePage({ kind, id }: Pick<PlanLine, 'kind' | 'id'>, month: string, from: 'plan' | 'calendar' | PlanPart = 'plan'): RouteLocationRaw {

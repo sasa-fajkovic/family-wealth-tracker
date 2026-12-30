@@ -6,6 +6,7 @@ import { useMonthPlan } from '../../composables/useBudgetMonth'
 import { joined } from '../plan'
 import type { Asset } from '../../types'
 import { budgetMoney, signedMoney } from '../../utils/budget'
+import { unplannedItems } from '../../utils/budgetAmounts'
 import { formatMonth } from '../../utils/format'
 import { isActiveItem } from '../../utils/household'
 import { inventoryKey } from '../../composables/useInventory'
@@ -39,6 +40,8 @@ const payments = computed(() => {
       .map(line => row('income:' + line.asset_id, line.name, tr('income'), line.amount_cents)),
     ...plan.value.wealth.filter(line => linkedIds.value.has(line.asset_id) && line.amount_cents)
       .map(line => row('wealth:' + line.asset_id, line.name, tr('loanPayment'), -line.amount_cents)),
+    ...[...plan.value.wealth, ...unplannedItems(plan.value)].filter(line => linkedIds.value.has(line.asset_id))
+      .flatMap(({ name, paid = [] }) => paid.map(({ id, pocket, amount_cents }) => row('move:' + id, name, joined(tr('loanPayment'), tr('fromPocket', { name: pocket })), -amount_cents))),
     ...costs.value.map(line => row('cost:' + line.id, line.label, joined(names.value.get(line.person_id ?? ''), tr('cost')), -line.amount_cents)),
   ]
 })

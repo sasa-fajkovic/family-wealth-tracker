@@ -1965,6 +1965,20 @@
         "note": "Train tickets to the coast"
       },
       {
+        "id": "b3dd1315-53eb-5ea0-89ad-ba2567747eb8",
+        "date": "2023-12-28",
+        "from": {
+          "kind": "pocket",
+          "id": "emergency"
+        },
+        "to": {
+          "kind": "wealth",
+          "id": "briar-loan"
+        },
+        "amount_cents": 50000,
+        "note": "Extra payment at the end of the year"
+      },
+      {
         "id": "e3d10bf4-6a9b-5f32-af78-b2c8d50d064e",
         "date": "2024-01-09",
         "from": {
@@ -2004,6 +2018,20 @@
         },
         "amount_cents": 20000,
         "note": "One more night at the coast"
+      },
+      {
+        "id": "6e161ec5-68c7-50db-844e-cc63853d469a",
+        "date": "2024-02-12",
+        "from": {
+          "kind": "pocket",
+          "id": "repairs"
+        },
+        "to": {
+          "kind": "wealth",
+          "id": "briar-loan"
+        },
+        "amount_cents": 10000,
+        "note": ""
       },
       {
         "id": "99f626d4-00f2-5c15-b626-540ee610a366",

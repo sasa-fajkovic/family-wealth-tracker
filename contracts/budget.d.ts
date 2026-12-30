@@ -177,6 +177,14 @@ export interface PocketRow extends Pocket, Dated, Compared {
   needed_cents?: number
   short?: { month: string; amount_cents: number }
 }
+export interface PocketPayment {
+  id: string
+  date: string
+  pocket_id: string
+  pocket: string
+  amount_cents: number
+  note: string
+}
 export interface WealthRow extends Dated, Compared {
   asset_id: string
   name: string
@@ -185,6 +193,7 @@ export interface WealthRow extends Dated, Compared {
   color: string
   icon?: IconId
   icon_color?: string
+  paid?: PocketPayment[]
 }
 export interface LedgerEnd {
   kind: 'income' | 'available' | 'existing' | 'pocket' | 'wealth' | 'cost' | 'spent'
@@ -222,6 +231,7 @@ export interface BudgetMonth {
   pockets: PocketRow[]
   wealth: WealthRow[]
   open_debts?: WealthRow[]
+  paid_items?: WealthRow[]
   ledger: LedgerLine[]
   later: { costs: RepeatRow[]; income: RepeatRow[] }
   monthly_income: string[]

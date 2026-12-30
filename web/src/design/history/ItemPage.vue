@@ -25,6 +25,7 @@ import Figures, { type Figure } from './Figures.vue'
 import ItemFrame from './ItemFrame.vue'
 import LinkedMoney from './LinkedMoney.vue'
 import MonthList from './MonthList.vue'
+import Payments from './Payments.vue'
 import { endFigure, incomeRows, lastYear, monthsBetween, reached, sinceFigure, wealthHistory, type HistoryItem, type ItemLine, type MonthRow } from './history'
 
 const props = defineProps<{ item: HistoryItem; points: DataPoint[] }>()
@@ -53,7 +54,7 @@ const recorded = computed(() => {
 const latest = computed(() => recorded.value[recorded.value.length - 1])
 const plan = shallowRef<BudgetMonth>()
 const mine = (row: { asset_id: string }) => row.asset_id === props.item.id
-const noted = computed(() => [...plan.value?.income ?? [], ...plan.value?.wealth ?? []].find(mine)?.note)
+const noted = computed(() => [...plan.value?.income ?? [], ...plan.value?.wealth.filter(({ amount_cents }) => !amount_cents) ?? []].find(mine)?.note)
 const expected = computed((): MonthRow | undefined => {
   const row = plan.value?.expected?.income.find(mine)
   return row && { month: plan.value!.month, amount: row.amount_cents / 100, change: null, lines: [] }
@@ -144,6 +145,7 @@ watch(() => props.points, () => {
     <p v-else class="none">{{ $t('noEntriesYet') }}</p>
     <template #side>
       <LinkedMoney v-if="!income && !item.debt" :asset="asset" />
+      <Payments v-if="!income" :id="item.id" :items="items" />
       <section v-if="noted" class="wt-card notes">
         <h2>{{ joined($t('note'), formatMonth(plan!.month)) }}</h2>
         <p class="note-text">{{ noted }}</p>
