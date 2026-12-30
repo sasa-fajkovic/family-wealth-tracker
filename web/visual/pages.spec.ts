@@ -67,6 +67,8 @@ const dialogs: Record<string, View> = {
   'add-wealth': ['/budget?add=wealth'],
   'edit-wealth': ['/budget?item=wealth:aster-holdings'],
   move: ['/budget?add=move'],
+  'move-target': ['/budget?add=move', page => page.getByRole('combobox', { name: 'To', exact: true }).click()],
+  'pay-from-pocket': ['/budget', menu('Willow Studio mortgage balance', 'Pay from pocket')],
   copy: ['/budget?copy=1'],
   'unsaved-changes': ['/budget', inTurn(changed, click('.wt-section-tabs a[href^="/calendar"]'))],
   'clear-month': ['/budget', button('Clear month')],

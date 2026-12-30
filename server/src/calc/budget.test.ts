@@ -191,6 +191,43 @@ test('a debt without a line is listed from its first balance through its closing
   assert.deepEqual([february.filled, february.wealth, february.ledger, february.totals.wealth_cents], [false, [], [], 0])
 })
 
+test('what pockets pay for an investment or a debt is listed with it and never changes what is left', () => {
+  const plan = {
+    pockets, months: {
+      '2024-02': month({ wealth: [{ asset_id: 'loan', amount_cents: 100000 }], pockets: [{ pocket_id: 'car', amount_cents: 90000 }] }),
+      '2024-03': month({ wealth: [{ asset_id: 'loan', amount_cents: 100000 }] }),
+    },
+  }
+  const points = [point('loan', '2024-01', -9000), point('lantern', '2024-02', 1900), point('lantern', '2024-03', 1000)]
+  const without = household(plan, points)
+  const paid = household({ ...plan, movements: [
+    move('late', '2024-02-20', holiday, loan, 2500), move('early', '2024-02-03', car, loan, 10000), move('fund', '2024-02-05', car, fund, 50000),
+    move('other', '2024-02-06', existing, loan, 700), move('general', '2024-02-07', car, investing, 100), move('next', '2024-04-01', car, loan, 50000),
+  ] }, points)
+  const payments = (rows?: { paid?: object[] }[]) => rows?.map(({ paid }) => paid)
+  const early = { id: 'early', date: '2024-02-03', pocket_id: 'car', pocket: 'Car', amount_cents: 10000, note: '' }
+  const february = show(paid, '2024-02')
+  assert.deepEqual(february.totals, show(without, '2024-02').totals)
+  assert.deepEqual(february.wealth.map(row => row.amount_cents), [100000])
+  assert.deepEqual(payments(february.wealth), [[early, { ...early, id: 'late', date: '2024-02-20', pocket_id: 'holiday', pocket: 'Holiday', amount_cents: 2500 }]])
+  assert.deepEqual(february.paid_items?.map(row => [row.name, row.kind, row.amount_cents, row.paid?.length]), [['World Fund', 'asset', 0, 1]])
+  assert.equal(february.open_debts, undefined)
+
+  const march = show(paid, '2024-03')
+  assert.deepEqual([march.wealth[0].previous_cents, march.wealth[0].paid, march.paid_items], [112500, undefined, undefined])
+  assert.equal(show(without, '2024-03').wealth[0].previous_cents, 100000)
+  const april = show(paid, '2024-04')
+  assert.deepEqual([april.filled, april.paid_items], [false, undefined])
+  assert.deepEqual(april.open_debts?.map(row => [row.amount_cents, row.previous_cents, row.paid?.[0].amount_cents]), [[0, 100000, 50000]])
+})
+
+test('a month that waits for a copy keeps what a pocket already paid', () => {
+  const now = readBudget(household({ pockets, months: { '2024-02': month({ wealth: [{ asset_id: 'loan', amount_cents: 1000 }] }) }, movements: [move('m', '2024-03-02', car, loan, 500)] }).db, [], '2024-03')
+  const { filled, expected } = budgetMonth(now, '2024-03')
+  assert.equal(filled, false)
+  assert.deepEqual(expected?.wealth.map(row => [row.amount_cents, row.paid?.map(({ pocket, amount_cents }) => [pocket, amount_cents])]), [[1000, [['Car', 500]]]])
+})
+
 test('previous amounts come from the last filled month, for income from the month before', () => {
   const line = { id: 'power', name: 'Power', category_id: 'home' }
   const plan = household({ pockets, months: {

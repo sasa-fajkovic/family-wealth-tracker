@@ -148,6 +148,30 @@ export function costRows(months: Budget['months'], id: string): MonthRow[] {
     .map(cost => ({ month, amount: cost.amount_cents / 100, change: null, lines: [] })))
 }
 
+function planDate(month: string, day?: number) {
+  const [year, part] = month.split('-').map(Number)
+  return day ? `${month}-${String(Math.min(day, new Date(Date.UTC(year, part, 0)).getUTCDate())).padStart(2, '0')}` : undefined
+}
+
+export interface ItemPayment {
+  item: string
+  month: string
+  date?: string
+  source: string
+  note?: string
+  cents: number
+}
+export function itemPayments({ months, movements, pockets }: Pick<Budget, 'months' | 'movements' | 'pockets'>, id: string, assets: Pick<Asset, 'id' | 'name'>[]): ItemPayment[] {
+  const names = new Map([...pockets.map(({ id, name }) => ['pocket:' + id, name] as const), ...assets.map(({ id, name }) => ['wealth:' + id, name] as const)])
+  const planned = Object.entries(months).flatMap(([month, { wealth }]) => wealth.filter(line => line.asset_id === id && line.amount_cents)
+    .map(({ day, note, amount_cents }) => ({ item: 'wealth:' + id, month, date: planDate(month, day), source: tr('income'), note, cents: amount_cents })))
+  const moved = movements.filter(({ to }) => to.kind === 'wealth' && to.id === id).map(({ id: move, date, from, note, amount_cents }) => ({
+    item: 'move:' + move, month: date.slice(0, 7), date, note, cents: amount_cents,
+    source: 'id' in from ? names.get(from.kind + ':' + from.id) ?? from.id : tr(from.kind === 'available' ? 'income' : 'moneyYouAlreadyHad'),
+  }))
+  return [...planned, ...moved].sort((a, b) => (b.date ?? b.month).localeCompare(a.date ?? a.month))
+}
+
 export function monthlyEnd(months: Budget['months'], id: string) {
   const lineIn = (month: string) => months[month].costs.find(cost => cost.id === id)
   const filled = Object.keys(months).sort().filter(month => months[month].costs.length && !months[month].skipped?.some(cost => cost.id === id))

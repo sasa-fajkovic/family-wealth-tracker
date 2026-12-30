@@ -14,7 +14,7 @@ import { useQuery } from '../composables/useQuery'
 import { moneySpans, useSharedFilters } from '../composables/useSharedFilters'
 import { monthsBetween } from '../design/history/history'
 import MoneyList from '../design/insights/MoneyList.vue'
-import { crossedOut, monthsOf, moneyView, type Grouping, type MoneyRow } from '../design/insights/money'
+import { crossedOut, monthsOf, moneyView, paidByPocket, type Grouping, type MoneyRow } from '../design/insights/money'
 import InsightsHeading from '../design/InsightsHeading.vue'
 import { partLabels, planParts, type PlanPart } from '../design/plan'
 import { difference } from '../design/projections/model'
@@ -34,9 +34,9 @@ import { formatWholeEur } from '../utils/formatters'
 const tones = { income: 'main', costs: 'out', pockets: 'fund', wealth: 'blue' } as const
 const groupings: Record<PlanPart, { id: Grouping; label: string }[]> = {
   income: [{ id: 'person', label: tr('person') }, { id: 'category', label: tr('category') }, { id: 'source', label: tr('source') }],
-  costs: [{ id: 'person', label: tr('person') }, { id: 'category', label: tr('category') }, { id: 'cost', label: tr('cost') }],
+  costs: [{ id: 'person', label: tr('person') }, { id: 'category', label: tr('category') }, { id: 'cost', label: tr('cost') }, { id: 'payer', label: tr('paidFrom') }],
   pockets: [],
-  wealth: [],
+  wealth: [{ id: 'item', label: tr('item') }, { id: 'payer', label: tr('paidFrom') }],
 }
 
 const { now, entries, error, reading, reload } = useMoney()
@@ -76,7 +76,8 @@ const views = computed(() => kinds.value.map(kind => {
   const facts = { months: span.value, end: end.value, grouping: grouping.value[kind], hidden: crossedOut[kind] }
   const view = moneyView(all, facts)
   const list = facts.grouping === 'source' && !year.value ? moneyView(all.filter(({ ended }) => !ended), facts) : view
-  return { kind, name: tr(partLabels[kind]), tone: tones[kind], ...view, list }
+  const offered = groupings[kind].filter(({ id }) => id !== 'payer' || all.some(paidByPocket))
+  return { kind, name: tr(partLabels[kind]), tone: tones[kind], ...view, list, groupings: offered, fromPockets: view.pocketed[year.value ? 'total' : 'latest'] }
 }))
 const columns = computed(() => [['income', 'pockets'], ['costs', 'wealth']].map(kinds => views.value.filter(({ kind }) => kinds.includes(kind))))
 const shown = computed(() => {
@@ -117,6 +118,7 @@ watch([picked, years], ([asked, all]) => {
             <template v-if="shown.length === 1 && !year && difference(view.latest, view.previous) !== null"><Change :value="difference(view.latest, view.previous)" :debt="view.kind === 'costs'" /> {{ $t('vsLastMonth') }} · </template>
             <span v-if="view.average !== null" class="money-average">{{ $t('monthlyAverage') }} <b>{{ formatWholeEur(view.average) }}</b></span>
             <template v-if="shown.length === 1 && view.recorded && view.recorded < view.expected"> · {{ $t('monthsRecordedCount', { recorded: view.recorded, count: view.expected }, view.expected) }}</template>
+            <span v-if="view.fromPockets" class="money-average from-pockets">{{ $t('paidFromPockets') }} <b>{{ formatWholeEur(view.fromPockets) }}</b></span>
           </WealthFigure>
         </div>
       </template>
@@ -147,7 +149,7 @@ watch([picked, years], ([asked, all]) => {
         <template v-else>
           <div v-for="(column, index) in columns" :key="index" class="money-column">
             <MoneyList v-for="view in column" :key="view.kind" :name="view.kind" v-model="grouping[view.kind]" :title="view.name" :tone="view.tone" :rows="view.list.rows" :total="view.list.total" :period="period(view.list.first)"
-              :empty="year || recent ? $t('nothingIn', { period: period() }) : $t('noRecordedEntriesYet')" :groupings="groupings[view.kind]" :state="view.state" @toggle="toggle(view.kind, $event)" @all="toggle(view.kind, { entries: entries[view.kind].map(({ id }) => id), state: view.state })" />
+              :empty="year || recent ? $t('nothingIn', { period: period() }) : $t('noRecordedEntriesYet')" :groupings="view.groupings" :state="view.state" @toggle="toggle(view.kind, $event)" @all="toggle(view.kind, { entries: entries[view.kind].map(({ id }) => id), state: view.state })" />
           </div>
         </template>
       </div>
@@ -161,6 +163,7 @@ watch([picked, years], ([asked, all]) => {
 .money-figures.pair :deep(.wealth-figure) { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
 .money-figures.pair :deep(h2) { align-self: end; }
 .money-average b { color: var(--wt-text); font-weight: 640; font-variant-numeric: tabular-nums; }
+.from-pockets { display: block; }
 .money-chart { position: relative; }
 .money-chart > p { position: absolute; inset: 0 0 2.45rem; display: grid; place-items: center; color: var(--wt-text-muted); }
 .money-next { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }

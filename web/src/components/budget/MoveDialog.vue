@@ -4,6 +4,7 @@ import { ArrowRight } from '@lucide/vue'
 import { deleteMovement, getBudgetMonth, getHouseholdMonth, saveMovement } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { useDataRefresh } from '../../composables/useDataRefresh'
+import { joined } from '../../design/plan'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, LedgerEnd } from '../../types/budget'
@@ -21,6 +22,7 @@ const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: 
 defineEmits<{ close: [] }>()
 const { notifyDataPointsChanged } = useDataRefresh()
 const { month } = props.data
+const paying = !!props.action.pay
 const line = props.data.ledger.find(({ id, source }) => source === 'move' && id === props.action.id)
 const old = line && { month, from: endKey(line.from), to: endKey(line.to), amount: line.amount_cents }
 
@@ -51,15 +53,17 @@ const archived = props.data.pockets.find(({ id, archived }) => archived && [old?
 const isItem = (end?: LedgerEnd) => end?.kind === 'wealth' && !!end.id
 const uncounted = !!line && !line.booked && (isItem(line.from) || isItem(line.to))
 const places = computed(() => itemPlaces(shown.value.household))
+const liabilities = new Set(props.household.categories.filter(({ type }) => type === 'liability').map(({ id }) => id))
+const debts = new Set(props.household.assets.filter(({ category_id }) => liabilities.has(category_id)).map(({ id }) => id))
 const items = computed(() => {
   const listed = places.value.map(place => ({ ...place, label: line ? place.name : withBalance(place.name, place.cents) }))
   const past = [line?.from, line?.to].flatMap(end => end && isItem(end) && !listed.some(({ value }) => value === endKey(end))
-    ? [{ value: endKey(end), name: endLabel(end), label: endLabel(end), cents: 0, debt: false }] : [])
-  return [...listed, ...past].map(item => ({ ...item, group: tr('wealth') }))
+    ? [{ value: endKey(end), name: endLabel(end), label: endLabel(end), cents: 0, debt: debts.has(end.id!) }] : [])
+  return [...listed, ...past].sort((a, b) => Number(a.debt) - Number(b.debt)).map(item => ({ ...item, group: tr(item.debt ? 'debts' : 'assets') }))
 })
 const available = computed(() => ({ value: 'available', label: withBalance(tr('incomeLeft'), balances.value.totals.left_cents), group: tr('budget') }))
 const samePlace = (source: string, target: string) => source === target || (source.startsWith('wealth:') && target === 'wealth')
-const sources = computed(() => [available.value, { value: 'existing', label: tr('moneyYouAlreadyHad'), group: tr('budget') },
+const sources = computed(() => paying ? pockets.value.map(({ value, label }) => ({ value, label })) : [available.value, { value: 'existing', label: tr('moneyYouAlreadyHad'), group: tr('budget') },
   ...pockets.value, ...items.value.filter(({ value, cents, debt }) => value === old?.from || (cents > 0 && !debt))]
   .filter(({ value }) => !samePlace(value, to.value)))
 const targets = computed(() => [available.value, { value: 'spent', label: tr('spent'), group: tr('budget') },
@@ -75,6 +79,7 @@ const itemName = (key: string) => items.value.find(({ value }) => value === key)
 const place = (key: string) => itemName(key) ?? pockets.value.find(({ value }) => value === key)?.name ?? endLabel({ kind: key as LedgerEnd['kind'] })
 const title = computed(() => {
   if (line) return tr('editMove')
+  if (paying) return joined(tr('payFromPocket'), place(to.value))
   return to.value === 'spent' && from.value.startsWith('pocket:') ? tr('spentFrom', { name: place(from.value) }) : tr('moveMoney')
 })
 const recorded = computed(() => {
@@ -99,14 +104,14 @@ const remove = line && (async () => {
 </script>
 
 <template>
-  <BudgetForm :title="title" :action="line || to === 'spent' ? undefined : $t('move')" :save="save" :remove="remove" @close="$emit('close')">
+  <BudgetForm :title="title" :action="line || paying || to === 'spent' ? undefined : $t('move')" :save="save" :remove="remove" @close="$emit('close')">
     <p v-if="archived">{{ $t('restorePocketFirst', { name: archived.name }) }}</p>
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" :autofocus="hasKeyboard()" />
       <button v-if="all" type="button" class="use-all" @click="amount = amountInput(all)">{{ $t('useAll', { amount: budgetMoney(all) }) }}</button>
     </div>
-    <ChoiceField v-model="from" :label="$t('moveSource')" :options="sources" :placeholder="$t('chooseWhere')" required />
-    <ChoiceField v-model="to" :label="$t('moveDestination')" :options="targets" :placeholder="$t('chooseWhere')" required />
+    <ChoiceField v-model="from" :label="$t(paying ? 'pocket' : 'moveSource')" :options="sources" :placeholder="$t('chooseWhere')" required />
+    <ChoiceField v-if="!paying" v-model="to" :label="$t('moveDestination')" :options="targets" :placeholder="$t('chooseWhere')" required />
     <ChoiceField v-if="to === 'spent'" v-model="category" :label="$t('spentOnOptional')" :options="categories">
       <template #option="{ option }"><CategoryOption :name="option.label" :category="option.category" /></template>
     </ChoiceField>

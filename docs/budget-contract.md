@@ -97,7 +97,7 @@ A monthly cost takes its values from the last filled month. An entry in `changes
 
 In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already set aside. `left_cents` should be 0. A negative value means that more is planned than the income of the month. A pocket balance can be negative too.
 
-`previous_cents` is the same line in the last filled month before, for income the month before. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. `unbalanced_months` lists the filled months with a `left_cents` other than 0. `uncopied_moves_cents` is what the moves of the month in `copied_from` took out of `available` minus what they brought in: the copy has that much left, because moves are not copied. The ledger lists the plan lines without a day first, then everything by date. An item that shares its name with an item of someone else has its `owner` there, and so has every cost that belongs to a person. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost. A ledger line has the note of its plan line or move, and an empty one without it.
+`previous_cents` is the same line in the last filled month before, for income the month before. For a wealth line it includes what pockets paid for the item in that month. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. `unbalanced_months` lists the filled months with a `left_cents` other than 0. `uncopied_moves_cents` is what the moves of the month in `copied_from` took out of `available` minus what they brought in: the copy has that much left, because moves are not copied. The ledger lists the plan lines without a day first, then everything by date. An item that shares its name with an item of someone else has its `owner` there, and so has every cost that belongs to a person. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost. A ledger line has the note of its plan line or move, and an empty one without it.
 
 ### What comes next
 
@@ -109,6 +109,8 @@ In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already 
 - `expected` holds the income, costs and wealth lines that a copy of the last filled month would bring. Only a month from the current one on has it, and only until it is filled. Income that is already recorded and skipped costs are left out. Without an earlier filled month it holds only the repeating items. The plan shows it in grey, without a copy.
 - `skipped` lists the costs that are left out of this month only, as rows like those in `costs`.
 - `open_debts` lists the debts without a wealth line in the month, as rows like those in `wealth` with an `amount_cents` of 0. A debt is open from the month of its first balance through its `closed_at`. These rows are not saved: they do not fill the month and are in no total and not in the ledger. An amount for one of them in `PATCH` adds its line. The plan shows them under **Investing & loans**.
+- `paid` on a wealth line and on an open debt lists the moves of the month from a pocket to that item, by date, with the `id` of the move. They come on top of `amount_cents`, which is planned from the income of the month. No total counts them, because the pocket was filled before: `left_cents` and `wealth_cents` stay the same. The plan shows both parts and their sum.
+- `paid_items` lists the other items without a wealth line in the month that a pocket paid for, as rows like those in `open_debts`.
 - `next_change` on a monthly cost is the next entry in `changes` with another amount: the month `from` and the `amount_cents`, null for an end. It is there until the next filled month.
 - A pocket with monthly or repeating costs has `bills`. `amount_cents` is the amount in the month `next`, with the line of that month when it is filled. `share_cents` is the amount of the repeat divided by `every` and rounded up. `needed_cents` is the sum of the shares.
 - `short` says what to add to such a pocket so that it covers all its bills. The balance is followed from the end of the month, or of the last filled month before when the month is not filled, through the next 24 months. Filled months count with their own lines and moves. Months that are not filled count with the bills that a copy brings and with `needed_cents`, or with the carried pocket line when that is larger. `month` is the first month below zero, which can be the shown month itself, and `amount_cents` is the largest amount below zero in all these months.
@@ -120,7 +122,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 | Request | Result |
 | --- | --- |
 | `GET /` | `{revision,budget}` |
-| `GET /months/YYYY-MM` | The month with its totals, income, costs, pockets, wealth lines, ledger, `later`, `expected`, `skipped` and `open_debts` |
+| `GET /months/YYYY-MM` | The month with its totals, income, costs, pockets, wealth lines, ledger, `later`, `expected`, `skipped`, `open_debts` and `paid_items` |
 | `PATCH /months/YYYY-MM` | Changes only the named lines, returns the new month |
 | `POST /months/YYYY-MM/copy` | `{revision,from}`, returns the new month |
 | `POST /months/YYYY-MM/clear` | `{revision}`, returns the new month |
