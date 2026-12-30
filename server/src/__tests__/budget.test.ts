@@ -464,6 +464,37 @@ test('a person with costs is only deleted when someone else takes them over', as
   assert.deepEqual(Object.values((await state()).budget.months).map(entries => entries.costs[0].person_id), ['alex', 'alex'])
 })
 
+test('a pocket belongs to one person or to the whole household', async () => {
+  const holiday = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Holiday', person_id: 'sam' }), 201)
+  assert.deepEqual(holiday, { id: 'holiday', name: 'Holiday', person_id: 'sam' })
+  await withPocket('Car')
+  await edited('2024-01', { pockets: [{ pocket_id: 'holiday', amount_cents: 4000 }, { pocket_id: 'car', amount_cents: 1000 }] })
+  const owners = async () => (await month('2024-01')).pockets.map(row => [row.id, row.person_id, row.owner])
+  const history = async () => (await ok<PocketHistory>(get('/budget/pockets/holiday/history'))).pocket
+  assert.deepEqual(await owners(), [['holiday', 'sam', 'Sam'], ['car', undefined, undefined]])
+  assert.deepEqual(await history(), { ...holiday, owner: 'Sam' })
+
+  assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/holiday', { name: 'Trips' }))).person_id, 'sam')
+  assert.deepEqual(await ok(send('PATCH', '/budget/pockets/holiday', { person_id: null })), { id: 'holiday', name: 'Trips' })
+  await ok(send('PATCH', '/budget/pockets/car', { person_id: 'alex' }))
+  assert.deepEqual(await owners(), [['holiday', undefined, undefined], ['car', 'alex', 'Alex']])
+  assert.deepEqual(await history(), { id: 'holiday', name: 'Trips' })
+  await refused(send('PATCH', '/budget/pockets/car', { person_id: 'nobody' }), 400, /This person does not exist/)
+  await refused(send('POST', '/budget/pockets', { name: 'Garden', person_id: 'nobody' }), 400, /This person does not exist/)
+})
+
+test('a person with a pocket is only deleted when someone else takes it over', async () => {
+  await ok(send('POST', '/persons', { name: 'Robin' }), 201)
+  await ok(send('POST', '/budget/pockets', { name: 'Holiday', person_id: 'robin' }), 201)
+  await ok(send('PATCH', '/budget/pockets/holiday', { archived: true }))
+  const blocked = await send('DELETE', '/persons/robin')
+  assert.equal(blocked.status, 409)
+  assert.deepEqual(((await blocked.json()) as { assets: { id: string }[] }).assets.map(item => item.id), ['holiday'])
+  await refused(send('DELETE', '/persons/robin?reassign_to=alex&expected_count=2'), 409, /Move the linked items to another person/)
+  assert.equal((await send('DELETE', '/persons/robin?reassign_to=alex&expected_count=1')).status, 204)
+  assert.deepEqual((await state()).budget.pockets, [{ id: 'holiday', name: 'Holiday', person_id: 'alex', archived: true }])
+})
+
 test('the overview shows the month, the property only its own costs', async () => {
   await edited('2024-01', january)
   const household = await ok<{ property_expenses: { label: string; property_id: string }[] }>(get('/data-points/months/2024-01?include=household'))

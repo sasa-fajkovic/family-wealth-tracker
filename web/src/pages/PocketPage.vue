@@ -105,7 +105,7 @@ function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: stri
     <ItemFrame v-else-if="pocket" :name="pocket.name" :back="back">
       <template #glyph><Glyph :name="pocket.name" :icon="pocket.icon" type="pocket" :color="color" :item-color="pocket.icon_color" /></template>
       <template #facts>
-        {{ $t('pocket') }}
+        {{ joined($t('pocket'), pocket.owner) }}
         <span v-if="pocket.archived" class="chip">{{ $t('archived') }}</span>
         <span v-if="warning" class="short">{{ warning }}</span>
       </template>

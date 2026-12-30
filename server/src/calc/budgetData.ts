@@ -1,4 +1,4 @@
-import type { CostLine } from '../../../contracts/budget.js'
+import type { CostLine, Pocket } from '../../../contracts/budget.js'
 import type { Database, DataPoint } from '../models/index.js'
 import { daysInMonth, type MonthEntries, type Movement } from '../models/budget.js'
 import { sharesName } from '../shared/household.js'
@@ -66,7 +66,7 @@ export function itemOwner({ items }: BudgetData, id: string) {
   return sharesName([...items.values()].map(item => item.asset), asset) ? { owner } : undefined
 }
 
-export function costOwner({ people }: BudgetData, { person_id }: Pick<CostLine, 'person_id'>) {
+export function ownerOf({ people }: BudgetData, { person_id }: Pick<CostLine | Pocket, 'person_id'>) {
   return person_id ? { owner: people.get(person_id) } : undefined
 }
 

@@ -48,7 +48,7 @@ const { summary, loading } = wealth
 const [category, picked] = [query('category'), query('year')]
 
 const error = computed(() => records.error.value || wealth.error.value)
-const pockets = computed(() => summary.value && pocketEntries(summary.value))
+const pockets = computed(() => summary.value && pocketEntries(summary.value, people.value))
 const categories = computed(() => [...records.categories.value.filter(({ type }) => type === 'asset' || type === 'liability'), ...pockets.value?.categories ?? []])
 const group = computed(() => categories.value.find(({ id }) => id === category.value))
 const history = computed(() => {

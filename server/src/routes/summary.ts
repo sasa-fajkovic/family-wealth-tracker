@@ -29,7 +29,7 @@ const querySchema = z.object({
 
 export function summarize(db: Database, balances: DataPoint[], { range, person, tracking, planned, asOf }: SummaryOptions) {
   const trackingMode = tracking === true
-  const pockets = trackingMode || person ? undefined : pocketWealth(db)
+  const pockets = trackingMode ? undefined : pocketWealth(db, person)
   const dataPoints = [...balances, ...pockets?.dataPoints ?? []]
 
   // Filter categories by tracking mode: wealth view shows asset+liability; cash-inflow view shows only cash-inflow

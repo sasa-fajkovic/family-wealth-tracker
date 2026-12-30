@@ -17,15 +17,15 @@ function pocketHistory(budget: Budget) {
   return changes
 }
 
-export function pocketWealth({ budget }: Database): { categories: Category[]; assets: Asset[]; dataPoints: DataPoint[] } {
+export function pocketWealth({ budget }: Database, person?: string): { categories: Category[]; assets: Asset[]; dataPoints: DataPoint[] } {
   if (!budget) return { categories: [], assets: [], dataPoints: [] }
   const history = pocketHistory(budget)
-  const used = budget.pockets.filter(pocket => history.get(pocket.id)!.size)
+  const used = budget.pockets.filter(pocket => history.get(pocket.id)!.size && (!person || pocket.person_id === person))
   const time = '1970-01-01T00:00:00.000Z'
   return {
     categories: used.length ? [category] : [],
-    assets: used.map(({ name, icon, icon_color, ...pocket }) => ({
-      id: 'pocket:' + pocket.id, name, icon, icon_color, category_id: id, person_id: '', projected_yearly_growth: null, created_at: time,
+    assets: used.map(({ name, icon, icon_color, person_id = '', ...pocket }) => ({
+      id: 'pocket:' + pocket.id, name, icon, icon_color, category_id: id, person_id, projected_yearly_growth: null, created_at: time,
     })),
     dataPoints: used.flatMap(pocket => {
       let balance = 0

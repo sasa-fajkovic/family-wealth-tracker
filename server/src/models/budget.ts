@@ -60,7 +60,7 @@ const entries = z.object({
 }).strict().refine(month => distinct(costsOf(month), row => row.id), { path: ['costs'], message: 'Each cost needs its own id in a month' }) satisfies z.ZodType<MonthEntries>
 
 const pocket = z.object({
-  id: idSchema, name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(),
+  id: idSchema, name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(), person_id: idSchema.optional(),
   archived: z.boolean().optional(),
 }).strict()
 

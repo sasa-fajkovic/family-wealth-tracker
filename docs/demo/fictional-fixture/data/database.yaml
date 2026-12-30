@@ -1827,7 +1827,8 @@
         "id": "holiday",
         "name": "Holiday",
         "icon": "beach",
-        "icon_color": "#BE8119"
+        "icon_color": "#BE8119",
+        "person_id": "aster"
       },
       {
         "id": "repairs",
@@ -1839,7 +1840,8 @@
         "id": "car",
         "name": "Car",
         "icon": "car",
-        "icon_color": "#2594B6"
+        "icon_color": "#2594B6",
+        "person_id": "briar"
       },
       {
         "id": "gifts",

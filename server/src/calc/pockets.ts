@@ -1,6 +1,6 @@
 import type { PocketBill, PocketRow, RepeatRow } from '../../../contracts/budget.js'
 import type { Budget, MonthEntries, Movement } from '../models/budget.js'
-import { costOwner, dated, emptyMonth, entriesOf, lastFilled, type BudgetData } from './budgetData.js'
+import { dated, emptyMonth, entriesOf, lastFilled, ownerOf, type BudgetData } from './budgetData.js'
 import { carriedMonth, isAwaited, plannedMonth } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
@@ -45,7 +45,7 @@ function pocketBills(data: BudgetData, month: string, later: RepeatRow[]) {
   for (const { id, name, person_id, amount_cents, day, pocket_id, every } of [...monthly.map(line => ({ ...line, every: 1 as const })), ...repeats]) {
     if (!pocket_id) continue
     const { next, amount_cents: due } = planned.get(id) ?? { next: month, amount_cents }
-    const bill = { id, name, ...costOwner(data, { person_id }), amount_cents: due, every, next, ...(day && { day }), share_cents: Math.ceil(amount_cents / every) }
+    const bill = { id, name, ...ownerOf(data, { person_id }), amount_cents: due, every, next, ...(day && { day }), share_cents: Math.ceil(amount_cents / every) }
     bills.set(pocket_id, [...bills.get(pocket_id) ?? [], bill].sort((a, b) => a.next.localeCompare(b.next)))
   }
   return bills
@@ -93,7 +93,7 @@ export function pocketRows(data: BudgetData, month: string, later: RepeatRow[]):
     const paid = bills.get(pocket.id)
     const short = shortage?.get(pocket.id)
     return [{
-      ...pocket, amount_cents, ...dated(month, day), ...(note && { note }), previous_cents: previous.get(pocket.id) ?? null, ...flow, balance_cents,
+      ...pocket, ...ownerOf(data, pocket), amount_cents, ...dated(month, day), ...(note && { note }), previous_cents: previous.get(pocket.id) ?? null, ...flow, balance_cents,
       ...(paid && { bills: paid, needed_cents: needed.get(pocket.id), ...(short && { short }) }),
     }]
   })

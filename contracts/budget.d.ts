@@ -65,6 +65,7 @@ export interface Pocket {
   name: string
   icon?: IconId
   icon_color?: string
+  person_id?: string
   archived?: boolean
 }
 export type MoveFrom =
@@ -167,6 +168,7 @@ export interface PocketBill {
   share_cents: number
 }
 export interface PocketRow extends Pocket, Dated, Compared {
+  owner?: string
   opening_cents: number
   in_cents: number
   out_cents: number
@@ -285,16 +287,18 @@ export interface PocketInput {
   name: string
   icon?: IconId
   icon_color?: string
+  person_id?: string
   starting?: { date: string; amount_cents: number }
 }
 export interface PocketPatch {
   name?: string
   icon?: IconId | null
   icon_color?: string | null
+  person_id?: string | null
   archived?: boolean
 }
 export interface PocketHistory {
-  pocket: Pocket
+  pocket: Pocket & { owner?: string }
   lines: (LedgerLine & { month: string; delta_cents: number; balance_cents: number })[]
 }
 export interface MonthSummary {

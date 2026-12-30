@@ -85,6 +85,7 @@ function validateLinks(db: Database) {
   if (!db.budget) return
   const pockets = new Set(db.budget.pockets.map(pocket => pocket.id))
   const people = new Set(db.persons.map(person => person.id))
+  const checkPerson = (record: string, id?: string) => check(!id || people.has(id), 'person_id', record, 'This person does not exist.')
   const checkCategory = (record: string, id: string) => check(kinds.get(id) === 'expense', 'category_id', record, 'Choose an expense category.')
   const checkWealth = (record: string, id: string) => check(['asset', 'liability'].includes(items.get(id) ?? ''), 'asset_id', record, 'Choose an asset or a debt.')
   const checkPocket = (record: string, id: string) => check(pockets.has(id), 'pocket_id', record, 'This pocket does not exist.')
@@ -92,9 +93,10 @@ function validateLinks(db: Database) {
   const checkCost = (line: CostLine) => {
     checkCategory(line.id, line.category_id)
     checkLink(line.id, line.property_id)
-    check(!line.person_id || people.has(line.person_id), 'person_id', line.id, 'This person does not exist.')
+    checkPerson(line.id, line.person_id)
     if (line.pocket_id) checkPocket(line.id, line.pocket_id)
   }
+  for (const { id, person_id } of db.budget.pockets) checkPerson(id, person_id)
   db.budget.repeats?.costs.forEach(checkCost)
   for (const { asset_id } of db.budget.repeats?.income ?? []) checkIncome(asset_id, 'asset_id', asset_id)
   for (const [month, entries] of Object.entries(db.budget.months)) {

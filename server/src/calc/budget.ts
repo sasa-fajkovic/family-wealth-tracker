@@ -3,7 +3,7 @@ import type {
 } from '../../../contracts/budget.js'
 import { costsOf, type Movement } from '../models/budget.js'
 import { isActiveInMonth } from '../shared/household.js'
-import { contentOf, costOwner, dated, emptyMonth, entriesOf, itemOwner, lastFilled, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
+import { contentOf, dated, emptyMonth, entriesOf, itemOwner, lastFilled, ownerOf, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { pocketRows } from './pockets.js'
 import { carriedMonth, costMonths, earlierMonth, endsRun, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange } from './repeats.js'
 import { adjacentMonth } from './utils.js'
@@ -32,7 +32,7 @@ function costRows(data: BudgetData, month: string, { entries }: Pick<MonthConten
   return entries.costs.map(line => {
     const category = data.categories.get(line.category_id)!
     return {
-      ...line, ...costOwner(data, line), category: category.name, color: category.color, ...(category.icon && { category_icon: category.icon }),
+      ...line, ...ownerOf(data, line), category: category.name, color: category.color, ...(category.icon && { category_icon: category.icon }),
       ...pocketName(data, line.pocket_id), previous_cents: previous.get(line.id) ?? null, ...dated(month, line.day),
       ...((line.every || endsRun(data, line, month)) && !repeats.has(line.id) && { ended: true }), ...(continued.has(line.id) && { continued: true }), ...earlierMonth(data, repeats.get(line.id), month, costMonths(data, line.id)),
       ...nextChange(data, line, month),
@@ -214,5 +214,5 @@ export function pocketHistory(data: BudgetData, id: string): PocketHistory | und
     balance += line.delta_cents
     return { ...line, balance_cents: balance }
   })
-  return { pocket, lines: history.reverse() }
+  return { pocket: { ...pocket, ...ownerOf(data, pocket) }, lines: history.reverse() }
 }

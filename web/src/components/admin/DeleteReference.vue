@@ -31,7 +31,8 @@ const costs = computed(() => {
   const spent = movements.filter(({ to }) => to.kind === 'spent' && to.category_id === id)
   return [...new Map(lines.map(({ id, name, person_id }) => [id, { id, name: joined(name, kind && people.get(person_id ?? '')) }])).values(), ...spent.map(({ id, note, date }) => ({ id, name: note || formatDay(date) }))]
 })
-const linked = computed(() => [...inventory.items.value.filter(item => (kind ? item.category_id : item.person_id) === id), ...costs.value])
+const pockets = computed(() => kind ? [] : budget.value?.pockets.filter(pocket => pocket.person_id === id).map(({ id, name }) => ({ id: 'pocket:' + id, name })) ?? [])
+const linked = computed(() => [...inventory.items.value.filter(item => (kind ? item.category_id : item.person_id) === id), ...costs.value, ...pockets.value])
 const options = computed(() => kind
   ? inventory.categories.value.filter(item => item.id !== id && item.type === kind)
   : inventory.people.value.filter(item => item.id !== id))

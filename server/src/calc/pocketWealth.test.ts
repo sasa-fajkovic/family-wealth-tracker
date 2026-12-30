@@ -42,8 +42,16 @@ test('net worth counts the money in pockets', () => {
   assert.equal(monthly_coverage.total, 1)
 })
 
-test('pockets belong to the household, not to one person or to income', () => {
-  assert.equal(summary({ person: 'a' }).current_total, 1000)
+test('a shared pocket counts for the household, a pocket of a person also for that person', () => {
+  assert.deepEqual([summary({ person: 'a' }).current_total, summary({ person: 'a' }).series.length], [1000, 1])
+  const budget = { ...db.budget!, pockets: db.budget!.pockets.map(pocket => pocket.id === 'trip' ? { ...pocket, person_id: 'a' } : pocket) }
+  const totals = (options = {}) => {
+    const { current_total, asset_series } = summarize({ ...db, budget }, points, { range: 'max', asOf: '2024-05', ...options })
+    return [current_total, asset_series.map(row => [row.asset_id, row.person_id])]
+  }
+  assert.deepEqual(totals({ person: 'a' }), [1050, [['flat', 'a'], ['pocket:trip', 'a']]])
+  assert.deepEqual(totals({ person: 'b' }), [0, []])
+  assert.deepEqual(totals(), [1070.5, [['flat', 'a'], ['pocket:trip', 'a'], ['pocket:car', '']]])
   assert.deepEqual(summary({ tracking: true }).asset_series, [])
 })
 
