@@ -49,12 +49,12 @@ export const monthEdit = z.object({
 }).strict() satisfies z.ZodType<MonthEdit>
 export const monthCopy = z.object({ revision: revisionSchema, from: monthSchema }).strict() satisfies z.ZodType<MonthCopy>
 export const pocketInput = z.object({
-  name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(),
+  name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(), person_id: idSchema.optional(),
   starting: z.object({ date: dateSchema, amount_cents: centsSchema }).strict().optional(),
 }).strict() satisfies z.ZodType<PocketInput>
 export const pocketPatch = z.object({
   name: displayName.optional(), icon: iconSchema.nullable().optional(), icon_color: colorSchema.nullable().optional(),
-  archived: z.boolean().optional(),
+  person_id: idSchema.nullable().optional(), archived: z.boolean().optional(),
 }).strict() satisfies z.ZodType<PocketPatch>
 
 type Audit = { action: string; meta: Record<string, unknown> }

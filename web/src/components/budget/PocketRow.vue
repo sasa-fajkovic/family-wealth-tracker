@@ -12,9 +12,9 @@ import { pocketWarning } from '../../utils/budgetAmounts'
 const props = defineProps<{ row: PocketRow; month: string; color: string }>()
 const { show } = useActionDialog()
 const changes = computed(() => {
-  const { archived, in_cents, out_cents } = props.row
+  const { owner, archived, in_cents, out_cents } = props.row
   const amount = [in_cents, -out_cents].filter(Boolean).map(signedMoney).join(' · ')
-  return [archived && tr('archived'), amount ? tr('amountThisMonth', { amount }) : tr('noChangeThisMonth')].filter(Boolean).join(' · ')
+  return joined(owner, archived && tr('archived'), amount ? tr('amountThisMonth', { amount }) : tr('noChangeThisMonth'))
 })
 const next = computed(() => {
   const bill = props.row.bills?.find(({ every }) => every > 1)

@@ -6,11 +6,12 @@ import { editMonth, openBudgetMonth } from '../../composables/useBudgetMonth'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { distinctColors } from '../../design/planColors'
 import { tr } from '../../i18n'
-import type { IconId } from '../../types'
+import type { HouseholdMonth, IconId } from '../../types'
 import type { BudgetMonth, Pocket, PocketRow } from '../../types/budget'
 import { amountInput, currentMonth, monthName, today } from '../../utils/budget'
 import { inputCents, lineKey } from '../../utils/budgetAmounts'
 import { hasKeyboard } from '../../utils/keyboard'
+import ChoiceField from '../ui/ChoiceField.vue'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
@@ -18,8 +19,7 @@ import BudgetForm from './BudgetForm.vue'
 import DayField from './DayField.vue'
 import UnfilledNote from './UnfilledNote.vue'
 
-defineOptions({ inheritAttrs: false })
-const props = defineProps<{ action: BudgetAction; data: BudgetMonth }>()
+const props = defineProps<{ action: BudgetAction; data: BudgetMonth; household: HouseholdMonth }>()
 defineEmits<{ close: [] }>()
 const { month } = props.data
 const confirm = useDangerConfirm()
@@ -30,6 +30,8 @@ const setsAside = pocket && props.data.filled
 const name = ref(pocket?.name ?? '')
 const icon = ref<IconId | undefined>(pocket?.icon)
 const iconColor = ref(pocket?.icon_color)
+const person = ref(pocket?.person_id ?? '')
+const people = [{ value: '', label: tr('shared') }, ...props.household.persons.map(({ id, name }) => ({ value: id, label: name }))]
 const others = props.data.pockets.filter(row => row !== pocket).map(row => row.name)
 const automaticColor = computed(() => distinctColors([...others, name.value], 'pockets')(name.value))
 const amount = ref(props.action.amount ?? (setsAside ? amountInput(pocket.amount_cents) : ''))
@@ -49,7 +51,7 @@ async function saveLine(row: PocketRow) {
 }
 const saved = ({ id }: Pick<Pocket, 'id'>) => ({ key: lineKey('pocket', id) })
 async function save() {
-  const fields = { name: name.value.trim(), icon: icon.value ?? null, icon_color: iconColor.value ?? null }
+  const fields = { name: name.value.trim(), icon: icon.value ?? null, icon_color: iconColor.value ?? null, person_id: person.value || null }
   if (pocket) {
     const changes = changed(fields, pocket)
     if (Object.keys(changes).length) {
@@ -61,7 +63,7 @@ async function save() {
   }
   const amount_cents = amount.value.trim() ? inputCents(amount.value) : 0
   return saved(await createPocket({
-    name: fields.name, icon: icon.value, icon_color: iconColor.value,
+    name: fields.name, icon: icon.value, icon_color: iconColor.value, person_id: person.value || undefined,
     ...(amount_cents && { starting: { date: month === currentMonth() ? today() : month + '-01', amount_cents } }),
   }))
 }
@@ -94,6 +96,7 @@ const remove = pocket && !pocket.archived ? async () => {
       <IconField v-model="icon" v-model:item-color="iconColor" colored kind="item" section="pocket" :name="name" :color="automaticColor" />
       <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('eGHolidays')"></label>
     </div>
+    <ChoiceField v-if="household.persons.length > 1" v-model="person" :label="$t('person')" :options="people" />
     <fieldset v-if="setsAside" class="pocket-month">
       <legend>{{ $t('setAsideIn', { month: monthName(month) }) }}</legend>
       <div class="form-pair">

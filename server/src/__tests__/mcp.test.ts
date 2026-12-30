@@ -615,6 +615,9 @@ describe('MCP write tools', () => {
     assert.match(errorText(await call(client, 'delete_money_move', { id: move.id })), /Restore the pocket "Rainy day"/)
     data(await call(client, 'save_pocket', { id: 'rainy-day', archived: false }))
     assert.deepEqual(data(await call(client, 'delete_money_move', { id: move.id })), { deleted: move.id })
+    const mine = data<{ pocket: { person_id?: string } }>(await call(client, 'save_pocket', { id: 'rainy-day', person_id: 'alice' })).pocket
+    assert.equal(mine.person_id, 'alice')
+    assert.ok(!('person_id' in data<{ pocket: object }>(await call(client, 'save_pocket', { id: 'rainy-day', person_id: null })).pocket))
     data(await call(client, 'save_pocket', { name: 'Unused' }))
     assert.deepEqual(data(await call(client, 'delete_pocket', { id: 'unused' })), { deleted: 'unused' })
     assert.deepEqual((await storage.readDb()).budget!.pockets.map(row => row.id), ['holiday', 'rainy-day'])

@@ -64,10 +64,10 @@ export function costLine(row: CostRow, month: string): PlanLine {
 }
 
 export function pocketLine(row: PocketRow, color: string, month: string): PlanLine {
-  const { id, name, icon, icon_color, note, amount_cents, previous_cents, balance_cents, needed_cents = 0, archived } = row
+  const { id, name, owner, icon, icon_color, note, amount_cents, previous_cents, balance_cents, needed_cents = 0, archived } = row
   return {
-    key: lineKey('pocket', id), kind: 'pocket', id, name, type: 'pocket', icon, color, itemColor: icon_color, date: null,
-    detail: joined(archived && tr('archived'), tr('nowIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
+    key: lineKey('pocket', id), kind: 'pocket', id, name, owner, type: 'pocket', icon, color, itemColor: icon_color, date: null,
+    detail: joined(owner, archived && tr('archived'), tr('nowIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
     warning: pocketWarning(row, month),
     cents: amount_cents, previous: previous_cents, note, fixed: archived,
   }

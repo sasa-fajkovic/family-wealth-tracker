@@ -60,7 +60,7 @@ const pockets = computed(() => {
   const { month = '', pockets = [] } = view.value ?? {}
   if (!waiting.value) return ordered(pockets.filter(({ archived, amount_cents }) => !archived || amount_cents).map(row => pocketLine(row, pocketColor.value(row), month)))
   return ordered(pockets.flatMap(({ previous_cents, ...row }): PlanLine[] => previous_cents === null || row.archived ? []
-    : [{ ...pocketLine({ ...row, previous_cents }, pocketColor.value(row), month), cents: previous_cents, detail: undefined, warning: undefined, expected: true }]))
+    : [{ ...pocketLine({ ...row, previous_cents }, pocketColor.value(row), month), cents: previous_cents, detail: row.owner, warning: undefined, expected: true }]))
 })
 const wealth = computed(() => {
   const { wealth = [], open_debts = [], ledger } = view.value ?? {}

@@ -141,16 +141,18 @@ test('only the months up to today are reached, months after it stay ahead', () =
 })
 
 test('pockets join the history with the months that changed them', () => {
-  const row = (asset_id, category_id, values, observation_status) => ({ asset_id, asset_name: asset_id, category_id, category_icon: 'savings', color: '#e3aa3d', values, observation_status })
+  const row = (asset_id, category_id, values, observation_status, person_id = '') => ({ asset_id, asset_name: asset_id, category_id, category_icon: 'savings', color: '#e3aa3d', person_id, values, observation_status })
   const { categories, items, points } = pocketEntries({
     months: ['2026-01', '2026-02', '2026-03'],
     asset_series: [
       row('account', 'cash', [1, 1, 1], ['observed', 'carried', 'carried']),
       row('pocket:trips', pocketGroup, [100, 100, 40], ['observed', 'carried', 'observed']),
+      row('pocket:car', pocketGroup, [0, 0, 0], ['missing', 'missing', 'missing'], 'aster'),
     ],
-  })
+  }, [{ id: 'aster', name: 'Aster' }])
   assert.deepEqual(categories.map(({ id, type }) => [id, type]), [[pocketGroup, 'asset']])
-  assert.deepEqual(items.map(({ id, debt, counted }) => [id, debt, counted]), [['pocket:trips', false, true]])
+  assert.deepEqual(items.map(({ id, debt, counted }) => [id, debt, counted]), [['pocket:trips', false, true], ['pocket:car', false, true]])
+  assert.deepEqual(items.map(({ person, asset }) => [person, asset.person_id]), [['', ''], ['Aster', 'aster']])
   assert.deepEqual(points.map(({ year_month, value }) => [year_month, value]), [['2026-01', 100], ['2026-03', 40]])
   assert.deepEqual(wealthHistory(items, points, { today: '2026-03' }).amounts, [100, 100, 40])
 })
