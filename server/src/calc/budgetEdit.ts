@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type {
-  CostEdit, CostLine, CostRepeat, IncomeEdit, IncomeRepeat, MonthEdit, MovementInput, PocketEdit, PocketLine, RepeatEdit, Repeats, WealthEdit, WealthLine,
+  CostChange, CostEdit, CostLine, CostRepeat, IncomeEdit, IncomeRepeat, MonthEdit, MovementInput, PocketEdit, PocketLine, RepeatEdit, Repeats, WealthEdit, WealthLine,
 } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 import { costsOf, emptyBudget, type Budget, type Pocket } from '../models/budget.js'
@@ -10,14 +10,13 @@ import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { dropEmptyMonths, filledMonths } from './budgetState.js'
 import { findCategory, uniqueId } from './categories.js'
 import { checkPocketOpen, checkPockets, withoutIdleLines } from './pockets.js'
-import { carriedMonth, endsRun, hasBegun, isAwaited, isDue } from './repeats.js'
+import { carriedMonth, endsRun, hasBegun, isAwaited, isDue, openCosts, type ScheduledLine } from './repeats.js'
 import { adjacentMonth, currentMonth } from './utils.js'
 
 export interface Household {
   db: Database
   points: DataPoint[]
 }
-type ScheduledLine = CostLine & { first?: string; since?: string }
 interface Draft extends Household {
   budget: Budget
   repeats: Repeats
@@ -97,8 +96,14 @@ function changeFrom(draft: Draft, id: string, amount_cents: number | null) {
   if (!isAwaited(data, month)) return false
   const line = costsOf(carriedMonth(data, month).entries).find(row => row.id === id && row.every === undefined)
   if (!line) return false
-  budget.changes = line.amount_cents === amount_cents ? others : [...others, { id, from: month, amount_cents }].sort((a, b) => a.from.localeCompare(b.from))
+  budget.changes = others
+  if (line.amount_cents !== amount_cents) planChange(budget, { id, from: month, amount_cents })
   return true
+}
+
+function planChange(budget: Budget, change: CostChange) {
+  const others = (budget.changes ?? []).filter(({ id, from }) => id !== change.id || from !== change.from)
+  budget.changes = [...others, change].sort((a, b) => a.from.localeCompare(b.from))
 }
 
 function skipCost(draft: Draft, id: string, skip: boolean) {
@@ -202,7 +207,7 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, note, repeat: s
 
 function editCost(draft: Draft, edit: CostEdit) {
   const { db, budget, repeats, month, later } = draft
-  const { id, name, amount_cents, category, category_id, day, icon, person_id, property_id, payment, pocket_id, pocket, repeat: schedule, later: stop, skip } = edit
+  const { id, name, amount_cents, category, category_id, day, icon, person_id, property_id, payment, pocket_id, pocket, repeat: schedule, later: stop, skip, add } = edit
   if (id && skip !== undefined) {
     skipCost(draft, id, skip)
     return
@@ -228,15 +233,24 @@ function editCost(draft: Draft, edit: CostEdit) {
       remove(repeats.costs, saved)
       if (!planned) dropChanges()
     } else remove(entriesIn(budget, month).costs, line)
+    const before = Object.keys(budget.months).filter(key => key < month && plannedIn(key)).sort().at(-1)
+    if (!planned && (stop || !saved) && before && (!line || plannedIn(before)!.every !== undefined)) planChange(budget, { id, from: month, amount_cents })
     return
   }
-  if (!line && !repeat && (!name || amount_cents === undefined || !(category_id ?? category))) {
+  budget.changes = budget.changes?.filter(change => change.id !== id || change.from !== month || change.amount_cents !== null)
+  const open = add && !line ? openCosts(draftData(draft), month).find(row => row.id === id) : undefined
+  if (add && !line && !open) throw new RangeError('This cost is not in the list of this month. Add it with a name, a category and an amount.')
+  if (!line && !open && !repeat && (!name || amount_cents === undefined || !(category_id ?? category))) {
     throw new RangeError('Enter a name, a category and an amount for a new cost.')
   }
   const group = category_id ?? (category && findCategory(db.categories, 'expense', category)?.id)
   if (category && !group) throw new RangeError(`There is no cost category "${category}". Add the category first.`)
   const from = pocket_id || (pocket && pocket_id !== null) ? findPocket(budget.pockets, pocket_id ?? undefined, pocket) : undefined
   const values = { name, category_id: group, amount_cents, day, icon, person_id, property_id, payment, pocket_id: from?.id ?? pocket_id }
+  if (open) {
+    entriesIn(budget, month).costs.push(change<CostLine>({ ...open, ...(open.every && { every: 0 }) }, values))
+    return id
+  }
   const created = { id: id ?? randomUUID(), name: name!, category_id: group!, amount_cents: amount_cents! }
   const continued = later.some(plannedIn)
   const adding = !stop && !saved && !plannedIn(month)
@@ -270,6 +284,8 @@ function editCost(draft: Draft, edit: CostEdit) {
     put(repeats.costs, saved, change<CostRepeat>({ ...next, every, first: first! }, { since: sinceMonth(saved, month, monthlyBefore) }))
   } else remove(repeats.costs, saved)
   if (every !== 1 && !(adding && continued)) dropChanges()
+  const after = adjacentMonth(month, 1)
+  if (stop && line && after && !endsRun(draft, line, month)) planChange(budget, { id: line.id, from: after, amount_cents: null })
   return created.id
 }
 

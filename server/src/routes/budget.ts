@@ -42,19 +42,20 @@ export const monthEdit = z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
     amount_cents: amount.optional(), day, note, icon: iconSchema.nullable().optional(),
     person_id: idSchema.nullable().optional(), property_id: idSchema.nullable().optional(), payment: paymentSchema.nullable().optional(),
-    repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later, skip: z.boolean().optional(),
+    repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later, skip: z.boolean().optional(), add: z.literal(true).optional(),
   }).strict().refine(row => changesSchedule(row) || changesAmount(row), 'Use later only to remove or stop a cost or with only its id and a new amount, and repeat only to keep it.')
-    .refine(row => row.skip === undefined || (row.id && Object.keys(row).length === 2), 'Use skip only together with the id of a cost.')).optional(),
+    .refine(row => row.skip === undefined || (row.id && Object.keys(row).length === 2), 'Use skip only together with the id of a cost.')
+    .refine(row => !row.add || (row.id && typeof row.amount_cents === 'number' && !row.repeat && !row.later), 'Use add only with the id of a cost and an amount, and without repeat or later.')).optional(),
   pockets: z.array(z.object({ pocket_id: idSchema.optional(), pocket: displayName.optional(), amount_cents: amount.optional(), day, note }).strict()).optional(),
   wealth: z.array(z.object({ asset_id: idSchema, amount_cents: amount.optional(), day, note }).strict()).optional(),
 }).strict() satisfies z.ZodType<MonthEdit>
 export const monthCopy = z.object({ revision: revisionSchema, from: monthSchema }).strict() satisfies z.ZodType<MonthCopy>
 export const pocketInput = z.object({
-  name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(), person_id: idSchema.optional(),
+  name: displayName, description: z.string().trim().optional(), icon: iconSchema.optional(), icon_color: colorSchema.optional(), person_id: idSchema.optional(),
   open_from: monthSchema.optional(), starting: z.object({ date: dateSchema, amount_cents: centsSchema }).strict().optional(),
 }).strict() satisfies z.ZodType<PocketInput>
 export const pocketPatch = z.object({
-  name: displayName.optional(), icon: iconSchema.nullable().optional(), icon_color: colorSchema.nullable().optional(),
+  name: displayName.optional(), description: note, icon: iconSchema.nullable().optional(), icon_color: colorSchema.nullable().optional(),
   person_id: idSchema.nullable().optional(), open_from: monthSchema.optional(), closed_at: monthSchema.nullable().optional(),
 }).strict() satisfies z.ZodType<PocketPatch>
 
@@ -184,9 +185,9 @@ router.get('/pockets', noQuery, async c => c.json((await readDb()).budget?.pocke
 router.get('/pockets/:id', idParam, noQuery, async c => c.json(pocketOf((await readDb()).budget?.pockets ?? [], c.req.valid('param').id)))
 
 router.post('/pockets', zValidator('json', pocketInput, hook), async c => {
-  const { starting, ...input } = c.req.valid('json')
+  const { starting, description, ...input } = c.req.valid('json')
   const [first] = [currentMonth(), ...starting ? [starting.date.slice(0, 7)] : []].sort()
-  const fields = { ...input, open_from: input.open_from ?? first }
+  const fields = { ...input, ...(description && { description }), open_from: input.open_from ?? first }
   let pocket!: Pocket
   await mutateDb(db => withBudget(db, ({ pockets, movements }) => {
     pocket = newPocket(pockets, fields)
@@ -205,7 +206,7 @@ router.patch('/pockets/:id', idParam, zValidator('json', pocketPatch, hook), asy
   await mutateDb(db => {
     const budget = db.budget ?? emptyBudget()
     const current = pocketOf(budget.pockets, id)
-    pocket = Object.fromEntries(Object.entries({ ...current, ...patch }).filter(([, value]) => value !== null)) as unknown as Pocket
+    pocket = Object.fromEntries(Object.entries({ ...current, ...patch }).filter(([, value]) => value !== null && value !== '')) as unknown as Pocket
     checkPeriod(budget, pocket)
     checkName(budget.pockets, pocket)
     return withBudget(db, ({ pockets }) => ({ pockets: pockets.map(p => p.id === id ? pocket : p) }))

@@ -37,7 +37,7 @@ function planned({ later }: BudgetMonth) {
 function missing(data: BudgetMonth, { assets }: HouseholdMonth) {
   if (!id || monthly(data)) return false
   if (form === 'income' || form === 'wealth') return !planned(data) && ![...data.income, ...data.wealth].some(row => row.asset_id === id) && !assets.some(asset => asset.id === id && isActiveItem(asset, month))
-  if (form === 'cost') return !planned(data) && !data.costs.some(row => row.id === id)
+  if (form === 'cost') return !planned(data) && ![...data.costs, ...data.open_costs ?? []].some(row => row.id === id)
   if (form === 'note') return !lineRow(data, id as LineKey)
   if (form === 'pocket') return !data.pockets.some(row => row.id === id)
   return form === 'move' && !data.ledger.some(line => line.source === 'move' && line.id === id)

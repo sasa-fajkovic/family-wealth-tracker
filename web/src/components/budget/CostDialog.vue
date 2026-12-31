@@ -33,7 +33,8 @@ const removal = useRemoval()
 const removeInPlan = usePlanRemoval(() => emit('close'))
 const listed = props.data.costs.find(cost => cost.id === props.action.id)
 const planned = listed ? undefined : props.data.later.costs.find(cost => cost.id === props.action.id)
-const row = listed ?? planned
+const open = listed || planned ? undefined : props.data.open_costs?.find(cost => cost.id === props.action.id)
+const row = listed ?? planned ?? open
 const known = new Set([...props.data.costs, ...props.data.later.costs].map(({ id }) => id))
 const categories = props.household.categories.filter(category => category.type === 'expense')
 const assets = assetsIn(props.household.categories, props.household.assets)
@@ -47,9 +48,9 @@ const icon = ref<IconId | undefined>(row?.icon)
 const person = ref(row?.person_id ?? '')
 const owner = ref(row?.property_id ?? '')
 const payment = ref<Payment | ''>(row?.payment ?? '')
-const before: Schedule | undefined = row && { every: listed?.ended ? 0 : row.every ?? 1, next: planned?.next ?? month }
+const before: Schedule | undefined = row && !open ? { every: listed?.ended ? 0 : row.every ?? 1, next: planned?.next ?? month } : undefined
 const running = !!listed && isRunning(listed)
-const schedule = ref<Schedule>(before ?? { every: 0, next: month })
+const schedule = ref<Schedule>(before ?? { every: open && open.every === undefined ? 1 : 0, next: month })
 const paidFrom = ref(row?.pocket_id ?? '')
 const saving = ref(true)
 const group = computed(() => categories.find(({ id }) => id === category.value))
@@ -103,7 +104,7 @@ async function save() {
 }
 async function remove() {
   const { id, name, amount_cents, pocket } = row!
-  const { every, next } = before!
+  const { every, next } = before ?? { every: 0, next: month }
   const removed = await removal({ name, month: next, listed: !!listed, every, running, continued: listed?.continued, earlier: listed?.earlier, pocket })
   if (!removed) return false
   const key = lineKey('cost', id)
@@ -137,6 +138,6 @@ async function remove() {
     <ChoiceField v-if="household.persons.length > 1" v-model="person" :label="$t('person')" :options="people" />
     <ChoiceField v-if="assets.length" v-model="owner" :label="$t('linkedToOptional')" :options="owners" />
     <NoteField v-if="noted" v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
-    <UnfilledNote v-if="!row" :data="data" />
+    <UnfilledNote v-if="!row || open" :data="data" />
   </BudgetForm>
 </template>

@@ -17,6 +17,7 @@ interface Removal {
   continued?: boolean
   earlier?: string
   pocket?: string
+  next?: string
 }
 export type Removed = { scope: LineScope; label: string; note: string }
 
@@ -24,20 +25,20 @@ export const planRemoval = shallowRef<{ key: LineKey; month: string; removed: Re
 
 export function useRemoval() {
   const confirm = useDangerConfirm()
-  return async ({ name, month: key, listed, income, every = 1, running, continued, earlier, pocket }: Removal): Promise<Removed | false> => {
+  return async ({ name, month: key, listed, income, every = 1, running, continued, earlier, pocket, next }: Removal): Promise<Removed | false> => {
     const month = monthName(key)
     const monthly = every === 1 && !!running
     if (every < 2 && !monthly) return { scope: {}, label: tr('lineRemoved'), note: tr('nameRemoved', { name }) }
     const skip: Removed = { scope: income ? {} : { skip: true }, label: tr('skippedThisMonth'), note: tr('nameSkippedIn', { name, month }) }
     const end: Removed = { scope: { repeat: { every: 0 }, later: true }, label: endLabel(key), note: tr('nameEndsAfter', { name, month }) }
-    const others = [
+    const others = next ? [] : [
       ...listed ? [{ action: tr('keepThenStop', { month }), removed: end }] : [],
       ...income && (!listed || (monthly && !continued)) ? [] : [{ action: tr('skipOnly', { month }), removed: skip }],
     ]
     const answer = await confirm({
       title: tr('stopName', { name }),
       message: [
-        monthly ? tr('monthlyKeepsEarlier') : tr(listed ? 'dueThenEvery' : 'nextDueThenEvery', { month, every: everyText(every) }), !monthly && pocket && tr('pocketShareStays', { name: pocket }),
+        monthly ? tr('monthlyKeepsEarlier') : tr(listed ? 'dueThenEvery' : 'nextDueThenEvery', { month: next ? monthName(next) : month, every: everyText(every) }), !monthly && pocket && tr('pocketShareStays', { name: pocket }),
         earlier && tr('alsoChangesEarlier', { month: monthName(earlier) }), income && listed && tr('removeIncomeDetails'),
       ].filter(Boolean).join(' '),
       action: tr('stopFrom', { month }), others: others.map(({ action }) => action),

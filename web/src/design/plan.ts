@@ -2,7 +2,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { BudgetMonth, CostRow, IncomeRow, Payment, PocketPayment, PocketRow, WealthRow } from '../types/budget'
 import type { IconId } from '../types'
 import { tr } from '../i18n.ts'
-import { budgetMoney } from '../utils/budget.ts'
+import { budgetMoney, monthName } from '../utils/budget.ts'
 import { lineKey, pocketWarning, sumCents, type LineKey, type LineKind } from '../utils/budgetAmounts.ts'
 import { everyText, isRunning, planEnd, repeatText, type Interval } from '../utils/repeats.ts'
 
@@ -36,6 +36,7 @@ export interface PlanLine {
   note?: string
   earlier?: string
   last?: string
+  next?: string
   expected?: boolean
   skipped?: boolean
   fixed?: boolean
@@ -62,6 +63,15 @@ export function costLine(row: CostRow, month: string): PlanLine {
   return {
     key: lineKey('cost', id), kind: 'cost', id, name, owner, detail: joined(owner, pocket && tr('fromPocket', { name: pocket }), repeatText(row, month)), type: 'costs', icon: icon ?? category_icon, color, date,
     cents: amount_cents, previous: previous_cents, repeats: !!next, every: next, running: isRunning(row), continued, pocket, payment, note, earlier, last: planEnd(row),
+  }
+}
+
+export function openCostLine(row: CostRow, month: string, next?: string): PlanLine {
+  const line = costLine(row, month)
+  const { repeats, every = 1, owner, pocket } = line
+  return {
+    ...line, detail: joined(owner, pocket && tr('fromPocket', { name: pocket }), repeats && everyText(every), next && tr('nextIn', { month: monthName(next) })),
+    date: null, unplanned: true, running: false, last: undefined, next,
   }
 }
 

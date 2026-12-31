@@ -6,6 +6,7 @@ import { adjacentMonth, monthIndex } from './utils.js'
 
 type Schedule = { every: number; first?: string; since?: string }
 type Repeat = Schedule & { id?: string }
+export type ScheduledLine = CostLine & { first?: string; since?: string }
 
 export function isDue({ every, first }: Schedule, month: string) {
   const distance = first ? monthIndex(month) - monthIndex(first) : -1
@@ -84,6 +85,31 @@ export function carriedMonth(data: BudgetData, month: string, from = lastFilled(
     },
     income: new Map([...[...income].filter(([id]) => monthly(id)), ...due.map(({ asset_id, amount_cents = 0 }) => [asset_id, amount_cents] as const)]),
   }
+}
+
+export function openCosts(data: BudgetData, month: string): CostLine[] {
+  const { months, pockets } = data.budget
+  const repeats = new Map(data.budget.repeats?.costs.map(repeat => [repeat.id, repeat]))
+  const listed = new Set([entriesOf(data, month), ...isAwaited(data, month) ? [carriedMonth(data, month).entries] : []].flatMap(costsOf).map(line => line.id))
+  const lines = new Map<string, { month: string; line: CostLine }[]>([...repeats.keys()].map(id => [id, []]))
+  for (const key of Object.keys(months).sort()) for (const line of costsOf(months[key])) lines.set(line.id, [...lines.get(line.id) ?? [], { month: key, line }])
+  return [...lines].flatMap(([id, all]) => {
+    const last = all.filter(({ month: key }) => key <= month).at(-1)
+    const continued = all.at(-1)?.month !== last?.month
+    const repeat = repeats.get(id)
+    const ends = changesOf(data, id).filter(change => change.amount_cents === null && last && change.from > last.month)
+    const runs = () => {
+      if (repeat && month >= data.current) return true
+      if (!last || ends.some(change => change.from <= month)) return false
+      if (repeat) return true
+      return last.line.every === 0 ? !endsRun(data, last.line, last.month) : continued || ends.length > 0
+    }
+    if (listed.has(id) || !runs()) return []
+    const { first: _first, since: _since, note: _note, pocket_id, ...line }: ScheduledLine = repeat && !continued ? repeat : last?.line ?? repeat!
+    const every = repeat && hasBegun(repeat, month) ? repeat.every : line.every
+    const pocket = pockets.find(({ id }) => id === pocket_id)
+    return [{ ...line, amount_cents: 0, ...(every !== undefined && { every }), ...(pocket && isPocketOpen(pocket, month) && { pocket_id }) }]
+  })
 }
 
 export function plannedMonth(data: BudgetData, month: string) {

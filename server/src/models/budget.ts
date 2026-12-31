@@ -60,7 +60,7 @@ const entries = z.object({
 }).strict().refine(month => distinct(costsOf(month), row => row.id), { path: ['costs'], message: 'Each cost needs its own id in a month' }) satisfies z.ZodType<MonthEntries>
 
 const pocket = z.object({
-  id: idSchema, name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(), person_id: idSchema.optional(),
+  id: idSchema, name: displayName, description: z.string().optional(), icon: iconSchema.optional(), icon_color: colorSchema.optional(), person_id: idSchema.optional(),
   open_from: monthSchema, closed_at: monthSchema.optional(),
 }).strict().refine(({ open_from, closed_at }) => !closed_at || open_from <= closed_at, { path: ['closed_at'], message: '"Closed at" cannot be before "Open from".' })
 

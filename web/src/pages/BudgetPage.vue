@@ -21,7 +21,7 @@ import { provideFullCard } from '../composables/useFullCard'
 import { planRemoval, useRemoval } from '../composables/useRemoval'
 import type { LineAction } from '../design/family/BudgetActions.vue'
 import BudgetFunnel from '../design/BudgetFunnel.vue'
-import { costLine, expectedLines, incomeLine, joined, linePage, paidFromPockets, planParts, pocketLine, wealthLine, type PlanLine, type PlanPart } from '../design/plan'
+import { costLine, expectedLines, incomeLine, joined, linePage, openCostLine, paidFromPockets, planParts, pocketLine, wealthLine, type PlanLine, type PlanPart } from '../design/plan'
 import { pocketColors } from '../design/planColors'
 import { tr } from '../i18n'
 import type { CostRow } from '../types/budget'
@@ -78,9 +78,13 @@ const blocked = computed(() => {
   return `${tr(left < 0 ? 'morePlannedThanIncome' : 'incomeLeft')}: ${budgetMoney(left)}. ${tr('youCanSaveAt', { amount: budgetMoney(0) })}.`
 })
 const totalOf = (lines: PlanLine[]) => lines.reduce((sum, line) => sum + line.cents + paidFromPockets(line), 0)
-const allCosts = computed((): (CostRow & { skipped?: boolean })[] => {
-  const { filled, costs = [], skipped = [] } = view.value ?? {}
-  return [...waiting.value?.costs ?? costs, ...filled || waiting.value ? skipped.map(row => ({ ...row, skipped: true })) : []]
+type ShownCost = CostRow & { skipped?: boolean; open?: boolean }
+const allCosts = computed((): ShownCost[] => {
+  const { filled, costs = [], skipped = [], open_costs = [] } = view.value ?? {}
+  return [
+    ...waiting.value?.costs ?? costs, ...filled || waiting.value ? skipped.map(row => ({ ...row, skipped: true })) : [],
+    ...planned.value || waiting.value ? open_costs.map(row => ({ ...row, open: true })) : [],
+  ]
 })
 const long = computed(() => allCosts.value.length > searchable)
 const searching = computed(() => long.value && !!query.value.trim())
@@ -92,9 +96,11 @@ const groups = computed(() => {
   const size = (group: Group) => linesOf(group).reduce((sum, line) => line.skipped ? sum : sum + saved(line), 0)
   return costGroups(costs.value).sort((a, b) => size(b) - size(a))
 })
-type Group = ReturnType<typeof costGroups<CostRow & { skipped?: boolean }>>[number]
+type Group = ReturnType<typeof costGroups<ShownCost>>[number]
 function linesOf({ rows }: Group): PlanLine[] {
-  return ordered(rows.map(({ skipped, ...row }) => ({ ...costLine(row, view.value!.month), skipped, expected: !skipped && !!waiting.value })))
+  const { month, later } = view.value!
+  const next = (id: string) => later.costs.find(row => row.id === id)?.next
+  return ordered(rows.map(({ skipped, open, ...row }) => ({ ...open ? openCostLine(row, month, next(row.id)) : costLine(row, month), skipped, expected: !skipped && !!waiting.value })))
 }
 const spread = computed(() => searching.value || !!card.value)
 const opened = reactive(new Set<string>())
@@ -144,8 +150,8 @@ function payFromPocket({ kind, key }: PlanLine): LineAction[] {
   return [{ label: tr('payFromPocket'), icon: 'wallet', run: opener => openForm({ form: 'move', to: key, pay: true }, opener) }]
 }
 async function remove(line: PlanLine) {
-  const { name, every, running, continued, earlier, pocket } = line
-  const removed = await removal({ name, month: month.value, listed: true, income: line.kind === 'income', every, running, continued, earlier, pocket })
+  const { name, every, running, continued, earlier, pocket, next } = line
+  const removed = await removal({ name, month: month.value, listed: !next, next, income: line.kind === 'income', every, running, continued, earlier, pocket })
   if (removed) edits.remove(line.key, removed)
 }
 function skip(line: PlanLine) {
@@ -155,8 +161,14 @@ function goOn(line: PlanLine): LineAction[] {
   if (edits.removed.has(line.key)) return [{ label: tr('keepAfter', { month: monthName(month.value) }), icon: 'undo', run: () => edits.keep(line.key) }]
   return line.last ? [{ label: tr('keepAfter', { month: monthName(line.last) }), icon: 'undo', run: () => void edits.goOn(line) }] : []
 }
+const bringBack = ({ key }: PlanLine): LineAction => ({ label: tr('bringBack'), icon: 'undo', run: () => edits.keep(key) })
+function removeOpen(line: PlanLine): LineAction[] {
+  if (line.kind !== 'cost' || (line.next && line.continued)) return []
+  return [{ label: tr(line.next ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
+}
 function greyActions(line: PlanLine): LineAction[] {
   if (line.skipped) return [{ label: tr('bringBack'), icon: 'undo', run: () => void edits.bringBack(line) }]
+  if (line.unplanned) return edits.isGone(line.key) ? [bringBack(line)] : [{ label: tr('edit'), icon: 'pencil', run: opener => edit(line, opener) }, ...removeOpen(line)]
   const from = view.value!.copy_from!
   return [
     ...(line.kind === 'cost' ? [{ label: tr('skipOnly', { month: monthName(month.value) }), icon: 'forward', run: () => void skip(line) }] : []),
@@ -169,14 +181,14 @@ function greyActions(line: PlanLine): LineAction[] {
 function actions(line: PlanLine): LineAction[] {
   if (line.fixed) return payFromPocket(line)
   if (line.expected || line.skipped) return greyActions(line)
-  if (edits.isGone(line.key)) return [{ label: tr('bringBack'), icon: 'undo', run: () => edits.keep(line.key) }]
+  if (edits.isGone(line.key)) return [bringBack(line)]
   const change = { label: tr(line.kind === 'pocket' ? 'editPocket' : 'edit'), icon: 'pencil', run: (opener: HTMLElement) => edit(line, opener) }
   const note = line.kind === 'income' || view.value?.filled ? [{ label: tr(line.note ? 'editNote' : 'addNote'), icon: 'comment', run: (opener: HTMLElement) => openNote(line, opener) }] : []
   const back = edits.edited(line.key) ? [{ label: tr('backTo', { amount: budgetMoney(edits.recorded(line.key)) }), icon: 'undo', run: () => edits.cancel(line.key) }] : []
   const left = view.value?.totals.left_cents ?? 0
   const balance = line.kind !== 'income' && !line.pocket && left && line.cents + left >= 0
     ? [{ label: tr(left > 0 ? 'addTheRest' : 'takeOff', { amount: budgetMoney(Math.abs(left)) }), icon: left > 0 ? 'plus' : 'minus', run: () => edits.setAmount(line.key, line.cents + left) }] : []
-  if (line.unplanned) return [...back, ...balance, ...payFromPocket(line), change, ...note]
+  if (line.unplanned) return [...back, ...balance, ...payFromPocket(line), change, ...note, ...removeOpen(line)]
   if (line.kind !== 'pocket') return [...back, ...balance, ...goOn(line), ...payFromPocket(line), change, ...note, { label: tr(line.repeats || (line.running && line.every !== 0) ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
   const needed = view.value?.pockets.find(({ id }) => id === line.id)?.needed_cents ?? 0
   return [
