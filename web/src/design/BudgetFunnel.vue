@@ -132,7 +132,7 @@ b { font-weight: 630; letter-spacing: -.025em; white-space: nowrap; }
   .balance { display: grid; gap: .1rem; justify-items: end; padding-top: .15rem; font-size: .89rem; }
   .balance span { gap: .25rem; }
   .balance b { font-size: 1.12rem; }
-  .added { grid-column: 1 / -1; flex-wrap: wrap; gap: 0 1.2rem; }
+  .added { grid-area: 2 / 1 / auto / -1; flex-wrap: wrap; gap: 0 1.2rem; }
   .added button { position: relative; gap: .3rem; min-height: 1.9rem; font-size: .86rem; }
   .added button::after { content: ''; position: absolute; inset: -.2rem 0 -.6rem; }
   .target { gap: .35rem; font-size: min(.9rem, 3.84vw); }

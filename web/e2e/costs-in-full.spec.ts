@@ -96,6 +96,9 @@ test('an old month shows money from pockets and money moved in below each other 
     await expect(top(page, 'Costs')).toContainText('48.148,12 €')
     await expect(left(page)).toHaveText('0,00 €')
     const boxes = await Promise.all([top(page, 'Income').first(), top(page, 'From pockets'), top(page, 'Moved in'), page.locator('.funnel .balance'), page.locator('.funnel .target').first()].map(async item => (await item.boundingBox())!))
+    const [income, fromPockets, , balance] = boxes
+    if (width === 320) expect(balance.y).toBeLessThan(income.y + income.height)
+    expect(fromPockets.y).toBeGreaterThanOrEqual(income.y + income.height - 1)
     for (const [index, box] of boxes.entries()) {
       expect(box.x + box.width).toBeLessThanOrEqual(width)
       for (const other of boxes.slice(index + 1)) {

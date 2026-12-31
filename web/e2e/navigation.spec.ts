@@ -101,19 +101,19 @@ test('Quick add opens although the page could not be loaded', async ({ page }) =
 
 for (const updated of [true, false]) {
   test(updated ? 'an update opens Calendar in the selected month' : 'an interrupted Calendar download offers a manual retry', async ({ page }) => {
+    const missing = { status: 200, contentType: 'text/html', body: '<!doctype html>' }
+    let replaced = false
+    await page.route('**/assets/PaymentCalendarPage-*.js', route => replaced ? route.continue() : route.fulfill(missing))
     await page.goto('/budget?month=2026-12')
     const tabs = page.getByRole('navigation', { name: 'Budget views' })
     await expect(tabs.getByRole('link', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
     const entry = await page.locator('script[type="module"][src]').evaluate((script: HTMLScriptElement) => script.src)
-    const missing = { status: 200, contentType: 'text/html', body: '<!doctype html>' }
-    let replaced = false
     await page.route(entry, async route => {
       if (updated && route.request().method() === 'HEAD') {
         replaced = true
         await route.fulfill(missing)
       } else await route.continue()
     })
-    await page.route('**/assets/PaymentCalendarPage-*.js', route => replaced ? route.continue() : route.fulfill(missing))
     await tabs.getByRole('link', { name: 'Calendar' }).click()
     if (!updated) {
       const retry = page.getByRole('link', { name: 'Reload and try again' })
