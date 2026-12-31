@@ -97,6 +97,14 @@ A monthly cost takes its values from the last filled month. An entry in `changes
 
 In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already set aside. `left_cents` should be 0. A negative value means that more is planned than the income of the month. A pocket balance can be negative too.
 
+The month page and Home count everything in full, whoever paid for it. They show these sums, which [`fullTotals`](../web/src/utils/budgetAmounts.ts) works out from the month; the fields above keep their meaning:
+
+- Costs: `costs_cents` + `from_pockets_cents`
+- Investing & loans: `wealth_cents` + everything in `paid`
+- From pockets, below the income: `from_pockets_cents` + everything in `paid`
+
+So income + from pockets + moved in = costs + investing & loans + pockets + moved out + left. A move from a pocket to `spent` has no line in the plan, so it is only in the card "Moves this month".
+
 `previous_cents` is the same line in the last filled month before, for income the month before. For a wealth line it includes what pockets paid for the item in that month. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. `unbalanced_months` lists the filled months with a `left_cents` other than 0. `uncopied_moves_cents` is what the moves of the month in `copied_from` took out of `available` minus what they brought in: the copy has that much left, because moves are not copied. The ledger lists the plan lines without a day first, then everything by date. An item that shares its name with an item of someone else has its `owner` there, and so has every cost that belongs to a person. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost. A ledger line has the note of its plan line or move, and an empty one without it.
 
 ### What comes next

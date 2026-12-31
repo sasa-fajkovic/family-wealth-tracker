@@ -808,7 +808,7 @@ test('many costs can be searched by name, category, pocket and person', async ({
   await expect(rows).toHaveCount(0)
   await search.fill('bill 15')
   await expect(rows).toHaveCount(1)
-  await expect(page.locator('#plan-costs header strong')).toHaveText('160,00 €')
+  await expect(page.locator('#plan-costs header strong')).toHaveText('325,00 €')
   await search.press('Escape')
   await expect(rows).toHaveCount(0)
   await costs.getByRole('button', { name: /^Food/ }).click()
@@ -949,7 +949,7 @@ test('every open debt is under Investing & loans, with 0 until something is paid
   await page.reload()
   await expect(row(page, 'Car loan')).toHaveText(/Briar Willow\s*265,00\s€\s*from Holidays · 10th/)
   await expect(amount(page, 'Car loan')).toHaveCount(0)
-  await expect(total(page, 'Investing & loans')).toContainText('500,00 €')
+  await expect(total(page, 'Investing & loans')).toContainText('765,00 €')
   await expect(left(page)).toHaveText('0,00 €')
   expect(await amounts()).toEqual([50000])
 
@@ -957,7 +957,7 @@ test('every open debt is under Investing & loans, with 0 until something is paid
   await edit.getByLabel('Amount (€)', { exact: true }).fill('100')
   await save(edit)
   await amount(page, 'Holidays').fill('700')
-  await expect(total(page, 'Investing & loans')).toContainText('600,00 €')
+  await expect(total(page, 'Investing & loans')).toContainText('865,00 €')
   await saveAmounts(page)
   expect(await amounts()).toEqual([50000, 10000])
   await menu(page, 'Car loan', 'Remove')
@@ -1302,7 +1302,7 @@ test('moves are not copied and the copied month is balanced again', async ({ pag
   await page.goto('/budget?month=2031-02')
   await copyMonth(page)
   await expect(left(page)).toHaveText('−50,00 €')
-  await expect(page.getByRole('region', { name: 'Moves this month' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Moves this month' })).toContainText('No money was moved this month.')
   await menu(page, 'Holidays', 'Plan 50,00\u00a0€ less here')
   await expect(left(page)).toHaveText('0,00 €')
   await saveAmounts(page)
@@ -1475,8 +1475,8 @@ test('a month can be planned with the keyboard alone', async ({ page, request })
   await page.keyboard.press('ArrowDown')
   await page.keyboard.type('1500')
   for (let step = 0; step < 4; step++) await page.keyboard.press('Tab')
-  for (const name of ['More options for Holidays', 'Discard', 'Save']) {
-    await expect(page.getByRole('button', { name, exact: true })).toBeFocused()
+  for (const name of ['More options for Holidays', 'Moves this month', 'Open ledger', 'Discard', 'Save']) {
+    await expect(page.getByRole(/^(Moves|Open)/.test(name) ? 'link' : 'button', { name, exact: true })).toBeFocused()
     await page.keyboard.press(name === 'Save' ? 'Enter' : 'Tab')
   }
   await expect(status(page)).toHaveText('Saved')
@@ -1819,7 +1819,7 @@ test('the amounts at the top of the plan open the full-screen card of their part
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
       await page.getByRole('button', { name: width > 949 ? 'Close' : 'Plan', exact: true }).click()
       await expect(page).toHaveURL('/budget?month=2031-01')
-      await expect(page.locator('.plan-section')).toHaveCount(4)
+      await expect(page.locator('.plan-section')).toHaveCount(5)
       await expect(page.locator('#plan-' + card).getByRole('link', { name: title, exact: true })).toBeFocused()
     }
   }

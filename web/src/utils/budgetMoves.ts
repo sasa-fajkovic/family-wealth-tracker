@@ -39,6 +39,12 @@ export function endLabel({ kind, label, owner, category }: LedgerEnd) {
   return [label, owner].filter(Boolean).join(' · ')
 }
 
+export function monthMoves({ ledger, costs }: Pick<BudgetMonth, 'ledger' | 'costs'>) {
+  const amounts = new Map(costs.map(({ id, amount_cents }) => [id, amount_cents]))
+  return ledger.filter(({ source, from }) => source === 'move' || from.kind === 'pocket').sort((a, b) => b.amount_cents - a.amount_cents)
+    .map(line => line.to.kind === 'cost' ? { ...line, amount_cents: amounts.get(line.to.id!) ?? line.amount_cents } : line)
+}
+
 export function lineForm({ id, source }: Pick<LedgerLine, 'id' | 'source'>): Pick<BudgetAction, 'form' | 'id'> {
   if (source === 'move') return { form: 'move', id }
   const [form, item] = id.split(':')

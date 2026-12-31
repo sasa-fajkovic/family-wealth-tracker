@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { balancePreview, endKey, endLabel, itemPlaces, lineForm, moveFrom, moveTo, withoutMove } from '../src/utils/budgetMoves.ts'
+import { balancePreview, endKey, endLabel, itemPlaces, lineForm, monthMoves, moveFrom, moveTo, withoutMove } from '../src/utils/budgetMoves.ts'
 
 const data = {
   month: '2026-11',
@@ -30,6 +30,18 @@ test('the ends read as plain words', () => {
   assert.equal(endLabel({ kind: 'pocket', id: 'holidays', label: 'Holidays' }), 'Holidays')
   assert.equal(endLabel({ kind: 'wealth' }), 'Investing & loans')
   assert.equal(endLabel({ kind: 'wealth', id: 'etf', label: 'World fund', owner: 'Aster' }), 'World fund · Aster')
+})
+
+test('the moves of a month include the costs that a pocket paid, with the amount being typed', () => {
+  const line = (id, source, from, to, amount_cents) => ({ id, source, from: { kind: from }, to, amount_cents })
+  const ledger = [
+    line('income:lantern', 'plan', 'income', { kind: 'available' }, 90000), line('cost:rent', 'plan', 'available', { kind: 'cost', id: 'rent' }, 50000),
+    line('cost:ferry', 'plan', 'pocket', { kind: 'cost', id: 'ferry' }, 2000), line('mv-1', 'move', 'existing', { kind: 'pocket', id: 'holidays' }, 3000),
+  ]
+  const shown = costs => monthMoves({ ledger, costs }).map(({ id, amount_cents }) => [id, amount_cents])
+  assert.deepEqual(shown([{ id: 'ferry', amount_cents: 2000 }]), [['mv-1', 3000], ['cost:ferry', 2000]])
+  assert.deepEqual(shown([{ id: 'ferry', amount_cents: 4500 }]), [['mv-1', 3000], ['cost:ferry', 4500]])
+  assert.deepEqual(monthMoves({ ledger: ledger.slice(0, 2), costs: [] }), [])
 })
 
 test('a ledger line knows the form that edits it', () => {

@@ -9,10 +9,11 @@ import MonthPicker from '../components/ui/MonthPicker.vue'
 import NoteMark from '../components/budget/NoteMark.vue'
 import PaymentMark from '../components/budget/PaymentMark.vue'
 import { budgetMoney, currentMonth, signedMoney } from '../utils/budget'
+import { fullTotals, unplannedItems } from '../utils/budgetAmounts'
 import { formatDay, formatEur, formatMonth, formatSignedEur } from '../utils/format'
 import { useHousehold } from '../composables/useHousehold'
 import { allocationLabel } from '../design/flow'
-import { partLabels, planParts } from '../design/plan'
+import { paidFromPockets, partLabels, planParts } from '../design/plan'
 import { pocketColors } from '../design/planColors'
 import PlanIcon from '../design/PlanIcon.vue'
 import Season from '../design/family/Season.vue'
@@ -26,22 +27,26 @@ const { month, selectMonth, summary, plan, points, wealth, change, coverage, per
 const router = useRouter()
 const empty = computed(() => !!plan.value && !plan.value.filled && !plan.value.income.length)
 const target = (path: string, query: Record<string,string> = {}) => ({ path, query: { month: month.value, ...query } })
-const totals = computed(() => plan.value?.totals)
+const totals = computed(() => plan.value && fullTotals(plan.value))
 const left = computed(() => totals.value?.left_cents ?? 0)
 const moved = computed(() => totals.value ? totals.value.moved_in_cents - totals.value.moved_out_cents : 0)
-const available = computed(() => (totals.value?.income_cents ?? 0) + Math.max(0, moved.value))
+const fromPockets = computed(() => totals.value?.from_pockets_cents ?? 0)
+const available = computed(() => (totals.value?.income_cents ?? 0) + fromPockets.value + Math.max(0, moved.value))
 const tones = { costs: 'var(--chart-out)', pockets: 'var(--chart-fund)', wealth: 'var(--chart-blue)', moved: 'var(--chart-gold)', left: 'var(--wt-surface-border)' }
 const rows = computed(() => [
-  ...planParts.map(part => ({ id: part, label: tr(partLabels[part]), cents: totals.value?.[`${part}_cents`] ?? 0, to: target('/budget', { focus: part }) })),
+  ...planParts.flatMap(part => [
+    { id: part, label: tr(partLabels[part]), cents: totals.value?.[`${part}_cents`] ?? 0, to: target('/budget', { focus: part }) },
+    ...part === 'income' && fromPockets.value ? [{ id: 'fromPockets' as const, label: tr('fromPockets'), cents: fromPockets.value, to: target('/budget', { focus: 'moves' }) }] : [],
+  ]),
   ...moved.value ? [{ id: 'moved' as const, label: tr(moved.value > 0 ? 'movedIn' : 'movedOut'), cents: moved.value, to: target('/ledger', { show: 'moves' }) }] : [],
   { id: 'left' as const, label: tr(left.value < 0 ? 'morePlannedThanIncome' : 'incomeLeft'), cents: left.value, to: target('/budget') },
 ])
 const slices = computed(() => rows.value.flatMap(({ id, cents }) => {
   const value = id === 'moved' ? -cents : cents
-  return id === 'income' || value < 0 ? [] : [{ id, value, color: tones[id], share: allocationLabel(available.value, value) }]
+  return id === 'income' || id === 'fromPockets' || value < 0 ? [] : [{ id, value, color: tones[id], share: allocationLabel(available.value, value) }]
 }))
 const share = (id: string) => slices.value.find(slice => slice.id === id)?.share
-const invested = computed(() => plan.value?.wealth.filter(row => row.amount_cents) ?? [])
+const invested = computed(() => plan.value ? [...plan.value.wealth, ...unplannedItems(plan.value)].map(row => ({ ...row, amount_cents: row.amount_cents + paidFromPockets(row) })).filter(row => row.amount_cents) : [])
 const active = ref<string>()
 function point(event: PointerEvent, id?: string) {
   if (event.pointerType !== 'touch') active.value = id
@@ -53,7 +58,7 @@ function follow(id: string) {
   const row = rows.value.find(row => row.id === id)
   if (row) void router.push(row.to)
 }
-const costs = computed(() => categories.value.map(row => ({ id: row.category_id, label: row.category, amount: row.amount_cents, color: row.color, icon: row.icon })))
+const costs = computed(() => categories.value.map(({ id, name, total, color, rows }) => ({ id, label: name, amount: total, color, icon: rows[0].category_icon })))
 const pockets = computed(() => {
   const rows = plan.value?.pockets.filter(row => !row.archived) ?? []
   const color = pocketColors(rows)
@@ -127,7 +132,7 @@ const shown = computed(() => payments.value.slice(0, 5).map(row => ({ ...row, to
               @focusin="focus($event, row.id)" @focusout="active = undefined" @keydown.esc="active = undefined">
               <RouterLink :to="row.to" :class="{ 'money-left': row.id === 'left', warning: row.id === 'left' && left < 0, active: active === row.id }"
                 :aria-describedby="row.id === 'wealth' && invested.length ? 'invested-lines' : undefined">
-                <span><ArrowLeftRight v-if="row.id === 'moved'" class="plan-icon" aria-hidden="true" /><PlanIcon v-else :part="row.id" />{{ row.label }}</span>
+                <span><ArrowLeftRight v-if="row.id === 'moved'" class="plan-icon" aria-hidden="true" /><PlanIcon v-else :part="row.id === 'fromPockets' ? 'pockets' : row.id" />{{ row.label }}</span>
                 <small>{{ available > 0 ? share(row.id) : '' }}</small>
                 <b>{{ !totals ? '—' : row.id === 'moved' ? signedMoney(row.cents) : budgetMoney(row.cents) }}</b>
               </RouterLink>

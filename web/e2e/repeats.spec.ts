@@ -102,9 +102,9 @@ test('a bill every three months is saved for each month, paid from its pocket an
     await expect(left(page)).toHaveText('0,00 €')
     await expect(line(page, 'Bills')).toContainText(`Now ${{ '2031-02': '36,72', '2031-04': '18,36', '2031-05': '36,72' }[month] ?? '0,00'} €`)
     if (!due) continue
-    await expect(page.locator('.cost-group').last()).toContainText('Paid from pockets')
+    await expect(page.locator('.cost-group').filter({ has: line(page, 'Broadcast fee') }).locator('.group-head')).toHaveText(/^Housing 2\s*1\.155,08\s€$/)
     await expect(line(page, 'Broadcast fee')).toContainText('from Bills · every 3 months')
-    await expect(page.locator('#plan-costs header strong')).toHaveText('1.700,00 €')
+    await expect(page.locator('#plan-costs header strong')).toHaveText('1.755,08 €')
   }
 })
 
@@ -163,8 +163,8 @@ test('a month that is not filled shows its plan in grey, and one cost can be lef
   const empty = page.locator('.empty-month')
   await expect(empty.getByRole('heading')).toHaveText('No plan for February 2031 yet')
   await expect(empty).toContainText('Below is only a preview: what you get when you copy January 2031.')
-  await expect(page.locator('.plan-section header strong')).toHaveText(['3.000,00 €', '1.700,00 €', '900,00 €', '418,36 €'])
-  await expect(page.locator('.plan-row.grey .plan-amount')).toHaveText(['3.000,00 €', '1.100,00 €', '600,00 €', '55,08 €', '900,00 €', '400,00 €', '18,36 €'])
+  await expect(page.locator('.plan-section header strong')).toHaveText(['3.000,00 €', '1.755,08 €', '900,00 €', '418,36 €'])
+  await expect(page.locator('.plan-row.grey .plan-amount')).toHaveText(['3.000,00 €', '1.100,00 €', '55,08 €', '600,00 €', '900,00 €', '400,00 €', '18,36 €'])
   await expect(line(page, 'Broadcast fee')).toContainText('15th · from Bills · every 3 months')
   await expect(page.locator('.plan').getByRole('button', { name: /^Add/ })).toHaveCount(1)
   await expect(page.locator('.plan input:not([type=search]), .plan-tiles, .budget-flow, .plan-bar')).toHaveCount(0)
@@ -179,7 +179,7 @@ test('a month that is not filled shows its plan in grey, and one cost can be lef
   await expect(status(page)).toHaveText('Rent skipped in February 2031')
   await expect(line(page, 'Rent')).toContainText('Skipped this month')
   await expect(line(page, 'Rent').locator('s')).toHaveText('1.100,00 €')
-  await expect(page.locator('#plan-costs header strong')).toHaveText('600,00 €')
+  await expect(page.locator('#plan-costs header strong')).toHaveText('655,08 €')
   expect(await seen()).toEqual([false, ['Groceries', 'Broadcast fee'], ['Rent']])
   await name('Undo').click()
   await expect(line(page, 'Rent')).not.toContainText('Skipped')
