@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
-import { isActiveItem } from '../utils/household'
+import { isActiveItem, isPocketOpen } from '../utils/household'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocation } from 'vue-router'
 import { Banknote, BookText, Landmark, PiggyBank, Settings2, Tags, Users } from '@lucide/vue'
@@ -43,7 +43,7 @@ watch(budgetVersion, (_, __, invalidate) => {
   invalidate(() => { current = false })
   getPockets().show(result => { if (current) pockets.value = result }).catch(() => undefined)
 }, { immediate: true })
-const activePockets = computed(() => pockets.value?.filter(pocket => !pocket.archived).length ?? null)
+const activePockets = computed(() => pockets.value?.filter(pocket => isPocketOpen(pocket, currentMonth())).length ?? null)
 const nothingIn = (count: number) => !count && !inventory.loading.value && !inventory.error.value
 const tab = ref<{ openCreate: () => void }>()
 

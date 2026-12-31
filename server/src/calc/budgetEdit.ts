@@ -9,7 +9,7 @@ import { toSlug } from '../shared/slug.js'
 import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { dropEmptyMonths, filledMonths } from './budgetState.js'
 import { findCategory, uniqueId } from './categories.js'
-import { pocketBalances } from './pockets.js'
+import { checkPocketOpen, checkPockets, withoutIdleLines } from './pockets.js'
 import { carriedMonth, endsRun, hasBegun, isAwaited, isDue } from './repeats.js'
 import { adjacentMonth, currentMonth } from './utils.js'
 
@@ -31,11 +31,9 @@ export function withBudget(db: Database, change: (budget: Budget) => Partial<Bud
   const budget = db.budget ?? emptyBudget()
   const { repeats, changes, ...rest } = { ...budget, ...change(budget) }
   const next: Budget = {
-    ...rest, months: dropEmptyMonths(rest.months), ...(repeats && (repeats.costs.length || repeats.income.length) && { repeats }), ...(changes?.length && { changes }),
+    ...rest, months: dropEmptyMonths(withoutIdleLines(rest.months, rest.pockets)), ...(repeats && (repeats.costs.length || repeats.income.length) && { repeats }), ...(changes?.length && { changes }),
   }
-  const balances = pocketBalances(next)
-  const locked = next.pockets.find(pocket => pocket.archived && balances.get(pocket.id))
-  if (locked) throw new RangeError(`Restore the pocket "${locked.name}" before changing its money.`)
+  checkPockets(next)
   return { ...db, budget: next }
 }
 
@@ -238,7 +236,6 @@ function editCost(draft: Draft, edit: CostEdit) {
   const group = category_id ?? (category && findCategory(db.categories, 'expense', category)?.id)
   if (category && !group) throw new RangeError(`There is no cost category "${category}". Add the category first.`)
   const from = pocket_id || (pocket && pocket_id !== null) ? findPocket(budget.pockets, pocket_id ?? undefined, pocket) : undefined
-  if (from?.archived && from.id !== line?.pocket_id) throw new RangeError(`Restore the pocket "${from.name}" before changing its money.`)
   const values = { name, category_id: group, amount_cents, day, icon, person_id, property_id, payment, pocket_id: from?.id ?? pocket_id }
   const created = { id: id ?? randomUUID(), name: name!, category_id: group!, amount_cents: amount_cents! }
   const continued = later.some(plannedIn)
@@ -289,10 +286,12 @@ function addShare({ budget, repeats, month }: Draft, id: string | undefined, sha
 
 function editPocket({ budget, month }: Draft, { pocket_id, pocket, amount_cents, day, note }: PocketEdit) {
   const lines = entriesIn(budget, month).pockets
-  const { id } = findPocket(budget.pockets, pocket_id, pocket)
+  const chosen = findPocket(budget.pockets, pocket_id, pocket)
+  const { id } = chosen
   const current = lines.find(line => line.pocket_id === id)
   if (amount_cents === null) return remove(lines, current)
   if (!current && amount_cents === undefined) throw new RangeError('Enter an amount for this pocket.')
+  checkPocketOpen(chosen, month)
   const line: PocketLine = current ?? { pocket_id: id, amount_cents: amount_cents! }
   if (!current) lines.push(line)
   change(line, { amount_cents, day, note })

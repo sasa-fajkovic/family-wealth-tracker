@@ -59,9 +59,8 @@ const ordered = (lines: PlanLine[]) => [...lines].sort((a, b) => saved(b) - save
 const income = computed(() => ordered([...view.value?.income.map(row => incomeLine(row)) ?? [], ...grey.value?.income ?? []]))
 const pockets = computed(() => {
   const { month = '', pockets = [] } = view.value ?? {}
-  if (!waiting.value) return ordered(pockets.filter(({ archived, amount_cents }) => !archived || amount_cents).map(row => pocketLine(row, pocketColor.value(row), month)))
-  return ordered(pockets.flatMap(({ previous_cents, ...row }): PlanLine[] => previous_cents === null || row.archived ? []
-    : [{ ...pocketLine({ ...row, previous_cents }, pocketColor.value(row), month), cents: previous_cents, flow: undefined, warning: undefined, expected: true }]))
+  if (!waiting.value) return ordered(pockets.map(row => pocketLine(row, pocketColor.value(row), month)))
+  return ordered(pockets.map(row => ({ ...pocketLine({ ...row, amount_cents: row.previous_cents ?? 0 }, pocketColor.value(row), month), warning: undefined, expected: true })))
 })
 const wealth = computed(() => {
   if (!view.value) return []
@@ -141,7 +140,7 @@ function openPayment(id: string, opener: HTMLElement) {
   openForm({ form: 'move', id }, opener)
 }
 function payFromPocket({ kind, key }: PlanLine): LineAction[] {
-  if (kind !== 'wealth' || !view.value?.pockets.some(({ archived }) => !archived)) return []
+  if (kind !== 'wealth' || !view.value?.pockets.length) return []
   return [{ label: tr('payFromPocket'), icon: 'wallet', run: opener => openForm({ form: 'move', to: key, pay: true }, opener) }]
 }
 async function remove(line: PlanLine) {

@@ -60,7 +60,7 @@ function follow(id: string) {
 }
 const costs = computed(() => categories.value.map(({ id, name, total, color, rows }) => ({ id, label: name, amount: total, color, icon: rows[0].category_icon })))
 const pockets = computed(() => {
-  const rows = plan.value?.pockets.filter(row => !row.archived) ?? []
+  const rows = plan.value?.pockets ?? []
   const color = pocketColors(rows)
   return rows.map(row => ({ id: row.id, label: row.name, amount: row.balance_cents, color: color(row), icon: row.icon, iconColor: row.icon_color }))
 })

@@ -1,7 +1,12 @@
+import type { Pocket } from '../../../contracts/budget.js'
 import type { Asset, Category } from '../../../contracts/household.js'
 
 export function isActiveInMonth(item: Pick<Asset, 'closed_at'>, month: string) {
   return !item.closed_at || month <= item.closed_at
+}
+
+export function isPocketOpen({ open_from, closed_at }: Pick<Pocket, 'open_from' | 'closed_at'>, month: string) {
+  return open_from <= month && isActiveInMonth({ closed_at }, month)
 }
 
 export function isActiveItem(item: Pick<Asset, 'archived' | 'closed_at'>, month: string) {

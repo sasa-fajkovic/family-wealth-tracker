@@ -61,8 +61,8 @@ const entries = z.object({
 
 const pocket = z.object({
   id: idSchema, name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(), person_id: idSchema.optional(),
-  archived: z.boolean().optional(),
-}).strict()
+  open_from: monthSchema, closed_at: monthSchema.optional(),
+}).strict().refine(({ open_from, closed_at }) => !closed_at || open_from <= closed_at, { path: ['closed_at'], message: '"Closed at" cannot be before "Open from".' })
 
 const movementFields = {
   date: dateSchema,

@@ -20,14 +20,14 @@ test('a pocket shows what it had, what came in and went out, and what is left', 
   const numbers = (id: string) => row(id).locator('.plan-flow')
   await expect(row(bank.id).locator('.plan-name small')).toHaveText('Briar Willow')
   await expect(numbers(bank.id)).toHaveText('Start 2.200,00 € · In 2.100,00 € · Out 4.005,00 € · Now 295,00 €')
-  await expect(numbers(trips.id)).toHaveText('Start 50,00 € · Now 50,00 €')
+  await expect(numbers(trips.id)).toHaveText('Start 50,00 € · In 0,00 € · Out 0,00 € · Now 50,00 €')
   await expect(page.locator('.pockets')).not.toContainText('last month')
 
   await page.getByRole('textbox', { name: 'Harbour bank (€)' }).fill('2200')
   await expect(row(bank.id).locator('.plan-name small')).toHaveText('Briar Willow · was 2.100,00 €')
   await expect(numbers(bank.id)).toHaveText('Start 2.200,00 € · In 2.200,00 € · Out 4.005,00 € · Now 395,00 €')
   await page.getByRole('textbox', { name: 'Trips (€)' }).fill('10')
-  await expect(numbers(trips.id)).toHaveText('Start 50,00 € · In 10,00 € · Now 60,00 €')
+  await expect(numbers(trips.id)).toHaveText('Start 50,00 € · In 10,00 € · Out 0,00 € · Now 60,00 €')
 })
 
 test('the numbers of a pocket fit on a small phone', async ({ page, request }) => {

@@ -46,10 +46,7 @@ watch(() => date.value.slice(0, 7), async (period, _, invalidate) => {
 
 const matching = computed(() => shown.value.data.month === date.value.slice(0, 7))
 const withBalance = (name: string, cents: number) => matching.value ? `${name} · ${budgetMoney(cents)}` : name
-const pockets = computed(() => balances.value.pockets
-  .filter(({ id, archived }) => !archived || [old?.from, old?.to].includes('pocket:' + id))
-  .map(({ id, name, balance_cents }) => ({ value: endKey({ kind: 'pocket', id }), name, label: withBalance(name, balance_cents), group: tr('pockets') })))
-const archived = props.data.pockets.find(({ id, archived }) => archived && [old?.from, old?.to].includes('pocket:' + id))
+const pockets = computed(() => balances.value.pockets.map(({ id, name, balance_cents }) => ({ value: endKey({ kind: 'pocket', id }), name, label: withBalance(name, balance_cents), group: tr('pockets') })))
 const isItem = (end?: LedgerEnd) => end?.kind === 'wealth' && !!end.id
 const uncounted = !!line && !line.booked && (isItem(line.from) || isItem(line.to))
 const places = computed(() => itemPlaces(shown.value.household))
@@ -75,6 +72,7 @@ const categories = [{ value: '', label: tr('noCategory') },
 const cents = computed(() => typedCents(amount.value) ?? 0)
 const preview = computed(() => matching.value ? balancePreview(balances.value, { month: date.value.slice(0, 7), from: from.value, to: to.value, amount: cents.value }, line ? [] : places.value) : [])
 const all = computed(() => preview.value.find(({ key, before }) => key === from.value && key !== 'available' && before > 0)?.before)
+const offered = (key: string) => !key.startsWith('pocket:') || pockets.value.some(({ value }) => value === key)
 const itemName = (key: string) => items.value.find(({ value }) => value === key)?.name
 const place = (key: string) => itemName(key) ?? pockets.value.find(({ value }) => value === key)?.name ?? endLabel({ kind: key as LedgerEnd['kind'] })
 const title = computed(() => {
@@ -105,7 +103,6 @@ const remove = line && (async () => {
 
 <template>
   <BudgetForm :title="title" :action="line || paying || to === 'spent' ? undefined : $t('move')" :save="save" :remove="remove" @close="$emit('close')">
-    <p v-if="archived">{{ $t('restorePocketFirst', { name: archived.name }) }}</p>
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" :autofocus="hasKeyboard()" />
       <button v-if="all" type="button" class="use-all" @click="amount = amountInput(all)">{{ $t('useAll', { amount: budgetMoney(all) }) }}</button>
@@ -119,7 +116,7 @@ const remove = line && (async () => {
       <label>{{ $t('date') }}<input v-model="date" type="date" required></label>
     </div>
     <NoteField v-model="note" :label="$t('noteOptional')" />
-    <div v-if="from && to && cents" class="move-preview" role="status">
+    <div v-if="from && to && cents && offered(from) && offered(to)" class="move-preview" role="status">
       <strong>{{ budgetMoney(cents) }} <span>{{ place(from) }} <ArrowRight :size="15" :aria-label="$t('movedTo')" /> {{ place(to) }}</span></strong>
       <p v-for="row in preview" :key="row.key">
         <span>{{ row.name }}</span>

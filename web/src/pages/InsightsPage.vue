@@ -47,7 +47,7 @@ const router = useRouter()
 const picked = useQuery()('year')
 const grouping = ref<Record<PlanPart, Grouping>>({ income: 'person', costs: 'category', pockets: 'pocket', wealth: 'item' })
 
-const kinds = computed(() => planParts.filter(kind => kind === 'income' || kind === 'costs' || entries.value?.[kind].length))
+const kinds = computed(() => planParts.filter(kind => kind === 'income' || kind === 'costs' || entries.value?.[kind].some(({ amounts }) => amounts.size)))
 const card = provideFullCard(() => months.value.length ? kinds.value : [])
 const spans = computed(() => kinds.value.map(kind => monthsOf(entries.value?.[kind] ?? [])))
 const last = computed(() => [now.value, ...spans.value.flatMap(({ last }) => last ?? [])].sort().pop()!)
@@ -129,7 +129,7 @@ watch([picked, years], ([asked, all]) => {
       <template #default="{ covers }">
         <div v-if="charted" class="money-chart">
           <WideChart v-bind="chart" year="" joined from-zero :covers="covers" :inert="nothing" @update:year="picked = $event ?? null" @open="open" />
-          <p v-if="nothing">{{ shown.every(({ rows }) => !rows.length) ? $t('nothingIn', { period: period() }) : $t('nothingSelected') }}</p>
+          <p v-if="nothing">{{ shown.every(({ empty }) => empty) ? $t('nothingIn', { period: period() }) : $t('nothingSelected') }}</p>
         </div>
       </template>
     </ChartTop>

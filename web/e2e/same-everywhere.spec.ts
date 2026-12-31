@@ -328,24 +328,26 @@ test('an unclear amount can be replaced by a button and is never offered for sav
   await expect(question.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
 })
 
-test('a pocket that was removed keeps its past and has no amount to type', async ({ page, request }) => {
+test('a closed pocket keeps its past and stays empty', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const { id } = await addPocket(request, { name: 'Fresh fund', starting: { date: monthFromNow(-2) + '-02', amount_cents: 100000 } })
-  await editMonth(request, monthFromNow(0), { costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 110000 }], pockets: [{ pocket_id: id, amount_cents: 500 }] })
+  for (const offset of [0, 1]) await editMonth(request, monthFromNow(offset), { costs: [{ name: 'Rent', category_id: ids.housing, amount_cents: 110000 }], pockets: [{ pocket_id: id, amount_cents: offset ? 0 : 500 }] })
   await addMove(request, { date: monthFromNow(0) + '-03', from: { kind: 'pocket', id }, to: { kind: 'available' }, amount_cents: 100500 })
-  await expect(await request.patch('/api/v1/budget/pockets/' + id, { data: { archived: true } })).toBeOK()
+  await expect(await request.patch('/api/v1/budget/pockets/' + id, { data: { closed_at: monthFromNow(0) } })).toBeOK()
   await page.goto('/budget?month=' + monthFromNow(0))
   const row = page.locator('.plan-row').filter({ hasText: 'Fresh fund' })
-  await expect(row).toContainText('5,00')
-  await expect(row.getByRole('textbox')).toHaveCount(0)
+  await expect(row.getByRole('textbox')).toHaveValue('5,00')
+  await page.goto('/budget?month=' + monthFromNow(1))
+  await expect(page.locator('.group-head').filter({ hasText: 'Housing' })).toBeVisible()
+  await expect(row).toHaveCount(0)
   await page.goto(`/pocket?month=${monthFromNow(-1)}&item=${id}`)
   await expect(page.locator('.figures dd').first()).toHaveText('1.000,00 €')
 
   await page.goto('/pocket?item=' + id)
   await page.locator('.month-line').filter({ hasText: '1.005,00' }).first().click()
-  await expect(dialog(page)).toContainText('Restore the pocket “Fresh fund” before changing this amount.')
   await dialog(page).getByLabel('Amount (€)').fill('990')
   await dialog(page).getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('It must be 0 to close.')
   await expect(dialog(page).getByRole('alert')).toBeInViewport()
 })
 

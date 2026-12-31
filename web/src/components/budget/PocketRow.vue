@@ -12,9 +12,9 @@ import { pocketWarning } from '../../utils/budgetAmounts'
 const props = defineProps<{ row: PocketRow; month: string; color: string }>()
 const { show } = useActionDialog()
 const changes = computed(() => {
-  const { owner, archived, in_cents, out_cents } = props.row
+  const { owner, in_cents, out_cents } = props.row
   const amount = [in_cents, -out_cents].filter(Boolean).map(signedMoney).join(' · ')
-  return joined(owner, archived && tr('archived'), amount ? tr('amountThisMonth', { amount }) : tr('noChangeThisMonth'))
+  return joined(owner, amount ? tr('amountThisMonth', { amount }) : tr('noChangeThisMonth'))
 })
 const next = computed(() => {
   const bill = props.row.bills?.find(({ every }) => every > 1)
@@ -35,7 +35,7 @@ function edit(event: Event) {
         <span><b>{{ row.name }}</b><small>{{ changes }} <em v-if="warning" class="short">{{ warning }}</em></small><small v-if="next">{{ next }}</small></span>
       </RouterLink>
       <strong :class="{ short: row.balance_cents < 0 }">{{ budgetMoney(row.balance_cents) }}</strong>
-      <button v-if="!row.archived" type="button" class="pocket-edit" :title="$t('edit')" :aria-label="$t('editName', { name: row.name })" @click="edit"><Pencil aria-hidden="true" /></button>
+      <button type="button" class="pocket-edit" :title="$t('edit')" :aria-label="$t('editName', { name: row.name })" @click="edit"><Pencil aria-hidden="true" /></button>
     </div>
   </li>
 </template>

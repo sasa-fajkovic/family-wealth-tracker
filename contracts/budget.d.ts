@@ -66,7 +66,8 @@ export interface Pocket {
   icon?: IconId
   icon_color?: string
   person_id?: string
-  archived?: boolean
+  open_from: string
+  closed_at?: string
 }
 export type MoveFrom =
   | { kind: 'available' | 'existing' }
@@ -298,6 +299,7 @@ export interface PocketInput {
   icon?: IconId
   icon_color?: string
   person_id?: string
+  open_from?: string
   starting?: { date: string; amount_cents: number }
 }
 export interface PocketPatch {
@@ -305,7 +307,8 @@ export interface PocketPatch {
   icon?: IconId | null
   icon_color?: string | null
   person_id?: string | null
-  archived?: boolean
+  open_from?: string
+  closed_at?: string | null
 }
 export interface PocketHistory {
   pocket: Pocket & { owner?: string }

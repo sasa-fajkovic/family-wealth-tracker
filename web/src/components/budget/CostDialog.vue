@@ -55,7 +55,8 @@ const people = [{ value: '', label: tr('shared') }, ...props.household.persons.m
 const owners = [{ value: '', label: tr('noAsset') }, ...assets.map(({ id, name }) => ({ value: id, label: name }))]
 
 const ways = [{ value: '' as const, label: tr('notSet') }, ...(['direct-debit', 'manual'] as const).map(value => ({ value, label: tr(paymentLabels[value]) }))]
-const offered = pockets.filter(({ id, archived }) => !archived || id === row?.pocket_id).map(({ id, name }) => ({ value: id, label: name, group: tr('pockets') }))
+const own = row?.pocket_id && !pockets.some(({ id }) => id === row.pocket_id) ? [{ id: row.pocket_id, name: row.pocket! }] : []
+const offered = [...pockets, ...own].map(({ id, name }) => ({ value: id, label: name, group: tr('pockets') }))
 const payers = [{ value: '', label: tr('thisMonthsBudget'), group: offered.length ? tr('budget') : undefined }, ...offered]
 const pocket = computed(() => pockets.find(({ id }) => id === paidFrom.value))
 const share = computed(() => {

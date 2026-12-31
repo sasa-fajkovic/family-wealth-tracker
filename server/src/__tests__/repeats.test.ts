@@ -211,8 +211,8 @@ test('impossible schedules and unknown links are refused', async () => {
 test('a pocket, category or asset used only by a repeating bill is guarded', async () => {
   await planned()
   await edited(0, { pockets: [{ pocket_id: 'bills', amount_cents: null }] })
-  await refused(send('PATCH', '/budget/pockets/bills', { archived: true }), 400, /Bills are paid from this pocket\. Change them first\./)
-  await refused(send('DELETE', '/budget/pockets/bills'), 409, /Archive this pocket instead/)
+  await refused(send('PATCH', '/budget/pockets/bills', { closed_at: at(0) }), 400, /Bills are paid from this pocket\. Change them first\./)
+  await refused(send('DELETE', '/budget/pockets/bills'), 409, /Close this pocket instead/)
   await refused(send('DELETE', '/assets/cottage?force=true'), 400, /Remove its links/)
   await refused(send('DELETE', '/categories/car'), 409, /"needs_reassign":true.*Car insurance/)
   assert.equal((await send('DELETE', '/categories/car?reassign_to=home&expected_count=1')).status, 204)
@@ -220,7 +220,7 @@ test('a pocket, category or asset used only by a repeating bill is guarded', asy
 
   await copy(3, 0)
   await edited(4, { costs: [{ id: 'insurance', amount_cents: null, later: true }] })
-  await refused(send('DELETE', '/budget/pockets/bills'), 409, /Archive this pocket instead/)
+  await refused(send('DELETE', '/budget/pockets/bills'), 409, /Close this pocket instead/)
   await edited(3, { costs: [{ id: 'insurance', pocket_id: null, property_id: null }] })
   assert.equal((await send('DELETE', '/budget/pockets/bills')).status, 204)
   assert.equal((await send('DELETE', '/assets/cottage')).status, 204)
@@ -235,7 +235,7 @@ test('a cost skipped in one month is still guarded, moves with its category and 
   const ahead = await edited(2, { costs: [{ id: 'rent', skip: true }] })
   assert.deepEqual([ahead.filled, ahead.expected?.costs.map(row => row.id), ahead.skipped?.map(row => row.id)], [false, ['lunch'], ['rent']])
 
-  await refused(send('DELETE', '/budget/pockets/bills'), 409, /Archive this pocket instead/)
+  await refused(send('DELETE', '/budget/pockets/bills'), 409, /Close this pocket instead/)
   await refused(send('DELETE', '/assets/cottage?force=true'), 400, /Remove its links/)
   assert.equal((await send('DELETE', '/categories/car?reassign_to=home&expected_count=1')).status, 204)
   const saved = await budget()

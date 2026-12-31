@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ApiError, createPocket, deletePocket, getPocketHistory, updatePocket } from '../../api/client'
+import { createPocket, deletePocket, updatePocket } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth, openBudgetMonth } from '../../composables/useBudgetMonth'
 import { useDangerConfirm } from '../../composables/useDangerConfirm'
@@ -32,6 +32,9 @@ const icon = ref<IconId | undefined>(pocket?.icon)
 const iconColor = ref(pocket?.icon_color)
 const person = ref(pocket?.person_id ?? '')
 const people = [{ value: '', label: tr('shared') }, ...props.household.persons.map(({ id, name }) => ({ value: id, label: name }))]
+const openFrom = ref(pocket?.open_from ?? [month, currentMonth()].sort()[0])
+const closed = ref(!!pocket?.closed_at)
+const closedAt = ref(pocket?.closed_at ?? [openFrom.value, currentMonth()].sort()[1])
 const others = props.data.pockets.filter(row => row !== pocket).map(row => row.name)
 const automaticColor = computed(() => distinctColors([...others, name.value], 'pockets')(name.value))
 const amount = ref(props.action.amount ?? (setsAside ? amountInput(pocket.amount_cents) : ''))
@@ -51,43 +54,30 @@ async function saveLine(row: PocketRow) {
 }
 const saved = ({ id }: Pick<Pocket, 'id'>) => ({ key: lineKey('pocket', id) })
 async function save() {
-  const fields = { name: name.value.trim(), icon: icon.value ?? null, icon_color: iconColor.value ?? null, person_id: person.value || null }
+  const fields = { name: name.value.trim(), icon: icon.value ?? null, icon_color: iconColor.value ?? null, person_id: person.value || null, open_from: openFrom.value }
   if (pocket) {
-    const changes = changed(fields, pocket)
+    const changes = changed({ ...fields, closed_at: closed.value ? closedAt.value : null }, pocket)
+    if (changes.closed_at && setsAside) await saveLine(pocket)
     if (Object.keys(changes).length) {
       await updatePocket(pocket.id, changes)
       await openBudgetMonth(month)
     }
-    if (setsAside) await saveLine(pocket)
+    if (!changes.closed_at && setsAside) await saveLine(pocket)
     return saved(pocket)
   }
   const amount_cents = amount.value.trim() ? inputCents(amount.value) : 0
   return saved(await createPocket({
-    name: fields.name, icon: icon.value, icon_color: iconColor.value, person_id: person.value || undefined,
-    ...(amount_cents && { starting: { date: month === currentMonth() ? today() : month + '-01', amount_cents } }),
+    name: fields.name, icon: icon.value, icon_color: iconColor.value, person_id: person.value || undefined, open_from: openFrom.value,
+    ...(amount_cents && { starting: { date: openFrom.value === currentMonth() ? today() : openFrom.value + '-01', amount_cents } }),
   }))
 }
 
-async function discard(id: string) {
-  try {
-    await deletePocket(id)
-  } catch (cause) {
-    if (!(cause instanceof ApiError) || cause.status !== 409) throw cause
-    await updatePocket(id, { archived: true }).catch(async (locked: unknown) => { throw await laterMoney(id) ?? locked })
-  }
-}
-async function laterMoney(id: string) {
-  if (!pocket || pocket.balance_cents) return
-  const { lines } = await getPocketHistory(id).load()
-  const months = [...new Set(lines.map(line => line.month).filter(later => later > month))].sort()
-  if (months.length) return new Error(tr('pocketUsedLater', { name: pocket.name, months: months.map(monthName).join(', ') }))
-}
-const remove = pocket && !pocket.archived ? async () => {
+const remove = pocket && (async () => {
   const { id, name } = pocket
   if (!await confirm({ title: tr('removeName', { name }), message: tr('removePocketDetails'), action: tr('remove') })) return false
-  await discard(id)
+  await deletePocket(id)
   return { note: tr('nameRemoved', { name }) }
-} : undefined
+})
 </script>
 
 <template>
@@ -97,6 +87,11 @@ const remove = pocket && !pocket.archived ? async () => {
       <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('eGHolidays')"></label>
     </div>
     <ChoiceField v-if="household.persons.length > 1" v-model="person" :label="$t('person')" :options="people" />
+    <div class="form-pair pocket-period">
+      <label>{{ $t('openFrom') }}<input v-model="openFrom" class="wt-field" type="month" required></label>
+      <label v-if="closed">{{ $t('closedAt') }}<input v-model="closedAt" class="wt-field" type="month" required :min="openFrom"></label>
+    </div>
+    <label v-if="pocket" class="form-check"><input v-model="closed" type="checkbox">{{ $t('pocketClosed') }}</label>
     <fieldset v-if="setsAside" class="pocket-month">
       <legend>{{ $t('setAsideIn', { month: monthName(month) }) }}</legend>
       <div class="form-pair">
@@ -116,4 +111,5 @@ const remove = pocket && !pocket.archived ? async () => {
 <style scoped>
 .pocket-month { padding-top: .9rem; border-top: 1px solid var(--wt-surface-border); }
 .pocket-month legend { float: left; padding: 0; }
+@media (max-width: 374px) { .pocket-period { grid-template-columns: minmax(0,1fr); } }
 </style>
