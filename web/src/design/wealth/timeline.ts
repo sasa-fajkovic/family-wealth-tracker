@@ -19,6 +19,7 @@ export interface Holding {
   joined: boolean
   archived?: boolean
   pocket?: boolean
+  closed?: string | null
   icon?: IconId | null
   iconColor?: string | null
   tint?: string
@@ -62,7 +63,7 @@ export function recordedTimeline(summary: SummaryResponse): Timeline {
       id: row.asset_id, name: row.asset_name, category: row.category_id, group: groupName(row.category_id, row.category_name), owner: row.person_id, color: row.color,
       icon: row.asset_icon ?? (isPocket(row) ? null : row.category_icon), iconColor: row.asset_icon_color, groupIcon: row.category_icon,
       tint: isPocket(row) ? tint({ name: row.asset_name }) : undefined,
-      debt: row.category_type === 'liability', joined: true, archived: ended(row), pocket: isPocket(row),
+      debt: row.category_type === 'liability', joined: true, archived: ended(row), pocket: isPocket(row), closed: row.closed_at,
       values: row.values.map((value, i) => hasBalance(row, summary.months, i) ? value : null),
     })),
   }
@@ -110,8 +111,8 @@ function ordered(rows: Row[]) {
   return kept.map(row => ({ ...row, share: row.debt || row.value < 0 || !owned ? null : row.value / owned }))
 }
 
-export function rowsAt({ holdings }: Timeline, at: number, from?: number) {
-  const held = holdings.filter(({ archived, pocket, values }) => pocket && !archived ? values[at] !== null : !archived || values[at])
+export function rowsAt({ holdings, months }: Timeline, at: number, from?: number) {
+  const held = holdings.filter(({ archived, pocket, closed, values }) => pocket ? values[at] !== null && !(closed && closed < months[from ?? at]) : !archived || values[at])
   return ordered([...new Set(held.map(holding => holding.category))].map(id => {
     const own = held.filter(holding => holding.category === id)
     const rates = own.flatMap(({ rate }) => rate ?? [])

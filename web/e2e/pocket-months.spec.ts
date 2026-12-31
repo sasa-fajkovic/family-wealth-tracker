@@ -112,7 +112,8 @@ test('Insights, Wealth and Home list the pockets that are open, also with 0', as
   const [before, last, month] = [-2, -1, 0].map(monthFromNow)
   await addPocket(request, { name: 'Trips', open_from: before, starting: { date: before + '-01', amount_cents: 20000 } })
   await addPocket(request, { name: 'Boat', open_from: last })
-  const old = await addPocket(request, { name: 'Old jar', open_from: before })
+  const old = await addPocket(request, { name: 'Old jar', open_from: before, starting: { date: before + '-01', amount_cents: 3000 } })
+  await addMove(request, { date: last + '-01', from: { kind: 'pocket', id: old.id }, to: { kind: 'spent' }, amount_cents: 3000 })
   await addPocket(request, { name: 'Later', open_from: monthFromNow(1) })
   await expect(await request.patch('/api/v1/budget/pockets/' + old.id, { data: { closed_at: last } })).toBeOK()
   const costs = [{ id: 'rent', name: 'Rent', category_id: ids.housing, amount_cents: 1000 }]
@@ -126,7 +127,9 @@ test('Insights, Wealth and Home list the pockets that are open, also with 0', as
   await page.goto('/analytics')
   const group = page.locator('.rows .group').filter({ hasText: 'Pockets' })
   await group.locator('.line').click()
-  await expect(group.locator('.item .name')).toHaveText(['Trips', 'Boat'])
+  await expect(group.locator('.item .name')).toHaveText(['Trips', 'Boat', 'Old jar'])
+  await expect(group.locator('.item').filter({ hasText: 'Old jar' })).toContainText('−30 €')
+  await expect(group.locator('.line')).toContainText('−20 €')
 
   await page.goto('/insights')
   await expect(page.locator('.money-list').filter({ hasText: 'Pockets' }).locator('.money-row')).toHaveText([/^Boat.*0,00\s€$/, /^Old jar.*0,00\s€$/, /^Trips.*15,00\s€$/])
