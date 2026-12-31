@@ -39,7 +39,7 @@ function showError(event: Event) {
     <span :id="id + '-label'">{{ label }}</span>
     <Select :model-value="selected" @update:model-value="choose($event.value)" :input-id="id" :aria-labelledby="id + '-label'" :options="groups.length ? groups : options" option-label="label" data-key="value"
       :option-group-label="groups.length ? 'label' : undefined" option-group-children="options"
-      option-disabled="disabled" scroll-height="min(24rem, 50dvh)" overlay-class="choice-list" v-bind="searchable(options)" :disabled="disabled || locked" :placeholder="placeholder" fluid
+      option-disabled="disabled" scroll-height="var(--list-height)" overlay-class="choice-list" v-bind="searchable(options)" :disabled="disabled || locked" :placeholder="placeholder" fluid
       :invalid="invalid && missing" :pt="{ label: { 'aria-required': required } }">
       <template v-if="selected?.look" #value>
         <ChosenItem :name="selected.label" :look="selected.look" />

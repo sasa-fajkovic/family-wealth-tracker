@@ -14,7 +14,7 @@ test('lists in the forms show an icon for every entry and can be searched by nam
   for (const name of ['Lake house', 'Čedo flat', 'Old town flat with a rather long name for a phone', 'Boat']) {
     await create(request, 'assets', { name, category_id: homes, person_id: ids.aster, projected_yearly_growth: null })
   }
-  for (const [width, height] of [[320, 640], [1280, 800]]) {
+  for (const [width, height] of [[320, 640], [393, 852], [1485, 812]]) {
     await page.setViewportSize({ width, height })
     await page.goto(`/pocket?item=${trips.id}&month=${month}`)
     await page.locator('.item-actions').getByRole('button', { name: 'Move money' }).click()
@@ -38,11 +38,14 @@ test('lists in the forms show an icon for every entry and can be searched by nam
     const field = await box(form.locator('.p-select').nth(1))
     await expect.poll(async () => Math.abs((await box(list)).width - field.width)).toBeLessThan(3)
     await expect(search).toBeInViewport({ ratio: 1 })
-    const opened = await box(list)
+    const opened = await box(list), typing = await box(search)
+    expect(opened.y).toBeGreaterThanOrEqual(-2)
     expect(opened.y + opened.height).toBeLessThanOrEqual(height)
+    expect(opened.y + opened.height <= field.y + 4 || opened.y >= field.y + field.height - 4).toBe(true)
 
     await search.fill('cedo')
     await expect(options).toHaveText([/Čedo flat/])
+    expect(Math.abs((await box(search)).y - typing.y)).toBeLessThan(4)
     await search.fill('zebra')
     await expect(list.locator('.p-select-empty-message')).toHaveText('No matches')
     await page.keyboard.press('Escape')

@@ -571,7 +571,8 @@ body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
   line-height: 1.3;
 }
 .p-select-option + .p-select-option-group { margin-top: .35rem; border-top: 1px solid var(--wt-surface-border); }
-.choice-list { width: min-content; }
+.choice-list { --list-height: clamp(9rem, 50dvh - 5.5rem, 24rem); width: min-content; }
+.choice-list:has(.p-select-header) .p-select-list-container { height: var(--list-height); }
 .p-select-header { padding: .6rem .6rem .35rem; }
 .p-select-filter { width: 100%; min-height: 2.5rem; border-color: var(--wt-surface-border); border-radius: 2rem; font-size: 1rem; }
 .p-select-filter:focus-visible { outline-offset: -1px; }
