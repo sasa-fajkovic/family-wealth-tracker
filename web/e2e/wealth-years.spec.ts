@@ -16,7 +16,7 @@ async function wealth(request: APIRequestContext) {
   }
   const [cash, funds, loans] = [await group('Cash', 'asset', 0), await group('Funds', 'asset', 0), await group('Loans', 'liability', 0)]
   return {
-    cash, funds, loans,
+    alex, cash, funds, loans,
     jar: await item('Kitchen jar', cash, alex, [[-26, 1000], [0, 1400]]),
     fund: await item('Aster fund', funds, sam, [[-26, 2000], [-12, 2500], [0, 5000]]),
     loan: await item('Violin loan', loans, sam, [[-12, -900], [0, -400]]),
@@ -47,6 +47,25 @@ test('the range and the person drive the net worth chart, the changes and the li
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), 'Alex')
   await expect(head(page)).toContainText('1.400,00 €')
   await expect(rows(page)).toHaveText([/Cash/])
+})
+
+test('a debt that is paid off counts in the change of its category, so the rows add up to the total change', async ({ page, request }) => {
+  const { alex, loans } = await wealth(request)
+  const boat = await create(request, 'assets', { name: 'Boat loan', category_id: loans, person_id: alex, projected_yearly_growth: null })
+  await create(request, 'data-points/batch', { items: [[-26, -700], [-6, 0]].map(([month, value]) => ({ asset_id: boat.id, year_month: monthFromNow(month), value })) })
+  await expect(await request.patch('/api/v1/assets/' + boat.id, { data: { closed_at: monthFromNow(-6) } })).toBeOK()
+  await page.goto('/analytics')
+  for (const [range, total, changes] of [
+    ['1Y', '+4.100 €', [/Funds.*\+2\.500\s€/s, /Cash.*\+400\s€/s, /Loans.*−1\.200\s€.*400,00\s€/s]],
+    ['All', '+3.700 €', [/Funds.*\+3\.000\s€/s, /Cash.*\+400\s€/s, /Loans.*−300\s€.*400,00\s€/s]],
+  ] as const) {
+    await page.getByRole('button', { name: range, exact: true }).click()
+    await expect(head(page)).toContainText(total)
+    await expect(rows(page)).toHaveText([...changes])
+  }
+  await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Loans')
+  await expect(head(page)).toContainText('300 €')
+  await expect(page.locator('.rows .item')).toHaveText([/Violin loan/])
 })
 
 test('the label over the net worth line opens that month below it', async ({ page, request }) => {

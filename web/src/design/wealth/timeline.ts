@@ -118,7 +118,7 @@ export function rowsAt({ holdings, months }: Timeline, at: number, from?: number
     const rates = own.flatMap(({ rate }) => rate ?? [])
     const note = rates.length === own.length ? growthNote(rates) : own.every(holding => holding.note === own[0].note) ? own[0].note : undefined
     const items = itemsAt(own, at, from)
-    return { ...row(own, at, from, { id, name: own[0].group, icon: own[0].groupIcon, note }), owners: [...new Set(items.flatMap(({ owners }) => owners))], items }
+    return { ...row(holdings.filter(holding => holding.category === id), at, from, { id, name: own[0].group, icon: own[0].groupIcon, note }), owners: [...new Set(items.flatMap(({ owners }) => owners))], items }
   }))
 }
 

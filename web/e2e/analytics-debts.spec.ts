@@ -26,7 +26,7 @@ test('debts show what is still owed, and a paid off loan leaves no gap before th
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
 
-  await expect(page.locator('.rows .line')).toHaveText([/Private loans.*owed.*\+800\s€800,00\s€/, /Savings.*100,00\s€/])
+  await expect(page.locator('.rows .line')).toHaveText([/Private loans.*owed.*\+200\s€800,00\s€/, /Savings.*100,00\s€/])
   expect(await wideValues(page)).toEqual([-500, -200, 100, 100, 100, 100, -800, -800, -700].map((amount, i) =>
     `${formatMonth(monthFromNow(i - 8))} ${formatEur(amount)}`))
 

@@ -80,12 +80,17 @@ test('a category names the range of its rates or the end its items share, and wh
   assert.deepEqual(rows[0].items.map(({ id, note }) => [id, note]), [['large', 'large rate'], ['small', 'small rate']])
 })
 
-test('archived items are in the line of the past but not in the list of today', () => {
+test('archived items are in the line of the past and in the change of their category but not in the list of today', () => {
   const loan = (id, values, more) => series(id, 'sam', 'loans', values, { category_type: 'liability', ...more })
   const timeline = recordedTimeline({ ...summary, asset_series: [loan('old', [-50, -20, 0], { closed_at: '2030-01' }), loan('new', [null, -90, -80])] })
   assert.deepEqual(lineOf(timeline).values, [-50, -110, -80])
   const [row, ...others] = rowsAt(timeline, 2, 0)
-  assert.deepEqual([row.value, row.change, row.items.map(({ id }) => id), others.length], [80, 80, ['new'], 0])
+  assert.deepEqual([row.value, row.change, row.items.map(({ id, change }) => [id, change]), others.length], [80, 30, [['new', 80]], 0])
+  assert.deepEqual(rowsAt(timeline, 2, 1).map(({ change }) => change), [-30])
+  const sold = recordedTimeline({ ...summary, asset_series: [series('boat', 'sam', 'vehicles', [70, 0, 0], { closed_at: '2029-12' }), series('car', 'sam', 'vehicles', [40, 30, 20])] })
+  assert.deepEqual(rowsAt(sold, 2, 0).map(({ value, change, items }) => [value, change, items.map(({ id }) => id)]), [[20, -90, ['car']]])
+  const gone = recordedTimeline({ ...summary, asset_series: [series('boat', 'sam', 'vehicles', [70, 0, 0], { closed_at: '2029-12' })] })
+  assert.deepEqual(rowsAt(gone, 2, 0), [])
   const open = recordedTimeline({ ...summary, asset_series: [loan('old', [-50, -20, -20], { closed_at: '2030-01' })] })
   assert.equal(rowsAt(open, 2, 0)[0].value, 20)
 })
