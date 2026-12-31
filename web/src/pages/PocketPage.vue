@@ -24,6 +24,7 @@ import { budgetMoney, monthName, shiftMonth, signedMoney } from '../utils/budget
 import { lineKey, pocketWarning } from '../utils/budgetAmounts'
 import { endLabel, lineForm } from '../utils/budgetMoves'
 import { formatDate, formatMonth, formatMonthRange } from '../utils/format'
+import { isPocketOpen } from '../utils/household'
 import { origin } from '../utils/pocketWealth'
 import { everyText } from '../utils/repeats'
 
@@ -62,6 +63,13 @@ const pocket = computed(() => history.value?.pocket)
 const row = computed(() => plan.value?.pockets.find(row => row.id === id))
 const color = computed(() => row.value ? pocketColors(plan.value!.pockets)(row.value) : 'var(--chart-fund)')
 const warning = computed(() => row.value && pocketWarning(row.value, month))
+const open = computed(() => !!pocket.value && isPocketOpen(pocket.value, month))
+const status = computed(() => {
+  const { open_from = '', closed_at } = pocket.value ?? {}
+  if (month < open_from) return tr('opens') + ' ' + formatMonth(open_from, 'short')
+  return closed_at ? tr(month > closed_at ? 'pocketClosed' : 'closesAfter') + ' ' + formatMonth(closed_at, 'short') : ''
+})
+const editMonth = computed(() => open.value ? month : pocket.value!.closed_at && month > pocket.value!.closed_at ? pocket.value!.closed_at : pocket.value!.open_from)
 const lines = computed(() => history.value?.lines.slice().reverse() ?? [])
 const rows = computed(() => pocketRows(lines.value, {
   describe,
@@ -106,13 +114,13 @@ function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: stri
       <template #glyph><Glyph :name="pocket.name" :icon="pocket.icon" type="pocket" :color="color" :item-color="pocket.icon_color" /></template>
       <template #facts>
         {{ joined($t('pocket'), pocket.owner) }}
-        <span v-if="pocket.archived" class="chip">{{ $t('archived') }}</span>
+        <span v-if="status" class="chip">{{ status }}</span>
         <span v-if="warning" class="short">{{ warning }}</span>
       </template>
-      <template v-if="!pocket.archived" #actions>
-        <Button severity="secondary" outlined :label="$t('moveMoney')" @click="openForm({ form: 'move', from: 'pocket:' + id }, $event.currentTarget)" />
-        <Button severity="secondary" outlined :label="$t('spent')" :aria-label="$t('spentFrom', { name: pocket.name })" @click="openForm({ form: 'move', from: 'pocket:' + id, to: 'spent' }, $event.currentTarget)" />
-        <Button severity="secondary" outlined @click="openForm({ form: 'pocket', id }, $event.currentTarget)"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
+      <template #actions>
+        <Button v-if="open" severity="secondary" outlined :label="$t('moveMoney')" @click="openForm({ form: 'move', from: 'pocket:' + id }, $event.currentTarget)" />
+        <Button v-if="open" severity="secondary" outlined :label="$t('spent')" :aria-label="$t('spentFrom', { name: pocket.name })" @click="openForm({ form: 'move', from: 'pocket:' + id, to: 'spent' }, $event.currentTarget)" />
+        <Button severity="secondary" outlined @click="openForm({ form: 'pocket', id, month: editMonth }, $event.currentTarget)"><Pencil aria-hidden="true" />{{ $t('edit') }}</Button>
       </template>
       <Figures v-slot="{ covers }" :items="figures">
         <WideChart v-if="trace" :label="$t('balance') + ' ' + pocket.name" v-bind="trace" :covers="covers" joined from-zero @open="list?.reveal($event)" />

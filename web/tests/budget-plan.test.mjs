@@ -82,14 +82,14 @@ test('an open debt without a line counts only once it has an amount', () => {
   assert.deepEqual([totals.wealth_cents, totals.left_cents], [62500, 100000])
 })
 
-test('a pocket line shows start, in, out and now, without what is zero and without last month', () => {
+test('a pocket line shows start, in, out and now, also when they are zero, and no last month', () => {
   const show = row => {
     const { detail, flow, previous } = pocketLine({ id: 'holidays', name: 'Holidays', owner: 'Robin', date: null, amount_cents: 0, previous_cents: 70000, ...row }, '#111111', '2027-01')
     return [detail, flow.replace(/\u00a0/g, ' '), previous]
   }
   assert.deepEqual(show({ amount_cents: 210000, opening_cents: 220000, in_cents: 210000, out_cents: 400000, balance_cents: 30000 }), ['Robin', 'Start 2.200,00 € · In 2.100,00 € · Out 4.000,00 € · Now 300,00 €', null])
-  assert.deepEqual(show({ opening_cents: -5000, in_cents: 0, out_cents: 0, balance_cents: -5000, archived: true }), ['Robin · Archived', 'Start −50,00 € · Now −50,00 €', null])
-  assert.deepEqual(show({ opening_cents: 0, in_cents: 1000, out_cents: 0, balance_cents: 1000, needed_cents: 2500 })[1], 'Start 0,00 € · In 10,00 € · Now 10,00 € · bills need 25,00 €')
+  assert.deepEqual(show({ opening_cents: -5000, in_cents: 0, out_cents: 0, balance_cents: -5000 }), ['Robin', 'Start −50,00 € · In 0,00 € · Out 0,00 € · Now −50,00 €', null])
+  assert.deepEqual(show({ opening_cents: 0, in_cents: 1000, out_cents: 0, balance_cents: 1000, needed_cents: 2500 })[1], 'Start 0,00 € · In 10,00 € · Out 0,00 € · Now 10,00 € · bills need 25,00 €')
 })
 
 test('what pockets paid comes on top of the planned amount and changes no total', () => {

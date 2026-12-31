@@ -2,7 +2,7 @@ import { reactive } from 'vue'
 import type { Asset, Category, Person, SummaryResponse } from '../../types'
 import type { Budget } from '../../types/budget'
 import { tr } from '../../i18n.ts'
-import { isActiveItem } from '../../utils/household.ts'
+import { isActiveItem, isPocketOpen } from '../../utils/household.ts'
 import { itemNames } from '../../utils/itemNames.ts'
 import { byName } from '../../utils/sorting.ts'
 import { joined } from '../plan.ts'
@@ -13,6 +13,7 @@ export type Grouping = 'person' | 'category' | 'source' | 'cost' | 'pocket' | 'i
 export interface Entry {
   id: string
   ended?: boolean
+  open?: (month: string) => boolean
   groups: Partial<Record<Grouping, { id: string; name: string }>>
   amounts: Map<string, number>
 }
@@ -93,11 +94,11 @@ function add(amounts: Entry['amounts'], month: string, amount_cents: number) {
 }
 
 export function pocketEntries(months: Budget['months'], pockets: Budget['pockets']): Entry[] {
-  return pockets.map(({ id, name }) => {
+  return pockets.map(({ id, name, open_from, closed_at }) => {
     const amounts: Entry['amounts'] = new Map()
     for (const [month, entries] of Object.entries(months)) for (const line of entries.pockets) if (line.pocket_id === id) add(amounts, month, line.amount_cents)
-    return { id, groups: { pocket: { id, name } }, amounts }
-  }).filter(({ amounts }) => amounts.size)
+    return { id, groups: { pocket: { id, name } }, amounts, open: month => isPocketOpen({ open_from, closed_at }, month) }
+  })
 }
 
 export function wealthEntries({ months, pockets, movements }: Spending, assets: Asset[], persons: Person[]): Entry[] {
@@ -158,13 +159,13 @@ export function moneyView(entries: Entry[], { months, end, grouping, hidden }: V
     groups.set(group.id, { ...group, entries: [...groups.get(group.id)?.entries ?? [], entry] })
   }
   const rows = [...groups.values()].flatMap((group): (Omit<MoneyRow, 'share'>)[] => {
-    const here = group.entries.filter(({ amounts }) => months.some(month => amounts.has(month)))
+    const here = group.entries.filter(({ amounts, open }) => months.some(month => amounts.has(month) || open?.(month)))
     if (!here.length) return []
     const on = here.filter(({ id }) => !hidden.has(id))
     const amounts = monthly(on.length ? on : here)
     return [{
       id: group.id, name: group.name, entries: group.entries.map(({ id }) => id),
-      values: amounts.map(euros), total: sum(amounts),
+      values: amounts.map(euros), total: sum(amounts) ?? (here.some(({ open }) => open) ? 0 : null),
       state: stateOf(here, hidden),
     }]
   })
@@ -178,7 +179,8 @@ export function moneyView(entries: Entry[], { months, end, grouping, hidden }: V
     pocketed: { total: euros(sum(pocketed)), latest: euros(pocketed[end - 1] ?? null) },
     recorded: filled(values.slice(0, end)), first,
     expected: first ? months.slice(0, end).filter(month => month >= first).length : 0,
-    nothing: rows.every(({ state }) => state === 'off'),
+    empty: rows.every(({ values }) => values.every(value => value === null)),
+    nothing: rows.every(({ state, values }) => state === 'off' || values.every(value => value === null)),
     state: stateOf(entries, hidden),
     rows: byName(rows.map((row): MoneyRow => ({
       ...row, total: euros(row.total),

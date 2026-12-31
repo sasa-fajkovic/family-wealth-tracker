@@ -90,6 +90,16 @@ test('archived items are in the line of the past but not in the list of today', 
   assert.equal(rowsAt(open, 2, 0)[0].value, 20)
 })
 
+test('a pocket is in the list of today from its first to its last month, also with 0', () => {
+  const pocket = (id, values, more) => series(id, 'sam', 'budget:pockets', values, { asset_name: id, ...more })
+  const missing = { observation_status: ['missing', 'missing', 'missing'] }
+  const timeline = recordedTimeline({ ...summary, asset_series: [
+    pocket('trips', [100, 0, 0]), pocket('spare', [0, 0, 0]), pocket('last', [50, 20, 0], { closed_at: months[2] }), pocket('gone', [30, 0, 0], { closed_at: months[1] }), pocket('later', [0, 0, 0], missing),
+  ] })
+  assert.deepEqual(rowsAt(timeline, 2, 1).map(({ id, value, items }) => [id, value, items.map(({ id, value, change }) => [id, value, change])]),
+    [['budget:pockets', 0, [['last', 0, -20], ['spare', 0, 0], ['trips', 0, 0]]]])
+})
+
 test('what has no value in the chosen month is named, a whole category by its own name', () => {
   const holding = (id, values) => ({ id, values })
   const asset = (id, category_id, closed_at = null) => ({ id, name: id, category_id, closed_at })

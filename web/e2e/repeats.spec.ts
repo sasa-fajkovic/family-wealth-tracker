@@ -709,11 +709,12 @@ test('a bill that no longer repeats changes only its own month', async ({ page, 
   await expect(line(page, 'Broadcast fee')).toContainText('from Holidays')
 })
 
-test('an archived pocket stays on its old cost and is not offered for a new one', async ({ page, request }) => {
+test('a closed pocket stays on its old cost and is offered only in the months in which it is open', async ({ page, request }) => {
   const { housing } = await household(request)
-  const { id: pocket_id } = await addPocket(request, { name: 'Garden' })
+  const { id: pocket_id } = await addPocket(request, { name: 'Garden', open_from: '2031-01' })
   await editMonth(request, '2031-01', { costs: [{ name: 'Lawn mower', category_id: housing, amount_cents: 9000, pocket_id }], pockets: [{ pocket_id, amount_cents: 9000 }] })
-  await expect(await request.patch('/api/v1/budget/pockets/' + pocket_id, { data: { archived: true } })).toBeOK()
+  await editMonth(request, '2031-02', { costs: [{ name: 'Rent', category_id: housing, amount_cents: 1000 }] })
+  await expect(await request.patch('/api/v1/budget/pockets/' + pocket_id, { data: { closed_at: '2031-01' } })).toBeOK()
   await openPlan(page, '2031-01')
   await menu(page, 'Lawn mower', 'Edit')
   const form = dialog(page, 'Edit Lawn mower')
@@ -721,15 +722,18 @@ test('an archived pocket stays on its old cost and is not offered for a new one'
   await form.getByLabel('Name', { exact: true }).fill('Hedge trimmer')
   await save(form)
   await expect(line(page, 'Hedge trimmer')).toContainText('from Garden')
-  await page.locator('#plan-costs').getByRole('button', { name: 'Add cost', exact: true }).click()
-  await field(dialog(page, 'Add cost'), 'Paid from').click()
-  await expect(page.getByRole('option')).toHaveText(['Budget', 'This month’s budget', 'Pockets', 'Holidays'])
+  const add = dialog(page, 'Add cost')
+  for (const [month, pockets] of [['2031-01', ['Garden', 'Holidays']], ['2031-02', ['Holidays']]] as const) {
+    await page.goto(`/budget?month=${month}&add=cost`)
+    await field(add, 'Paid from').click()
+    await expect(page.getByRole('option')).toHaveText(['Budget', 'This month’s budget', 'Pockets', ...pockets])
+  }
 })
 
 test('a cost is paid from the budget, without headings, while there is no pocket to choose', async ({ page, request }) => {
   await willowHousehold(request)
   const { id } = await addPocket(request, { name: 'Garden' })
-  await expect(await request.patch('/api/v1/budget/pockets/' + id, { data: { archived: true } })).toBeOK()
+  await expect(await request.patch('/api/v1/budget/pockets/' + id, { data: { closed_at: '2030-12' } })).toBeOK()
   await page.goto('/budget?month=2031-01&add=cost')
   const form = dialog(page, 'Add cost')
   await expect(field(form, 'Paid from')).toHaveText('This month’s budget')
@@ -767,8 +771,12 @@ test('a yearly income can stop and a pocket with bills stays open', async ({ pag
   const pocket = dialog(page, 'Edit Bills')
   await pocket.getByRole('button', { name: 'Remove', exact: true }).click()
   await confirmation(page).getByRole('button', { name: 'Remove', exact: true }).click()
-  await expect(pocket.getByRole('alert')).toHaveText('Bills are paid from this pocket. Change them first.')
+  await expect(pocket.getByRole('alert')).toHaveText('Close this pocket instead. It has budget history.')
   await expect(pocket.getByRole('button', { name: 'Remove', exact: true })).toBeFocused()
+  await pocket.getByLabel('Closed', { exact: true }).check()
+  await pocket.getByLabel('Closed at').fill('2031-02')
+  await pocket.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(pocket.getByRole('alert')).toHaveText('Bills are paid from this pocket. Change them first.')
 })
 
 test('without a filled month the calendar shows only what repeats', async ({ page, request }) => {

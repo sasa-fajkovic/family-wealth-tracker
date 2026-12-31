@@ -50,7 +50,7 @@ export async function editMonth(request: APIRequestContext, month: string, data:
   return response.json()
 }
 
-export const addPocket = (request: APIRequestContext, data: PocketInput) => create<Pocket>(request, 'budget/pockets', data)
+export const addPocket = (request: APIRequestContext, data: PocketInput) => create<Pocket>(request, 'budget/pockets', { open_from: '2010-01', ...data })
 export const addMove = (request: APIRequestContext, data: MovementInput) => create<{ id: string }>(request, 'budget/movements', data)
 
 export function willowMonth(ids: WillowHousehold, holidays: string): MonthEdit {

@@ -53,16 +53,21 @@ const errors = new Map((Object.keys(en) as Array<keyof Messages>)
   .map(key => [en[key], key]))
 
 const errorMonth = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const errorAmount = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' })
 
 export function translateApiError(message: string) {
-  const months: Record<string, string> = {}
-  const template = message.replace(/^Invalid state: (\w+: )?/, '').replace(/\b\d{4}-\d{2}\b(?!-)/g, month => {
-    const name = 'month' + (Object.keys(months).length + 1)
-    months[name] = errorMonth.format(new Date(month + '-01'))
+  const values: Record<string, string> = {}
+  function hold(name: string, value: string) {
+    values[name] = value
     return `{${name}}`
-  })
+  }
+  let months = 0
+  const template = message.replace(/^Invalid state: (\w+: )?/, '')
+    .replace(/^(The pocket )"(.*?)"(?= )/, (_, start: string, name: string) => `${start}"${hold('name', name)}"`)
+    .replace(/\b\d{4}-\d{2}\b(?!-)/g, month => hold('month' + ++months, errorMonth.format(new Date(month + '-01'))))
+    .replace(/(-?\d+\.\d{2}) EUR/, (_, amount: string) => hold('amount', errorAmount.format(Number(amount))))
   const key = errors.get(template)
-  return key ? tr(key, months) : message
+  return key ? tr(key, values) : message
 }
 
 export function setLanguage(next: Language) {

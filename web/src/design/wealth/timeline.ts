@@ -18,6 +18,7 @@ export interface Holding {
   debt: boolean
   joined: boolean
   archived?: boolean
+  pocket?: boolean
   icon?: IconId | null
   iconColor?: string | null
   tint?: string
@@ -38,6 +39,7 @@ export interface Row {
   debt: boolean
   value: number
   change: number | null
+  open: boolean
   share: number | null
   note?: string
   icon?: IconId | null
@@ -50,16 +52,17 @@ export interface Row {
 export function recordedTimeline(summary: SummaryResponse): Timeline {
   const current = summary.current_month ? summary.months.indexOf(summary.current_month) : -1
   const today = current < 0 ? summary.months.length - 1 : current
-  const ended = (row: { closed_at?: string | null }) => !!row.closed_at && row.closed_at <= summary.months[today]
-  const pockets = summary.asset_series.filter(row => row.category_id === pocketGroup)
-  const tint = pocketColors(pockets.filter(row => !ended(row)).map(row => ({ name: row.asset_name })))
+  const now = summary.months[today]
+  const isPocket = (row: SummaryResponse['asset_series'][number]) => row.category_id === pocketGroup
+  const ended = (row: SummaryResponse['asset_series'][number]) => !!row.closed_at && (isPocket(row) ? row.closed_at < now : row.closed_at <= now)
+  const tint = pocketColors(summary.asset_series.filter(row => isPocket(row) && !ended(row) && hasBalance(row, summary.months, today)).map(row => ({ name: row.asset_name })))
   return {
     months: summary.months, today,
     holdings: summary.asset_series.filter(row => row.category_type === 'asset' || row.category_type === 'liability').map(row => ({
       id: row.asset_id, name: row.asset_name, category: row.category_id, group: groupName(row.category_id, row.category_name), owner: row.person_id, color: row.color,
-      icon: row.asset_icon ?? (row.category_id === pocketGroup ? null : row.category_icon), iconColor: row.asset_icon_color, groupIcon: row.category_icon,
-      tint: row.category_id === pocketGroup ? tint({ name: row.asset_name }) : undefined,
-      debt: row.category_type === 'liability', joined: true, archived: ended(row),
+      icon: row.asset_icon ?? (isPocket(row) ? null : row.category_icon), iconColor: row.asset_icon_color, groupIcon: row.category_icon,
+      tint: isPocket(row) ? tint({ name: row.asset_name }) : undefined,
+      debt: row.category_type === 'liability', joined: true, archived: ended(row), pocket: isPocket(row),
       values: row.values.map((value, i) => hasBalance(row, summary.months, i) ? value : null),
     })),
   }
@@ -78,7 +81,7 @@ export function forecastTimeline({ historical, projection }: ProjectionsResponse
     const rate = after && !end ? fact?.annual_growth ?? 0 : undefined
     return [{
       id: asset.id, name: asset.name, category: type.id, group: groupName(type.id, type.name), color: type.color,
-      debt: type.type === 'liability',
+      debt: type.type === 'liability', pocket: type.id === pocketGroup,
       joined: !fact || fact.effective_include_in_current_wealth === fact.effective_include_in_projections,
       rate, note: rate !== undefined ? growthNote([rate]) : after && end && tr('until', { month: formatMonth(end, 'short') }),
       values: [...before?.values ?? past.months.map(() => null), ...after ?? projection.months.map(() => null)],
@@ -98,17 +101,17 @@ function row(holdings: Holding[], at: number, from: number | undefined, facts: P
     return debt ? owed(value) : value
   }
   const value = shown(at) ?? 0
-  return { ...facts, color, debt, value, change: from === undefined ? null : difference(value, shown(from) ?? 0), share: null, owners: [...new Set(holdings.flatMap(({ owner }) => owner ?? []))], items: [] }
+  return { ...facts, color, debt, value, change: from === undefined ? null : difference(value, shown(from) ?? 0), open: holdings.some(({ pocket }) => pocket), share: null, owners: [...new Set(holdings.flatMap(({ owner }) => owner ?? []))], items: [] }
 }
 
 function ordered(rows: Row[]) {
-  const kept = byName(rows.filter(row => row.value || row.change)).sort((a, b) => b.value - a.value)
+  const kept = byName(rows.filter(row => row.value || row.change || row.open)).sort((a, b) => b.value - a.value)
   const owned = kept.reduce((sum, row) => row.debt ? sum : sum + Math.max(0, row.value), 0)
   return kept.map(row => ({ ...row, share: row.debt || row.value < 0 || !owned ? null : row.value / owned }))
 }
 
 export function rowsAt({ holdings }: Timeline, at: number, from?: number) {
-  const held = holdings.filter(({ archived, values }) => !archived || values[at])
+  const held = holdings.filter(({ archived, pocket, values }) => pocket && !archived ? values[at] !== null : !archived || values[at])
   return ordered([...new Set(held.map(holding => holding.category))].map(id => {
     const own = held.filter(holding => holding.category === id)
     const rates = own.flatMap(({ rate }) => rate ?? [])
