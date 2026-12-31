@@ -89,6 +89,19 @@ test('the chosen person stays chosen on the way to the missing balances', async 
   await expect(page.locator('.entry-row')).toContainText('Car loan')
 })
 
+test('a link used while the first page is still loading keeps the month of the address', async ({ page }) => {
+  let arrive = () => {}
+  const arrived = new Promise<void>(resolve => { arrive = resolve })
+  await page.route('**/assets/HomePage-*.js', async route => {
+    await arrived
+    await route.continue()
+  })
+  await page.goto('/?month=2026-07', { waitUntil: 'commit' })
+  await page.getByRole('link', { name: 'Household' }).click()
+  await expect(page).toHaveURL(/\/admin\?month=2026-07$/)
+  arrive()
+})
+
 test('a cost added from a category lands in the chosen month', async ({ page, request }) => {
   const { food } = await willowHousehold(request)
   await page.goto('/?month=2026-07')
