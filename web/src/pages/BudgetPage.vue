@@ -97,11 +97,13 @@ const groups = computed(() => {
   return costGroups(costs.value).sort((a, b) => size(b) - size(a))
 })
 type Group = ReturnType<typeof costGroups<ShownCost>>[number]
-function linesOf({ rows }: Group): PlanLine[] {
+function shownCostLine({ skipped, open, ...row }: ShownCost): PlanLine {
   const { month, later } = view.value!
-  const next = (id: string) => later.costs.find(row => row.id === id)?.next
-  return ordered(rows.map(({ skipped, open, ...row }) => ({ ...open ? openCostLine(row, month, next(row.id)) : costLine(row, month), skipped, expected: !skipped && !!waiting.value })))
+  const line = open ? openCostLine(row, month, later.costs.find(({ id }) => id === row.id)?.next) : costLine(row, month)
+  return { ...line, skipped, expected: !skipped && !!waiting.value }
 }
+const linesOf = ({ rows }: Group) => ordered(rows.map(shownCostLine))
+const changedLines = computed(() => [...income.value, ...allCosts.value.map(shownCostLine), ...wealth.value, ...pockets.value].filter(({ key }) => edits.changed(key)))
 const spread = computed(() => searching.value || !!card.value)
 const opened = reactive(new Set<string>())
 const shut = reactive(new Set<string>())
@@ -332,7 +334,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
             </div>
           </div>
         </div>
-        <PlanBar v-if="planned || status !== 'idle' || undo" :month="view.month" :totals="planned ? view.totals : undefined" :edits="edits" @restored="findRow" />
+        <PlanBar v-if="planned || status !== 'idle' || undo" :month="view.month" :totals="planned ? view.totals : undefined" :lines="changedLines" :edits="edits" @restored="findRow" />
         <UnsavedDialog :visible="edits.asking.value" :blocked="blocked" @choose="edits.choose" />
       </template>
     </div>
