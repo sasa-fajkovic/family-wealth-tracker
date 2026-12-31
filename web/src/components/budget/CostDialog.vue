@@ -4,6 +4,8 @@ import { getBudgetState } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth, expectedIn } from '../../composables/useBudgetMonth'
 import { usePlanRemoval, useRemoval } from '../../composables/useRemoval'
+import { itemLooks, plainLooks, pocketLook } from '../../design/itemLook'
+import { pocketColors } from '../../design/planColors'
 import { tr } from '../../i18n'
 import type { HouseholdMonth, IconId } from '../../types'
 import type { BudgetMonth, CostLine, Payment } from '../../types/budget'
@@ -52,12 +54,14 @@ const paidFrom = ref(row?.pocket_id ?? '')
 const saving = ref(true)
 const group = computed(() => categories.find(({ id }) => id === category.value))
 const people = [{ value: '', label: tr('shared') }, ...props.household.persons.map(({ id, name }) => ({ value: id, label: name }))]
-const owners = [{ value: '', label: tr('noAsset') }, ...assets.map(({ id, name }) => ({ value: id, label: name }))]
+const look = itemLooks(props.household.categories)
+const owners = [{ value: '', label: tr('noAsset'), look: plainLooks.none }, ...assets.map(asset => ({ value: asset.id, label: asset.name, look: look(asset) }))]
 
 const ways = [{ value: '' as const, label: tr('notSet') }, ...(['direct-debit', 'manual'] as const).map(value => ({ value, label: tr(paymentLabels[value]) }))]
 const own = row?.pocket_id && !pockets.some(({ id }) => id === row.pocket_id) ? [{ id: row.pocket_id, name: row.pocket! }] : []
-const offered = [...pockets, ...own].map(({ id, name }) => ({ value: id, label: name, group: tr('pockets') }))
-const payers = [{ value: '', label: tr('thisMonthsBudget'), group: offered.length ? tr('budget') : undefined }, ...offered]
+const color = pocketColors(pockets)
+const offered = [...pockets, ...own].map(item => ({ value: item.id, label: item.name, look: pocketLook(item, color(item)), group: tr('pockets') }))
+const payers = [{ value: '', label: tr('thisMonthsBudget'), look: plainLooks.income, group: offered.length ? tr('budget') : undefined }, ...offered]
 const pocket = computed(() => pockets.find(({ id }) => id === paidFrom.value))
 const share = computed(() => {
   const { every } = schedule.value

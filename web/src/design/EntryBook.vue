@@ -16,6 +16,7 @@ import { shiftMonth } from '../utils/budget'
 import { moveBetweenAmounts, wholeOnFirstClick } from '../utils/budgetInput'
 import type { BalanceMonth, Person } from '../types'
 import { compareNames } from '../utils/sorting'
+import { searchable } from '../utils/searchable'
 import { balanceText, hasBigChange, isChanged, shownAmount, type MonthlyRow, type NetWorth, type SaveSummary } from './balances'
 import Glyph from './Glyph.vue'
 import BalanceTrace from './BalanceTrace.vue'
@@ -124,7 +125,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
     </div>
     <FilterBar v-model="search" class="entry-tools" :label="$t('findABalance')" :placeholder="$t('findAnItem')" :applied="applied" @reset="emit('clear')">
       <Select v-model="person" :options="people" option-value="id" option-label="name" :aria-label="$t('filterByPerson')" :placeholder="$t('allPeople')" show-clear />
-      <Select v-model="category" :options="categories" scroll-height="24rem" option-value="id" option-label="name" :aria-label="$t('filterByCategory')" :placeholder="$t('allCategories')" show-clear>
+      <Select v-model="category" :options="categories" v-bind="searchable(categories)" scroll-height="24rem" option-value="id" option-label="name" :aria-label="$t('filterByCategory')" :placeholder="$t('allCategories')" show-clear>
         <template #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
       </Select>
       <Select v-model="groupBy" :options="groupOptions" option-value="value" option-label="label" :aria-label="$t('groupBalances')" />

@@ -11,6 +11,7 @@ import { isActiveItem } from '../utils/household'
 import { owed } from '../utils/debts'
 import { itemColor } from '../utils/itemColor'
 import { compareNames } from '../utils/sorting'
+import { searchable } from '../utils/searchable'
 import { inventoryKey } from '../composables/useInventory'
 import type { Category, Asset, Person } from '../types'
 import FilterBar from './FilterBar.vue'
@@ -115,7 +116,7 @@ function amountCell({ item, active, latest, debt }: ReturnType<typeof detail>) {
   <div class="inventory" :class="{ 'inventory-income': income }">
     <FilterBar v-if="rows.length" v-model="search" :label="$t('findAnItem')" :placeholder="$t('findAnItem')" :applied="applied" @reset="clear">
       <Select v-model="owner" :options="people" option-label="name" option-value="id" :placeholder="$t('allPeople')" :aria-label="$t('filterByPerson')" show-clear />
-      <Select v-model="category" :options="categories" scroll-height="24rem" option-label="name" option-value="id" :placeholder="$t('allCategories')" :aria-label="$t('filterByCategory')" show-clear>
+      <Select v-model="category" :options="categories" v-bind="searchable(categories)" scroll-height="24rem" option-label="name" option-value="id" :placeholder="$t('allCategories')" :aria-label="$t('filterByCategory')" show-clear>
         <template #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
       </Select>
       <Select v-model="sort" :options="sorting" option-label="label" option-value="value" :aria-label="$t('sortItems')" />

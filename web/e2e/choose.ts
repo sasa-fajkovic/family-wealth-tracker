@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 export async function choose(field: Locator, name: string | RegExp) {
   await field.click()
@@ -6,3 +6,6 @@ export async function choose(field: Locator, name: string | RegExp) {
   await option.click()
   await option.waitFor({ state: 'hidden' })
 }
+
+export const optionNames = (page: Page) => page.getByRole('option')
+  .evaluateAll(options => options.map(option => (option.getAttribute('aria-label') ?? option.textContent!).replace(/\s+/g, ' ').trim()))

@@ -5,6 +5,7 @@ import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth } from '../../composables/useBudgetMonth'
 import { useDataRefresh } from '../../composables/useDataRefresh'
 import { usePlanRemoval, useRemoval } from '../../composables/useRemoval'
+import { itemLooks, plainLooks } from '../../design/itemLook'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, MonthEdit } from '../../types/budget'
@@ -57,12 +58,13 @@ watch(source, id => {
 }, { immediate: true })
 const noted = computed(() => schedule.value.every < 2 || schedule.value.next === month)
 const created = ref('')
+const look = itemLooks(categories)
 const sourceOptions = computed(() => [
   ...sources.map(asset => {
     const owner = people.length > 1 && people.find(item => item.id === asset.person_id)?.name
-    return { value: asset.id, label: owner ? `${asset.name} · ${owner}` : asset.name }
+    return { value: asset.id, label: owner ? `${asset.name} · ${owner}` : asset.name, look: look(asset) }
   }),
-  { value: fresh, label: tr('newIncomeSource') },
+  { value: fresh, label: tr('newIncomeSource'), look: plainLooks.none },
 ])
 
 async function send(edit: MonthEdit) {

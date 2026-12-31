@@ -559,6 +559,23 @@ body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
   font-size: 1rem;
   line-height: 1.4;
 }
+.p-select-option-group {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: .7rem .75rem .3rem;
+  background: var(--wt-surface);
+  color: var(--wt-text-muted);
+  font-size: .79rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.p-select-option + .p-select-option-group { margin-top: .35rem; border-top: 1px solid var(--wt-surface-border); }
+.choice-list { width: min-content; }
+.p-select-header { padding: .6rem .6rem .35rem; }
+.p-select-filter { width: 100%; min-height: 2.5rem; border-color: var(--wt-surface-border); border-radius: 2rem; font-size: 1rem; }
+.p-select-filter:focus-visible { outline-offset: -1px; }
+.p-select-empty-message { padding: .6rem .75rem; color: var(--wt-text-muted); font-size: 1rem; }
 .p-select-option[aria-selected="true"] {
   color: var(--wt-accent);
   background: var(--wt-selected);
@@ -568,7 +585,7 @@ body:has(.p-dialog-mask, dialog[open]) { overflow: hidden; }
   color: var(--wt-text);
   background: var(--wt-hover);
 }
-body:has(.p-select-label:focus-visible)
+body:has(:is(.p-select-label, .p-select-filter):focus-visible)
   .p-select-option.p-focus:not(.p-disabled, :hover) {
   outline: 1px solid var(--wt-accent);
   outline-offset: -1px;

@@ -11,6 +11,7 @@ import { inventoryKey } from '../../composables/useInventory'
 import { joined } from '../../design/plan'
 import CategoryOption from '../ui/CategoryOption.vue'
 import { formatDay } from '../../utils/format'
+import { searchable } from '../../utils/searchable'
 import type { Category, Person } from '../../types'
 import type { Budget } from '../../types/budget'
 
@@ -97,7 +98,7 @@ async function remove() {
         <ul class="max-h-32 overflow-y-auto list-disc pl-5">
           <li v-for="item of linked" :key="item.id">{{ item.name }}</li>
         </ul>
-        <Select v-model="selected" :options="options" scroll-height="24rem" option-label="name" option-value="id" class="w-full"
+        <Select v-model="selected" :options="options" v-bind="searchable(options)" scroll-height="24rem" option-label="name" option-value="id" class="w-full"
           :aria-label="$t(kind ? 'moveToCategory' : 'moveToPerson')" :placeholder="$t(kind ? 'chooseACategory' : 'chooseAPerson')" :disabled="saving">
           <template v-if="kind" #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
         </Select>

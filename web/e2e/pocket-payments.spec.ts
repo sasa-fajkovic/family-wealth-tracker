@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { addMove, addPocket, copyMonth, create, editMonth, getMonth, monthFromNow, willowHousehold } from './budget-household'
-import { choose } from './choose'
+import { choose, optionNames } from './choose'
 import { expect, test } from './household-fixture'
 import { formatEur, formatMonth } from '../src/utils/format'
 
@@ -194,5 +194,5 @@ test('the move form keeps what you own and what you owe apart', async ({ page, r
   await create(request, 'data-points/batch', { items: [{ asset_id: ids.loan, year_month: '2030-12', value: -900 }, { asset_id: ids.fund, year_month: '2030-12', value: 1200 }] })
   await page.goto('/budget?month=2031-01&add=move')
   await dialog(page, 'Move money').getByRole('combobox', { name: 'To', exact: true }).click()
-  await expect(page.getByRole('listbox')).toContainText(/Assets\s*Index fund · 1.200,00\s€\s*Debts\s*Car loan · 900,00\s€/)
+  await expect.poll(async () => (await optionNames(page)).slice(-4)).toEqual(['Assets', 'Index fund · 1.200,00 €', 'Debts', 'Car loan · 900,00 €'])
 })
