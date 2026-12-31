@@ -175,7 +175,7 @@ function handleSubmit() {
       </div>
       <div class="reference-field">
         <label id="asset-category-label">{{ $t('category') }}</label>
-        <Select v-model="categoryId" :placeholder="$t('chooseACategory')" aria-labelledby="asset-category-label" :options="categories" option-label="name" option-value="id" overlay-class="choice-list" v-bind="searchable(categories)">
+        <Select v-model="categoryId" :placeholder="$t('chooseACategory')" aria-labelledby="asset-category-label" :options="categories" option-label="name" option-value="id" overlay-class="choice-list" scroll-height="var(--list-height)" v-bind="searchable(categories)">
           <template v-if="selectedCategory" #value><ChosenItem :name="selectedCategory.name" :look="categoryLook(selectedCategory)" /></template>
           <template #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
         </Select>
@@ -201,7 +201,7 @@ function handleSubmit() {
       </div>
       <div v-if="kind !== 'asset' && owners.length" class="reference-field">
         <label id="item-owner-label">{{ $t('linkedToOptional') }}</label>
-        <Select v-model="ownerId" :placeholder="$t('noAsset')" aria-labelledby="item-owner-label" :options="owners" option-label="name" option-value="id" show-clear overlay-class="choice-list" v-bind="searchable(owners)">
+        <Select v-model="ownerId" :placeholder="$t('noAsset')" aria-labelledby="item-owner-label" :options="owners" option-label="name" option-value="id" show-clear overlay-class="choice-list" scroll-height="var(--list-height)" v-bind="searchable(owners)">
           <template v-if="owner" #value><ChosenItem :name="owner.name" :look="look(owner)" /></template>
           <template #option="{ option }"><ItemOption :name="option.name" :look="look(option)" /></template>
         </Select>
