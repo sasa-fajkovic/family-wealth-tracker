@@ -482,8 +482,11 @@ Balances carry forward until the next recorded observation. Income does not:
 missing months contribute no recorded income. The interface distinguishes missing
 observations from explicitly entered zeroes. Income averages use observed months,
 including recorded zero and negative amounts, and exclude future planned months.
-Monthly completion covers the assets and debts visible in the selected month;
-visibility windows do not remove historical balances from net worth.
+Monthly completion covers the assets and debts visible in the selected month:
+from the month of their first balance to the closing month, within the visibility
+window. An item without any balance is visible in every month. Entering an earlier
+balance, for example with **Add value** on the page of the item, moves its start.
+Visibility windows do not remove historical balances from net worth.
 
 Imports must pass validation before application. Preview shows counts and
 conflicts without replacing data. Conflicting duplicate observations require

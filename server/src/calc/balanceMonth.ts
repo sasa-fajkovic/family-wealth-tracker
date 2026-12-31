@@ -1,6 +1,6 @@
 import type { BalanceMonth, HouseholdMonth, MonthlyBalance } from '../../../contracts/household.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
-import { acceptsMonthlyEntry, isActiveItem } from '../shared/household.js'
+import { isActiveItem } from '../shared/household.js'
 import { ObservationIndex } from './observations.js'
 import { monthRange } from './utils.js'
 
@@ -19,7 +19,7 @@ function balanceReader(points: readonly DataPoint[], month: string) {
     const planned = asset.expected_end ? index.after(asset.id, month).map(({ year_month, value }) => ({ year_month, value })) : []
     return {
       asset_id: asset.id,
-      active: acceptsMonthlyEntry(asset, month),
+      active: index.lists(asset, month),
       value: recorded.get(month) ?? null,
       previous: previous ? { year_month: previous.year_month, value: previous.value } : null,
       ...(span && { span: { months: span, values: span.map(key => recorded.get(key) ?? null) } }),

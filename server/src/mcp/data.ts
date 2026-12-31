@@ -1,4 +1,4 @@
-import { acceptsMonthlyEntry, isActiveItem, resolveInclusion } from '../shared/household.js'
+import { isActiveItem, resolveInclusion } from '../shared/household.js'
 import { ObservationIndex } from '../calc/observations.js'
 import { resolveGrowthRate } from '../calc/projections.js'
 import type { Category, DataPoint, Database } from '../models/index.js'
@@ -74,7 +74,7 @@ export function balanceChecklist(db: Database, points: DataPoint[], month: strin
   const categories = new Map(db.categories.filter(category => category.type === 'asset' || category.type === 'liability').map(category => [category.id, category]))
   const persons = new Map(db.persons.map(person => [person.id, person]))
   const rows = db.assets
-    .filter(asset => categories.has(asset.category_id) && acceptsMonthlyEntry(asset, month))
+    .filter(asset => categories.has(asset.category_id) && observations.lists(asset, month))
     .filter(asset => !filter.person_id || asset.person_id === filter.person_id)
     .filter(asset => !filter.category_type || categories.get(asset.category_id)?.type === filter.category_type)
     .map(asset => {

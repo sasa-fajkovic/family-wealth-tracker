@@ -1,4 +1,5 @@
-import { willowHousehold } from './budget-household'
+import type { BalanceMonth } from '../../contracts/household'
+import { create, monthFromNow, willowHousehold } from './budget-household'
 import { drawnLine } from './drawn-charts'
 import { expect, test } from './household-fixture'
 
@@ -41,10 +42,66 @@ test('the small line of an item follows a saved amount', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Index fund amount' }).fill('1100')
   await page.getByRole('button', { name: 'Save all (1)' }).click()
   await expect(line('Index fund')).toHaveAttribute('aria-valuetext', /Jan 2026, 1\.100,00/)
-  await page.goto('/monthly-update?month=2025-12')
+  await page.goto('/monthly-update?month=2026-02')
   await page.getByRole('textbox', { name: 'Car loan amount' }).fill('500')
   await page.getByRole('button', { name: 'Save all (1)' }).click()
-  await expect(line('Car loan')).toHaveAttribute('aria-valuetext', /Dec 2025, 500,00/)
+  await expect(line('Car loan')).toHaveAttribute('aria-valuetext', /Feb 2026, 500,00/)
+})
+
+test('an item is listed and counted from the month of its first balance', async ({ page, request }) => {
+  const { persons, categories } = await (await request.get('/api/v1/data-points/months/2026-01')).json() as BalanceMonth
+  const briar = persons.find(({ name }) => name === 'Briar Willow')!.id
+  const savings = categories.find(({ name }) => name === 'Savings')!.id
+  const add = async (name: string, year_month?: string) => {
+    const { id } = await create(request, 'assets', { name, person_id: briar, category_id: savings, projected_yearly_growth: null })
+    if (year_month) await create(request, 'data-points', { asset_id: id, year_month, value: 50 })
+    return id
+  }
+  for (let i = 1; i <= 8; i++) await add('Jar ' + i, '2026-01')
+  const kiln = await add('Kiln', '2026-04')
+  await add('Loom', '2026-05')
+  await add('Boat', monthFromNow(2))
+  const count = page.locator('.entry-progress b')
+  const amount = (name: string) => page.getByRole('textbox', { name: name + ' amount', exact: true })
+
+  await page.goto('/monthly-update?month=2026-01')
+  await expect(count).toHaveText('10 of 10 filled')
+  await expect(page.getByRole('progressbar', { name: 'Balances filled' })).toHaveAttribute('max', '10')
+  await expect(page.locator('.entry-count')).toContainText(['9 / 9', '1 / 1'])
+  await expect(amount('Kiln')).toHaveCount(0)
+  await page.getByLabel('Missing only').click()
+  await expect(page.getByText('No missing amounts here')).toBeVisible()
+  await page.goto('/?month=2026-01')
+  await expect(page.getByTestId('home-net-worth')).toContainText('January 2026')
+  await expect(page.getByRole('link', { name: /Enter missing/ })).toHaveCount(0)
+  await page.goto('/?month=2025-06')
+  await expect(page.getByTestId('home-net-worth')).toContainText('June 2025')
+  await expect(page.getByRole('link', { name: 'Enter balances' })).toHaveCount(0)
+
+  await page.goto('/admin?view=people')
+  await expect(page.locator('.person-card').filter({ hasText: 'Briar Willow' }).locator('.member-progress')).toContainText('0 of 11 entered')
+  for (const path of ['/', '/analytics']) {
+    await page.goto(path)
+    await expect(page.getByRole('link', { name: /Enter missing/ })).toContainText('0 of 12 recorded')
+  }
+
+  await page.goto('/data-points?asset=' + kiln)
+  await page.getByRole('button', { name: 'Add value' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Kiln' })
+  await dialog.getByLabel('Month').fill('2026-02')
+  await dialog.getByLabel('Amount').fill('40')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.goto('/monthly-update?month=2026-02')
+  await expect(amount('Kiln')).toHaveValue('40')
+  await expect(count).toHaveText('2 of 11 filled')
+
+  await add('Old coins')
+  for (const [month, text] of [['2025-06', '0 of 1 filled'], ['2026-01', '10 of 11 filled']]) {
+    await page.goto('/monthly-update?month=' + month)
+    await expect(count).toHaveText(text)
+    await expect(amount('Old coins')).toHaveValue('')
+  }
 })
 
 test('on a phone each balance fits in one compact row', async ({ page }) => {

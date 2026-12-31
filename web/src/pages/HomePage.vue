@@ -97,7 +97,7 @@ const shown = computed(() => payments.value.slice(0, 5).map(row => ({ ...row, to
       <template #default="{ covers }">
         <WideChart v-if="chart" :label="$t('monthlyNetWorthUseArrowsToExploreEnter')" v-bind="chart" :covers="covers" @open="router.push({ path: '/analytics', query: { focus: $event } })" />
         <div v-else-if="waiting" class="worth-wait" />
-        <RouterLink v-else-if="summary && !coverage?.total" class="family-text-link" :to="target('/monthly-update', { month: period })"><Plus />{{ $t('enterBalances') }}</RouterLink>
+        <RouterLink v-else-if="summary && !coverage?.total && period === currentMonth()" class="family-text-link" :to="target('/monthly-update', { month: period })"><Plus />{{ $t('enterBalances') }}</RouterLink>
       </template>
     </ChartTop>
     <div class="family-grid wide-field" :class="{ 'no-plan': empty }">
