@@ -101,9 +101,8 @@ The month page and Home count everything in full, whoever paid for it. They show
 
 - Costs: `costs_cents` + `from_pockets_cents`
 - Investing & loans: `wealth_cents` + everything in `paid`
-- From pockets, below the income: `from_pockets_cents` + everything in `paid`
 
-So income + from pockets + moved in = costs + investing & loans + pockets + moved out + left. A move from a pocket to `spent` has no line in the plan, so it is only in the card "Moves this month".
+Together with pockets and moved out they can be more than the income: the difference is what pockets paid, `from_pockets_cents` + everything in `paid`. It has no line next to the income; the card "Moves this month" lists it. The shares on Home are parts of everything that goes out and what is left, together 100 %. A move from a pocket to `spent` has no line in the plan, so it is only in the card "Moves this month".
 
 `previous_cents` is the same line in the last filled month before, for income the month before. For a wealth line it includes what pockets paid for the item in that month. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. `unbalanced_months` lists the filled months with a `left_cents` other than 0. `uncopied_moves_cents` is what the moves of the month in `copied_from` took out of `available` minus what they brought in: the copy has that much left, because moves are not copied. The ledger lists the plan lines without a day first, then everything by date. An item that shares its name with an item of someone else has its `owner` there, and so has every cost that belongs to a person. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost. A ledger line has the note of its plan line or move, and an empty one without it.
 
