@@ -1,5 +1,5 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { addPocket, copyMonth, editMonth, getMonth, monthFromNow, openCosts, openPlan, willowHousehold, willowMonth } from './budget-household'
+import { addPocket, copyMonth, create, editMonth, getMonth, monthFromNow, openCosts, openPlan, willowHousehold, willowMonth } from './budget-household'
 import { choose } from './choose'
 import { expect, test } from './household-fixture'
 import { formatMonth } from '../src/utils/format'
@@ -31,6 +31,7 @@ async function store(page: Page) {
   await expect(status(page)).toHaveText('Saved')
 }
 
+const amount = (page: Page, name: string) => page.getByRole('textbox', { name: name + ' (€)', exact: true })
 const setHolidays = (page: Page, amount: string) => page.getByRole('textbox', { name: 'Holidays (€)' }).fill(amount)
 const planHolidays = (request: APIRequestContext, amount_cents: number, month = '2031-01') => editMonth(request, month, { pockets: [{ pocket_id: 'holidays', amount_cents }] })
 
@@ -88,7 +89,8 @@ test('a bill every three months is saved for each month, paid from its pocket an
   await expect(form).toContainText('Planned for March 2031 and then every 3 months.')
   await save(form)
   await expect(status(page)).toHaveText('Saved for March 2031')
-  await expect(line(page, 'Broadcast fee')).toHaveCount(0)
+  await expect(line(page, 'Broadcast fee')).toContainText('from Bills · every 3 months · next March 2031')
+  await expect(amount(page, 'Broadcast fee')).toHaveValue('0,00')
   await expect(left(page)).toHaveText('−18,36 €')
   await page.getByRole('textbox', { name: 'Holidays (€)' }).fill('381,64')
   await page.locator('.plan-bar').getByRole('button', { name: 'Save', exact: true }).click()
@@ -98,13 +100,12 @@ test('a bill every three months is saved for each month, paid from its pocket an
   for (const month of ['2031-02', '2031-03', '2031-04', '2031-05', '2031-06']) {
     await copy(page, month)
     const due = ['2031-03', '2031-06'].includes(month)
-    await expect(line(page, 'Broadcast fee')).toHaveCount(due ? 1 : 0)
+    await expect(amount(page, 'Broadcast fee')).toHaveValue(due ? '55,08' : '0,00')
     await expect(left(page)).toHaveText('0,00 €')
     await expect(line(page, 'Bills')).toContainText(`Now ${{ '2031-02': '36,72', '2031-04': '18,36', '2031-05': '36,72' }[month] ?? '0,00'} €`)
-    if (!due) continue
-    await expect(page.locator('.cost-group').filter({ has: line(page, 'Broadcast fee') }).locator('.group-head')).toHaveText(/^Housing 2\s*1\.155,08\s€$/)
-    await expect(line(page, 'Broadcast fee')).toContainText('from Bills · every 3 months')
-    await expect(page.locator('#plan-costs header strong')).toHaveText('1.755,08 €')
+    await expect(page.locator('.cost-group').filter({ has: line(page, 'Broadcast fee') }).locator('.group-head')).toHaveText(due ? /^Housing 2\s*1\.155,08\s€$/ : /^Housing 2\s*1\.100,00\s€$/)
+    await expect(line(page, 'Broadcast fee')).toContainText('from Bills · every 3 months' + (due ? '' : month < '2031-03' ? ' · next March 2031' : ' · next June 2031'))
+    await expect(page.locator('#plan-costs header strong')).toHaveText(due ? '1.755,08 €' : '1.700,00 €')
   }
 })
 
@@ -358,7 +359,7 @@ test('later items change, move, lose one month or stop', async ({ page, request 
   await planHolidays(request, 38164)
   const next = async (month: string) => (await getMonth(request, month)).later.costs.map(row => [row.next, row.every])
   await openPlan(page, '2031-01')
-  await expect(page.locator('#plan-costs')).not.toContainText('Broadcast fee')
+  await expect(line(page, 'Broadcast fee')).toContainText('next February 2031')
   await page.goto('/budget?month=2031-01&item=cost:' + fee)
   const form = dialog(page, 'Edit Broadcast fee')
   await form.getByLabel('Amount (€)').fill('58')
@@ -379,7 +380,8 @@ test('later items change, move, lose one month or stop', async ({ page, request 
   await choose(field(form, 'Next due'), 'April 2031')
   await expect(form).toContainText('This removes it from March 2031.')
   await save(form)
-  await expect(line(page, 'Broadcast fee')).toHaveCount(0)
+  await expect(line(page, 'Broadcast fee')).toContainText('from Bills · every 2 months · next April 2031')
+  await expect(amount(page, 'Broadcast fee')).toHaveValue('0,00')
   await expect(status(page)).toHaveText('Saved for April 2031')
   expect(await next('2031-03')).toEqual([['2031-04', 2]])
   await copy(page, '2031-04')
@@ -530,10 +532,90 @@ test('a cost for one month stays there and a yearly income comes back on its own
 
   await copy(page, '2031-02')
   await expect(line(page, 'Tax refund')).toContainText('every year')
-  await expect(line(page, 'Birthday dinner')).toHaveCount(0)
+  await expect(amount(page, 'Birthday dinner')).toHaveValue('0,00')
   await copy(page, '2031-03')
   await expect(line(page, 'Tax refund')).toHaveCount(0)
+  await expect(amount(page, 'Birthday dinner')).toHaveValue('0,00')
   await expect(line(page, 'Lantern Works')).toHaveCount(1)
+})
+
+test('every cost stays in its category until it is stopped or removed', async ({ page, request }) => {
+  await household(request)
+  const { id: category_id } = await create(request, 'categories', { name: 'Hobbies', type: 'expense', color: '#7C5CBF', projected_yearly_growth: 0 })
+  await editMonth(request, '2031-01', {
+    costs: [
+      { id: 'music', name: 'Music club', category_id, amount_cents: 1200 },
+      { id: 'magazine', name: 'Magazine', category_id, amount_cents: 5000, day: 9, repeat: { every: 12, first: '2031-01' } },
+      { id: 'concert', name: 'Concert', category_id, amount_cents: 4000, day: 20, repeat: { every: 0 } },
+    ],
+    pockets: [{ pocket_id: 'holidays', amount_cents: 29800 }],
+  })
+  const head = page.locator('.cost-group').filter({ has: page.getByRole('heading', { name: 'Hobbies' }) }).locator('.group-head')
+  const stored = async (month: string) => (await getMonth(request, month)).costs.filter(row => row.category_id === category_id).map(row => [row.id, row.amount_cents, row.every])
+  await openPlan(page, '2031-01')
+  await expect(head).toHaveText(/^Hobbies 3\s*102,00\s€$/)
+  await copy(page, '2031-02')
+  await expect(head).toHaveText(/^Hobbies 3\s*12,00\s€$/)
+  await expect(line(page, 'Magazine')).toContainText('every year · next January 2032')
+  await expect(amount(page, 'Concert')).toHaveValue('0,00')
+  await expect(left(page)).toHaveText('90,00 €')
+
+  await amount(page, 'Concert').fill('25')
+  await amount(page, 'Magazine').fill('5')
+  await expect(head).toHaveText(/^Hobbies 3\s*42,00\s€$/)
+  await setHolidays(page, '358')
+  await expect(left(page)).toHaveText('0,00 €')
+  await store(page)
+  await expect(line(page, 'Concert')).toContainText('just once')
+  expect((await stored('2031-02')).sort()).toEqual([['concert', 2500, 0], ['magazine', 500, 0], ['music', 1200, undefined]])
+
+  await copy(page, '2031-03')
+  expect((await getMonth(request, '2031-03')).later.costs.map(row => [row.id, row.next, row.amount_cents])).toEqual([['magazine', '2032-01', 5000]])
+  await expect(head).toHaveText(/^Hobbies 3\s*12,00\s€$/)
+  await setHolidays(page, '388')
+  await store(page)
+  await menu(page, 'Concert', 'Remove')
+  await expect(line(page, 'Concert')).toContainText('Removed')
+  await menu(page, 'Concert', 'Bring back')
+  await expect(line(page, 'Concert')).not.toContainText('Removed')
+  await menu(page, 'Concert', 'Remove')
+  await menu(page, 'Magazine', 'Stop or remove…')
+  await expect(confirmation(page)).toContainText('Stop Magazine?It is next due in January 2032 and then every year.')
+  await expect(confirmation(page).getByRole('button')).toHaveText(['Stop from March 2031', 'Cancel'])
+  await confirmation(page).getByRole('button', { name: 'Stop from March 2031' }).click()
+  await expect(line(page, 'Magazine')).toContainText('Removed from March 2031 on')
+  await store(page)
+  await expect(head).toHaveText(/^Hobbies 1\s*12,00\s€$/)
+  await expect(line(page, 'Music club')).toHaveCount(1)
+  await copy(page, '2031-04')
+  await expect(head).toHaveText(/^Hobbies 1\s*12,00\s€$/)
+  await openPlan(page, '2031-02')
+  await expect(head).toHaveText(/^Hobbies 3\s*42,00\s€$/)
+})
+
+test('a month that is not filled lists the costs it does not get, and one of them can be planned or removed', async ({ page, request }) => {
+  const { food } = await household(request)
+  const once = { category_id: food, amount_cents: 4000, day: 20, repeat: { every: 0 as const } }
+  await editMonth(request, '2031-01', { costs: [{ id: 'concert', name: 'Concert', ...once }, { id: 'boots', name: 'Boots', ...once }] })
+  await openPlan(page, '2031-02')
+  await expect(line(page, 'Rent')).toContainText('1.100,00')
+  await expect(line(page, 'Concert')).toContainText('0,00')
+  await page.getByRole('button', { name: 'More options for Boots', exact: true }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Edit', 'Remove'])
+  await page.keyboard.press('Escape')
+  await menu(page, 'Boots', 'Remove')
+  await store(page)
+  await expect(line(page, 'Boots')).toHaveCount(0)
+  expect((await getMonth(request, '2031-02')).filled).toBe(false)
+
+  await menu(page, 'Concert', 'Edit')
+  const form = dialog(page, 'Edit Concert')
+  await expect(field(form, 'Repeats')).toHaveText('Just once')
+  await form.getByLabel('Amount (€)').fill('30')
+  await save(form)
+  const { costs } = await getMonth(request, '2031-02')
+  expect(costs.map(row => [row.id, row.amount_cents, row.every])).toEqual([['concert', 3000, 0]])
+  expect((await getMonth(request, '2031-01')).costs.find(row => row.id === 'concert')?.amount_cents).toBe(4000)
 })
 
 test('new income comes just once unless its source already comes every month', async ({ page, request }) => {

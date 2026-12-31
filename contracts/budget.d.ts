@@ -63,6 +63,7 @@ export interface MonthEntries {
 export interface Pocket {
   id: string
   name: string
+  description?: string
   icon?: IconId
   icon_color?: string
   person_id?: string
@@ -228,6 +229,7 @@ export interface BudgetMonth {
   totals: BudgetTotals
   income: IncomeRow[]
   costs: CostRow[]
+  open_costs?: CostRow[]
   skipped?: CostRow[]
   pockets: PocketRow[]
   wealth: WealthRow[]
@@ -269,6 +271,7 @@ export interface CostEdit {
   share_cents?: number
   later?: true
   skip?: boolean
+  add?: true
 }
 export interface PocketEdit {
   pocket_id?: string
@@ -296,6 +299,7 @@ export interface MonthCopy {
 }
 export interface PocketInput {
   name: string
+  description?: string
   icon?: IconId
   icon_color?: string
   person_id?: string
@@ -304,6 +308,7 @@ export interface PocketInput {
 }
 export interface PocketPatch {
   name?: string
+  description?: string | null
   icon?: IconId | null
   icon_color?: string | null
   person_id?: string | null

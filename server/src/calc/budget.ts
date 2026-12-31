@@ -5,7 +5,7 @@ import { costsOf, type Movement } from '../models/budget.js'
 import { isActiveInMonth } from '../shared/household.js'
 import { contentOf, dated, emptyMonth, entriesOf, itemOwner, lastFilled, ownerOf, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { pocketRows } from './pockets.js'
-import { carriedMonth, costMonths, earlierMonth, endsRun, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange } from './repeats.js'
+import { carriedMonth, costMonths, earlierMonth, endsRun, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange, openCosts } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
 function incomeRows(data: BudgetData, month: string, { entries, income } = contentOf(data, month)): IncomeRow[] {
@@ -171,11 +171,12 @@ export function budgetMonth(data: BudgetData, month: string): BudgetMonth {
   }
   const awaited = isAwaited(data, month) ? expectedContent(data, month) : undefined
   const left = awaited ? awaited.entries.skipped ?? [] : skipped
+  const open_costs = costRows(data, month, { entries: { ...emptyMonth, costs: openCosts(data, month) } })
   return {
     revision: data.revision, month, filled: data.filled.includes(month), ...(copied_from && { copied_from, uncopied_moves_cents: uncopiedMoves(data, copied_from) }), ...(copy_from && { copy_from }),
     filled_months: data.filled, unbalanced_months: unbalanced(data), totals: monthTotals(data, month), ...rows, ...unplannedItems(data, month), ledger: monthLedger(data, month, rows),
     ...(left.length && { skipped: costRows(data, month, { entries: { ...entriesOf(data, month), costs: left } }) }),
-    later, monthly_income: monthlyIncome(data), ...(awaited && { expected: { income: incomeRows(data, month, awaited), costs: costRows(data, month, awaited), wealth: wealthRows(data, month, awaited) } }),
+    ...(open_costs.length && { open_costs }), later, monthly_income: monthlyIncome(data), ...(awaited && { expected: { income: incomeRows(data, month, awaited), costs: costRows(data, month, awaited), wealth: wealthRows(data, month, awaited) } }),
   }
 }
 

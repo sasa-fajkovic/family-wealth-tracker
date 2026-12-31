@@ -767,3 +767,70 @@ test('a planned price counts in the pocket that pays it, and a repeating cost ke
   assert.deepEqual([dearer.db.budget!.changes, dearer.db.budget!.repeats!.costs[0].amount_cents], [undefined, 6000])
   assert.throws(() => changeFrom(plan, '2027-08', 1, 'sofa'), /Enter a name, a category and an amount/)
 })
+
+const sofa = { id: 'sofa', name: 'Sofa', category_id: 'home', amount_cents: 80000, day: 9, every: 0 as const, note: 'Grey' }
+const open = (source: Household, key: string) => show(source, key).open_costs?.map(row => row.id)
+const openIn = (source: Household, id: string, keys: string[]) => keys.filter(key => open(source, key)?.includes(id))
+const nulls = (source: Household) => source.db.budget?.changes?.map(({ id, from }) => [id, from])
+
+test('every cost that began stays listed with an amount of 0 in the months without it', () => {
+  const months = { ...filled(['2026-10', '2026-11', '2026-12', '2027-01']), '2026-11': month({ costs: [rent, sofa] }) }
+  const plan = schedule(household({ months }), '2026-12', { every: 12, first: '2026-12' })
+  assert.deepEqual(['2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-12'].map(key => open(plan, key)), [undefined, undefined, ['sofa'], ['fee', 'sofa'], ['fee', 'sofa'], ['sofa']])
+  const january = show(plan, '2027-01')
+  assert.deepEqual(january.open_costs, [
+    { ...fee, amount_cents: 0, every: 12, category: 'Home', color: '#387adc', category_icon: 'house', previous_cents: 5508, date: '2027-01-15' },
+    { id: 'sofa', name: 'Sofa', category_id: 'home', amount_cents: 0, day: 9, every: 0, category: 'Home', color: '#387adc', category_icon: 'house', previous_cents: null, date: '2027-01-09' },
+  ])
+  assert.deepEqual([january.costs.length, january.ledger.length, january.totals.costs_cents, show(plan, '2027-02').filled], [1, 1, 100000, false])
+  const ahead = schedule(household({ months: filled(['2026-11', '2026-12']) }), '2026-12', { every: 12, first: '2027-06' })
+  assert.deepEqual(['2026-11', '2026-12', '2027-01', '2027-06', '2027-07'].map(key => open(ahead, key)), [undefined, ['fee'], ['fee'], undefined, ['fee']])
+})
+
+test('a monthly cost is listed in a gap and no longer after its last month', () => {
+  const months = { ...filled(['2026-08', '2026-10'], [rent, fee]), ...filled(['2026-09', '2026-11', '2026-12']) }
+  assert.deepEqual(openIn(household({ months }), 'fee', ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01']), ['2026-09'])
+})
+
+test('a stopped cost is not listed any more, but stays in the months before', () => {
+  const keys = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01']
+  const quarterly = schedule(household({ months: filled(keys) }), '2026-08', { every: 3, first: '2026-08' })
+  assert.deepEqual(openIn(quarterly, 'fee', keys), ['2026-09', '2026-10', '2026-12', '2027-01'])
+  const stopped = edit(quarterly, '2026-12', { costs: [{ id: 'fee', amount_cents: null, later: true }] })
+  assert.deepEqual([openIn(stopped, 'fee', keys), nulls(stopped), withFee(stopped)], [['2026-09', '2026-10'], [['fee', '2026-12']], ['2026-08', '2026-11']])
+  const kept = edit(quarterly, '2026-08', { costs: [{ id: 'fee', repeat: { every: 0 }, later: true }] })
+  assert.deepEqual([openIn(kept, 'fee', keys), nulls(kept)], [[], [['fee', '2026-09']]])
+  const monthly = edit(household({ months: filled(keys, [rent, fee]) }), '2026-10', { costs: [{ id: 'fee', repeat: { every: 0 }, later: true }] })
+  assert.deepEqual([openIn(monthly, 'fee', keys), monthly.db.budget?.changes], [[], undefined])
+})
+
+test('a cost of just once is removed for good and can come back', () => {
+  const keys = ['2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02']
+  const plan = household({ months: { ...filled(keys), '2026-09': month({ costs: [rent, sofa] }), '2026-12': month({ costs: [rent, { ...sofa, amount_cents: 100 }] }) } })
+  const remove = (source: Household, key: string) => edit(source, key, { costs: [{ id: 'sofa', amount_cents: null }] })
+  assert.deepEqual(openIn(plan, 'sofa', keys), ['2026-10', '2026-11', '2027-01', '2027-02'])
+  assert.deepEqual(openIn(remove(plan, '2026-11'), 'sofa', keys), ['2026-10', '2027-01', '2027-02'])
+  const line = remove(plan, '2026-12')
+  assert.deepEqual([ids(line, '2026-12'), openIn(line, 'sofa', keys), nulls(line)], [['rent'], ['2026-10', '2026-11'], [['sofa', '2026-12']]])
+  assert.deepEqual(nulls(remove(plan, '2026-09')), undefined)
+  assert.deepEqual(openIn(remove(remove(plan, '2027-01'), '2027-01'), 'sofa', keys), ['2026-10', '2026-11'])
+  const { note: _note, every: _every, ...bought } = sofa
+  const again = edit(line, '2026-12', { costs: [{ ...bought, repeat: { every: 0 } }] })
+  assert.deepEqual([ids(again, '2026-12'), openIn(again, 'sofa', keys), nulls(again)], [['rent', 'sofa'], ['2026-10', '2026-11', '2027-01', '2027-02'], undefined])
+})
+
+test('an amount for a listed cost adds its line to this month only', () => {
+  const months = { ...filled(['2026-10', '2026-11', '2026-12', '2027-01']), '2026-10': month({ costs: [rent, { ...sofa, pocket_id: 'bills' }, { ...fee, id: 'gap', name: 'Gap' }] }), '2027-01': month({ costs: [rent, { ...fee, id: 'gap', name: 'Gap' }] }) }
+  const plan = schedule(household({ months }), '2026-11', { every: 12, first: '2026-11' })
+  const added = edit(plan, '2026-12', { costs: [{ id: 'fee', amount_cents: 700, add: true, note: 'Extra' }, { id: 'sofa', amount_cents: 900, add: true }, { id: 'gap', amount_cents: 0, add: true }] })
+  assert.deepEqual(added.db.budget!.months['2026-12'].costs.slice(1), [
+    { ...fee, amount_cents: 700, every: 0, note: 'Extra' }, { id: 'sofa', name: 'Sofa', category_id: 'home', amount_cents: 900, day: 9, every: 0, pocket_id: 'bills' }, { ...fee, id: 'gap', name: 'Gap', amount_cents: 0 },
+  ])
+  assert.deepEqual([added.db.budget!.repeats, amounts(added), open(added, '2026-12'), open(added, '2027-01')], [plan.db.budget!.repeats, { '2026-11': 5508, '2026-12': 700 }, undefined, ['fee', 'sofa']])
+  const without = edit(added, '2026-12', { costs: [{ id: 'fee', amount_cents: null }] })
+  assert.deepEqual([open(without, '2026-12'), nulls(without)], [['fee'], undefined])
+  assert.equal(edit(added, '2026-12', { costs: [{ id: 'fee', amount_cents: 800, add: true }] }).db.budget!.repeats!.costs[0].amount_cents, 5508)
+  assert.throws(() => edit(plan, '2026-12', { costs: [{ id: 'boat', amount_cents: 1, add: true }] }), /not in the list of this month/)
+  const closed = { ...plan, db: { ...plan.db, budget: { ...plan.db.budget!, pockets: [{ id: 'bills', name: 'Bills', open_from: '2026-01', closed_at: '2026-11' }] } } }
+  assert.deepEqual(['2026-11', '2026-12'].map(key => show(closed, key).open_costs!.find(row => row.id === 'sofa')!.pocket), ['Bills', undefined])
+})

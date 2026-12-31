@@ -32,7 +32,7 @@ function edit(event: Event) {
     <div class="pocket-row">
       <RouterLink class="pocket-open" :to="{ path: '/pocket', query: { month, item: row.id } }">
         <Glyph :name="row.name" :icon="row.icon" type="pocket" :color="color" :item-color="row.icon_color" />
-        <span><b>{{ row.name }}</b><small>{{ changes }} <em v-if="warning" class="short">{{ warning }}</em></small><small v-if="next">{{ next }}</small></span>
+        <span><b>{{ row.name }}</b><small v-if="row.description" class="about" :title="row.description">{{ row.description }}</small><small>{{ changes }} <em v-if="warning" class="short">{{ warning }}</em></small><small v-if="next">{{ next }}</small></span>
       </RouterLink>
       <strong :class="{ short: row.balance_cents < 0 }">{{ budgetMoney(row.balance_cents) }}</strong>
       <button type="button" class="pocket-edit" :title="$t('edit')" :aria-label="$t('editName', { name: row.name })" @click="edit"><Pencil aria-hidden="true" /></button>
@@ -47,6 +47,7 @@ function edit(event: Event) {
 .pocket-open span { display: grid; gap: .1rem; line-height: 1.3; }
 .pocket-open b { font-size: .95rem; font-weight: 620; overflow-wrap: anywhere; }
 .pocket-open small { color: var(--wt-text-muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.pocket-open .about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pocket-open em { font-style: normal; }
 .short { color: var(--wt-danger); }
 .pocket-open em::before { content: '· '; color: var(--wt-text-muted); }

@@ -1088,5 +1088,7 @@
   "iconSummer": "Ljeto",
   "iconWinter": "Zima",
   "iconUnknown": "Nepoznato",
-  "fullScreen": "Cijeli zaslon"
+  "fullScreen": "Cijeli zaslon",
+  "description": "Opis",
+  "descriptionOptional": "Opis (neobavezno)"
 }

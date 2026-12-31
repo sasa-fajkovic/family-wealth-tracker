@@ -21,6 +21,7 @@ export function sortedMonth(month: BudgetMonth): BudgetMonth {
   return {
     ...sortedLines(month), pockets: byName(month.pockets),
     ...month.skipped && { skipped: sortedCosts(month.skipped) },
+    ...month.open_costs && { open_costs: sortedCosts(month.open_costs) },
     ...month.expected && { expected: sortedLines(month.expected) },
   }
 }

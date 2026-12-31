@@ -5,7 +5,7 @@ import { chosenMonth } from './chosenMonth'
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
 import { amountInput, shiftMonth } from '../utils/budget'
-import { lineAmount, lineEdit, linesEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
+import { isOpenCost, lineAmount, lineEdit, linesEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
 import type { PlanLine, Undo } from '../design/plan'
 import type { Removed } from './useRemoval'
 import { changeBudgetMonth, isEmptyMonth, monthCopies, refreshBudget, startedMonths } from './useBudgetMonth'
@@ -61,7 +61,8 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     running.value++
     try {
       await changeBudgetMonth(period, revision => {
-        if (edit.costs?.some(row => row.skip === undefined && !row.later) || edit.pockets?.length || edit.wealth?.length) startedMonths.add(period)
+        const empty = !data.value || isEmptyMonth(data.value)
+        if (edit.costs?.some(row => row.skip === undefined && !row.later && !(empty && row.amount_cents === null)) || edit.pockets?.length || edit.wealth?.length) startedMonths.add(period)
         return editBudgetMonth(period, { ...edit, revision })
       })
       if (period !== month.value) await refreshBudget()
@@ -79,7 +80,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     const lines = changes.value.map(key => ({ key, text: typed.get(key), cents: amount(key) ?? recorded(key), removal: removed.get(key) }))
     if (!lines.length) return
     undo.value = undefined
-    const reason = await send(linesEdit(lines.map(({ key, cents, removal }) => ({ key, cents, scope: removal?.scope }))))
+    const reason = await send(linesEdit(lines.map(({ key, cents, removal }) => ({ key, cents, scope: removal?.scope, open: isOpenCost(data.value!, key) }))))
     if (reason) problem.value = { text: reason }
     else for (const { key, text, removal } of lines) {
       if (typed.get(key) === text) typed.delete(key)

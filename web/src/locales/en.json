@@ -1088,5 +1088,7 @@
   "iconSummer": "Summer",
   "iconWinter": "Winter",
   "iconUnknown": "Unknown",
-  "fullScreen": "Full screen"
+  "fullScreen": "Full screen",
+  "description": "Description",
+  "descriptionOptional": "Description (optional)"
 }

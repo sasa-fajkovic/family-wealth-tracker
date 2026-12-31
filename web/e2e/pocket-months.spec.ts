@@ -84,6 +84,31 @@ test('a pocket opened from the card of an old month is open from that month', as
   await expect(lines(page)).toContainText(['Trips'])
 })
 
+test('a pocket has a description that is optional', async ({ page, request }) => {
+  await willowHousehold(request)
+  await addPocket(request, { name: 'Boat' })
+  const text = 'Harbour fees and new sails.\nNot for fuel.'
+  await page.goto('/pockets')
+  await page.getByRole('button', { name: 'Add pocket' }).first().click()
+  const add = dialog(page, 'New pocket')
+  await add.getByLabel('Name', { exact: true }).fill('Trips')
+  await add.getByLabel('Description (optional)').fill(text)
+  await save(page)
+  await expect(page.locator('[data-pocket=trips]')).toContainText('Harbour fees and new sails.')
+  await expect(page.locator('[data-pocket=boat] small')).toHaveCount(1)
+  await page.locator('[data-pocket=trips]').getByRole('link').click()
+  const card = page.locator('.item-side .wt-card')
+  await expect(card.getByRole('heading')).toHaveText('Description')
+  expect(await card.getByRole('paragraph').innerText()).toBe(text)
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const edit = dialog(page, 'Edit Trips')
+  await expect(edit.getByLabel('Description (optional)')).toHaveValue(text)
+  await edit.getByLabel('Description (optional)').fill('')
+  await save(page)
+  await expect(card).toHaveCount(0)
+  expect((await getMonth(request, monthFromNow(0))).pockets.find(({ id }) => id === 'trips')).not.toHaveProperty('description')
+})
+
 test('a move offers only the pockets that are open in the month of its date', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const trips = await addPocket(request, { name: 'Trips', open_from: '2031-01', starting: { date: '2031-01-01', amount_cents: 10000 } })

@@ -44,7 +44,7 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
 - **Skipped** are the repeating costs that are left out of this month only. They keep their values, count in no total and come back in later months. The same `id` is never in `costs` too.
 - **Repeats** are the costs and income that are not due every month. See [repeating items](#repeating-items).
 - **Changes** are the new amounts of monthly costs from a later month on. See [planned changes](#planned-changes).
-- **Pockets** are money with a purpose. `open_from` and `closed_at` are the first and the last month of a pocket, and they alone decide in which months it is shown: in all of them, also with a balance of 0. Without `closed_at` it stays open. `person_id` is the person the pocket belongs to; it is left out when the whole household shares the pocket. The month and the history of the pocket then name the person as `owner`, and the net worth of that person counts the money in it.
+- **Pockets** are money with a purpose. `description` is optional text about the pocket. It counts for all its months, unlike the `note` of a pocket line. `open_from` and `closed_at` are the first and the last month of a pocket, and they alone decide in which months it is shown: in all of them, also with a balance of 0. Without `closed_at` it stays open. `person_id` is the person the pocket belongs to; it is left out when the whole household shares the pocket. The month and the history of the pocket then name the person as `owner`, and the net worth of that person counts the money in it.
 - **Wealth lines** are money to invest or to pay off a debt. They reference an item in an `asset` or `liability` category and never change a recorded balance.
 - **Moves** are dated and have a positive amount. `from` is `available`, `existing`, `pocket` or `wealth`. `to` is `available`, `pocket`, `wealth` or `spent`. `available` is the money of that month without a purpose yet. `existing` is money you already had, so it is not income. `to` of kind `wealth` without an `id` is investing and loans in general: the money is kept, not spent. `from` of kind `wealth` always needs the `id` of an item. A move from or to an item changes its value, see [moves and values](#moves-and-values).
 - `day` is 1 to 31. It is stored as entered and shown on the last day of a shorter month.
@@ -78,6 +78,8 @@ A line without `every` repeats every month. `every: 0` is just once. 2, 3, 6, 12
 ### Planned changes
 
 A monthly cost takes its values from the last filled month. An entry in `changes` gives it another `amount_cents` in month `from` and in the later months that are not filled yet. `null` ends the cost: the month before `from` is its last one. An `id` has at most one entry per month.
+
+`null` also ends a cost that does not repeat every month, when it is stopped or removed. Then `open_costs` does not list it from that month on, until it has a line again.
 
 - Only months that are not filled use the changes, and a copy into such a month. A filled month keeps its own lines, and the months after it start from its amounts.
 - The latest entry up to a month counts. An end wins over every other entry, so a price planned after the end is there again when the end is taken back.
@@ -115,6 +117,10 @@ Together with pockets and moved out they can be more than the income: the differ
 - `earlier` on a cost or income of the month is the first month before it that is not filled and in which the repeat is due. A change of the repeat changes that month too.
 - `expected` holds the income, costs and wealth lines that a copy of the last filled month would bring. Only a month from the current one on has it, and only until it is filled. Income that is already recorded and skipped costs are left out. Without an earlier filled month it holds only the repeating items. The plan shows it in grey, without a copy.
 - `skipped` lists the costs that are left out of this month only, as rows like those in `costs`.
+- `open_costs` lists the other costs that began by this month and were not stopped or removed, as rows like those in `costs` with an `amount_cents` of 0. These rows are not saved: they do not fill the month and are in no total and not in the ledger. The plan shows them in their category. Costs in `expected` and `skipped` are not listed again. The name, category and the other fields come from the last line of the cost up to this month, or from its entry in `repeats` when no later month has a line. `every` is that of the repeat.
+  - A repeating cost is listed when it is not due: from its first line on, and from the current month on also before it.
+  - A cost of just once is listed from the month after its line on. One that ended a cost, so with `ended`, is not.
+  - A monthly cost is listed only in a gap between its lines. After its last line, a filled month without it means that it was removed.
 - `open_debts` lists the debts without a wealth line in the month, as rows like those in `wealth` with an `amount_cents` of 0. A debt is open from the month of its first balance through its `closed_at`. These rows are not saved: they do not fill the month and are in no total and not in the ledger. An amount for one of them in `PATCH` adds its line. The plan shows them under **Investing & loans**.
 - `paid` on a wealth line and on an open debt lists the moves of the month from a pocket to that item, by date, with the `id` of the move. They come on top of `amount_cents`, which is planned from the income of the month. No total counts them, because the pocket was filled before: `left_cents` and `wealth_cents` stay the same. The plan shows both parts and their sum.
 - `paid_items` lists the other items without a wealth line in the month that a pocket paid for, as rows like those in `open_debts`.
@@ -129,14 +135,14 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 | Request | Result |
 | --- | --- |
 | `GET /` | `{revision,budget}` |
-| `GET /months/YYYY-MM` | The month with its totals, income, costs, pockets, wealth lines, ledger, `later`, `expected`, `skipped`, `open_debts` and `paid_items` |
+| `GET /months/YYYY-MM` | The month with its totals, income, costs, pockets, wealth lines, ledger, `later`, `expected`, `skipped`, `open_costs`, `open_debts` and `paid_items` |
 | `PATCH /months/YYYY-MM` | Changes only the named lines, returns the new month |
 | `POST /months/YYYY-MM/copy` | `{revision,from}`, returns the new month |
 | `POST /months/YYYY-MM/clear` | `{revision}`, returns the new month |
 | `GET /overview?month=YYYY-MM` | The month and the totals of the last twelve months |
 | `POST /movements`, `PUT` or `DELETE /movements/:id` | Adds, replaces or deletes a move, and with it the [value](#moves-and-values) of the items it names |
 | `GET /pockets` | All pockets, closed ones too, without their balances |
-| `POST /pockets`, `PATCH` or `DELETE /pockets/:id` | Adds, changes or deletes a pocket. `starting: {date,amount_cents}` adds a move from `existing`. `open_from` is optional for a new pocket. `null` clears `icon`, `icon_color`, `person_id` and `closed_at` |
+| `POST /pockets`, `PATCH` or `DELETE /pockets/:id` | Adds, changes or deletes a pocket. `starting: {date,amount_cents}` adds a move from `existing`. `open_from` is optional for a new pocket. `null` clears `description`, `icon`, `icon_color`, `person_id` and `closed_at` |
 | `GET /pockets/:id/history` | The lines and moves of a pocket with its running balance, newest first |
 
 `revision` covers the budget and all recorded income. A stale one returns 409. It is optional for `PATCH`, so single lines can be saved one after the other. Invalid input returns 400 and changes nothing.
@@ -155,7 +161,8 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 }
 ```
 
-- `amount_cents: null` removes the line. For income it deletes the data point.
+- `amount_cents: null` removes the line. For income it deletes the data point. A cost of just once and one from `open_costs` is then also not listed any more, in this month and the later ones without a line. A repeating cost stays listed: `later: true` stops it.
+- `{"id": "flights", "amount_cents": 24000, "add": true}` gives a cost from `open_costs` its line in this month. Its other months and its entry in `repeats` do not change: the line of a repeating cost is just once. Other fields can change too, but not `repeat` or `later`.
 - An existing line changes only in the given fields, so `{"id": "rent", "note": "New lease"}` adds just a note. Income needs `amount_cents` as long as the month has no amount. `null` clears `day`, `note`, `icon`, `person_id`, `property_id`, `payment` and `pocket_id`. An empty `note` clears it too.
 - A `note` belongs to the line of this month, also when the same edit changes later months. It is ignored when the month has no such line after the edit.
 - A new cost needs a name, an amount and `category_id` or `category`. A `category` or `pocket` name is matched ignoring case. Both must exist, an unknown name returns 400.
@@ -165,7 +172,7 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 - `{"id": "gym", "skip": true}` leaves a repeating cost out of this month only: its line moves to `skipped`, and later months have it again. It also works in a month that is not filled yet and has the cost in `expected`. `skip: false` brings it back. In a filled month that adds the line again. `skip` needs the `id` and goes with no other field.
 - `{"id": "rent", "amount_cents": 129000, "later": true}` in a month that is not filled yet and has the monthly cost in `expected` plans a new amount from that month on. `amount_cents: null` ends the cost there. The month stays unfilled and earlier months keep their amounts. The amount the cost would have anyway takes the change back. An amount with `later` goes with no other field, and in a filled month it only changes the line.
 - `{"id": "flights", "name": "Flights", "category_id": "travel", "amount_cents": 24000, "repeat": {"every": 0}}` adds a cost of other months to this month. It works for any month, also one before the others, and needs the same fields as a new cost. The lines of the other months do not change, also not with another `repeat`; one that repeats is only added where it is due and missing. Without `repeat` the line is monthly.
-- A cost id that repeats but has no line in the month changes only the coming months. Income does the same in a month in which it is not due.
+- Without `add`, a cost id that repeats but has no line in the month changes only the coming months. Income does the same in a month in which it is not due.
 - `share_cents` on a cost sets money aside for it: the amount is added to the line of its pocket in this month, and the line is created when it is missing. Copies of the month keep it, and months that are already filled do not change. It must be positive, and the cost needs a pocket and a repeat of 2 months or more.
 - The first cost, pocket or wealth line in a month that is not filled, from the current month on, also brings the other repeating items that are due there, costs and income, as a copy would. Monthly lines come only with a copy.
 
@@ -181,7 +188,7 @@ Later lines that are just once themselves keep their values and stay with every 
 
 Income changes in the same way, but later amounts up to the current month stay, and `every` 0 or 1 removes no amounts. A schedule that is already in place counts as an edit of the other fields. When it brings a missing line back to a filled month and a later filled month has the line, only this month gets the values. A new schedule for an existing cost does not fill a month that is still empty: the copy adds the line there.
 
-`later: true` together with `amount_cents: null` stops the repeating and removes the line from this and all later months. Together with `repeat: {"every": 0}` the line stays in this month and is removed from all later ones. Later income up to the current month stays. In a filled month both also remove the planned changes of the cost from that month on, and so does another `repeat` than every month.
+`later: true` together with `amount_cents: null` stops the repeating and removes the line from this and all later months. Together with `repeat: {"every": 0}` the line stays in this month and is removed from all later ones. Later income up to the current month stays. In a filled month both also remove the planned changes of the cost from that month on, and so does another `repeat` than every month. The end of a cost that does not repeat every month is kept in `changes`, so the earlier months still list it.
 
 ### Copy or clear one month
 

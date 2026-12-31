@@ -376,6 +376,16 @@ test('pockets have unique names, optional starting money and guarded endings', a
   const car = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Car' }), 201)
   assert.equal(car.open_from, currentMonth())
   await refused(send('PATCH', '/budget/pockets/car', { name: 'holiday' }), 409, /already exists/)
+  const described = async (body: object) => (await ok<Pocket>(send('PATCH', '/budget/pockets/car', body))).description
+  assert.deepEqual([await described({ description: ' Tyres and\nrepairs ' }), await described({ name: 'Car' })], ['Tyres and\nrepairs', 'Tyres and\nrepairs'])
+  assert.deepEqual([(await month(currentMonth())).pockets.find(row => row.id === 'car')?.description, (await ok<PocketHistory>(get('/budget/pockets/car/history'))).pocket.description], ['Tyres and\nrepairs', 'Tyres and\nrepairs'])
+  for (const description of ['', null]) {
+    await described({ description: 'Tyres' })
+    assert.deepEqual(await ok(send('PATCH', '/budget/pockets/car', { description })), car)
+  }
+  const boat = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Boat', description: 'New sails' }), 201)
+  assert.equal(boat.description, 'New sails')
+  assert.ok(!('description' in await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Bike', description: ' ' }), 201)))
   assert.deepEqual(await ok(send('PATCH', '/budget/pockets/holiday', { icon: null, name: 'Trips' })), { id: 'holiday', name: 'Trips', icon_color: '#be8119', open_from: '2024-01' })
   for (const body of [{ kept_in: 'Envelope' }, { archived: true }, { open_from: null }, { closed_at: '2024' }]) assert.equal((await send('PATCH', '/budget/pockets/holiday', body)).status, 400)
 

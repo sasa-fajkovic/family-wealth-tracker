@@ -126,8 +126,12 @@ function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: stri
         <WideChart v-if="trace" :label="$t('balance') + ' ' + pocket.name" v-bind="trace" :covers="covers" joined from-zero @open="list?.reveal($event)" />
         <p v-else class="none">{{ $t('noPocketHistory') }}</p>
       </Figures>
-      <template v-if="row?.bills" #side>
-        <section class="wt-card bills" :aria-labelledby="bills">
+      <template #side>
+        <section v-if="pocket.description" class="wt-card about">
+          <h2>{{ $t('description') }}</h2>
+          <p class="note-text">{{ pocket.description }}</p>
+        </section>
+        <section v-if="row?.bills" class="wt-card bills" :aria-labelledby="bills">
           <h2 :id="bills">{{ $t('billsFromPocket') }}</h2>
           <ul>
             <li v-for="bill in row.bills" :key="bill.id">
@@ -153,6 +157,9 @@ function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: stri
 .none { padding: 2.5rem 1rem; text-align: center; color: var(--wt-text-muted); }
 .short { color: var(--wt-danger); }
 .chip { padding: .15rem .6rem; border-radius: 1rem; font-size: .75rem; font-weight: 600; line-height: 1.4; background: var(--wt-surface-border); color: var(--wt-control-text); }
+.about { padding: var(--panel-pad); min-width: 0; }
+.about h2 { margin-bottom: .5rem; }
+.about p { font-size: .92rem; line-height: 1.55; }
 .bills { padding: var(--panel-pad); font-size: .92rem; font-variant-numeric: tabular-nums; }
 .bills h2 { margin-bottom: .3rem; }
 .bills :is(li, p) { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-block: .5rem; border-top: 1px solid var(--wt-surface-border); }

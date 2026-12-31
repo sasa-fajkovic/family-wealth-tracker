@@ -28,6 +28,7 @@ const pocket = props.data.pockets.find(({ id }) => id === props.action.id)
 const setsAside = pocket && props.data.filled
 
 const name = ref(pocket?.name ?? '')
+const description = ref(pocket?.description ?? '')
 const icon = ref<IconId | undefined>(pocket?.icon)
 const iconColor = ref(pocket?.icon_color)
 const person = ref(pocket?.person_id ?? '')
@@ -54,7 +55,7 @@ async function saveLine(row: PocketRow) {
 }
 const saved = ({ id }: Pick<Pocket, 'id'>) => ({ key: lineKey('pocket', id) })
 async function save() {
-  const fields = { name: name.value.trim(), icon: icon.value ?? null, icon_color: iconColor.value ?? null, person_id: person.value || null, open_from: openFrom.value }
+  const fields = { name: name.value.trim(), description: description.value.trim() || null, icon: icon.value ?? null, icon_color: iconColor.value ?? null, person_id: person.value || null, open_from: openFrom.value }
   if (pocket) {
     const changes = changed({ ...fields, closed_at: closed.value ? closedAt.value : null }, pocket)
     if (changes.closed_at && setsAside) await saveLine(pocket)
@@ -67,7 +68,7 @@ async function save() {
   }
   const amount_cents = amount.value.trim() ? inputCents(amount.value) : 0
   return saved(await createPocket({
-    name: fields.name, icon: icon.value, icon_color: iconColor.value, person_id: person.value || undefined, open_from: openFrom.value,
+    name: fields.name, description: fields.description ?? undefined, icon: icon.value, icon_color: iconColor.value, person_id: person.value || undefined, open_from: openFrom.value,
     ...(amount_cents && { starting: { date: openFrom.value === currentMonth() ? today() : openFrom.value + '-01', amount_cents } }),
   }))
 }
@@ -86,6 +87,7 @@ const remove = pocket && (async () => {
       <IconField v-model="icon" v-model:item-color="iconColor" colored kind="item" section="pocket" :name="name" :color="automaticColor" />
       <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('eGHolidays')"></label>
     </div>
+    <NoteField v-model="description" :label="$t('descriptionOptional')" />
     <ChoiceField v-if="household.persons.length > 1" v-model="person" :label="$t('person')" :options="people" />
     <div class="form-pair pocket-period">
       <label>{{ $t('openFrom') }}<input v-model="openFrom" class="wt-field" type="month" required></label>

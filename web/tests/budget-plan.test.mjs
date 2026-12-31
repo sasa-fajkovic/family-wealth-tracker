@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { paidFromPockets, pocketLine, wealthLine } from '../src/design/plan.ts'
+import { openCostLine, paidFromPockets, pocketLine, wealthLine } from '../src/design/plan.ts'
 import { costGroups, fullTotals, inputCents, leftState, lineAmount, lineEdit, linesEdit, noteEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
 
 const month = {
@@ -80,6 +80,29 @@ test('an open debt without a line counts only once it has an amount', () => {
   assert.equal(lineAmount(plan, 'wealth:boat'), 0)
   const { totals } = withAmounts(plan, key => key === 'wealth:boat' ? 2500 : undefined)
   assert.deepEqual([totals.wealth_cents, totals.left_cents], [62500, 100000])
+})
+
+const concert = { id: 'concert', name: 'Concert', category_id: 'food', category: 'Food', color: '#0f8a6c', amount_cents: 0, every: 0 }
+
+test('a listed cost without a line counts only once it has an amount', () => {
+  const plan = { ...month, open_costs: [concert, { ...concert, id: 'boiler', pocket_id: 'holidays' }] }
+  assert.deepEqual(withAmounts(plan, () => undefined), plan)
+  assert.deepEqual([lineAmount(plan, 'cost:concert'), lineAmount(plan, 'cost:c2')], [0, 62000])
+  const typed = withAmounts(plan, key => ({ 'cost:concert': 2500, 'cost:boiler': 3000 })[key])
+  const { costs_cents, from_pockets_cents, left_cents, spent_cents } = typed.totals
+  assert.deepEqual([costs_cents, from_pockets_cents, left_cents, spent_cents], [114000, 3000, 100000, 119000])
+  assert.deepEqual([typed.pockets[0].out_cents, typed.pockets[0].balance_cents, typed.costs], [5000, 80000, month.costs])
+  assert.deepEqual(linesEdit([{ key: 'cost:concert', cents: 2500, open: true }, { key: 'cost:boiler', cents: 0, scope: {}, open: true }]).costs, [{ id: 'concert', amount_cents: 2500, add: true }, { id: 'boiler', amount_cents: null }])
+  assert.deepEqual(noteEdit(plan, 'cost:concert', 'n'), { costs: [{ id: 'concert', note: 'n', amount_cents: 0, add: true }] })
+})
+
+test('a listed cost says how often it comes and when it is due next', () => {
+  const show = (row, next) => {
+    const { detail, date, unplanned } = openCostLine({ ...concert, date: '2027-01-09', ...row }, '2027-01', next)
+    return [detail, date, unplanned]
+  }
+  assert.deepEqual(show({}), ['', null, true])
+  assert.deepEqual(show({ every: 12, pocket: 'Bills', pocket_id: 'bills' }, '2027-12'), ['from Bills · every year · next December 2027', null, true])
 })
 
 test('a pocket line shows start, in, out and now, also when they are zero, and no last month', () => {
