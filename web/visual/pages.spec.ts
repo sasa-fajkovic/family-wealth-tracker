@@ -22,6 +22,7 @@ const pages: Record<string, View> = {
   plan: ['/budget'],
   'plan-open': ['/budget', click('.plan-all')],
   'plan-changed': ['/budget', changed],
+  'plan-changes': ['/budget', inTurn(changed, click('.bar-changes'))],
   'plan-invalid': ['/budget', inTurn(changed, type({ Rent: '1,234' }))],
   'plan-empty': ['/budget?month=2024-03'],
   'plan-ahead': ['/budget?month=2024-04'],

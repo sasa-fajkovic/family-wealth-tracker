@@ -4,9 +4,9 @@ import { editBudgetMonth, isSigningIn } from '../api/client'
 import { chosenMonth } from './chosenMonth'
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
-import { amountInput, shiftMonth } from '../utils/budget'
+import { amountInput, budgetMoney, shiftMonth } from '../utils/budget'
 import { isOpenCost, lineAmount, lineEdit, linesEdit, typedCents, withAmounts, type LineKey } from '../utils/budgetAmounts'
-import type { PlanLine, Undo } from '../design/plan'
+import { joined, type PlanLine, type Undo } from '../design/plan'
 import type { Removed } from './useRemoval'
 import { changeBudgetMonth, isEmptyMonth, monthCopies, refreshBudget, startedMonths } from './useBudgetMonth'
 import { useUnsavedChoice } from './useUnsavedChoice'
@@ -45,6 +45,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const edited = (key: LineKey) => !!written(key) && amount(key) !== recorded(key)
   const changed = (key: LineKey) => removed.has(key) || edited(key)
   const isGone = (key: LineKey) => removed.has(key) && !removed.get(key)!.scope.repeat
+  const changeText = (key: LineKey) => joined(edited(key) && tr('wasAmount', { amount: budgetMoney(recorded(key)) }), removed.get(key)?.label)
   const view = computed(() => data.value && withAmounts(data.value, key => isGone(key) ? 0 : amount(key)))
   const changes = computed(() => [...new Set([...typed.keys(), ...removed.keys()])].filter(changed))
   const balanced = computed(() => !view.value || isEmptyMonth(view.value) || !view.value.totals.left_cents)
@@ -207,6 +208,6 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
 
   return {
     view, typed, removed, changes, balanced, problem, status, note, undo, asking, choose,
-    recorded, invalid, edited, changed, isGone, type, leave, cancel, escape, setAmount, save, discard, remove, keep, skip, bringBack, goOn, restore, settle, dropLines,
+    recorded, invalid, edited, changed, isGone, changeText, type, leave, cancel, escape, setAmount, save, discard, remove, keep, skip, bringBack, goOn, restore, settle, dropLines,
   }
 }

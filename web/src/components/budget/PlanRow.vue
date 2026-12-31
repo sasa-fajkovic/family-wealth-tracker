@@ -13,12 +13,11 @@ import PaymentMark from './PaymentMark.vue'
 
 const props = defineProps<{ line: PlanLine; before?: string; edits: BudgetEdits; actions: LineAction[]; to: RouteLocationRaw }>()
 defineEmits<{ note: [opener: HTMLElement]; payment: [id: string, opener: HTMLElement] }>()
-const { typed, removed, recorded, invalid, type, leave, escape } = props.edits
+const { typed, recorded, invalid, type, leave, escape } = props.edits
 const changed = computed(() => props.edits.edited(props.line.key))
-const removal = computed(() => removed.get(props.line.key))
 const gone = computed(() => props.edits.isGone(props.line.key))
 const noted = computed(() => !!props.line.note && !props.line.skipped && !gone.value)
-const change = computed(() => joined(changed.value && tr('wasAmount', { amount: budgetMoney(recorded(props.line.key)) }), removal.value?.label))
+const change = computed(() => props.edits.changeText(props.line.key))
 const fixed = computed(() => props.line.expected || props.line.skipped || props.line.fixed || gone.value)
 const total = computed(() => props.line.cents + paidFromPockets(props.line))
 const planned = computed(() => !!props.line.cents || !!change.value)
