@@ -51,13 +51,14 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .full-card .plan-row { min-height: 3.75rem; scroll-margin-top: 0; }
 .full-card .plan-row.split { grid-template-rows: minmax(3.35rem,auto); }
 .full-card .plan-parts { margin-top: -.9rem; }
+.full-card .plan-row.flows { padding-block: .5rem; }
 .full-card .plan-row .house-glyph { width: 2.5rem; height: 2.5rem; }
 .full-card .plan-name a { font-size: 1rem; }
 .full-card .cost-group { break-inside: avoid; border-top: 1px solid var(--wt-surface-border); }
 .wide-field:has(.full-card) > .plan-bar { margin-inline: var(--page-inset); }
 @media (min-width: 768px) {
   .full-card .plan-row { grid-template-columns: auto minmax(0,1fr) 9rem auto; gap: .8rem; }
-  .full-card .plan-name small { font-size: .84rem; }
+  .full-card :is(.plan-name small, .plan-flow) { font-size: .84rem; }
   .full-card :is(.amount-cell, .plan-amount) { font-size: 1.05rem; }
   .full-card .group-head h3 button { min-height: 3.2rem; font-size: 1.02rem; }
 }
@@ -108,6 +109,8 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .plan-parts .plan-amount { color: var(--wt-text-muted); font-size: .84rem; }
 .plan-parts .changed { color: var(--wt-accent); font-weight: 570; }
 .plan-row.split > .plan-amount { font-weight: 620; }
+.plan-row.flows { row-gap: 0; align-content: center; }
+.plan-flow { grid-column: 2 / -1; padding-bottom: .3rem; color: var(--wt-text-muted); font-size: .77rem; line-height: 1.3; text-wrap: balance; }
 .plan-name a:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .18em; }
 :lang(de) :is(.group-head span, .plan-name a) { hyphens: auto; hyphenate-limit-chars: 14; }
 .plan-name small { color: var(--wt-text-muted); font-size: .77rem; overflow-wrap: anywhere; }

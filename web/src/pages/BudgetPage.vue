@@ -60,7 +60,7 @@ const pockets = computed(() => {
   const { month = '', pockets = [] } = view.value ?? {}
   if (!waiting.value) return ordered(pockets.filter(({ archived, amount_cents }) => !archived || amount_cents).map(row => pocketLine(row, pocketColor.value(row), month)))
   return ordered(pockets.flatMap(({ previous_cents, ...row }): PlanLine[] => previous_cents === null || row.archived ? []
-    : [{ ...pocketLine({ ...row, previous_cents }, pocketColor.value(row), month), cents: previous_cents, detail: row.owner, warning: undefined, expected: true }]))
+    : [{ ...pocketLine({ ...row, previous_cents }, pocketColor.value(row), month), cents: previous_cents, flow: undefined, warning: undefined, expected: true }]))
 })
 const wealth = computed(() => {
   if (!view.value) return []
@@ -316,7 +316,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
             <div class="plan-column">
               <PlanSection v-if="shows.pockets" v-bind="head('pockets')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addPocket')" @add="add('pockets', $event)">
                 <ul v-if="pockets.length">
-                  <PlanRow v-for="line in pockets" :key="line.key" :line="line" :before="before" :edits="edits" :actions="actions(line)" :to="page(line)" @note="openNote(line, $event)" />
+                  <PlanRow v-for="line in pockets" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" @note="openNote(line, $event)" />
                 </ul>
                 <p v-else>{{ $t('noPocketsYet') }}</p>
               </PlanSection>
