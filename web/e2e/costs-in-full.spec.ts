@@ -27,10 +27,9 @@ test('what a pocket paid counts in full at the top, in its category and on Home'
 
   await openPlan(page, month)
   await expect(top(page, 'Income')).toContainText('2.000,00 €')
-  await expect(top(page, 'From pockets')).toContainText('490,00 €')
   await expect(top(page, 'Costs')).toContainText('1.490,00 €')
   await expect(top(page, 'Investing & loans')).toContainText('900,00 €')
-  await expect(top(page, 'Pockets')).toHaveText(['From pockets 490,00 €', /^Pockets\s*100,00\s€$/])
+  await expect(top(page, 'Pockets')).toHaveText([/^Pockets\s*100,00\s€$/])
   await expect(left(page)).toHaveText('0,00 €')
   await expect(page.locator('#plan-costs header strong')).toHaveText('1.490,00 €')
   await expect(page.locator('#plan-costs .group-head')).toHaveText([/^Housing 2\s*890,00\s€$/, /^Food 1\s*600,00\s€$/])
@@ -38,7 +37,6 @@ test('what a pocket paid counts in full at the top, in its category and on Home'
   await expect(moves(page).getByRole('listitem')).toHaveText([/Harbour bank\s+Car loan\s*14th\s*400,00/, /Harbour bank\s+Roof repair\s*12th · Second visit\s*90,00/, /Harbour bank\s+Holidays\s*20th\s*25,00/])
 
   await page.getByRole('textbox', { name: 'Roof repair (€)' }).fill('500')
-  await expect(top(page, 'From pockets')).toContainText('900,00 €')
   await expect(top(page, 'Costs')).toContainText('1.900,00 €')
   await expect(page.locator('#plan-costs header strong')).toHaveText('1.900,00 €')
   await expect(page.locator('#plan-costs .group-head').first()).toContainText('1.300,00 €')
@@ -46,18 +44,14 @@ test('what a pocket paid counts in full at the top, in its category and on Home'
   await expect(left(page)).toHaveText('0,00 €')
   await page.getByRole('button', { name: 'Discard', exact: true }).click()
 
-  await top(page, 'From pockets').click()
-  await expect(moves(page)).toBeInViewport()
   await moves(page).getByRole('link', { name: 'Roof repair' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Roof repair' })).toBeVisible()
 
   await page.goto('/?month=' + month)
   const money = page.locator('.money-lines > div')
-  await expect(money).toHaveText([/^Income\s*2\.000,00\s€$/, /^From pockets\s*490,00\s€$/, /^Costs\s*60%\s*1\.490,00\s€$/, /^Pockets\s*4%\s*100,00\s€$/, /^Investing & loans\s*36%\s*900,00\s€/, /^Income left\s*0%\s*0,00\s€$/])
+  await expect(money).toHaveText([/^Income\s*2\.000,00\s€$/, /^Costs\s*60%\s*1\.490,00\s€$/, /^Pockets\s*4%\s*100,00\s€$/, /^Investing & loans\s*36%\s*900,00\s€/, /^Income left\s*0%\s*0,00\s€$/])
   await expect(page.locator('.invested-lines p')).toHaveText([/Index fund.*500,00/, /Car loan.*400,00/])
   await expect(page.locator('.envelopes.costs .envelope-rows a')).toHaveText([/Housing\s*890,00/, /Food\s*600,00/])
-  await money.getByRole('link', { name: 'From pockets' }).click()
-  await expect(moves(page)).toBeInViewport()
 })
 
 test('a month in which no pocket paid anything says so in the card of the moves', async ({ page, request }) => {
@@ -67,10 +61,6 @@ test('a month in which no pocket paid anything says so in the card of the moves'
   await editMonth(request, month, { income: [{ asset_id: ids.salary, amount_cents: 1000 }], costs: [{ name: 'Groceries', category_id: ids.food, amount_cents: 1000 }] })
   await openPlan(page, month)
   await expect(moves(page)).toContainText('No money was moved this month.')
-  await expect(top(page, 'From pockets')).toHaveCount(0)
-  await page.goto('/?month=' + month)
-  await expect(page.locator('.money-lines')).toContainText('Income left')
-  await expect(page.locator('.money-lines')).not.toContainText('From pockets')
 })
 
 async function openEmpty(page: Page, month: string) {
@@ -79,7 +69,7 @@ async function openEmpty(page: Page, month: string) {
   await expect(moves(page)).toHaveCount(0)
 }
 
-test('an old month shows money from pockets and money moved in below each other on a small phone', async ({ page, request }) => {
+test('an old month shows money moved in below the income on a small phone', async ({ page, request }) => {
   const ids = await willowHousehold(request)
   const month = '2031-01'
   const bank = await addPocket(request, { name: 'Harbour bank', starting: { date: '2030-12-31', amount_cents: 99999999 } })
@@ -92,13 +82,12 @@ test('an old month shows money from pockets and money moved in below each other 
     await page.setViewportSize({ width, height: 700 })
     await page.goto('/budget?month=' + month)
     await expect(top(page, 'Moved in')).toContainText('23.456,78 €')
-    await expect(top(page, 'From pockets')).toContainText('12.345,67 €')
     await expect(top(page, 'Costs')).toContainText('48.148,12 €')
     await expect(left(page)).toHaveText('0,00 €')
-    const boxes = await Promise.all([top(page, 'Income').first(), top(page, 'From pockets'), top(page, 'Moved in'), page.locator('.funnel .balance'), page.locator('.funnel .target').first()].map(async item => (await item.boundingBox())!))
-    const [income, fromPockets, , balance] = boxes
+    const boxes = await Promise.all([top(page, 'Income').first(), top(page, 'Moved in'), page.locator('.funnel .balance'), page.locator('.funnel .target').first()].map(async item => (await item.boundingBox())!))
+    const [income, movedIn, balance] = boxes
     if (width === 320) expect(balance.y).toBeLessThan(income.y + income.height)
-    expect(fromPockets.y).toBeGreaterThanOrEqual(income.y + income.height - 1)
+    expect(movedIn.y).toBeGreaterThanOrEqual(income.y + income.height - 1)
     for (const [index, box] of boxes.entries()) {
       expect(box.x + box.width).toBeLessThanOrEqual(width)
       for (const other of boxes.slice(index + 1)) {

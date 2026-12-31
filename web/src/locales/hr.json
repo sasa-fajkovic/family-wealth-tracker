@@ -373,7 +373,6 @@
   "fromPlace": "Iz: {name}",
   "fromIncome": "iz prihoda",
   "fromPocket": "iz odjeljka {name}",
-  "fromPockets": "Iz odjeljaka",
   "fromTo": "Iz → u",
   "fuel": "Gorivo",
   "fullAccess": "Puni pristup",

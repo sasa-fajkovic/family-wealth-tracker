@@ -59,7 +59,6 @@ test('a loan paid from a pocket shows its full amount and the plan of the month 
   await expect(row(page, 'Index fund')).toContainText('from income')
   await expect(card(page).locator('header strong')).toHaveText('1.150,00 €')
   await expect(page.locator('.funnel').getByRole('button', { name: 'Investing & loans' })).toContainText('1.150,00 €')
-  await expect(page.locator('.funnel').getByRole('button', { name: 'From pockets' })).toContainText('100,00 €')
   await expect(left(page)).toHaveText('0,00 €')
   const after = await getMonth(request, month)
   expect(after.totals).toEqual(planned.totals)
