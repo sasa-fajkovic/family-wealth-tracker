@@ -5,16 +5,16 @@ import { expect, test } from './household-fixture'
 
 const box = async (item: Locator) => (await item.boundingBox())!
 
-test('lists in the forms show an icon for every entry and can be searched by name', async ({ page, request }) => {
-  const ids = await willowHousehold(request)
-  const month = monthFromNow(0)
-  const trips = await addPocket(request, { name: 'Trips', icon: 'plane', starting: { date: `${month}-01`, amount_cents: 123400 } })
-  await addPocket(request, { name: 'New bike' })
-  const homes = (await create(request, 'categories', { name: 'Homes', type: 'asset', icon: 'house', color: '#c2410c', projected_yearly_growth: 0 })).id
-  for (const name of ['Lake house', 'Čedo flat', 'Old town flat with a rather long name for a phone', 'Boat']) {
-    await create(request, 'assets', { name, category_id: homes, person_id: ids.aster, projected_yearly_growth: null })
-  }
-  for (const [width, height] of [[320, 640], [393, 852], [1485, 812]]) {
+for (const [width, height] of [[320, 640], [393, 852], [1485, 812]]) {
+  test(`lists in the forms show an icon for every entry and can be searched by name at ${width} px`, async ({ page, request }) => {
+    const ids = await willowHousehold(request)
+    const month = monthFromNow(0)
+    const trips = await addPocket(request, { name: 'Trips', icon: 'plane', starting: { date: `${month}-01`, amount_cents: 123400 } })
+    await addPocket(request, { name: 'New bike' })
+    const homes = (await create(request, 'categories', { name: 'Homes', type: 'asset', icon: 'house', color: '#c2410c', projected_yearly_growth: 0 })).id
+    for (const name of ['Lake house', 'Čedo flat', 'Old town flat with a rather long name for a phone', 'Boat']) {
+      await create(request, 'assets', { name, category_id: homes, person_id: ids.aster, projected_yearly_growth: null })
+    }
     await page.setViewportSize({ width, height })
     await page.goto(`/pocket?item=${trips.id}&month=${month}`)
     await page.locator('.item-actions').getByRole('button', { name: 'Move money' }).click()
@@ -54,9 +54,11 @@ test('lists in the forms show an icon for every entry and can be searched by nam
 
     await to.click()
     await search.fill('boat')
+    await expect(options).toHaveText([/Boat/])
+    await expect(form.locator('.p-select').nth(1)).not.toHaveClass(/p-focus/)
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(list).toHaveCount(0)
     await expect(to).toContainText('Boat')
-  }
-})
+  })
+}
