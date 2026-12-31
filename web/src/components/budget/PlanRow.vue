@@ -33,7 +33,7 @@ const details = computed(() => {
 </script>
 
 <template>
-  <li class="plan-row" :class="{ grey: line.expected || line.skipped || (gone && !line.paid), split: line.paid }" :data-line="line.key">
+  <li class="plan-row" :class="{ grey: line.expected || line.skipped || (gone && !line.paid), split: line.paid, flows: line.flow }" :data-line="line.key">
     <Glyph :name="line.name" :icon="line.icon" :type="line.type" :color="line.color" :item-color="line.itemColor" />
     <div class="plan-name">
       <RouterLink :to="to">{{ line.name }}</RouterLink>
@@ -50,6 +50,7 @@ const details = computed(() => {
       @type="type(line.key, $event)" @leave="leave(line.key)" @escape="escape(line.key, $event)" />
     <BudgetActions v-if="actions.length" :name="line.name" :actions="actions" />
     <i v-else class="line-menu" />
+    <small v-if="line.flow" class="plan-flow">{{ line.flow }}</small>
     <ul v-if="line.paid" class="plan-parts">
       <li v-if="planned">
         <small :class="{ changed: change }">{{ joined($t('fromIncome'), change || (!!line.date && dayLabel(line.date))) }}</small>

@@ -17,6 +17,7 @@ export interface PlanLine {
   name: string
   owner?: string
   detail?: string
+  flow?: string
   warning?: string
   type: 'income' | 'costs' | 'pocket' | 'asset' | 'liability'
   icon?: IconId
@@ -65,12 +66,17 @@ export function costLine(row: CostRow, month: string): PlanLine {
 }
 
 export function pocketLine(row: PocketRow, color: string, month: string): PlanLine {
-  const { id, name, owner, icon, icon_color, note, amount_cents, previous_cents, balance_cents, needed_cents = 0, archived } = row
+  const { id, name, owner, icon, icon_color, note, amount_cents, opening_cents, in_cents, out_cents, balance_cents, needed_cents = 0, archived } = row
+  const amount = (cents: number) => ({ amount: budgetMoney(cents) })
   return {
     key: lineKey('pocket', id), kind: 'pocket', id, name, owner, type: 'pocket', icon, color, itemColor: icon_color, date: null,
-    detail: joined(owner, archived && tr('archived'), tr('nowIs', { amount: budgetMoney(balance_cents) }), amount_cents < needed_cents && tr('billsNeed', { amount: budgetMoney(needed_cents) })),
+    detail: joined(owner, archived && tr('archived')),
+    flow: joined(
+      tr('startIs', amount(opening_cents)), !!in_cents && tr('inIs', amount(in_cents)), !!out_cents && tr('outIs', amount(out_cents)), tr('nowIs', amount(balance_cents)),
+      amount_cents < needed_cents && tr('billsNeed', amount(needed_cents)),
+    ).replace(/([^·]) /g, '$1\u00a0'),
     warning: pocketWarning(row, month),
-    cents: amount_cents, previous: previous_cents, note, fixed: archived,
+    cents: amount_cents, previous: null, note, fixed: archived,
   }
 }
 
