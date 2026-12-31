@@ -3,6 +3,8 @@ import { tr } from '../../i18n'
 import { ref, computed, reactive, watch } from 'vue'
 import type { Asset, Category, Person, CreateAssetPayload, UpdateAssetPayload } from '../../types/index'
 import CategoryOption from '../ui/CategoryOption.vue'
+import ChosenItem from '../ui/ChosenItem.vue'
+import ItemOption from '../ui/ItemOption.vue'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
 import { useEdited } from '../../composables/useEdited'
@@ -11,6 +13,8 @@ import { assetsIn, resolveInclusion } from '../../utils/household'
 import { formatEur, formatMonth, parseAmount } from '../../utils/format'
 import { rateFmt } from '../../utils/formatters'
 import { hasKeyboard } from '../../utils/keyboard'
+import { categoryLook, itemLooks } from '../../design/itemLook'
+import { searchable } from '../../utils/searchable'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
@@ -67,7 +71,9 @@ const dialogTitle = computed(() => {
   return tr(create ? 'createAsset' : 'modifyAsset')
 })
 const ownerId = ref(props.item?.property_id ?? null)
+const look = computed(() => itemLooks(props.allCategories))
 const owners = computed(() => assetsIn(props.allCategories, props.items))
+const owner = computed(() => owners.value.find(({ id }) => id === ownerId.value))
 const futureOnly = computed(() => {
   const inclusion = resolveInclusion(counts, selectedCategory.value)
   return !inclusion.effective_include_in_current_wealth && inclusion.effective_include_in_projections
@@ -169,7 +175,8 @@ function handleSubmit() {
       </div>
       <div class="reference-field">
         <label id="asset-category-label">{{ $t('category') }}</label>
-        <Select v-model="categoryId" :placeholder="$t('chooseACategory')" aria-labelledby="asset-category-label" :options="categories" option-label="name" option-value="id">
+        <Select v-model="categoryId" :placeholder="$t('chooseACategory')" aria-labelledby="asset-category-label" :options="categories" option-label="name" option-value="id" overlay-class="choice-list" v-bind="searchable(categories)">
+          <template v-if="selectedCategory" #value><ChosenItem :name="selectedCategory.name" :look="categoryLook(selectedCategory)" /></template>
           <template #option="{ option }"><CategoryOption :name="option.name" :category="option" /></template>
         </Select>
         <p v-if="!categories.length" class="form-hint">{{ $t('addACategoryFirst') }}</p>
@@ -194,7 +201,10 @@ function handleSubmit() {
       </div>
       <div v-if="kind !== 'asset' && owners.length" class="reference-field">
         <label id="item-owner-label">{{ $t('linkedToOptional') }}</label>
-        <Select v-model="ownerId" :placeholder="$t('noAsset')" aria-labelledby="item-owner-label" :options="owners" option-label="name" option-value="id" show-clear />
+        <Select v-model="ownerId" :placeholder="$t('noAsset')" aria-labelledby="item-owner-label" :options="owners" option-label="name" option-value="id" show-clear overlay-class="choice-list" v-bind="searchable(owners)">
+          <template v-if="owner" #value><ChosenItem :name="owner.name" :look="look(owner)" /></template>
+          <template #option="{ option }"><ItemOption :name="option.name" :look="look(option)" /></template>
+        </Select>
       </div>
       <NoteField v-model="notes" class="form-field" :label="$t('notesOptional')" />
       <div v-if="kind === 'asset'" class="form-field">

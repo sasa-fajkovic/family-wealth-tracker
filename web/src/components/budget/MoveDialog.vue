@@ -4,7 +4,9 @@ import { ArrowRight } from '@lucide/vue'
 import { deleteMovement, getBudgetMonth, getHouseholdMonth, saveMovement } from '../../api/client'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { useDataRefresh } from '../../composables/useDataRefresh'
+import { categoryLook, itemLooks, plainLooks, pocketLook } from '../../design/itemLook'
 import { joined } from '../../design/plan'
+import { pocketColors } from '../../design/planColors'
 import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth, LedgerEnd } from '../../types/budget'
@@ -12,7 +14,6 @@ import { amountInput, budgetMoney, currentMonth, isMonth, today } from '../../ut
 import { inputCents, typedCents } from '../../utils/budgetAmounts'
 import { balancePreview, endKey, endLabel, itemPlaces, moveFrom, moveTo, withoutMove } from '../../utils/budgetMoves'
 import { hasKeyboard } from '../../utils/keyboard'
-import CategoryOption from '../ui/CategoryOption.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
 import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
@@ -45,29 +46,34 @@ watch(() => date.value.slice(0, 7), async (period, _, invalidate) => {
 })
 
 const matching = computed(() => shown.value.data.month === date.value.slice(0, 7))
-const withBalance = (name: string, cents: number) => matching.value ? `${name} · ${budgetMoney(cents)}` : name
-const pockets = computed(() => balances.value.pockets.map(({ id, name, balance_cents }) => ({ value: endKey({ kind: 'pocket', id }), name, label: withBalance(name, balance_cents), group: tr('pockets') })))
+const withBalance = (name: string, cents: number) => matching.value ? { name, amount: budgetMoney(cents), label: `${name} · ${budgetMoney(cents)}` } : { name, label: name }
+const pockets = computed(() => {
+  const color = pocketColors(balances.value.pockets)
+  return balances.value.pockets.map(row => ({ value: endKey({ kind: 'pocket', id: row.id }), ...withBalance(row.name, row.balance_cents), look: pocketLook(row, color(row)), group: tr('pockets') }))
+})
 const isItem = (end?: LedgerEnd) => end?.kind === 'wealth' && !!end.id
 const uncounted = !!line && !line.booked && (isItem(line.from) || isItem(line.to))
 const places = computed(() => itemPlaces(shown.value.household))
 const liabilities = new Set(props.household.categories.filter(({ type }) => type === 'liability').map(({ id }) => id))
+const look = itemLooks(props.household.categories)
+const looks = new Map(props.household.assets.map(asset => [endKey({ kind: 'wealth', id: asset.id }), look(asset)]))
 const debts = new Set(props.household.assets.filter(({ category_id }) => liabilities.has(category_id)).map(({ id }) => id))
 const items = computed(() => {
-  const listed = places.value.map(place => ({ ...place, label: line ? place.name : withBalance(place.name, place.cents) }))
+  const listed = places.value.map(place => ({ ...place, ...line ? { label: place.name } : withBalance(place.name, place.cents) }))
   const past = [line?.from, line?.to].flatMap(end => end && isItem(end) && !listed.some(({ value }) => value === endKey(end))
     ? [{ value: endKey(end), name: endLabel(end), label: endLabel(end), cents: 0, debt: debts.has(end.id!) }] : [])
-  return [...listed, ...past].sort((a, b) => Number(a.debt) - Number(b.debt)).map(item => ({ ...item, group: tr(item.debt ? 'debts' : 'assets') }))
+  return [...listed, ...past].sort((a, b) => Number(a.debt) - Number(b.debt)).map(item => ({ ...item, look: looks.get(item.value) ?? plainLooks.wealth, group: tr(item.debt ? 'debts' : 'assets') }))
 })
-const available = computed(() => ({ value: 'available', label: withBalance(tr('incomeLeft'), balances.value.totals.left_cents), group: tr('budget') }))
+const available = computed(() => ({ value: 'available', ...withBalance(tr('incomeLeft'), balances.value.totals.left_cents), look: plainLooks.income, group: tr('budget') }))
 const samePlace = (source: string, target: string) => source === target || (source.startsWith('wealth:') && target === 'wealth')
-const sources = computed(() => paying ? pockets.value.map(({ value, label }) => ({ value, label })) : [available.value, { value: 'existing', label: tr('moneyYouAlreadyHad'), group: tr('budget') },
+const sources = computed(() => paying ? pockets.value.map(pocket => ({ ...pocket, group: undefined })) : [available.value, { value: 'existing', label: tr('moneyYouAlreadyHad'), look: plainLooks.owned, group: tr('budget') },
   ...pockets.value, ...items.value.filter(({ value, cents, debt }) => value === old?.from || (cents > 0 && !debt))]
   .filter(({ value }) => !samePlace(value, to.value)))
-const targets = computed(() => [available.value, { value: 'spent', label: tr('spent'), group: tr('budget') },
-  ...pockets.value, ...items.value, ...to.value === 'wealth' ? [{ value: 'wealth', label: tr('investingAndLoans'), group: tr('wealth') }] : []]
+const targets = computed(() => [available.value, { value: 'spent', label: tr('spent'), look: plainLooks.costs, group: tr('budget') },
+  ...pockets.value, ...items.value, ...to.value === 'wealth' ? [{ value: 'wealth', label: tr('investingAndLoans'), look: plainLooks.wealth, group: tr('wealth') }] : []]
   .filter(({ value }) => !samePlace(from.value, value)))
-const categories = [{ value: '', label: tr('noCategory') },
-  ...props.household.categories.filter(({ type }) => type === 'expense').map(category => ({ value: category.id, label: category.name, category }))]
+const categories = [{ value: '', label: tr('noCategory'), look: plainLooks.none },
+  ...props.household.categories.filter(({ type }) => type === 'expense').map(category => ({ value: category.id, label: category.name, look: categoryLook(category) }))]
 
 const cents = computed(() => typedCents(amount.value) ?? 0)
 const preview = computed(() => matching.value ? balancePreview(balances.value, { month: date.value.slice(0, 7), from: from.value, to: to.value, amount: cents.value }, line ? [] : places.value) : [])
@@ -109,9 +115,7 @@ const remove = line && (async () => {
     </div>
     <ChoiceField v-model="from" :label="$t(paying ? 'pocket' : 'moveSource')" :options="sources" :placeholder="$t('chooseWhere')" required />
     <ChoiceField v-if="!paying" v-model="to" :label="$t('moveDestination')" :options="targets" :placeholder="$t('chooseWhere')" required />
-    <ChoiceField v-if="to === 'spent'" v-model="category" :label="$t('spentOnOptional')" :options="categories">
-      <template #option="{ option }"><CategoryOption :name="option.label" :category="option.category" /></template>
-    </ChoiceField>
+    <ChoiceField v-if="to === 'spent'" v-model="category" :label="$t('spentOnOptional')" :options="categories" />
     <div class="form-pair">
       <label>{{ $t('date') }}<input v-model="date" type="date" required></label>
     </div>

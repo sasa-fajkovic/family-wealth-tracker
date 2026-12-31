@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import type { BudgetAction } from '../../composables/useActionDialog'
 import { editMonth } from '../../composables/useBudgetMonth'
 import { usePlanRemoval, useRemoval } from '../../composables/useRemoval'
+import { itemLooks } from '../../design/itemLook'
+import { tr } from '../../i18n'
 import type { HouseholdMonth } from '../../types'
 import type { BudgetMonth } from '../../types/budget'
 import { amountInput, monthName } from '../../utils/budget'
@@ -25,11 +27,13 @@ const { month } = props.data
 const line = props.data.wealth.find(({ asset_id }) => asset_id === props.action.id)
 const row = line ?? unplannedItems(props.data).find(({ asset_id }) => asset_id === props.action.id)
 const used = new Set(props.data.wealth.map(({ asset_id }) => asset_id))
-const kinds = new Set(props.household.categories.filter(({ type }) => type === 'asset' || type === 'liability').map(({ id }) => id))
+const look = itemLooks(props.household.categories)
+const types = new Map(props.household.categories.map(({ id, type }) => [id, type]))
 const itemName = itemNames(props.household)
-const options = props.household.assets
-  .filter(asset => kinds.has(asset.category_id) && !used.has(asset.id) && isActiveItem(asset, month))
-  .map(asset => ({ value: asset.id, label: itemName(asset) }))
+const optionsOf = (kind: 'asset' | 'liability') => props.household.assets
+  .filter(asset => types.get(asset.category_id) === kind && !used.has(asset.id) && isActiveItem(asset, month))
+  .map(asset => ({ value: asset.id, label: itemName(asset), look: look(asset), group: tr(kind === 'asset' ? 'assets' : 'debts') }))
+const options = [...optionsOf('asset'), ...optionsOf('liability')]
 
 const item = ref(options.some(({ value }) => value === props.action.id) ? props.action.id! : '')
 const amount = ref(props.action.amount ?? (row ? amountInput(row.amount_cents) : ''))

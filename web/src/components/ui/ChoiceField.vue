@@ -1,10 +1,14 @@
 <script setup lang="ts" generic="T extends string | number | null">
 import { computed, inject, ref, useId } from 'vue'
 import Select from 'primevue/select'
+import type { Look } from '../../design/itemLook'
+import { searchable } from '../../utils/searchable'
+import ChosenItem from './ChosenItem.vue'
+import ItemOption from './ItemOption.vue'
 
 const props = defineProps<{
   label: string
-  options: { label: string; value: T; disabled?: boolean; group?: string }[]
+  options: { label: string; value: T; disabled?: boolean; group?: string; look?: Look; name?: string; amount?: string }[]
   placeholder?: string
   required?: boolean
   disabled?: boolean
@@ -35,9 +39,17 @@ function showError(event: Event) {
     <span :id="id + '-label'">{{ label }}</span>
     <Select :model-value="selected" @update:model-value="choose($event.value)" :input-id="id" :aria-labelledby="id + '-label'" :options="groups.length ? groups : options" option-label="label" data-key="value"
       :option-group-label="groups.length ? 'label' : undefined" option-group-children="options"
-      option-disabled="disabled" scroll-height="24rem" :disabled="disabled || locked" :placeholder="placeholder" fluid
+      option-disabled="disabled" scroll-height="min(24rem, 50dvh)" overlay-class="choice-list" v-bind="searchable(options)" :disabled="disabled || locked" :placeholder="placeholder" fluid
       :invalid="invalid && missing" :pt="{ label: { 'aria-required': required } }">
-      <template v-if="$slots.option" #option="{ option }"><slot name="option" :option="option" /></template>
+      <template v-if="selected?.look" #value>
+        <ChosenItem :name="selected.label" :look="selected.look" />
+      </template>
+      <template #option="{ option }">
+        <slot name="option" :option="option">
+          <ItemOption v-if="option.look" :name="option.name ?? option.label" :look="option.look" :amount="option.amount" />
+          <template v-else>{{ option.label }}</template>
+        </slot>
+      </template>
     </Select>
     <input v-if="missing" class="wt-validation" tabindex="-1" aria-hidden="true" required :disabled="disabled || locked"
       @invalid.prevent="showError">

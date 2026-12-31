@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { addMove, addPocket, copyMonth, create, editMonth, getMonth, openPlan, quickAdd, willowHousehold, willowMonth } from './budget-household'
-import { choose } from './choose'
+import { choose, optionNames } from './choose'
 import { expect, test } from './household-fixture'
 
 const ledger = (page: Page) => page.locator('.ledger tbody tr')
@@ -280,10 +280,10 @@ test('a buy and a sale are one step and change the pocket and the investment', a
   const form = dialog(page, 'Move money')
   const options = page.getByRole('option')
   await field(form, 'From').click()
-  await expect(options).toHaveText(['Budget', 'Income left · 400,00 €', 'Money you already had', 'Pockets', 'Holidays · 600,00 €', 'Assets', 'Index fund · 1.000,00 €'])
+  await expect.poll(() => optionNames(page)).toEqual(['Budget', 'Income left · 400,00 €', 'Money you already had', 'Pockets', 'Holidays · 600,00 €', 'Assets', 'Index fund · 1.000,00 €'])
   await options.filter({ hasText: 'Holidays' }).click()
   await field(form, 'To').click()
-  await expect(options).toHaveText(['Budget', 'Income left · 400,00 €', 'Spent', 'Assets', 'Index fund · 1.000,00 €', 'Debts', 'Car loan · 0,00 €'])
+  await expect.poll(() => optionNames(page)).toEqual(['Budget', 'Income left · 400,00 €', 'Spent', 'Assets', 'Index fund · 1.000,00 €', 'Debts', 'Car loan · 0,00 €'])
   await options.filter({ hasText: 'Index fund' }).click()
   await amount(form).fill('120')
   await form.getByLabel('Date', { exact: true }).fill('2031-01-24')
@@ -343,7 +343,7 @@ test('changing or deleting a buy and a sale takes the investment and the pocket 
   await row(page, 'Sold a part').click()
   await expect(field(edit, 'From')).toHaveText('Index fund')
   await field(edit, 'To').click()
-  await expect(page.getByRole('option')).toHaveText(['Budget', 'Income left · 400,00 €', 'Spent', 'Pockets', 'Holidays · 540,00 €', 'Debts', 'Car loan'])
+  await expect.poll(() => optionNames(page)).toEqual(['Budget', 'Income left · 400,00 €', 'Spent', 'Pockets', 'Holidays · 540,00 €', 'Debts', 'Car loan'])
   await page.keyboard.press('Escape')
   await edit.getByRole('button', { name: 'Cancel' }).click()
   await row(page, 'Sold a part').getByRole('button', { name: /^More options for / }).click()
