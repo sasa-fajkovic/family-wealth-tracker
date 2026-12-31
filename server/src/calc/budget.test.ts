@@ -2,8 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { budgetMonth, budgetOverview, pocketHistory } from './budget.js'
 import { readBudget } from './budgetData.js'
-import { clearMonth, copyMonth, patchMonth, type Household } from './budgetEdit.js'
-import { emptyBudget, type Budget, type MonthEntries, type Movement } from '../models/budget.js'
+import { clearMonth, copyMonth, patchMonth, withBudget, type Household } from './budgetEdit.js'
+import { monthRange } from './utils.js'
+import { emptyBudget, type Budget, type MonthEntries, type Movement, type Pocket } from '../models/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 
 const time = '2024-01-01T00:00:00Z'
@@ -42,7 +43,7 @@ function move(id: string, date: string, from: Movement['from'], to: Movement['to
 function balances(source: Household, key: string) {
   return Object.fromEntries(show(source, key).pockets.map(row => [row.id, row.balance_cents]))
 }
-const pockets = [{ id: 'holiday', name: 'Holiday' }, { id: 'car', name: 'Car' }]
+const pockets: Pocket[] = [{ id: 'holiday', name: 'Holiday', open_from: '2020-01' }, { id: 'car', name: 'Car', open_from: '2020-01' }]
 const available = { kind: 'available' } as const
 const existing = { kind: 'existing' } as const
 const holiday = { kind: 'pocket', id: 'holiday' } as const
@@ -153,14 +154,46 @@ test('pocket balances run across months and years, including copied months and a
   assert.deepEqual(balances({ ...plan, db: clearMonth(plan.db, '2023-12') }, '2024-02'), { holiday: -2000, car: 6500 })
 })
 
-test('an archived pocket is shown in the months that touched it or in which it still held money', () => {
+test('a pocket is shown in every month from its first to its last one, with or without money', () => {
   const plan = household({
-    pockets: [{ ...pockets[0], archived: true }, pockets[1]],
-    months: { '2024-01': month({ pockets: [{ pocket_id: 'holiday', amount_cents: 500 }] }) },
-    movements: [move('out', '2024-03-02', holiday, available, 500)],
+    pockets: [{ id: 'holiday', name: 'Holiday', open_from: '2020-03', closed_at: '2022-01' }, { id: 'car', name: 'Car', open_from: '2021-12' }],
+    months: { '2020-06': month({ pockets: [{ pocket_id: 'holiday', amount_cents: 500 }] }) },
+    movements: [move('out', '2020-08-02', holiday, available, 500)],
   })
-  assert.deepEqual(['2023-12', '2024-01', '2024-02', '2024-03', '2024-04'].map(key => show(plan, key).pockets.map(row => row.id)),
-    [['car'], ['holiday', 'car'], ['holiday', 'car'], ['holiday', 'car'], ['car']])
+  const shown = (key: string) => show(plan, key).pockets.map(row => row.id)
+  assert.deepEqual(['2020-02', '2022-02', '2036-01'].map(shown), [[], ['car'], ['car']])
+  for (const key of monthRange('2020-03', '2021-11')) assert.deepEqual(shown(key), ['holiday'], key)
+  assert.deepEqual(['2021-12', '2022-01'].map(shown), [['holiday', 'car'], ['holiday', 'car']])
+  const { opening_cents, in_cents, out_cents, balance_cents, amount_cents } = show(plan, '2020-03').pockets[0]
+  assert.deepEqual([opening_cents, in_cents, out_cents, balance_cents, amount_cents], [0, 0, 0, 0, 0])
+})
+
+test('money before a pocket is open or after it is closed is refused, also an amount of 0', () => {
+  const period = { open_from: '2024-02', closed_at: '2024-04' }
+  const plan = household({ pockets: [{ ...pockets[0], ...period }, pockets[1]] })
+  const early = /The pocket "Holiday" is open from 2024-02\. Set "Open from" to 2024-01 or earlier first\./
+  const late = /The pocket "Holiday" was closed in 2024-04\. Open it again first\./
+  for (const [key, message] of [['2024-01', early], ['2024-05', late]] as const) {
+    for (const amount_cents of [100, 0]) assert.throws(() => patchMonth(plan, key, { pockets: [{ pocket_id: 'holiday', amount_cents }] }), message)
+    assert.throws(() => patchMonth(plan, key, { costs: [{ id: 'food', name: 'Food', category_id: 'food', amount_cents: 5, pocket_id: 'holiday' }] }), message)
+    assert.throws(() => withBudget(plan.db, () => ({ movements: [move('m', key + '-03', existing, holiday, 5)] })), message)
+  }
+  assert.throws(() => patchMonth(plan, '2024-03', { pockets: [{ pocket_id: 'holiday', amount_cents: 1234 }] }),
+    /The pocket "Holiday" has 12\.34 EUR at the end of 2024-04\. It must be 0 to close\. Move the money or keep the pocket open\./)
+  const open = household({ pockets: [{ ...pockets[0], open_from: '2024-02' }] })
+  assert.equal(balances(patchMonth(open, '2024-02', { pockets: [{ pocket_id: 'holiday', amount_cents: 1234 }] }), '2024-05').holiday, 1234)
+})
+
+test('a copied month leaves out the pockets that are not open in it', () => {
+  const plan = household({
+    pockets: [{ ...pockets[0], open_from: '2024-02', closed_at: '2024-04' }, pockets[1]],
+    months: { '2024-02': month({
+      costs: [{ id: 'flight', name: 'Flight', category_id: 'food', amount_cents: 300, pocket_id: 'holiday' }],
+      pockets: [{ pocket_id: 'holiday', amount_cents: 300 }, { pocket_id: 'car', amount_cents: 200 }],
+    }) },
+  })
+  const copied = (key: string) => { const { costs, pockets: rows } = show(copyMonth(plan, key, '2024-02'), key); return [costs[0].pocket_id, rows.map(row => [row.id, row.amount_cents])] }
+  assert.deepEqual(['2024-01', '2024-04', '2024-05'].map(copied), [[undefined, [['car', 200]]], ['holiday', [['holiday', 300], ['car', 200]]], [undefined, [['car', 200]]]])
 })
 
 test('day 31 stays 31 when it is copied through February and is shown clamped', () => {

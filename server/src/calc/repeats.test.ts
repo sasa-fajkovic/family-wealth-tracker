@@ -32,7 +32,7 @@ function month(entries: Partial<MonthEntries> = {}): MonthEntries {
 const rent = { id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 100000, day: 1 }
 const fee = { id: 'fee', name: 'Broadcast fee', category_id: 'home', amount_cents: 5508, day: 15 }
 function household(budget: Partial<Budget> = {}, points: DataPoint[] = []): Household {
-  return { db: { ...base, budget: { ...emptyBudget(), pockets: [{ id: 'bills', name: 'Bills' }], ...budget } }, points }
+  return { db: { ...base, budget: { ...emptyBudget(), pockets: [{ id: 'bills', name: 'Bills', open_from: '2026-01' }], ...budget } }, points }
 }
 function filled(keys: string[], costs: MonthEntries['costs'] = [rent]) {
   return Object.fromEntries(keys.map(key => [key, month({ costs: structuredClone(costs) })]))
@@ -378,10 +378,10 @@ test('the first line added by hand to an awaited month brings everything else th
   assert.deepEqual([show(changed, '2027-03').filled, received(changed)], [false, []])
 })
 
-test('the first line by hand skips closed and archived income and an archived pocket', () => {
+test('the first line by hand skips closed and archived income and a closed pocket', () => {
   const plan = household({
-    months: filled(['2026-12']), pockets: [{ id: 'bills', name: 'Bills', archived: true }],
-    repeats: { costs: [{ ...fee, amount_cents: 0, pocket_id: 'bills', every: 3, first: '2027-01' }], income: [
+    months: filled(['2026-12']), pockets: [{ id: 'bills', name: 'Bills', open_from: '2026-12', closed_at: '2026-12' }],
+    repeats: { costs: [{ ...fee, amount_cents: 0, every: 3, first: '2027-01' }], income: [
       { asset_id: 'bonus', every: 3, first: '2027-01', amount_cents: 100 }, { asset_id: 'lantern', every: 3, first: '2027-01', amount_cents: 100 }] },
   })
   plan.db.assets = plan.db.assets.map(asset => asset.id === 'bonus' ? { ...asset, closed_at: '2026-12' } : asset.id === 'lantern' ? { ...asset, archived: true } : asset)
@@ -408,7 +408,7 @@ test('a monthly share is added to the pocket in its month only', () => {
 
 test('a monthly share leaves the months that are already filled as they are', () => {
   const months = monthRange('2027-01', '2027-06')
-  const plan = household({ months: filled(months, [rent, { ...fee, amount_cents: 12000 }]), pockets: [{ id: 'bills', name: 'Bills' }] })
+  const plan = household({ months: filled(months, [rent, { ...fee, amount_cents: 12000 }]), pockets: [{ id: 'bills', name: 'Bills', open_from: '2026-01' }] })
   const change = { id: 'fee', amount_cents: 36000, pocket_id: 'bills', repeat: { every: 3 as const, first: '2027-01' } }
   const bills = (source: Household) => months.flatMap(key => show(source, key).costs.filter(row => row.id === 'fee').map(row => [key, row.amount_cents, row.pocket_id]))
   const saved = edit(plan, '2027-01', { costs: [{ ...change, share_cents: 12000 }] })
@@ -508,19 +508,20 @@ test('a pocket bill shows the amount of the month it names', () => {
   assert.deepEqual(['2026-12', '2027-01', '2027-02', '2027-05'].map(bill), [['2027-01', 5508, 2000], ['2027-01', 5508, 2000], ['2027-04', 6000, 2000], ['2027-07', 6000, 2000]])
 })
 
-test('a cost already paid from an archived pocket can still be changed', () => {
-  const plan = household({ pockets: [{ id: 'bills', name: 'Bills', archived: true }], movements: [
+test('a cost already paid from a closed pocket can still be changed, its amount only while the pocket ends at 0', () => {
+  const plan = household({ pockets: [{ id: 'bills', name: 'Bills', open_from: '2026-12', closed_at: '2027-01' }], movements: [
     { id: 'start', date: '2026-12-31', from: { kind: 'existing' }, to: { kind: 'pocket', id: 'bills' }, amount_cents: 5508, note: '' }],
   months: { '2027-01': month({ costs: [{ ...fee, pocket_id: 'bills' }] }) } })
   assert.equal(show(edit(plan, '2027-01', { costs: [{ id: 'fee', name: 'Radio fee', pocket_id: 'bills' }] }), '2027-01').costs[0].name, 'Radio fee')
-  assert.throws(() => edit(plan, '2027-01', { costs: [{ id: 'fee', amount_cents: 6000 }] }), /Restore the pocket "Bills"/)
+  assert.throws(() => edit(plan, '2027-01', { costs: [{ id: 'fee', amount_cents: 6000 }] }), /The pocket "Bills" has -4\.92 EUR at the end of 2027-01\. It must be 0 to close/)
 })
 
-test('an archived pocket no longer pays a copied cost', () => {
-  const plan = household({ pockets: [{ id: 'bills', name: 'Bills', archived: true }], months: { '2027-01': month({ costs: [{ ...rent, amount_cents: 0, pocket_id: 'bills' }] }) } })
+test('a closed pocket no longer pays a copied cost and no repeating one', () => {
+  const plan = household({ pockets: [{ id: 'bills', name: 'Bills', open_from: '2027-01', closed_at: '2027-01' }], months: { '2027-01': month({ costs: [{ ...rent, amount_cents: 0, pocket_id: 'bills' }] }) } })
   const copied = copyMonth(plan, '2027-02', '2027-01')
   assert.deepEqual([copied.db.budget?.months['2027-02'].costs[0].pocket_id, expected(plan, '2027-02')?.length], [undefined, 1])
-  assert.throws(() => edit(plan, '2027-01', { costs: [{ ...fee, pocket: 'bills' }] }), /Restore the pocket "Bills"/)
+  assert.throws(() => edit(plan, '2027-02', { costs: [{ ...fee, pocket: 'bills' }] }), /The pocket "Bills" was closed in 2027-01\. Open it again first\./)
+  assert.throws(() => schedule(plan, '2027-01', { every: 3, first: '2027-01' }, { amount_cents: 0, pocket: 'bills' }), /The pocket "Bills" was closed in 2027-01/)
 })
 
 test('a month that is not filled yet shows what a copy would bring', () => {

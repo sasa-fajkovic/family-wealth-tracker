@@ -46,12 +46,14 @@ export function summarize(db: Database, balances: DataPoint[], { range, person, 
   const filteredAssetIds = new Set(filteredAssets.map(a => a.id))
   const relevantDPs = dataPoints.filter(dp => filteredAssetIds.has(dp.asset_id))
 
-  const { latestMonth, earliestMonth, currentMonth: today } = deriveMonthBounds(relevantDPs)
+  const pocketIds = new Set(pockets?.assets.map(({ id }) => id))
+  const { latestMonth, currentMonth: today } = deriveMonthBounds(relevantDPs)
+  const { earliestMonth } = deriveMonthBounds(relevantDPs.filter(({ asset_id, value }) => value || !pocketIds.has(asset_id)))
   const currentMonth = asOf && asOf < today ? asOf : today
 
   const start = rangeStart(range, earliestMonth, currentMonth)
   const months = monthRange(start, !asOf && planned && latestMonth > currentMonth ? latestMonth : currentMonth)
-  const observations = new ObservationIndex(dataPoints)
+  const observations = new ObservationIndex(dataPoints.map(dp => pocketIds.has(dp.asset_id) && dp.year_month < earliestMonth ? { ...dp, year_month: earliestMonth } : dp))
   const monthlyAssets = db.assets.filter(asset => !person || asset.person_id === person)
   const monthly_coverage = observationCoverage(monthlyAssets, db.categories, observations, currentMonth)
   const summary = aggregateSummary(filteredAssets, relevantCategories, observations, months, trackingMode ? 'flow' : 'stock', currentMonth)

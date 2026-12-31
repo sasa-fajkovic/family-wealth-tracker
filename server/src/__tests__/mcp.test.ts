@@ -37,7 +37,7 @@ await writeFile(DATA_FILE, stringify({
   ],
   budget: {
     version: 2, months: Object.fromEntries(['2026-11', '2026-12', NOW].map(month => [month, structuredClone(rentMonth)])),
-    pockets: [{ id: 'holiday', name: 'Holiday' }], movements: [],
+    pockets: [{ id: 'holiday', name: 'Holiday', open_from: '2026-01' }], movements: [],
   },
 }, { lineWidth: 0 }), 'utf8')
 await writeFile(DATA_POINTS_FILE, [
@@ -387,7 +387,7 @@ describe('MCP read tools', () => {
     assert.equal(history.categories, undefined)
     const detailed = data<{ categories: { color?: string }[]; assets: unknown[] }>(await call(client, 'get_financial_history', { detail: 'assets' }))
     assert.ok(detailed.categories.length > 0 && detailed.categories.every(row => row.color === undefined))
-    assert.equal(detailed.assets.length, 3)
+    assert.equal(detailed.assets.length, 4)
     for (const [tool, args] of [['get_financial_history', { detail: 'assets' }], ['list_assets', {}], ['get_balance_checklist', { month: '2026-11' }], ['list_balances', {}], ['get_projection', {}]] as const) {
       assert.ok(!JSON.stringify(data(await call(client, tool, args))).includes('icon_color'), tool)
     }
@@ -568,7 +568,7 @@ describe('MCP write tools', () => {
       { id: 'garage', name: 'Garage', category: 'housing', amount_cents: 6000 }, { id: 'fee', name: 'Broadcast fee', category: 'housing', amount_cents: 5508, pocket: 'Bills', repeat, share_cents: 1836 },
     ] }
     assert.match(errorText(await call(client, 'update_budget_month', plan)), /There is no pocket "Bills"/)
-    data(await call(client, 'save_pocket', { name: 'Bills' }))
+    data(await call(client, 'save_pocket', { name: 'Bills', open_from: '2026-05' }))
     const may = data<Month>(await call(client, 'update_budget_month', plan))
     assert.deepEqual([may.costs.map(row => row.id), may.later.costs.map(row => [row.id, row.next]), may.pockets.filter(row => row.id === 'bills').map(row => [row.amount_cents, row.needed_cents])], [['garage'], [['fee', '2026-07']], [[1836, 1836]]])
     const next = shiftMonth([NOW, '2026-12'].sort().at(-1)!, 1)
@@ -595,7 +595,7 @@ describe('MCP write tools', () => {
   test('saves pockets and money moves', async () => {
     const client = await connect(writeKey.key)
     const pocket = data<{ pocket: { id: string } }>(await call(client, 'save_pocket', { name: 'Rainy day', starting: { date: '2026-03-01', amount_cents: 50000 } })).pocket
-    assert.deepEqual(pocket, { id: 'rainy-day', name: 'Rainy day' })
+    assert.deepEqual(pocket, { id: 'rainy-day', name: 'Rainy day', open_from: '2026-03' })
     const move = data<{ move: { id: string; note: string } }>(await call(client, 'add_money_move', {
       date: '2026-03-10', from: { kind: 'pocket', id: 'rainy-day' }, to: { kind: 'spent', category_id: 'housing' }, amount_cents: 20000, note: 'New boiler valve',
     })).move
@@ -609,11 +609,11 @@ describe('MCP write tools', () => {
     assert.deepEqual(invested.to, { kind: 'wealth' })
     data(await call(client, 'delete_money_move', { id: invested.id }))
     assert.match(errorText(await call(client, 'update_money_move', { id: 'nope', date: '2026-03-10', from: { kind: 'existing' }, to: { kind: 'available' }, amount_cents: 1 })), /Move not found/)
-    assert.match(errorText(await call(client, 'delete_pocket', { id: 'rainy-day' })), /Archive this pocket instead/)
+    assert.match(errorText(await call(client, 'delete_pocket', { id: 'rainy-day' })), /Close this pocket instead/)
     assert.match(errorText(await call(client, 'save_pocket', { id: 'rainy-day', starting: { date: '2026-03-01', amount_cents: 1 } })), /only for a new pocket/)
-    assert.equal(data<{ pocket: { archived?: boolean } }>(await call(client, 'save_pocket', { id: 'rainy-day', archived: true })).pocket.archived, true)
-    assert.match(errorText(await call(client, 'delete_money_move', { id: move.id })), /Restore the pocket "Rainy day"/)
-    data(await call(client, 'save_pocket', { id: 'rainy-day', archived: false }))
+    assert.equal(data<{ pocket: { closed_at?: string } }>(await call(client, 'save_pocket', { id: 'rainy-day', closed_at: '2026-03' })).pocket.closed_at, '2026-03')
+    assert.match(errorText(await call(client, 'delete_money_move', { id: move.id })), /The pocket "Rainy day" has 500\.00 EUR at the end of 2026-03/)
+    data(await call(client, 'save_pocket', { id: 'rainy-day', closed_at: null, open_from: '2026-02' }))
     assert.deepEqual(data(await call(client, 'delete_money_move', { id: move.id })), { deleted: move.id })
     const mine = data<{ pocket: { person_id?: string } }>(await call(client, 'save_pocket', { id: 'rainy-day', person_id: 'alice' })).pocket
     assert.equal(mine.person_id, 'alice')

@@ -89,7 +89,7 @@ const january: MonthEdit = {
   income: [{ asset_id: 'lantern', amount_cents: 300000, day: 25 }],
 }
 async function withPocket(name: string, starting?: number) {
-  return ok<Pocket>(send('POST', '/budget/pockets', { name, ...(starting && { starting: { date: '2024-01-01', amount_cents: starting } }) }), 201)
+  return ok<Pocket>(send('POST', '/budget/pockets', { name, open_from: '2023-12', ...(starting && { starting: { date: '2024-01-01', amount_cents: starting } }) }), 201)
 }
 
 test('an empty household has an empty budget and unknown months are refused', async () => {
@@ -253,11 +253,11 @@ test('copying a month brings costs, pockets, wealth and only missing income', as
   assert.equal((await ok<BudgetMonth>(copy('2023-12', '2024-02'))).income.find(row => row.asset_id === 'studio')?.amount_cents, 0)
 })
 
-test('copying skips closed and archived items, hidden items and archived pockets', async () => {
+test('copying skips closed and archived items, hidden items and closed pockets', async () => {
   await withPocket('Holiday')
   await edited('2024-01', { ...january, pockets: [{ pocket_id: 'holiday', amount_cents: 700 }] })
   await ok(addMove({ date: '2024-01-20', from: { kind: 'pocket', id: 'holiday' }, to: { kind: 'available' }, amount_cents: 700 }), 201)
-  await ok(send('PATCH', '/budget/pockets/holiday', { archived: true }))
+  await ok(send('PATCH', '/budget/pockets/holiday', { closed_at: '2024-02' }))
   await ok(send('PATCH', '/assets/lantern', { archived: true }))
   await ok(send('POST', '/data-points/batch', { items: [{ asset_id: 'loan', year_month: '2024-03', value: 0 }] }))
   await ok(send('PATCH', '/assets/loan', { closed_at: '2024-03' }))
@@ -371,33 +371,54 @@ test('a move saved before this counted leaves the value alone, also after a chan
 
 test('pockets have unique names, optional starting money and guarded endings', async () => {
   const holiday = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Holiday', icon: 'beach', icon_color: '#be8119', starting: { date: '2024-01-05', amount_cents: 900 } }), 201)
-  assert.deepEqual(holiday, { id: 'holiday', name: 'Holiday', icon: 'beach', icon_color: '#be8119' })
+  assert.deepEqual(holiday, { id: 'holiday', name: 'Holiday', icon: 'beach', icon_color: '#be8119', open_from: '2024-01' })
   await refused(send('POST', '/budget/pockets', { name: 'HOLIDAY' }), 409, /already exists/)
-  const car = await withPocket('Car')
+  const car = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Car' }), 201)
+  assert.equal(car.open_from, currentMonth())
   await refused(send('PATCH', '/budget/pockets/car', { name: 'holiday' }), 409, /already exists/)
-  assert.deepEqual(await ok(send('PATCH', '/budget/pockets/holiday', { icon: null, name: 'Trips' })), { id: 'holiday', name: 'Trips', icon_color: '#be8119' })
-  assert.equal((await send('PATCH', '/budget/pockets/holiday', { kept_in: 'Envelope' })).status, 400)
+  assert.deepEqual(await ok(send('PATCH', '/budget/pockets/holiday', { icon: null, name: 'Trips' })), { id: 'holiday', name: 'Trips', icon_color: '#be8119', open_from: '2024-01' })
+  for (const body of [{ kept_in: 'Envelope' }, { archived: true }, { open_from: null }, { closed_at: '2024' }]) assert.equal((await send('PATCH', '/budget/pockets/holiday', body)).status, 400)
 
-  await refused(send('PATCH', '/budget/pockets/holiday', { archived: true }), 400, /Move the money out of this pocket first\./)
-  await refused(send('DELETE', '/budget/pockets/holiday'), 409, /Archive this pocket instead\. It has budget history\./)
-  await edited('2025-01', { pockets: [{ pocket_id: 'holiday', amount_cents: 100 }, { pocket_id: car.id, amount_cents: 0 }] })
-  const out = { from: { kind: 'pocket', id: 'holiday' }, to: { kind: 'available' }, amount_cents: 900 } as const
-  await ok(addMove({ date: '2024-02-01', ...out }), 201)
-  await refused(send('PATCH', '/budget/pockets/holiday', { archived: true }), 400, /Move the money out/)
-  await edited('2025-01', { pockets: [{ pocket_id: 'holiday', amount_cents: null }] })
-  assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/holiday', { archived: true }))).archived, true)
-  await refused(addMove({ date: '2024-02-01', ...out }), 400, /Restore the pocket "Trips"/)
-  await refused(patch('2024-05', { pockets: [{ pocket_id: 'holiday', amount_cents: 1 }] }), 400, /Restore the pocket "Trips"/)
-  assert.deepEqual((await month('2024-06')).pockets.map(row => row.id), ['car'])
-  assert.deepEqual(await ok(get('/budget/pockets')), [{ id: 'holiday', name: 'Trips', icon_color: '#be8119', archived: true }, { id: 'car', name: 'Car' }])
-  assert.deepEqual((await ok<PocketHistory>(get('/budget/pockets/holiday/history'))).lines.map(line => [line.date, line.delta_cents, line.balance_cents]), [['2024-02-01', -900, 0], ['2024-01-05', 900, 900]])
-  assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/holiday', { archived: false }))).archived, undefined)
-
+  await refused(send('DELETE', '/budget/pockets/holiday'), 409, /Close this pocket instead\. It has budget history\./)
   assert.equal((await send('DELETE', '/budget/pockets/car')).status, 204)
-  assert.deepEqual((await state()).budget.months, {})
   for (const [method, path] of [['DELETE', ''], ['PATCH', ''], ['GET', '/history']]) {
     await refused(send(method, '/budget/pockets/car' + path, method === 'PATCH' ? {} : undefined), 404, /Pocket not found/)
   }
+})
+
+test('a pocket is closed in a month in which it ends at 0 and nothing follows', async () => {
+  await ok(send('POST', '/budget/pockets', { name: 'Trips', starting: { date: '2024-01-05', amount_cents: 900 } }), 201)
+  const close = (closed_at: string | null) => send('PATCH', '/budget/pockets/trips', { closed_at })
+  const out = { from: { kind: 'pocket', id: 'trips' }, to: { kind: 'available' }, amount_cents: 900 } as const
+  await refused(close('2024-03'), 400, /The pocket "Trips" has 9\.00 EUR at the end of 2024-03\. It must be 0 to close\. Move the money or keep the pocket open\./)
+  await edited('2025-01', { pockets: [{ pocket_id: 'trips', amount_cents: 100 }] })
+  await ok(addMove({ date: '2024-02-01', ...out }), 201)
+  await refused(close('2024-03'), 400, /This pocket has an amount, a move or a cost in 2025-01\. Close it in that month or later, or remove that entry first\./)
+  await edited('2025-01', { pockets: [{ pocket_id: 'trips', amount_cents: 0 }] })
+  await refused(close('2024-01'), 400, /in 2024-02\. Close it in that month or later/)
+  await refused(close('2023-12'), 400, /"Closed at" cannot be before "Open from"\./)
+
+  assert.deepEqual(await ok(close('2024-03')), { id: 'trips', name: 'Trips', open_from: '2024-01', closed_at: '2024-03' })
+  assert.deepEqual((await state()).budget.months, {})
+  const shown = async () => Promise.all(['2023-12', '2024-01', '2024-03', '2024-04'].map(async key => (await month(key)).pockets.length))
+  assert.deepEqual(await shown(), [0, 1, 1, 0])
+  await refused(addMove({ date: '2024-04-01', ...out }), 400, /The pocket "Trips" was closed in 2024-03\. Open it again first\./)
+  await refused(patch('2024-05', { pockets: [{ pocket_id: 'trips', amount_cents: 1 }] }), 400, /was closed in 2024-03/)
+  assert.deepEqual(await ok(get('/budget/pockets')), [{ id: 'trips', name: 'Trips', open_from: '2024-01', closed_at: '2024-03' }])
+  assert.deepEqual((await ok<PocketHistory>(get('/budget/pockets/trips/history'))).lines.map(line => [line.date, line.delta_cents, line.balance_cents]), [['2024-02-01', -900, 0], ['2024-01-05', 900, 900]])
+  assert.deepEqual(await ok(close(null)), { id: 'trips', name: 'Trips', open_from: '2024-01' })
+  assert.deepEqual(await shown(), [0, 1, 1, 1])
+})
+
+test('a pocket can open earlier at any time, but not after its first money', async () => {
+  await ok(send('POST', '/budget/pockets', { name: 'Trips', open_from: '2024-03' }), 201)
+  await edited('2024-04', { pockets: [{ pocket_id: 'trips', amount_cents: 900 }] })
+  await refused(patch('2024-02', { pockets: [{ pocket_id: 'trips', amount_cents: 5 }] }), 400, /The pocket "Trips" is open from 2024-03\. Set "Open from" to 2024-02 or earlier first\./)
+  await refused(send('PATCH', '/budget/pockets/trips', { open_from: '2024-05' }), 400, /This pocket has money in 2024-04\. Set "Open from" to that month or earlier\./)
+  for (const open_from of ['2024-04', '2024-02']) assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/trips', { open_from }))).open_from, open_from)
+  await edited('2024-02', { pockets: [{ pocket_id: 'trips', amount_cents: 5 }] })
+  assert.deepEqual((await month('2024-03')).pockets.map(row => [row.opening_cents, row.in_cents, row.out_cents, row.balance_cents]), [[5, 0, 0, 5]])
+  await refused(send('POST', '/budget/pockets', { name: 'Boat', open_from: '2024-06', starting: { date: '2024-05-05', amount_cents: 900 } }), 400, /The pocket "Boat" is open from 2024-06/)
 })
 
 test('items used in the budget cannot be deleted, income sources take their days with them', async () => {
@@ -465,8 +486,8 @@ test('a person with costs is only deleted when someone else takes them over', as
 })
 
 test('a pocket belongs to one person or to the whole household', async () => {
-  const holiday = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Holiday', person_id: 'sam' }), 201)
-  assert.deepEqual(holiday, { id: 'holiday', name: 'Holiday', person_id: 'sam' })
+  const holiday = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Holiday', person_id: 'sam', open_from: '2024-01' }), 201)
+  assert.deepEqual(holiday, { id: 'holiday', name: 'Holiday', person_id: 'sam', open_from: '2024-01' })
   await withPocket('Car')
   await edited('2024-01', { pockets: [{ pocket_id: 'holiday', amount_cents: 4000 }, { pocket_id: 'car', amount_cents: 1000 }] })
   const owners = async () => (await month('2024-01')).pockets.map(row => [row.id, row.person_id, row.owner])
@@ -475,10 +496,10 @@ test('a pocket belongs to one person or to the whole household', async () => {
   assert.deepEqual(await history(), { ...holiday, owner: 'Sam' })
 
   assert.equal((await ok<Pocket>(send('PATCH', '/budget/pockets/holiday', { name: 'Trips' }))).person_id, 'sam')
-  assert.deepEqual(await ok(send('PATCH', '/budget/pockets/holiday', { person_id: null })), { id: 'holiday', name: 'Trips' })
+  assert.deepEqual(await ok(send('PATCH', '/budget/pockets/holiday', { person_id: null })), { id: 'holiday', name: 'Trips', open_from: '2024-01' })
   await ok(send('PATCH', '/budget/pockets/car', { person_id: 'alex' }))
   assert.deepEqual(await owners(), [['holiday', undefined, undefined], ['car', 'alex', 'Alex']])
-  assert.deepEqual(await history(), { id: 'holiday', name: 'Trips' })
+  assert.deepEqual(await history(), { id: 'holiday', name: 'Trips', open_from: '2024-01' })
   await refused(send('PATCH', '/budget/pockets/car', { person_id: 'nobody' }), 400, /This person does not exist/)
   await refused(send('POST', '/budget/pockets', { name: 'Garden', person_id: 'nobody' }), 400, /This person does not exist/)
 })
@@ -486,13 +507,13 @@ test('a pocket belongs to one person or to the whole household', async () => {
 test('a person with a pocket is only deleted when someone else takes it over', async () => {
   await ok(send('POST', '/persons', { name: 'Robin' }), 201)
   await ok(send('POST', '/budget/pockets', { name: 'Holiday', person_id: 'robin' }), 201)
-  await ok(send('PATCH', '/budget/pockets/holiday', { archived: true }))
+  await ok(send('PATCH', '/budget/pockets/holiday', { closed_at: currentMonth() }))
   const blocked = await send('DELETE', '/persons/robin')
   assert.equal(blocked.status, 409)
   assert.deepEqual(((await blocked.json()) as { assets: { id: string }[] }).assets.map(item => item.id), ['holiday'])
   await refused(send('DELETE', '/persons/robin?reassign_to=alex&expected_count=2'), 409, /Move the linked items to another person/)
   assert.equal((await send('DELETE', '/persons/robin?reassign_to=alex&expected_count=1')).status, 204)
-  assert.deepEqual((await state()).budget.pockets, [{ id: 'holiday', name: 'Holiday', person_id: 'alex', archived: true }])
+  assert.deepEqual((await state()).budget.pockets, [{ id: 'holiday', name: 'Holiday', person_id: 'alex', open_from: currentMonth(), closed_at: currentMonth() }])
 })
 
 test('the overview shows the month, the property only its own costs', async () => {
@@ -561,7 +582,7 @@ test('a household file round trips months, pockets and moves with a verified pri
 test('files written before notes and general investing moves stay readable and are not rewritten', async () => {
   const line = { id: 'rent', name: 'Rent', category_id: 'home', amount_cents: 120000, day: 31 }
   const budget: BudgetState['budget'] = {
-    version: 2, pockets: [{ id: 'holiday', name: 'Holiday' }],
+    version: 2, pockets: [{ id: 'holiday', name: 'Holiday', open_from: '2024-01' }],
     months: { '2024-01': { costs: [line], pockets: [{ pocket_id: 'holiday', amount_cents: 100 }], wealth: [{ asset_id: 'fund', amount_cents: 200 }], income_days: { lantern: 25 } } },
     movements: [{ id: 'shares', date: '2024-01-09', from: { kind: 'pocket', id: 'holiday' }, to: { kind: 'wealth', id: 'fund' }, amount_cents: 50, note: '' }],
   }

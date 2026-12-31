@@ -5,7 +5,7 @@ import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse, stringify } from 'yaml'
-import type { DataPoint } from '../models/index.js'
+import type { Database, DataPoint } from '../models/index.js'
 
 const root = await mkdtemp(join(tmpdir(), 'wt-upgrade-'))
 const yamlPath = join(root, 'database.yaml')
@@ -180,9 +180,11 @@ test('pockets keep their balances, notes and history', () => {
   const { db, data } = upgraded()
   const balance = (id: string) => months.map(month => budgetMonth(data, month).pockets.find(row => row.id === id)?.balance_cents)
   assert.deepEqual(balance('holiday'), [20000, 25000, 28000, 58000, 58000, 58000, 58000, 83000, 108000, 113000, 138000])
-  assert.deepEqual(balance('bike'), [0, ...Array(10).fill(1000)])
+  assert.deepEqual(balance('bike'), [undefined, ...Array(10).fill(1000)])
   assert.deepEqual(balance('car').slice(0, 5), [5000, 5000, 5000, 0, undefined])
-  assert.deepEqual(db.budget!.pockets, [{ id: 'holiday', name: 'Holiday' }, { id: 'car', name: 'Car', archived: true }, { id: 'bike', name: 'Bike' }])
+  assert.deepEqual(db.budget!.pockets, [
+    { open_from: '2026-01', id: 'holiday', name: 'Holiday' }, { open_from: '2026-01', id: 'car', name: 'Car', closed_at: '2026-04' }, { open_from: '2026-02', id: 'bike', name: 'Bike' },
+  ])
   assert.deepEqual(months.map(month => db.budget!.months[month].pockets.find(line => line.pocket_id === 'holiday')?.amount_cents),
     [20000, undefined, 15000, 25000, undefined, undefined, undefined, 25000, 25000, 5000, 25000])
   assert.deepEqual(db.budget!.movements.map(({ id, from, to, amount_cents, note }) => [id, from.kind, to.kind, amount_cents, note]), [
@@ -298,8 +300,38 @@ test('where a pocket is kept becomes the note of its months from now on, or of i
   }
   const { db } = upgradeHousehold({ persons: [], categories: [], assets: [], budget }, [], NOW)
   assert.deepEqual((db as { budget: unknown }).budget, {
-    ...budget, pockets: [{ id: 'trip', name: 'Trip' }, { id: 'car', name: 'Car' }, { id: 'gifts', name: 'Gifts' }],
+    ...budget, pockets: [{ open_from: '2026-07', id: 'trip', name: 'Trip' }, { open_from: '2026-07', id: 'car', name: 'Car' }, { open_from: NOW, id: 'gifts', name: 'Gifts' }],
     months: { '2026-07': month(line('trip'), line('car', 'Comet Bank')), '2026-08': month(line('trip', 'Tickets, Envelope')), '2026-09': month(line('trip', 'Envelope')) },
   })
+  assert.equal(upgradeHousehold(db, [], NOW).db, db)
+})
+
+test('pockets get the months they were used in, archived ones are closed, and no amount changes', () => {
+  const line = (pocket_id: string, amount_cents: number) => ({ pocket_id, amount_cents })
+  const month = (pockets: ReturnType<typeof line>[], costs: object[] = []) => ({ costs, pockets, wealth: [] })
+  const cost = { id: 'tent', name: 'Tent', category_id: 'home', amount_cents: 700 }
+  const repeat = { ...cost, id: 'fee', every: 12, first: '2027-01' }
+  const budget = {
+    version: 2, repeats: { income: [], costs: [{ ...repeat, pocket_id: 'trip' }, { ...repeat, id: 'club', pocket_id: 'car' }] },
+    movements: [{ id: 'm', date: '2026-02-09', from: { kind: 'existing' }, to: { kind: 'pocket', id: 'trip' }, amount_cents: 200, note: '' }],
+    months: {
+      '2026-01': month([line('trip', 0), line('car', 100)]), '2026-04': month([line('trip', 500), line('car', 0)]),
+      '2026-06': month([line('car', 0)], [{ ...cost, pocket_id: 'trip' }]), '2026-07': month([line('trip', 0), line('gifts', 0)]),
+    },
+    pockets: [{ id: 'trip', name: 'Trip', archived: true }, { id: 'car', name: 'Car', archived: true }, { id: 'gifts', name: 'Gifts' }, { id: 'old', name: 'Old', archived: true }],
+  }
+  const db = upgradeHousehold({ persons: [], categories: [{ id: 'home', name: 'Home', type: 'expense', color: '#387adc', projected_yearly_growth: 0 }], assets: [], budget }, [], NOW).db as Database
+  assert.deepEqual(db.budget!.pockets.map(({ id, open_from, closed_at }) => [id, open_from, closed_at]), [
+    ['trip', '2026-02', '2026-06'], ['car', '2026-01', undefined], ['gifts', NOW, undefined], ['old', NOW, NOW],
+  ])
+  assert.ok(db.budget!.pockets.every(pocket => !('archived' in pocket)))
+  assert.deepEqual(db.budget!.repeats!.costs.map(row => row.pocket_id), [undefined, 'car'])
+  assert.deepEqual(Object.entries(db.budget!.months).map(([key, { pockets }]) => [key, pockets.map(row => [row.pocket_id, row.amount_cents])]), [
+    ['2026-01', [['car', 100]]], ['2026-04', [['trip', 500], ['car', 0]]], ['2026-06', [['car', 0]]],
+  ])
+  const data = readBudget(db, [])
+  assert.deepEqual(['2026-02', '2026-04', '2026-06', '2026-08'].map(key => budgetMonth(data, key).pockets.map(row => [row.id, row.balance_cents])), [
+    [['trip', 200], ['car', 100]], [['trip', 700], ['car', 100]], [['trip', 0], ['car', 100]], [['car', 100], ['gifts', 0], ['old', 0]],
+  ])
   assert.equal(upgradeHousehold(db, [], NOW).db, db)
 })

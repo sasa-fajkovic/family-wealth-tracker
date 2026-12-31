@@ -9,8 +9,9 @@ import { readBudget } from '../calc/budgetData.js'
 import { checkMove, clearMonth, copyMonth, newPocket, patchMonth, withBudget, type Household } from '../calc/budgetEdit.js'
 import { budgetState } from '../calc/budgetState.js'
 import { movesItem } from '../calc/moveBalances.js'
-import { pocketBalances } from '../calc/pockets.js'
-import { centsSchema, costsOf, dateSchema, daySchema, emptyBudget, movementInput, paymentSchema } from '../models/budget.js'
+import { usedMonths } from '../calc/pockets.js'
+import { currentMonth } from '../calc/utils.js'
+import { centsSchema, costsOf, dateSchema, daySchema, emptyBudget, movementInput, paymentSchema, type Budget } from '../models/budget.js'
 import { colorSchema, displayName, iconSchema, idSchema, monthSchema, revisionSchema } from '../models/fields.js'
 import { mutateDb, mutateDbAndDataPoints, readDb, readDbAndDataPoints } from '../storage/index.js'
 import { created } from '../util/responses.js'
@@ -50,11 +51,11 @@ export const monthEdit = z.object({
 export const monthCopy = z.object({ revision: revisionSchema, from: monthSchema }).strict() satisfies z.ZodType<MonthCopy>
 export const pocketInput = z.object({
   name: displayName, icon: iconSchema.optional(), icon_color: colorSchema.optional(), person_id: idSchema.optional(),
-  starting: z.object({ date: dateSchema, amount_cents: centsSchema }).strict().optional(),
+  open_from: monthSchema.optional(), starting: z.object({ date: dateSchema, amount_cents: centsSchema }).strict().optional(),
 }).strict() satisfies z.ZodType<PocketInput>
 export const pocketPatch = z.object({
   name: displayName.optional(), icon: iconSchema.nullable().optional(), icon_color: colorSchema.nullable().optional(),
-  person_id: idSchema.nullable().optional(), archived: z.boolean().optional(),
+  person_id: idSchema.nullable().optional(), open_from: monthSchema.optional(), closed_at: monthSchema.nullable().optional(),
 }).strict() satisfies z.ZodType<PocketPatch>
 
 type Audit = { action: string; meta: Record<string, unknown> }
@@ -163,6 +164,15 @@ function checkName(pockets: Pocket[], { id, name }: Pocket) {
   }
 }
 
+function checkPeriod(budget: Budget, { id, open_from, closed_at }: Pocket) {
+  const { first, last } = usedMonths(budget, id)
+  const refuse = (message: string) => { throw new HTTPException(400, { message }) }
+  if (closed_at && closed_at < open_from) refuse('"Closed at" cannot be before "Open from".')
+  if (first && first < open_from) refuse(`This pocket has money in ${first}. Set "Open from" to that month or earlier.`)
+  if (closed_at && budget.repeats?.costs.some(line => line.pocket_id === id)) refuse('Bills are paid from this pocket. Change them first.')
+  if (closed_at && last && last > closed_at) refuse(`This pocket has an amount, a move or a cost in ${last}. Close it in that month or later, or remove that entry first.`)
+}
+
 function pocketOf(pockets: Pocket[], id: string) {
   const pocket = pockets.find(p => p.id === id)
   if (!pocket) throw new HTTPException(404, { message: 'Pocket not found' })
@@ -174,7 +184,9 @@ router.get('/pockets', noQuery, async c => c.json((await readDb()).budget?.pocke
 router.get('/pockets/:id', idParam, noQuery, async c => c.json(pocketOf((await readDb()).budget?.pockets ?? [], c.req.valid('param').id)))
 
 router.post('/pockets', zValidator('json', pocketInput, hook), async c => {
-  const { starting, ...fields } = c.req.valid('json')
+  const { starting, ...input } = c.req.valid('json')
+  const [first] = [currentMonth(), ...starting ? [starting.date.slice(0, 7)] : []].sort()
+  const fields = { ...input, open_from: input.open_from ?? first }
   let pocket!: Pocket
   await mutateDb(db => withBudget(db, ({ pockets, movements }) => {
     pocket = newPocket(pockets, fields)
@@ -193,14 +205,8 @@ router.patch('/pockets/:id', idParam, zValidator('json', pocketPatch, hook), asy
   await mutateDb(db => {
     const budget = db.budget ?? emptyBudget()
     const current = pocketOf(budget.pockets, id)
-    if (patch.archived && budget.repeats?.costs.some(line => line.pocket_id === id)) {
-      throw new HTTPException(400, { message: 'Bills are paid from this pocket. Change them first.' })
-    }
-    if (patch.archived && !current.archived && pocketBalances(budget).get(id)) {
-      throw new HTTPException(400, { message: 'Move the money out of this pocket first.' })
-    }
-    const fields = Object.entries({ ...current, ...patch }).filter(([, value]) => value !== null && value !== false)
-    pocket = Object.fromEntries(fields) as unknown as Pocket
+    pocket = Object.fromEntries(Object.entries({ ...current, ...patch }).filter(([, value]) => value !== null)) as unknown as Pocket
+    checkPeriod(budget, pocket)
     checkName(budget.pockets, pocket)
     return withBudget(db, ({ pockets }) => ({ pockets: pockets.map(p => p.id === id ? pocket : p) }))
   }, { action: 'budget.pocket.update', meta: { id, fields: Object.keys(patch) } })
@@ -215,7 +221,7 @@ router.delete('/pockets/:id', idParam, async c => {
     const lines = entries.flatMap(({ pockets }) => pockets.filter(line => line.amount_cents))
     const bills = [...entries.flatMap(costsOf), ...repeats?.costs ?? []]
     if ([...lines, ...bills].some(line => line.pocket_id === id) || movements.some(({ from, to }) => [from, to].some(end => end.kind === 'pocket' && end.id === id))) {
-      throw new HTTPException(409, { message: 'Archive this pocket instead. It has budget history.' })
+      throw new HTTPException(409, { message: 'Close this pocket instead. It has budget history.' })
     }
     return {
       pockets: pockets.filter(p => p.id !== id),

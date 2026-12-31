@@ -606,7 +606,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   budget('copy_budget_month', {
     title: 'Copy a budget month',
-    description: 'Fill a month from another filled month: replaces its costs, pocket lines and wealth lines. Monthly lines are copied, repeating items are added only when they are due and just once is left out. Income recorded in the month stays; missing income is added with the amount of the source month. A cost that is skipped in the month stays out, and one that is skipped only in the source month comes back. Closed or archived items and archived pockets are left out, and notes and money moves are not copied. Needs the revision from get_budget_month.',
+    description: 'Fill a month from another filled month: replaces its costs, pocket lines and wealth lines. Monthly lines are copied, repeating items are added only when they are due and just once is left out. Income recorded in the month stays; missing income is added with the amount of the source month. A cost that is skipped in the month stays out, and one that is skipped only in the source month comes back. Closed or archived items and pockets that are not open in the month are left out, and notes and money moves are not copied. Needs the revision from get_budget_month.',
     inputSchema: monthCopy.extend({ month, from: month.describe('The filled month to copy') }),
     annotations: CHANGE,
   }, async ({ month: selected, ...body }) =>
@@ -646,7 +646,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   budget('save_pocket', {
     title: 'Add or change a pocket',
-    description: 'Without id: add a pocket with a unique name; starting records money that is already in it. With id: change only the given fields; person_id is the person the pocket belongs to; without it the whole household shares it. null clears icon, icon_color and person_id. archived: true hides a pocket and needs a zero balance.',
+    description: 'Without id: add a pocket with a unique name; starting records money that is already in it. With id: change only the given fields; person_id is the person the pocket belongs to; without it the whole household shares it. null clears icon, icon_color and person_id. A pocket is shown in every month from open_from to closed_at, both included, and takes amounts, moves and costs only in these months. open_from is the current month for a new pocket unless given, and never later than the first month with money. closed_at closes it: it needs a zero balance at the end of that month, nothing after it and no repeating cost paid from it. null opens it again.',
     inputSchema: pocketPatch.extend({ id: id.optional(), starting: pocketInput.shape.starting }),
     annotations: UPSERT,
   }, async ({ id: pocketId, starting, ...fields }) => {
@@ -657,7 +657,7 @@ function registerWriteTools(group: (name: ApiKeyGroup) => Tool, has: Has) {
 
   budget('delete_pocket', {
     title: 'Delete a pocket',
-    description: 'Delete a pocket that never had money. A pocket with budget history can only be archived with save_pocket.',
+    description: 'Delete a pocket that never had money. A pocket with budget history can only be closed: save_pocket with closed_at.',
     inputSchema: z.object({ id }),
     annotations: DELETE,
   }, async ({ id: pocketId }) => {

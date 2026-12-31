@@ -1,6 +1,7 @@
-import type { PocketBill, PocketRow, RepeatRow } from '../../../contracts/budget.js'
-import type { Budget, MonthEntries, Movement } from '../models/budget.js'
+import type { PocketBill, PocketLine, PocketRow, RepeatRow } from '../../../contracts/budget.js'
+import type { Budget, MonthEntries, Movement, Pocket } from '../models/budget.js'
 import { dated, emptyMonth, entriesOf, lastFilled, ownerOf, type BudgetData } from './budgetData.js'
+import { isPocketOpen } from '../shared/household.js'
 import { carriedMonth, isAwaited, plannedMonth } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
@@ -15,25 +16,61 @@ export function changePockets({ costs, pockets }: MonthEntries, moves: Movement[
   }
 }
 
-function pocketFlows(budget: Budget, month: string) {
-  const flows = new Map(budget.pockets.map(p => [p.id, { opening_cents: 0, in_cents: 0, out_cents: 0, used: false }]))
+type Holdings = Pick<Budget, 'months' | 'movements'> & { pockets: Pick<Pocket, 'id'>[] }
+
+function pocketFlows(budget: Holdings, month: string) {
+  const flows = new Map(budget.pockets.map(p => [p.id, { opening_cents: 0, in_cents: 0, out_cents: 0 }]))
   const addTo = (when: string) => (id: string, amount: number) => {
     const flow = flows.get(id)
     if (!flow || when > month) return
     if (when < month) flow.opening_cents += amount
-    else {
-      flow.used = true
-      if (amount < 0) flow.out_cents -= amount
-      else flow.in_cents += amount
-    }
+    else if (amount < 0) flow.out_cents -= amount
+    else flow.in_cents += amount
   }
   for (const [when, entries] of Object.entries(budget.months)) changePockets(entries, [], addTo(when))
   for (const move of budget.movements) changePockets(emptyMonth, [move], addTo(move.date.slice(0, 7)))
   return flows
 }
 
-export function pocketBalances(budget: Budget, before = '9999-99') {
+export function pocketBalances(budget: Holdings, before = '9999-99') {
   return new Map([...pocketFlows(budget, before)].map(([id, flow]) => [id, flow.opening_cents]))
+}
+
+type Uses = Pick<Budget, 'months' | 'movements'>
+
+function pocketUses({ months, movements }: Uses) {
+  return [
+    ...Object.entries(months).flatMap(([month, { costs, pockets }]) =>
+      [...pockets.filter(line => line.amount_cents), ...costs].flatMap(({ pocket_id: id }) => id ? [{ id, month }] : [])),
+    ...movements.flatMap(({ date, from, to }) => [from, to].flatMap(end => end.kind === 'pocket' ? [{ id: end.id, month: date.slice(0, 7) }] : [])),
+  ]
+}
+
+export function usedMonths(budget: Uses, id: string) {
+  const months = pocketUses(budget).filter(use => use.id === id).map(use => use.month).sort()
+  return { first: months[0] as string | undefined, last: months.at(-1) }
+}
+
+export function withoutIdleLines(months: Budget['months'], pockets: Pocket[]): Budget['months'] {
+  const byId = new Map(pockets.map(pocket => [pocket.id, pocket]))
+  const kept = (month: string, { pocket_id, amount_cents }: PocketLine) => amount_cents || !byId.has(pocket_id) || isPocketOpen(byId.get(pocket_id)!, month)
+  return Object.fromEntries(Object.entries(months).map(([month, entries]) => [month, { ...entries, pockets: entries.pockets.filter(line => kept(month, line)) }]))
+}
+
+export function checkPocketOpen({ name, open_from, closed_at }: Pocket, month: string) {
+  if (month < open_from) throw new RangeError(`The pocket "${name}" is open from ${open_from}. Set "Open from" to ${month} or earlier first.`)
+  if (closed_at && month > closed_at) throw new RangeError(`The pocket "${name}" was closed in ${closed_at}. Open it again first.`)
+}
+
+export function checkPockets(budget: Budget) {
+  const pockets = new Map(budget.pockets.map(pocket => [pocket.id, pocket]))
+  const paying = (budget.repeats?.costs ?? []).flatMap(({ pocket_id: id }) => id && pockets.get(id)?.closed_at ? [{ id, month: '9999-12' }] : [])
+  for (const { id, month } of [...pocketUses(budget), ...paying]) if (pockets.has(id)) checkPocketOpen(pockets.get(id)!, month)
+  const balances = pocketBalances(budget)
+  for (const { id, name, closed_at } of budget.pockets) {
+    const left = balances.get(id)
+    if (closed_at && left) throw new RangeError(`The pocket "${name}" has ${(left / 100).toFixed(2)} EUR at the end of ${closed_at}. It must be 0 to close. Move the money or keep the pocket open.`)
+  }
 }
 
 function pocketBills(data: BudgetData, month: string, later: RepeatRow[]) {
@@ -85,16 +122,15 @@ export function pocketRows(data: BudgetData, month: string, later: RepeatRow[]):
   const bills = pocketBills(data, month, later)
   const needed = new Map([...bills].map(([id, rows]) => [id, rows.reduce((sum, bill) => sum + bill.share_cents, 0)]))
   const shortage = bills.size ? shortages(data, month, needed) : undefined
-  return data.budget.pockets.flatMap(pocket => {
-    const { used, ...flow } = flows.get(pocket.id)!
+  return data.budget.pockets.filter(pocket => isPocketOpen(pocket, month)).map(pocket => {
+    const flow = flows.get(pocket.id)!
     const balance_cents = flow.opening_cents + flow.in_cents - flow.out_cents
-    if (pocket.archived && !used && !balance_cents) return []
     const { amount_cents = 0, day, note } = lines.get(pocket.id) ?? {}
     const paid = bills.get(pocket.id)
     const short = shortage?.get(pocket.id)
-    return [{
+    return {
       ...pocket, ...ownerOf(data, pocket), amount_cents, ...dated(month, day), ...(note && { note }), previous_cents: previous.get(pocket.id) ?? null, ...flow, balance_cents,
       ...(paid && { bills: paid, needed_cents: needed.get(pocket.id), ...(short && { short }) }),
-    }]
+    }
   })
 }

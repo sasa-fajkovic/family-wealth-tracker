@@ -1,8 +1,9 @@
 import { z } from 'zod'
-import type { Budget, MonthEntries, Movement } from '../../../contracts/budget.js'
+import type { Budget, MonthEntries, Movement, Pocket } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 import { withBudget } from '../calc/budgetEdit.js'
-import { pocketBalances } from '../calc/pockets.js'
+import { dropEmptyMonths } from '../calc/budgetState.js'
+import { pocketBalances, usedMonths, withoutIdleLines } from '../calc/pockets.js'
 import { findOrAddCategory, uniqueId } from '../calc/categories.js'
 import { adjacentMonth, monthIndex, monthRange } from '../calc/utils.js'
 import { daysInMonth } from '../models/budget.js'
@@ -264,13 +265,28 @@ function upgradeBudget(db: LegacyDatabase, budget: LegacyBudget, points: DataPoi
       movements.push({ ...move, id })
     }
   }
-  const next: Budget = { version: 2, months: Object.fromEntries(months), pockets: budget.pockets.map(({ id, name }) => ({ id, name })), movements }
-  const balances = pocketBalances(next)
-  for (const pocket of budget.pockets) {
-    const archived = pocket.archives?.some(period => covers(period, currentMonth)) && !balances.get(pocket.id)
-    if (archived) next.pockets.find(p => p.id === pocket.id)!.archived = true
-  }
+  const pockets = budget.pockets.map(({ id, name, archives }) => ({ id, name, archived: archives?.some(period => covers(period, currentMonth)) }))
+  const next = addPocketMonths({ version: 2, months: Object.fromEntries(months), pockets, movements }, currentMonth)
   return { budget: next, points: [...points, ...created], occurrences }
+}
+
+type StoredPocket = Omit<Pocket, 'open_from'> & { open_from?: string; archived?: boolean }
+type StoredBudget = Omit<Budget, 'pockets'> & { pockets: StoredPocket[] }
+
+function addPocketMonths({ pockets: stored, ...budget }: StoredBudget, currentMonth: string): Budget {
+  const balances = pocketBalances({ ...budget, pockets: stored })
+  const pockets = stored.map(({ archived, ...pocket }): Pocket => {
+    const { first = currentMonth, last = first } = usedMonths(budget, pocket.id)
+    return { ...pocket, open_from: pocket.open_from ?? first, ...(archived && !balances.get(pocket.id) && { closed_at: last }) }
+  })
+  const closed = new Set(pockets.filter(pocket => pocket.closed_at).map(pocket => pocket.id))
+  const costs = budget.repeats?.costs.map(({ pocket_id, ...line }) => ({ ...line, ...(pocket_id && !closed.has(pocket_id) && { pocket_id }) }))
+  return { ...budget, pockets, months: dropEmptyMonths(withoutIdleLines(budget.months, pockets)), ...(costs && { repeats: { ...budget.repeats!, costs } }) }
+}
+
+function hasOldPockets(source: unknown): source is Omit<Database, 'budget'> & { budget: StoredBudget } {
+  const { version, pockets, months, movements } = rawBudget(source) as Partial<StoredBudget> ?? {}
+  return version === 2 && Array.isArray(pockets) && Array.isArray(movements) && !!months && pockets.some(pocket => !pocket.open_from)
 }
 
 function upgradeReview(review: Review, occurrences: ReadonlyMap<string, string>, groups: Database['categories']) {
@@ -383,8 +399,9 @@ function withoutAccounts(source: unknown) {
 export function upgradeHousehold(stored: unknown, points: DataPoint[], currentMonth: string): { db: unknown; points: DataPoint[] } {
   const source = withoutAccounts(stored)
   if (!isOld(source)) {
-    const db = withoutPlanning(source)
-    return { db: hasPlaces(db) ? movePlacesToNotes(db, currentMonth) : db, points }
+    const current = withoutPlanning(source)
+    const db = hasPlaces(current) ? movePlacesToNotes(current, currentMonth) : current
+    return { db: hasOldPockets(db) ? { ...db, budget: addPocketMonths(db.budget, currentMonth) } : db, points }
   }
   const parsed = legacySchema.safeParse(source)
   if (!parsed.success) {
