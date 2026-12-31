@@ -236,7 +236,7 @@ function registerReadTools(tool: Tool, has: Has) {
 
   tool('get_balance_checklist', {
     title: 'Balance checklist for a month',
-    description: `Every asset and liability that is open and shown in the month, with its recorded balance or the balance carried from an earlier month, and status recorded, carried or missing. Income is part of the budget month.${has('balances') ? ' Use before record_balances.' : ''}`,
+    description: `Every asset and liability that is open and shown in the month, from the month of its first balance (one without any balance is in every month), with its recorded balance or the balance carried from an earlier month, and status recorded, carried or missing. Income is part of the budget month.${has('balances') ? ' Use before record_balances.' : ''}`,
     inputSchema: z.object({
       month: month.optional().describe('Defaults to the current month'),
       person_id: id.optional(),
@@ -425,7 +425,7 @@ const assetFields = {
   include_in_projections: z.boolean().nullable().optional().describe('null inherits the category setting'),
   closed_at: month.nullable().optional().describe('Closing month. Assets and liabilities need a recorded zero balance in that month; income sources do not. null reopens'),
   expected_end: month.nullable().optional().describe('Month a debt is expected to be paid off; projections let it fall to zero by then. Only for liabilities; null clears'),
-  show_from: month.nullable().optional().describe('First month shown in monthly updates; null clears'),
+  show_from: month.nullable().optional().describe('Not shown in monthly updates before this month; null clears'),
   show_until: month.nullable().optional().describe('Last month shown in monthly updates; null clears'),
 }
 

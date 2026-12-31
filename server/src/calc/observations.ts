@@ -1,4 +1,5 @@
-import type { DataPoint } from '../models/index.js'
+import type { Asset, DataPoint } from '../models/index.js'
+import { acceptsMonthlyEntry } from '../shared/household.js'
 
 export class ObservationIndex {
   private readonly byAsset = new Map<string, readonly DataPoint[]>()
@@ -30,6 +31,11 @@ export class ObservationIndex {
     for (let i = history.length - 1; i >= 0; i--) {
       if (history[i].year_month <= through) return history[i]
     }
+  }
+
+  lists(asset: Asset, month: string) {
+    const [first] = this.history(asset.id)
+    return acceptsMonthlyEntry(asset, month) && (!first || first.year_month <= month)
   }
 
   after(assetId: string, month: string) {

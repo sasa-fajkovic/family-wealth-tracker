@@ -94,7 +94,7 @@ for (const firstClick of ['after the page loads', 'while the page is still loadi
     const person = await (await request.post('/api/v1/persons', { data: { name: `Month race person ${Date.now()}` } })).json()
     const category = await (await request.post('/api/v1/categories', { data: { name: `Month race category ${Date.now()}`, type: 'asset', projected_yearly_growth: 0, color: '#6366f1' } })).json()
     const asset = await (await request.post('/api/v1/assets', { data: { name: `Month race asset ${Date.now()}`, person_id: person.id, category_id: category.id, projected_yearly_growth: null } })).json()
-    for (const [year_month, value] of [['2026-04', 111], ['2026-05', 222]] as const) {
+    for (const [year_month, value] of [['2026-03', 100], ['2026-04', 111], ['2026-05', 222]] as const) {
       await request.post('/api/v1/data-points', { data: { asset_id: asset.id, year_month, value } })
     }
     let release: (() => void) | undefined
