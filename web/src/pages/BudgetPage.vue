@@ -26,8 +26,9 @@ import { pocketColors } from '../design/planColors'
 import { tr } from '../i18n'
 import type { CostRow } from '../types/budget'
 import { budgetMoney, currentMonth, monthName, shiftMonth } from '../utils/budget'
-import { costGroups, lineKey, sumCents, unplannedItems, type LineKey } from '../utils/budgetAmounts'
+import { costGroups, fullTotals, lineKey, sumCents, unplannedItems, type LineKey } from '../utils/budgetAmounts'
 import { focusMonth, moveBetweenAmounts } from '../utils/budgetInput'
+import { monthMoves } from '../utils/budgetMoves'
 import { formatMonth } from '../utils/format'
 import { goToElement, highlight, revealElement } from '../utils/reveal'
 import { startsWords } from '../utils/search'
@@ -42,7 +43,7 @@ const { month, selectMonth, data, switching, error, reload } = useBudgetMonth()
 const edits = useBudgetEdits(month, data)
 const { view, status, undo } = edits
 const query = ref('')
-const card = provideFullCard(() => [...planParts.filter(part => shows.value[part]), ...view.value?.ledger.some(({ source }) => source === 'move') ? ['moves'] : []])
+const card = provideFullCard(() => [...planParts.filter(part => shows.value[part]), ...showsMoves.value ? ['moves'] : []])
 
 const planned = computed(() => !!view.value && !isEmptyMonth(view.value))
 const waiting = computed(() => view.value && expectedIn(view.value))
@@ -89,13 +90,8 @@ const costs = computed(() => {
   return searching.value ? rows.filter(row => startsWords(query.value, row.name, row.category, row.pocket, row.owner)) : rows
 })
 const groups = computed(() => {
-  const paid = costs.value.filter(row => row.pocket_id)
-  const own = costGroups(costs.value.filter(row => !row.pocket_id))
   const size = (group: Group) => linesOf(group).reduce((sum, line) => line.skipped ? sum : sum + saved(line), 0)
-  return [
-    ...own.sort((a, b) => size(b) - size(a)),
-    ...paid.length ? [{ id: '', name: tr('paidFromPockets'), color: 'var(--chart-fund)', rows: paid, total: sumCents(paid) }] : [],
-  ]
+  return costGroups(costs.value).sort((a, b) => size(b) - size(a))
 })
 type Group = ReturnType<typeof costGroups<CostRow & { skipped?: boolean }>>[number]
 function linesOf({ rows }: Group): PlanLine[] {
@@ -117,7 +113,7 @@ function toggleAll() {
 }
 
 const partTotals = computed(() => ({
-  income: totalOf(income.value), costs: sumCents(allCosts.value.filter(row => !row.pocket_id)), pockets: totalOf(pockets.value), wealth: totalOf(wealth.value),
+  income: totalOf(income.value), costs: sumCents(allCosts.value), pockets: totalOf(pockets.value), wealth: totalOf(wealth.value),
 }))
 const shows = computed(() => ({
   income: started.value,
@@ -125,6 +121,7 @@ const shows = computed(() => ({
   pockets: planned.value || (!!waiting.value && pockets.value.length > 0),
   wealth: planned.value || wealth.value.length > 0,
 }))
+const showsMoves = computed(() => planned.value || !!view.value && monthMoves(view.value).length > 0)
 const head = (part: PlanPart) => ({ part, month: month.value, total: partTotals.value[part] })
 const page = (line: PlanLine) => linePage(line, month.value, planParts.find(part => part === card.value))
 const forms = { income: 'income', costs: 'cost', pockets: 'pocket', wealth: 'wealth' } as const
@@ -275,7 +272,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
     <template v-if="data && !isEmptyMonth(data)" #tools>
       <MonthTools :clearable="clearable" @copy="copyMonth" @clear="clear" />
     </template>
-    <BudgetFunnel v-if="view && planned && !card" :totals="view.totals" @select="openPart" />
+    <BudgetFunnel v-if="view && planned && !card" :totals="fullTotals(view)" @select="openPart" />
     <div class="wide-field">
       <p v-if="error || clearError" role="alert" class="plan-error">{{ error || clearError }} <Button v-if="error" :label="$t('retry')" text @click="reload" /></p>
       <p v-if="!view && !error" role="status">{{ $t('loadingBudget') }}</p>
@@ -320,7 +317,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
                 </ul>
                 <p v-else>{{ $t('noPocketsYet') }}</p>
               </PlanSection>
-              <MonthMoves :data="view" />
+              <MonthMoves v-if="showsMoves" :data="view" />
             </div>
           </div>
         </div>

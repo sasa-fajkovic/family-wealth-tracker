@@ -50,9 +50,14 @@ const flow = computed(() => {
           <span>{{ $t('income') }}<ChevronRight aria-hidden="true" /></span>
           <strong>{{ budgetMoney(totals.income_cents) }}</strong>
         </button>
-        <button v-if="totals.moved_in_cents" type="button" class="moved" @click="$emit('select', 'moves')">
-          <ArrowDownLeft aria-hidden="true" />{{ $t('movedIn') }} <b>{{ budgetMoney(totals.moved_in_cents) }}</b><ChevronRight aria-hidden="true" />
-        </button>
+        <div class="added">
+          <button v-if="totals.from_pockets_cents" type="button" @click="$emit('select', 'moves')">
+            <PlanIcon part="pockets" />{{ $t('fromPockets') }} <b>{{ budgetMoney(totals.from_pockets_cents) }}</b><ChevronRight aria-hidden="true" />
+          </button>
+          <button v-if="totals.moved_in_cents" type="button" @click="$emit('select', 'moves')">
+            <ArrowDownLeft aria-hidden="true" class="out" />{{ $t('movedIn') }} <b>{{ budgetMoney(totals.moved_in_cents) }}</b><ChevronRight aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <div class="balance" :class="state">
         <span><CircleCheck v-if="state === 'done'" aria-hidden="true" />{{ $t(state === 'over' ? 'shortfall' : 'incomeLeft') }}</span>
@@ -97,34 +102,39 @@ path { fill: none; stroke-width: 2; }
 header { position: absolute; inset: auto 0 1.2rem; height: var(--high); pointer-events: none; }
 header button { pointer-events: auto; }
 .source, .balance { position: absolute; left: var(--page-inset); z-index: 1; }
-.source { bottom: calc(100% - var(--middle) + .8rem); display: flex; flex-direction: column-reverse; align-items: start; }
+.source { bottom: calc(100% - var(--middle) + .8rem); display: grid; justify-items: start; }
 .balance { top: calc(var(--middle) + 1rem); display: flex; align-items: center; gap: .75rem; font-weight: 510; color: var(--wt-text-muted); }
 .balance b { font-size: 1.2rem; }
-span, .moved { display: flex; align-items: center; gap: .45rem; }
+span, .added button { display: flex; align-items: center; gap: .45rem; }
 button { text-align: left; }
-button:hover span, .funnel:has(.entry:hover) .income span, .moved:hover { text-decoration: underline; text-underline-offset: .22em; }
+button:hover span, .funnel:has(.entry:hover) .income span, .added button:hover { text-decoration: underline; text-underline-offset: .22em; }
 .income span { font-size: var(--step-size); font-weight: 570; }
 .income strong { display: block; font-size: clamp(2rem, 3vw, 2.6rem); font-weight: 680; letter-spacing: -.055em; line-height: 1.13; white-space: nowrap; }
-.moved { min-height: 2.75rem; font-size: .9rem; }
-.moved svg:first-child, .out { color: var(--chart-gold); }
+.added { display: flex; gap: 1.4rem; white-space: nowrap; }
+.added button { min-height: 2.75rem; font-size: .9rem; }
+.out { color: var(--chart-gold); }
 .done { color: var(--wt-positive); }
 .over { color: var(--wt-danger); }
 b { font-weight: 630; letter-spacing: -.025em; white-space: nowrap; }
 .target { position: absolute; transform: translateY(-100%); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .55rem; font-size: clamp(.95rem, 1.2vw, 1.06rem); font-weight: 540; letter-spacing: -.02em; }
 .target b { font-size: 1.1em; }
-.target > svg, .income svg, .moved svg:last-child { color: var(--wt-text-muted); }
+.target > svg, .income svg, .added svg:last-child { color: var(--wt-text-muted); }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .added { display: grid; gap: 0; }
+  .added button { min-height: 2.2rem; }
+}
 @media (max-width: 767px) {
   .funnel { --high: 10.4rem; padding-top: .6rem; }
-  header { position: static; display: grid; grid-template: auto 1fr / 1fr auto; gap: 0 .4rem; height: 4.7rem; margin: 0 var(--page-inset) .2rem; }
+  header { position: static; display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 0 .4rem; height: auto; min-height: 4.7rem; margin: 0 var(--page-inset) .2rem; }
   .source { display: contents; }
-  .income { grid-row: 1 / 3; align-self: start; }
   .balance { position: static; }
   .income strong { font-size: clamp(1.65rem, 8.3vw, 2.35rem); }
   .balance { display: grid; gap: .1rem; justify-items: end; padding-top: .15rem; font-size: .89rem; }
   .balance span { gap: .25rem; }
   .balance b { font-size: 1.12rem; }
-  .moved { position: relative; grid-area: 2 / 2; justify-self: end; gap: .25rem; min-height: 1.6rem; font-size: .82rem; }
-  .moved::after { content: ''; position: absolute; inset: -.6rem 0 -.3rem; }
+  .added { grid-column: 1 / -1; flex-wrap: wrap; gap: 0 1.2rem; }
+  .added button { position: relative; gap: .3rem; min-height: 1.9rem; font-size: .86rem; }
+  .added button::after { content: ''; position: absolute; inset: -.2rem 0 -.6rem; }
   .target { gap: .35rem; font-size: min(.9rem, 3.84vw); }
   .target span { gap: .35rem; }
   .target b { font-size: 1.08em; }

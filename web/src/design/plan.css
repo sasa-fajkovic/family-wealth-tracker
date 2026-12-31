@@ -117,10 +117,12 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .plan-name .changed { color: var(--wt-accent); font-weight: 570; }
 .note-open { position: relative; pointer-events: auto; }
 .note-open:hover svg { color: var(--wt-accent); }
-.month-moves li { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding-block: .4rem; font-size: .88rem; }
+.month-moves li { position: relative; display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding-block: .4rem; font-size: .88rem; }
 .month-moves li + li { border-top: 1px solid var(--wt-surface-border); }
 .month-moves svg { display: inline; vertical-align: -.1em; color: var(--wt-text-muted); }
 .month-moves small { display: block; color: var(--wt-text-muted); font-size: .77rem; }
+.month-moves a::after { content: ''; position: absolute; inset: 0; }
+.month-moves a:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .18em; }
 .month-moves b { font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (min-width: 900px) {
   .plan-columns:not(.single) { grid-template: auto 1fr / repeat(2,minmax(0,1fr)); align-items: start; }

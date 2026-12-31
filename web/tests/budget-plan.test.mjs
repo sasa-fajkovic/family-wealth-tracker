@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { paidFromPockets, pocketLine, wealthLine } from '../src/design/plan.ts'
-import { costGroups, inputCents, leftState, lineAmount, lineEdit, linesEdit, noteEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
+import { costGroups, fullTotals, inputCents, leftState, lineAmount, lineEdit, linesEdit, noteEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
 
 const month = {
   month: '2026-11',
@@ -133,6 +133,23 @@ test('a bill paid from a pocket changes the balance of the pocket and never what
   const { totals, pockets } = withAmounts(paid, key => key === 'cost:ferry' ? 25000 : undefined)
   assert.deepEqual(totals, { ...paid.totals, from_pockets_cents: 25000, spent_cents: 138500, kept_cents: 161500 })
   assert.deepEqual(pockets[0], { id: 'holidays', amount_cents: 30000, in_cents: 35000, out_cents: 7000, balance_cents: 78000 })
+})
+
+test('the full totals count what pockets paid on both sides and leave the same amount', () => {
+  const ferry = { id: 'ferry', category_id: 'travel', category: 'Travel', color: '#8a63c7', pocket_id: 'holidays', amount_cents: 20000 }
+  const paid = amount_cents => [{ id: 'm1', date: '2026-11-03', pocket_id: 'holidays', pocket: 'Holidays', amount_cents, note: '' }]
+  const plan = {
+    ...month, costs: [...month.costs, ferry], totals: { ...month.totals, from_pockets_cents: 20000 },
+    wealth: [{ ...month.wealth[0], paid: paid(7000) }], open_debts: [{ asset_id: 'boat', amount_cents: 0, paid: paid(500) }], paid_items: [{ asset_id: 'bonds', amount_cents: 0, paid: paid(30) }],
+  }
+  assert.deepEqual(fullTotals(month), month.totals)
+  assert.deepEqual(fullTotals(plan), { ...plan.totals, costs_cents: 131500, wealth_cents: 67530, from_pockets_cents: 27530 })
+  const typed = { 'cost:ferry': 25000, 'cost:c1': 0, 'wealth:etf': 1000, 'pocket:holidays': 45000 }
+  for (const view of [plan, withAmounts(plan, key => typed[key])]) {
+    const { income_cents, from_pockets_cents, moved_in_cents, costs_cents, wealth_cents, pockets_cents, moved_out_cents, left_cents } = fullTotals(view)
+    assert.equal(left_cents, view.totals.left_cents)
+    assert.equal(income_cents + from_pockets_cents + moved_in_cents, costs_cents + wealth_cents + pockets_cents + moved_out_cents + left_cents)
+  }
 })
 
 test('the left amount is over, open, done or not started', () => {

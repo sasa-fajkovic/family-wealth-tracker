@@ -17,7 +17,7 @@ const id = useId()
           <ChevronRight aria-hidden="true" /><span>{{ group.name }} <small>{{ group.rows.length }}</small></span><b>{{ budgetMoney(group.total) }}</b>
         </button>
       </h3>
-      <button v-if="group.id && !fixed" type="button" class="group-add" :aria-label="$t('addCostTo', { name: group.name })" :title="$t('addCostTo', { name: group.name })"
+      <button v-if="!fixed" type="button" class="group-add" :aria-label="$t('addCostTo', { name: group.name })" :title="$t('addCostTo', { name: group.name })"
         @click="$emit('add', $event.currentTarget as HTMLElement)">
         <Plus aria-hidden="true" />
       </button>

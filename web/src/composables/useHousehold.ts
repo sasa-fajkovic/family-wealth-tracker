@@ -7,6 +7,7 @@ import { joined } from '../design/plan'
 import type { BudgetMonth, BudgetOverview } from '../types/budget'
 import type { SummaryResponse } from '../types'
 import { currentMonth, today } from '../utils/budget'
+import { costGroups } from '../utils/budgetAmounts'
 import { hasBalance } from '../utils/wealthComparisons'
 
 function datedRows({ expected, ...month }: BudgetMonth) {
@@ -82,9 +83,6 @@ export function useHousehold() {
     const from = month.value === currentMonth() ? today() : month.value
     return plan.value ? datedRows(plan.value).filter(row => row.date >= from && row.amount_cents) : []
   })
-  const categories = computed(() => {
-    const { history } = overview.value ?? {}
-    return plan.value ? history?.find(row => row.month === month.value)?.categories ?? [] : []
-  })
+  const categories = computed(() => costGroups(plan.value?.costs ?? []))
   return { month, selectMonth, summary, plan, points, wealth, change, coverage, period, payments, categories, errors, refresh }
 }

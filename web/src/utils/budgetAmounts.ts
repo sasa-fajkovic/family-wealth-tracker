@@ -120,6 +120,12 @@ export function withAmounts(month: BudgetMonth, amounts: Amounts): BudgetMonth {
   }
 }
 
+export function fullTotals(month: BudgetMonth): BudgetTotals {
+  const { costs_cents, from_pockets_cents, wealth_cents } = month.totals
+  const paid = sumCents([...month.wealth, ...unplannedItems(month)].flatMap(({ paid = [] }) => paid))
+  return { ...month.totals, costs_cents: costs_cents + from_pockets_cents, wealth_cents: wealth_cents + paid, from_pockets_cents: from_pockets_cents + paid }
+}
+
 export function pocketWarning({ short }: Pick<PocketRow, 'short'>, month: string) {
   if (!short) return
   const amount = budgetMoney(short.amount_cents)
