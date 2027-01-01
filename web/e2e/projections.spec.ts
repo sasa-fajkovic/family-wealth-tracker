@@ -58,8 +58,8 @@ test('a category opens into items that add up to it in the chosen year', async (
   await pick(page, 12)
   const funds = group(page, 'Funds')
   const passed = monthsToDecember(1) / 12
-  const [first, second] = [1000 * 1.07 ** passed, 500 * 1.02 ** passed].map(Math.round)
-  const whole = (value: number) => value.toLocaleString('de-DE').replace('.', '\\.') + '\\s€'
+  const [first, second] = [1000 * 1.07 ** passed, 500 * 1.02 ** passed]
+  const whole = (value: number) => Math.round(value).toLocaleString('de-DE').replace('.', '\\.') + '\\s€'
   await expect(funds.locator('summary')).toHaveText(new RegExp(`of assets · 2\\s% to 7\\s% per year\\+${whole(first + second - 1500)}${whole(first + second)}$`))
   await expect(group(page, 'Vehicles').locator('summary')).toContainText(/of assets · -10\s% to -20\s% per year/)
   await expect(funds.getByRole('link')).toHaveCount(0)
