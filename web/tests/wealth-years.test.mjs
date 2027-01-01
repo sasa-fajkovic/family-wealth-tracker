@@ -95,6 +95,23 @@ test('archived items are in the line of the past and in the change of their cate
   assert.equal(rowsAt(open, 2, 0)[0].value, 20)
 })
 
+test('an open asset is in the list from its first balance on, also with 0, a debt with 0 and the projections leave it out', () => {
+  const asset = (id, values, more) => series(id, 'sam', id + 's', values, more)
+  const asset_series = [
+    asset('bond', [null, null, 0]), asset('share', [0, 0, 0]), asset('later', [null, null, null]), asset('sold', [0, 0, 0], { closed_at: '2030-01' }),
+    asset('loan', [0, 0, 0], { category_type: 'liability' }), asset('van', [0, 0, 0], { closed_at: '2030-02' }),
+  ]
+  const timeline = recordedTimeline({ ...summary, asset_series })
+  const list = (...range) => rowsAt(timeline, ...range).map(({ id, value, change, share, items }) => [id, value, change, share, items.map(({ id }) => id)])
+  assert.deepEqual(list(2, 0), [['bonds', 0, 0, null, ['bond']], ['shares', 0, 0, null, ['share']], ['vans', 0, 0, null, ['van']]])
+  assert.deepEqual(list(1).map(([id]) => id), ['shares', 'vans'])
+  const plain = { closed_at: null, expected_end: null, projected_yearly_growth: null, include_in_current_wealth: null, include_in_projections: null }
+  const forecast = forecastTimeline({ historical: { ...summary, asset_series }, projection: { asOf: '2030-01', months: ['2030-02'], totals: [0], series: [], asset_series: [{ asset_id: 'bond', values: [0] }], asset_metadata: [] } }, {
+    assets: [{ id: 'bond', name: 'bond', category_id: 'bonds', person_id: 'sam', ...plain }], categories: [{ id: 'bonds', name: 'bonds', type: 'asset', color: '#11845b' }],
+  })
+  assert.deepEqual(rowsAt(forecast, 3, 2), [])
+})
+
 test('a pocket is in the list when it is open in the shown period, also with 0, and its change counts', () => {
   const pocket = (id, values, more) => series(id, 'sam', 'budget:pockets', values, { asset_name: id, ...more })
   const missing = { observation_status: ['missing', 'missing', 'missing'] }

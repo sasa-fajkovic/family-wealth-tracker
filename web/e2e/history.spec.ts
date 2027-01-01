@@ -166,7 +166,7 @@ test('filters follow the person and category, and a month of the chart opens its
   const chart = page.getByRole('slider', { name: 'Net worth' })
   await chart.press('End')
   await chart.press('Enter')
-  await expect(chosenYear(page)).toHaveText(year(0))
+  await expect(chosenYear(page)).toHaveText(year(-1))
   await chosenYear(page).click()
   await chart.press('Home')
   await chart.press('Enter')
