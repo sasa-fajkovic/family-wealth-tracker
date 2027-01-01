@@ -33,6 +33,7 @@ import WideChart from '../design/wealth/WideChart.vue'
 import YearSwitch from '../design/wealth/YearSwitch.vue'
 import { tr } from '../i18n'
 import { isMonth } from '../utils/budget'
+import { owed } from '../utils/debts'
 import { formatEur, formatMonth, monthLabel } from '../utils/format'
 import { pocketEntries } from '../utils/pocketWealth'
 
@@ -55,7 +56,7 @@ const history = computed(() => {
   if (!points.value || !pockets.value) return
   const items = [...records.items.value, ...pockets.value.items].filter(({ asset, category }) =>
     category && (group.value ? category.id === group.value.id : categories.value.includes(category)) && (!person.value || asset.person_id === person.value))
-  return wealthHistory(items, [...points.value, ...pockets.value.points], { signed: !group.value })
+  return wealthHistory(items, [...points.value, ...pockets.value.points], { signed: true })
 })
 const line = computed(() => {
   if (!history.value || history.value.first < 0) return
@@ -73,7 +74,7 @@ const shown = computed(() => {
   const start = Math.max(0, year.value ? from - 1 : from)
   return {
     chart: {
-      months: months.slice(start, to + 1), values: values.slice(start, to + 1), today: Math.min(now, to) - start, marked: at - start,
+      months: months.slice(start, to + 1), values: values.slice(start, to + 1).map(value => group.value?.type === 'liability' ? owed(value) : value), today: Math.min(now, to) - start, marked: at - start,
       years: year.value || range.value === '1y' ? undefined : years.value.filter(({ to }) => !start || to > start).map(({ year }) => year),
     },
     at: months[at], start: months[start], value: values[at],
@@ -123,11 +124,11 @@ watch(people, all => { if (person.value && all.length && !all.some(({ id }) => i
         <WealthFigure :label="title + (year && shown ? ' · ' + formatMonth(shown.at) : '')" :amount="formatEur(shown?.value ?? null)">
           <template v-if="shown">
             <i18n-t v-if="shown.since !== null" :keypath="year ? 'changeInYear' : 'changeSinceMonth'" scope="global">
-              <template #change><Change :value="shown.since" :debt="history?.debt" /></template>
+              <template #change><Change :value="shown.since" /></template>
               <template #year>{{ year?.year }}</template>
               <template #month>{{ formatMonth(shown.start) }}</template>
             </i18n-t>
-            <template v-if="!year && shown.last !== null"> · <i18n-t keypath="changeInMonth" scope="global"><template #change><Change :value="shown.last" :debt="history?.debt" /></template><template #month>{{ monthLabel(+shown.at.slice(5), 'long') }}</template></i18n-t></template>
+            <template v-if="!year && shown.last !== null"> · <i18n-t keypath="changeInMonth" scope="global"><template #change><Change :value="shown.last" /></template><template #month>{{ monthLabel(+shown.at.slice(5), 'long') }}</template></i18n-t></template>
             <template v-if="!year && missing"> · <RouterLink class="wealth-missing" :to="{ path: '/monthly-update', query: { month: summary!.current_month, person: person ?? undefined, missing: '1' } }">{{ missing.observed }} {{ $t('of') }} {{ missing.total }} {{ $t('recordedEnterMissing') }}</RouterLink></template>
             <span v-if="history?.outside" class="chip">{{ $t('notInNetWorth') }}</span>
           </template>
@@ -150,7 +151,7 @@ watch(people, all => { if (person.value && all.length && !all.some(({ id }) => i
       </EmptyState>
       <template v-else-if="year">
         <p v-if="!history.rows.some(({ month }) => month.startsWith(year!.year))" class="wt-card wealth-none">{{ $t('noEntriesInYear', { year: year.year }) }}</p>
-        <MonthList ref="list" v-model:open="opened" :rows="history.rows" :debt="history.debt" :year="year.year" @edit="(line, month) => entry = { line, month }" />
+        <MonthList ref="list" v-model:open="opened" :rows="history.rows" :year="year.year" @edit="(line, month) => entry = { line, month }" />
       </template>
       <WealthRows v-else-if="rows.length" :shows="filters" :title="$t('ownAndOwe')" :note="shown?.since == null ? undefined : $t('changeSince') + ' ' + formatMonth(shown.start)" :rows="rows" :people="people" :unfolded="!!group" />
     </div>

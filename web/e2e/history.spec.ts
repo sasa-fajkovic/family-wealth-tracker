@@ -90,7 +90,7 @@ test('a month opens to all its items, and a click on an amount edits or deletes 
   await expect(items(page, 0).filter({ hasText: 'Violin loan' })).toContainText('Carried from ' + short(-1))
   await pickYear(page, -1)
   await line(page, -1).press('Enter')
-  await expect(items(page, -1).filter({ hasText: 'Violin loan' })).toHaveText(/−300,00.*600,00/)
+  await expect(items(page, -1).filter({ hasText: 'Violin loan' })).toHaveText(/\+300,00.*−600,00/)
   await expect(line(page, -1)).toContainText('+300,00')
   await pickYear(page, 0)
   await expect(line(page, 0)).toHaveAttribute('aria-expanded', 'true')
@@ -181,11 +181,11 @@ test('filters follow the person and category, and a month of the chart opens its
   await expect(amount(page)).toHaveText('5.100,00 €')
   await expect(page.getByText('Not counted in net worth')).toBeVisible()
   await choose(category, 'Loans')
-  await expect(amount(page)).toHaveText('600,00 €')
+  await expect(amount(page)).toHaveText('−600,00 €')
   await chosenYear(page).click()
   expect((await wideValues(page)).map(text => text.replace(/^\w+ \d{4} /, '').replace(/\s/g, ' '))).toEqual(['900,00 €', '900,00 €', '600,00 €', '600,00 €'])
   await pickYear(page, -1)
-  await expect(line(page, -1)).toHaveText(/−300,00\s€\s*600,00\s€$/)
+  await expect(line(page, -1)).toHaveText(/\+300,00\s€\s*−600,00\s€$/)
 })
 
 test('the page of an asset shows its whole history, its notes and saves an edit in place', async ({ page, request }) => {

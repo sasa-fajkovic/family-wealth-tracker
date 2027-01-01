@@ -152,7 +152,7 @@ test('Insights, Wealth and Home list the pockets that are open, also with 0', as
   await page.goto('/analytics')
   const group = page.locator('.rows .group').filter({ hasText: 'Pockets' })
   await group.locator('.line').click()
-  await expect(group.locator('.item .name')).toHaveText(['Trips', 'Boat', 'Old jar'])
+  await expect(group.locator('.item .name')).toHaveText(['Trips', 'Boat', 'Old jar closed'])
   await expect(group.locator('.item').filter({ hasText: 'Old jar' })).toContainText('−30 €')
   await expect(group.locator('.line')).toContainText('−20 €')
 

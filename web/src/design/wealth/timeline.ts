@@ -1,6 +1,5 @@
 import { tr } from '../../i18n.ts'
 import type { IconId, ProjectionComparison, ProjectionsResponse, SummaryResponse } from '../../types'
-import { owed } from '../../utils/debts.ts'
 import { formatMonth } from '../../utils/format.ts'
 import { groupName, pocketGroup } from '../../utils/pocketWealth.ts'
 import { byName } from '../../utils/sorting.ts'
@@ -42,6 +41,7 @@ export interface Row {
   value: number
   change: number | null
   open: boolean
+  closed: boolean
   share: number | null
   note?: string
   icon?: IconId | null
@@ -98,22 +98,19 @@ export function lineOf({ holdings, months }: Timeline) {
 
 function row(holdings: Holding[], at: number, from: number | undefined, facts: Pick<Row, 'id' | 'name' | 'note' | 'icon' | 'iconColor'>): Row {
   const [{ debt, color }] = holdings
-  const shown = (i: number) => {
-    const value = total(holdings.map(holding => holding.values[i]))
-    return debt ? owed(value) : value
-  }
+  const shown = (i: number) => total(holdings.map(holding => holding.values[i]))
   const value = shown(at) ?? 0
-  return { ...facts, color, debt, value, change: from === undefined ? null : difference(value, shown(from) ?? 0), open: holdings.some(({ pocket, listed, values }) => pocket || (listed && values[at] !== null)), share: null, owners: [...new Set(holdings.flatMap(({ owner }) => owner ?? []))], items: [] }
+  return { ...facts, color, debt, value, change: from === undefined ? null : difference(value, shown(from) ?? 0), open: holdings.some(({ pocket, listed, values }) => pocket || (listed && values[at] !== null)), closed: !value && holdings.every(({ archived }) => archived), share: null, owners: [...new Set(holdings.flatMap(({ owner }) => owner ?? []))], items: [] }
 }
 
 function ordered(rows: Row[]) {
-  const kept = byName(rows.filter(row => row.value || row.change || row.open)).sort((a, b) => b.value - a.value)
+  const kept = byName(rows.filter(row => row.value || row.change || row.open)).sort((a, b) => +a.debt - +b.debt || (a.debt ? a.value - b.value : b.value - a.value))
   const owned = kept.reduce((sum, row) => row.debt ? sum : sum + Math.max(0, row.value), 0)
   return kept.map(row => ({ ...row, share: row.debt || row.value < 0 || !owned ? null : row.value / owned }))
 }
 
 export function rowsAt({ holdings, months }: Timeline, at: number, from?: number) {
-  const held = holdings.filter(({ archived, pocket, closed, values }) => pocket ? values[at] !== null && !(closed && closed < months[from ?? at]) : !archived || values[at])
+  const held = holdings.filter(({ pocket, closed, values }) => !pocket || (values[at] !== null && !(closed && closed < months[from ?? at])))
   return ordered([...new Set(held.map(holding => holding.category))].map(id => {
     const own = held.filter(holding => holding.category === id)
     const rates = own.flatMap(({ rate }) => rate ?? [])

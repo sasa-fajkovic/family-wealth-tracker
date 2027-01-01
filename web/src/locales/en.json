@@ -846,7 +846,6 @@
   "noteFor": "Note for {name}",
   "addNote": "Add note",
   "editNote": "Edit note",
-  "owed": "owed",
   "timesRates": "{factor} × rates",
   "ratesUnavailable": "{rates} not available.",
   "until": "until {month}",
@@ -1090,5 +1089,6 @@
   "iconUnknown": "Unknown",
   "fullScreen": "Full screen",
   "description": "Description",
-  "descriptionOptional": "Description (optional)"
+  "descriptionOptional": "Description (optional)",
+  "paidOff": "paid off"
 }

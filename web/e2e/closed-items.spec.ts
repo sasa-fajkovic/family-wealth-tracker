@@ -141,7 +141,7 @@ test('a closed-only portfolio keeps its payoff change and its past amounts on th
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await expect(page.locator('.wealth-amount')).toHaveText('0,00 €')
   await expect(page.locator('.wealth-line')).toContainText('+500 € since ' + formatMonth(monthFromNow(-2)))
-  await expect(page.locator('.rows .line')).toHaveCount(0)
+  await expect(page.locator('.rows .line')).toHaveText([/Paid debt.*\+500\s€—/])
   expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([[-2, '−500,00 €'], [-1, '0,00 €'], [0, '0,00 €']].map(([offset, amount]) => `${formatMonth(monthFromNow(+offset))} ${amount}`))
   await page.goto('/')
   await expect(page.getByTestId('home-net-worth').locator('.wealth-amount')).toHaveText('0,00 €')

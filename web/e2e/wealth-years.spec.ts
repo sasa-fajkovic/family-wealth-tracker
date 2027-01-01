@@ -42,7 +42,7 @@ test('the range and the person drive the net worth chart, the changes and the li
   await expect(page.locator('.chart-label')).toHaveText(formatMonth(monthFromNow(-26)) + '3.000,00 €')
   await page.keyboard.press('Escape')
   await expect(page.locator('.chart-label')).toHaveCount(0)
-  await expect(rows(page)).toHaveText([/Funds/, /Cash/, /Loans.*owed/])
+  await expect(rows(page)).toHaveText([/Funds/, /Cash/, /Loans.*−400,00\s€/])
 
   await choose(page.getByRole('combobox', { name: 'Filter by person' }), 'Alex')
   await expect(head(page)).toContainText('1.400,00 €')
@@ -56,16 +56,16 @@ test('a debt that is paid off counts in the change of its category, so the rows 
   await expect(await request.patch('/api/v1/assets/' + boat.id, { data: { closed_at: monthFromNow(-6) } })).toBeOK()
   await page.goto('/analytics')
   for (const [range, total, changes] of [
-    ['1Y', '+4.100 €', [/Funds.*\+2\.500\s€/s, /Cash.*\+400\s€/s, /Loans.*−1\.200\s€.*400,00\s€/s]],
-    ['All', '+3.700 €', [/Funds.*\+3\.000\s€/s, /Cash.*\+400\s€/s, /Loans.*−300\s€.*400,00\s€/s]],
+    ['1Y', '+4.100 €', [/Funds.*\+2\.500\s€/s, /Cash.*\+400\s€/s, /Loans.*\+1\.200\s€.*−400,00\s€/s]],
+    ['All', '+3.700 €', [/Funds.*\+3\.000\s€/s, /Cash.*\+400\s€/s, /Loans.*\+300\s€.*−400,00\s€/s]],
   ] as const) {
     await page.getByRole('button', { name: range, exact: true }).click()
     await expect(head(page)).toContainText(total)
     await expect(rows(page)).toHaveText([...changes])
   }
   await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Loans')
-  await expect(head(page)).toContainText('300 €')
-  await expect(page.locator('.rows .item')).toHaveText([/Violin loan/])
+  await expect(head(page)).toContainText('−400,00 €+300 € since')
+  await expect(page.locator('.rows .item')).toHaveText([/Violin loan.*−400\s€−400,00\s€$/, /Boat loan.*paid off.*\+700\s€0,00\s€$/])
 })
 
 test('the label over the net worth line opens that month below it', async ({ page, request }) => {
@@ -121,7 +121,7 @@ test('the list opens the page of an item and a year button shows only that year'
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await expect(row(page, 'Funds')).toContainText('+2.500 €')
-  await expect(row(page, 'Loans')).toContainText('−500 €')
+  await expect(row(page, 'Loans')).toContainText('+500 €')
   await row(page, 'Funds').click()
   await page.getByRole('link', { name: /^Aster fund/ }).click()
   await expect(page).toHaveURL('/data-points?asset=' + fund + '&from=overview')
