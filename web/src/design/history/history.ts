@@ -22,7 +22,6 @@ export interface ItemLine {
   item: HistoryItem
   amount: number
   change: number
-  gain: number
   since: string
   entry?: DataPoint
   ended: boolean
@@ -109,13 +108,12 @@ export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today
       if (!point || (ended && !before)) return
       const value = ended ? 0 : point.value
       if (item.counted || outside) totals[i] += cents(value)
-      const shown = item.debt ? owed(value) : value
+      const shown = debt ? owed(value) : value
       const previous = before ?? 0
       lines[i].push({
         item, entry, ended,
         amount: shown,
-        change: (cents(shown) - cents(item.debt ? owed(previous) : previous)) / 100,
-        gain: (cents(value) - cents(previous)) / 100,
+        change: (cents(shown) - cents(debt ? owed(previous) : previous)) / 100,
         since: point.year_month,
       })
       before = value
@@ -125,7 +123,7 @@ export function wealthHistory(items: HistoryItem[], points: DataPoint[], { today
   const first = lines.findIndex(month => month.some(line => line.item.counted || outside))
   const amounts = totals.map(total => (debt ? Math.abs(total) : total) / 100)
   const rows = months.flatMap((month, i): MonthRow[] => {
-    if (!lines[i].some(line => line.entry || line.gain)) return []
+    if (!lines[i].some(line => line.entry || line.change)) return []
     return [{
       month,
       amount: amounts[i],

@@ -156,8 +156,7 @@ test.describe('Admin page', () => {
     const row = page.locator(`[data-month="${monthFromNow(0)}"]`)
     await row.getByRole('button').first().click()
     await expect(row).toContainText(asset.name)
-    await expect(row.locator('.item-line')).toContainText('1.000,00 €')
-    await expect(row.locator('.item-line')).not.toContainText('−1.000,00')
+    await expect(row.locator('.item-line')).toContainText('−1.000,00 €')
   })
 })
 

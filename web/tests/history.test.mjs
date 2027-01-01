@@ -40,17 +40,17 @@ test('amounts carry forward, the newest entry of a month wins and a month withou
   assert.deepEqual([fourth.lines[0].amount, fourth.lines[0].change], [80.1, -19.9])
 })
 
-test('a debt shows the amount owed on its line and lowers the total', () => {
+test('a debt is a minus next to what is owned and the amount owed on its own', () => {
   const [account, loan] = items(asset('account', 'cash'), asset('bike', 'loans'))
   const points = [point('account', '2026-01', 1000), point('bike', '2026-01', -600), point('bike', '2026-02', -450)]
   const history = wealthHistory([account, loan], points, { today: '2026-02' })
   assert.deepEqual(history.amounts, [400, 550])
-  assert.deepEqual(history.rows[1].lines.map(line => [line.amount, line.change, line.gain]), [[1000, 0, 0], [450, -150, 150]])
+  assert.deepEqual(history.rows[1].lines.map(line => [line.amount, line.change]), [[1000, 0], [-450, 150]])
   const own = wealthHistory([loan], points, { today: '2026-02' })
   assert.deepEqual([history.debt, own.debt], [false, true])
-  assert.deepEqual(own.rows.map(row => [row.amount, row.change]), [[600, null], [450, -150]])
+  assert.deepEqual(own.rows.map(row => [row.amount, row.change, row.lines[0].amount]), [[600, null, 600], [450, -150, 450]])
   const worth = wealthHistory([loan], points, { today: '2026-02', signed: true })
-  assert.deepEqual([worth.debt, worth.amounts, worth.rows[1].change, worth.rows[1].lines[0].amount], [false, [-600, -450], 150, 450])
+  assert.deepEqual([worth.debt, worth.amounts, worth.rows[1].change, worth.rows[1].lines[0].amount], [false, [-600, -450], 150, -450])
 })
 
 test('items outside net worth are listed without changing the total, alone they show their own amount', () => {

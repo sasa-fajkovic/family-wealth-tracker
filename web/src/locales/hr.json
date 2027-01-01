@@ -846,7 +846,6 @@
   "noteFor": "Bilješka za {name}",
   "addNote": "Dodaj bilješku",
   "editNote": "Uredi bilješku",
-  "owed": "dug",
   "timesRates": "{factor} × stope",
   "ratesUnavailable": "{rates} nije dostupno.",
   "until": "do {month}",
@@ -1090,5 +1089,6 @@
   "iconUnknown": "Nepoznato",
   "fullScreen": "Cijeli zaslon",
   "description": "Opis",
-  "descriptionOptional": "Opis (neobavezno)"
+  "descriptionOptional": "Opis (neobavezno)",
+  "paidOff": "otplaćeno"
 }

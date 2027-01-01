@@ -26,7 +26,7 @@ test('the recorded line adds assets, takes away debts and leaves income out', ()
   assert.deepEqual(rowsAt(timeline, 2, 1).map(({ id, value, change, debt }) => ({ id, value, change, debt })), [
     { id: 'funds', value: 900, change: 100, debt: false },
     { id: 'cash', value: 250, change: 50, debt: false },
-    { id: 'loans', value: 200, change: -100, debt: true },
+    { id: 'loans', value: -200, change: 100, debt: true },
   ])
   assert.deepEqual(rowsAt(timeline, 2).map(({ share }) => share && Math.round(share * 100)), [78, 22, null])
   assert.equal(rowsAt(timeline, 2, 0)[0].change, 900)
@@ -62,7 +62,7 @@ test('the forecast continues the recorded line for every item', () => {
   assert.equal(lineOf(timeline).joined, false)
   assert.equal(lineOf({ ...timeline, holdings: timeline.holdings.slice(1) }).joined, true)
   const rows = rowsAt(timeline, 4, timeline.today)
-  assert.equal(rows.find(({ id }) => id === 'loans').change, -200)
+  assert.equal(rows.find(({ id }) => id === 'loans').change, 200)
   assert.deepEqual(rows.map(({ note }) => note.replaceAll('\u00a0', ' ')), ['5 % per year', '5 % per year', 'until Feb 2033'])
 })
 
@@ -80,19 +80,28 @@ test('a category names the range of its rates or the end its items share, and wh
   assert.deepEqual(rows[0].items.map(({ id, note }) => [id, note]), [['large', 'large rate'], ['small', 'small rate']])
 })
 
-test('archived items are in the line of the past and in the change of their category but not in the list of today', () => {
+test('closed items are listed in their category when they changed in the period, so the items add up to it', () => {
   const loan = (id, values, more) => series(id, 'sam', 'loans', values, { category_type: 'liability', ...more })
   const timeline = recordedTimeline({ ...summary, asset_series: [loan('old', [-50, -20, 0], { closed_at: '2030-01' }), loan('new', [null, -90, -80])] })
   assert.deepEqual(lineOf(timeline).values, [-50, -110, -80])
-  const [row, ...others] = rowsAt(timeline, 2, 0)
-  assert.deepEqual([row.value, row.change, row.items.map(({ id, change }) => [id, change]), others.length], [80, 30, [['new', 80]], 0])
-  assert.deepEqual(rowsAt(timeline, 2, 1).map(({ change }) => change), [-30])
+  const list = (timeline, from) => rowsAt(timeline, 2, from).map(({ value, change, items }) => [value, change, items.map(({ id, value, change, closed }) => [id, value, change, closed])])
+  assert.deepEqual(list(timeline, 0), [[-80, -30, [['new', -80, -80, false], ['old', 0, 50, true]]]])
+  assert.deepEqual(list(timeline, 1), [[-80, 30, [['new', -80, 10, false], ['old', 0, 20, true]]]])
+  assert.deepEqual(list(timeline, 2), [[-80, 0, [['new', -80, 0, false]]]])
   const sold = recordedTimeline({ ...summary, asset_series: [series('boat', 'sam', 'vehicles', [70, 0, 0], { closed_at: '2029-12' }), series('car', 'sam', 'vehicles', [40, 30, 20])] })
-  assert.deepEqual(rowsAt(sold, 2, 0).map(({ value, change, items }) => [value, change, items.map(({ id }) => id)]), [[20, -90, ['car']]])
+  assert.deepEqual(list(sold, 0), [[20, -90, [['car', 20, -20, false], ['boat', 0, -70, true]]]])
+  assert.deepEqual(list(sold, 1), [[20, -10, [['car', 20, -10, false]]]])
   const gone = recordedTimeline({ ...summary, asset_series: [series('boat', 'sam', 'vehicles', [70, 0, 0], { closed_at: '2029-12' })] })
-  assert.deepEqual(rowsAt(gone, 2, 0), [])
+  assert.deepEqual(list(gone, 0), [[0, -70, [['boat', 0, -70, true]]]])
+  assert.deepEqual(list(gone, 1), [])
   const open = recordedTimeline({ ...summary, asset_series: [loan('old', [-50, -20, -20], { closed_at: '2030-01' })] })
-  assert.equal(rowsAt(open, 2, 0)[0].value, 20)
+  assert.deepEqual(list(open, 0), [[-20, 30, [['old', -20, 30, false]]]])
+})
+
+test('what is owned comes first and then what is owed, each from the largest to the smallest', () => {
+  const loan = (id, value) => series(id, 'sam', id, [value, value, value], { category_type: 'liability' })
+  const timeline = recordedTimeline({ ...summary, asset_series: [loan('small', -10), loan('large', -500), series('bike', 'sam', 'bikes', [20, 20, 20]), series('flat', 'sam', 'flats', [90, 90, 90])] })
+  assert.deepEqual(rowsAt(timeline, 2, 0).map(({ id, value }) => [id, value]), [['flats', 90], ['bikes', 20], ['large', -500], ['small', -10]])
 })
 
 test('an open asset is in the list from its first balance on, also with 0, a debt with 0 and the projections leave it out', () => {

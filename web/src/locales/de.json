@@ -846,7 +846,6 @@
   "noteFor": "Notiz zu {name}",
   "addNote": "Notiz hinzufügen",
   "editNote": "Notiz bearbeiten",
-  "owed": "offen",
   "timesRates": "{factor} × Raten",
   "ratesUnavailable": "{rates} nicht verfügbar.",
   "until": "bis {month}",
@@ -1090,5 +1089,6 @@
   "iconUnknown": "Unbekannt",
   "fullScreen": "Vollbild",
   "description": "Beschreibung",
-  "descriptionOptional": "Beschreibung (optional)"
+  "descriptionOptional": "Beschreibung (optional)",
+  "paidOff": "getilgt"
 }

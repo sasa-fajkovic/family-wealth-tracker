@@ -35,16 +35,16 @@ const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id)
         <details v-for="row in rows" :key="row.id + full" class="group" :open="full || unfolded || opened.has(row.id)" @toggle="full || unfolded || keep(row.id, $event.currentTarget as HTMLDetailsElement)">
           <summary class="line" :class="{ gone: !row.value, bare: !row.share }">
             <Glyph :name="row.name" :icon="row.icon" :type="row.debt ? 'liability' : 'asset'" :color="row.color" />
-            <span class="name">{{ row.name }}<small v-if="row.debt">{{ $t('owed') }}</small><em>{{ whose(row) }}</em></span>
+            <span class="name">{{ row.name }}<em>{{ whose(row) }}</em></span>
             <span class="share">{{ row.share ? formatShare(row.share) : '' }}</span>
-            <Change v-if="row.change" class="moved" :value="row.change" :debt="row.debt" /><span v-else class="moved" />
+            <Change v-if="row.change" class="moved" :value="row.change" /><span v-else class="moved" />
             <strong>{{ row.value ? formatEur(row.value) : '—' }}</strong>
             <ChevronRight aria-hidden="true" />
           </summary>
           <RouterLink v-for="item in row.items" :key="item.id" class="item" :to="balancePage(item.id, 'overview', { query: $route.query })">
             <Glyph :name="item.tint ? item.name : item.name + ' ' + row.name" :icon="item.icon" :type="item.tint ? 'pocket' : item.debt ? 'liability' : 'asset'" :color="item.tint ?? item.color" :item-color="item.iconColor" />
-            <span class="name">{{ item.name }}<em v-if="row.owners.length > 1">{{ whose(item) }}</em></span>
-            <Change v-if="item.change" class="moved" :value="item.change" :debt="item.debt" /><span v-else class="moved" />
+            <span class="name">{{ item.name }} <small v-if="item.closed">{{ $t(item.debt ? 'paidOff' : 'closedLabel') }}</small><em v-if="row.owners.length > 1">{{ whose(item) }}</em></span>
+            <Change v-if="item.change" class="moved" :value="item.change" /><span v-else class="moved" />
             <strong>{{ formatEur(item.value) }}</strong>
           </RouterLink>
           <RouterLink v-if="row.id === pocketGroup" class="item all" to="/pockets">{{ $t('openPockets') }}</RouterLink>
@@ -66,7 +66,7 @@ header span { color: var(--wt-text-muted); font-size: .82rem; }
 .house-glyph { width: 2.1rem; height: 2.1rem; }
 .item .house-glyph { width: 1.85rem; height: 1.85rem; }
 .name { min-width: 0; font-weight: 580; overflow-wrap: anywhere; }
-small { margin-left: .5rem; color: var(--wt-text-muted); font-size: .8rem; font-weight: 450; }
+small { margin-left: .25rem; color: var(--wt-text-muted); font-size: .8rem; font-weight: 450; }
 em { display: block; color: var(--wt-text-muted); font-size: .8rem; font-style: normal; font-weight: 450; line-height: 1.35; }
 .share { color: var(--wt-text-muted); font-size: .84rem; text-align: right; }
 .moved { text-align: right; font-size: .86rem; }

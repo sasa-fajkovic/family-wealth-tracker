@@ -5,7 +5,7 @@ import { choose } from './choose'
 import { expect, test } from './household-fixture'
 import { wideValues } from './wide-chart'
 
-test('debts show what is still owed, and a paid off loan leaves no gap before the next one', async ({ page, request }) => {
+test('debts lower the net worth, and a paid off loan leaves no gap before the next one', async ({ page, request }) => {
   const person = await create(request, 'persons', { name: 'Sam Willow' })
   const loans = await create(request, 'categories', { name: 'Private loans', type: 'liability', projected_yearly_growth: 0, color: '#c2557a' })
   const savings = await create(request, 'categories', { name: 'Savings', type: 'asset', projected_yearly_growth: 0, color: '#14b8a6' })
@@ -26,18 +26,20 @@ test('debts show what is still owed, and a paid off loan leaves no gap before th
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
 
-  await expect(page.locator('.rows .line')).toHaveText([/Private loans.*owed.*\+200\s€800,00\s€/, /Savings.*100,00\s€/])
+  await expect(page.locator('.rows .line')).toHaveText([/Savings.*100,00\s€/, /Private loans.*−200\s€−800,00\s€/])
+  await page.locator('.rows .line').last().click()
+  await expect(page.locator('.rows details').last().locator('.item')).toHaveText([/^Garden house loan\s*−800\s€−800,00\s€$/, /^Boat loan\s*paid off\s*\+600\s€0,00\s€$/])
   expect(await wideValues(page)).toEqual([-500, -200, 100, 100, 100, 100, -800, -800, -700].map((amount, i) =>
     `${formatMonth(monthFromNow(i - 8))} ${formatEur(amount)}`))
 
   await choose(page.getByRole('combobox', { name: 'Filter by category' }), 'Private loans')
   await expect(page.locator('.wealth-head')).toContainText('Private loans')
-  await expect(page.locator('.wealth-head')).toContainText('800,00 €')
+  await expect(page.locator('.wealth-head')).toContainText('−800,00 €−200 € since ' + formatMonth(monthFromNow(-8)))
   expect(await wideValues(page)).toEqual([600, 300, 0, 0, 0, 0, 900, 900, 800].map((amount, i) =>
     `${formatMonth(monthFromNow(i - 8))} ${formatEur(amount)}`))
 })
 
-test('a closed loan leaves the list, and the change of the period keeps what was paid back', async ({ page, request }) => {
+test('a loan paid off in the period is listed with what was paid back, and leaves the list afterwards', async ({ page, request }) => {
   const person = await create(request, 'persons', { name: 'Sam Willow' })
   const loans = await create(request, 'categories', { name: 'Private loans', type: 'liability', projected_yearly_growth: 0, color: '#c2557a' })
   const boat = await create<Asset>(request, 'assets', { name: 'Boat loan', category_id: loans.id, person_id: person.id, projected_yearly_growth: null })
@@ -50,5 +52,7 @@ test('a closed loan leaves the list, and the change of the period keeps what was
   await page.goto('/analytics')
   await page.getByRole('button', { name: '1Y', exact: true }).click()
   await expect(page.locator('.wealth-head')).toContainText('+600 € since ' + formatMonth(monthFromNow(-11)))
-  await expect(page.locator('.rows .line')).toHaveCount(0)
+  await expect(page.locator('.rows .line')).toHaveText([/Private loans.*\+600\s€—/])
+  await page.locator('.rows .line').click()
+  await expect(page.locator('.rows .item')).toHaveText([/^Boat loan\s*paid off\s*\+600\s€0,00\s€$/])
 })

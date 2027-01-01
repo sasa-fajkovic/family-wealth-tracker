@@ -10,6 +10,7 @@ import FullCard from '../../components/ui/FullCard.vue'
 import FullTitle from '../../components/ui/FullTitle.vue'
 import { formatShare, formatWholeEur } from '../../utils/formatters'
 import { balancePage, pocketGroup } from '../../utils/pocketWealth'
+import { joined } from '../plan'
 import Change from './Change.vue'
 import type { Row } from './timeline'
 
@@ -32,15 +33,15 @@ const keep = (id: string, { open }: HTMLDetailsElement) => open ? opened.add(id)
       <details v-for="row in rows" :key="row.id + full" class="own-group" :open="full || opened.has(row.id)" :style="{ '--tint': row.color }" @toggle="full || keep(row.id, $event.currentTarget as HTMLDetailsElement)">
         <summary class="own-row">
           <i class="own-dot" aria-hidden="true" />
-          <span class="own-name">{{ row.name }}<small><template v-if="row.debt">{{ $t('owed') }}</template><template v-else-if="row.share">{{ formatShare(row.share) }} {{ $t('ofAssets') }}</template><template v-if="row.note"> · {{ row.note }}</template></small></span>
+          <span class="own-name">{{ row.name }}<small>{{ joined(row.share ? formatShare(row.share) + ' ' + $t('ofAssets') : '', row.note) }}</small></span>
           <span class="own-bar" aria-hidden="true"><i v-if="row.value" :style="{ width: Math.abs(row.value) / largest * 100 + '%' }" /></span>
-          <Change v-if="row.change" class="own-change" :value="row.change" :debt="row.debt" /><span v-else class="own-change" />
+          <Change v-if="row.change" class="own-change" :value="row.change" /><span v-else class="own-change" />
           <strong>{{ formatWholeEur(row.value) }}</strong>
           <ChevronRight aria-hidden="true" />
         </summary>
         <RouterLink v-for="item in row.items" :key="item.id" class="own-item" :to="balancePage(item.id, 'projections', { query: $route.query })">
           <span>{{ item.name }}<small>{{ item.note }}</small></span>
-          <Change v-if="item.change" class="own-change" :value="item.change" :debt="item.debt" /><span v-else class="own-change" />
+          <Change v-if="item.change" class="own-change" :value="item.change" /><span v-else class="own-change" />
           <strong>{{ formatWholeEur(item.value) }}</strong>
         </RouterLink>
         <RouterLink v-if="row.id === pocketGroup" class="own-item own-all" to="/pockets">{{ $t('openPockets') }}</RouterLink>

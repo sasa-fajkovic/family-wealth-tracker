@@ -22,7 +22,7 @@ defineEmits<{ edit: [line: ItemLine] }>()
         <p v-if="line.entry?.notes" class="note-text">{{ line.entry.notes }}</p>
       </div>
       <span v-if="!line.item.counted" class="chip">{{ $t('notCounted') }}</span>
-      <span class="item-change" :class="line.gain > 0 ? 'up' : line.gain < 0 ? 'down' : ''">{{ line.change ? formatSignedEur(line.change) : '' }}</span>
+      <span class="item-change" :class="line.change > 0 ? 'up' : line.change < 0 ? 'down' : ''">{{ line.change ? formatSignedEur(line.change) : '' }}</span>
       <b>{{ formatEur(line.amount) }}</b>
     </li>
   </ul>
