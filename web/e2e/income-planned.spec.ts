@@ -319,11 +319,11 @@ test('income grouping keeps missing values distinct when person and asset IDs co
   expect(await shownMonths(page)).toEqual([told(-1, 10), told(0, 'No data')])
 })
 
-test('the Overview starts with a recorded zero debt and leaves unrecorded assets out', async ({ page, request }) => {
+test('the Overview starts with a recorded zero debt and lists an asset from its first balance on, also with zero', async ({ page, request }) => {
   const suffix = Date.now()
   const person = await create(request, 'persons', { name: `Trend zero ${suffix}` })
   const wealth = await create(request, 'categories', { name: `Trend empty wealth ${suffix}`, type: 'asset', projected_yearly_growth: 0, color: '#14b8a6' })
-  await create(request, 'assets', { name: `Trend empty asset ${suffix}`, category_id: wealth.id, person_id: person.id, projected_yearly_growth: null })
+  const empty = await create(request, 'assets', { name: `Trend empty asset ${suffix}`, category_id: wealth.id, person_id: person.id, projected_yearly_growth: null })
   const debt = await create(request, 'categories', { name: `Trend zero debt ${suffix}`, type: 'liability', projected_yearly_growth: 0, color: '#f43f5e' })
   const loan = await create(request, 'assets', { name: `Trend zero loan ${suffix}`, category_id: debt.id, person_id: person.id, projected_yearly_growth: null })
   await create(request, 'data-points', { asset_id: loan.id, year_month: monthFromNow(0), value: 0 })
@@ -332,6 +332,14 @@ test('the Overview starts with a recorded zero debt and leaves unrecorded assets
   await expect(page.locator('.wealth-amount')).toHaveText(['0,00 €'])
   expect((await wideValues(page)).map(text => text.replace(/\s/g, ' '))).toEqual([formatMonth(monthFromNow(0)) + ' 0,00 €'])
   await expect(page.locator('.rows .line')).toHaveCount(0)
+  await create(request, 'data-points', { asset_id: empty.id, year_month: monthFromNow(0), value: 0 })
+  await page.reload()
+  await expect(page.locator('.rows .line')).toHaveCount(1)
+  await page.locator('.rows .line').click()
+  await expect(page.locator('.rows .item')).toHaveText([/^Trend empty asset \d+\s*0,00\s€$/])
+  await page.goto('/projections')
+  await expect(page.locator('.wealth-amount')).toHaveText('0 €')
+  await expect(page.locator('.own-row')).toHaveCount(0)
 })
 
 test('a month in the income chart names what each person earned and stays on the page', async ({ page, request }) => {

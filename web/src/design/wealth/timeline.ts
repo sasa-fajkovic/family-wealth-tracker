@@ -18,6 +18,7 @@ export interface Holding {
   debt: boolean
   joined: boolean
   archived?: boolean
+  listed?: boolean
   pocket?: boolean
   closed?: string | null
   icon?: IconId | null
@@ -63,7 +64,7 @@ export function recordedTimeline(summary: SummaryResponse): Timeline {
       id: row.asset_id, name: row.asset_name, category: row.category_id, group: groupName(row.category_id, row.category_name), owner: row.person_id, color: row.color,
       icon: row.asset_icon ?? (isPocket(row) ? null : row.category_icon), iconColor: row.asset_icon_color, groupIcon: row.category_icon,
       tint: isPocket(row) ? tint({ name: row.asset_name }) : undefined,
-      debt: row.category_type === 'liability', joined: true, archived: ended(row), pocket: isPocket(row), closed: row.closed_at,
+      debt: row.category_type === 'liability', joined: true, archived: ended(row), listed: row.category_type === 'asset' && !ended(row), pocket: isPocket(row), closed: row.closed_at,
       values: row.values.map((value, i) => hasBalance(row, summary.months, i) ? value : null),
     })),
   }
@@ -102,7 +103,7 @@ function row(holdings: Holding[], at: number, from: number | undefined, facts: P
     return debt ? owed(value) : value
   }
   const value = shown(at) ?? 0
-  return { ...facts, color, debt, value, change: from === undefined ? null : difference(value, shown(from) ?? 0), open: holdings.some(({ pocket }) => pocket), share: null, owners: [...new Set(holdings.flatMap(({ owner }) => owner ?? []))], items: [] }
+  return { ...facts, color, debt, value, change: from === undefined ? null : difference(value, shown(from) ?? 0), open: holdings.some(({ pocket, listed, values }) => pocket || (listed && values[at] !== null)), share: null, owners: [...new Set(holdings.flatMap(({ owner }) => owner ?? []))], items: [] }
 }
 
 function ordered(rows: Row[]) {
