@@ -129,15 +129,16 @@ export function closedCosts(data: BudgetData, month: string) {
     const before = all.filter(({ month: key }) => key < month)
     const last = before.at(-1)
     const regular = before.filter(({ line }) => line.every !== 0).at(-1)
-    if (!last || !regular || listed.has(id)) return []
-    const end = changesOf(data, id).find(change => change.amount_cents === null && change.from > last.month)
+    const end = changesOf(data, id).find(change => change.amount_cents === null && last && change.from > last.month)
+    if (!last || !(regular || end) || listed.has(id)) return []
     const carried = last.line.every === undefined && !end
     const shown = (key: string) => data.filled.includes(key) || (!carried && key >= data.current)
     let first = end?.from ?? adjacentMonth(last.month, 1)
     while (first && first < month && !shown(first)) first = adjacentMonth(first, 1)
     if (first !== month || !shown(month)) return []
     const { every: _every, ...line } = last.line
-    return [{ last, regular, line: { ...emptyLine(data, line, month), ...(regular.line.every && { every: regular.line.every }) } }]
+    const every = regular ? regular.line.every : 0
+    return [{ last, regular, line: { ...emptyLine(data, line, month), ...(every !== undefined && { every }) } }]
   })
 }
 

@@ -864,10 +864,22 @@ test('a stopped repeating cost is closed in its month, and one that ended long a
   assert.deepEqual([closed(gap), openIn(gap, 'fee', ahead)], [['2026-11'], ['2026-09']])
 })
 
-test('a cost that is not due, skipped or only of one month is not closed', () => {
+test('a cost that is not due, skipped or of one month and never stopped is not closed', () => {
   const plan = skip(schedule(household({ months: { ...filled(ahead.slice(0, 5)), '2026-08': month({ costs: [rent, sofa] }) } }), '2026-09', { every: 3, first: '2026-09' }), '2026-12', 'rent')
   assert.deepEqual(['fee', 'sofa', 'rent'].map(id => closed(plan, id)), [[], [], []])
-  assert.deepEqual(closed(edit(plan, '2026-11', { costs: [{ id: 'sofa', amount_cents: null }] }), 'sofa'), [])
+})
+
+test('a cost of just once is closed in the month it is stopped from, and opens again without an amount', () => {
+  const plan = household({ months: { ...filled(ahead.slice(0, 5)), '2026-08': month({ costs: [rent, sofa] }), '2026-09': month({ costs: [rent, { ...sofa, amount_cents: 100 }] }) } })
+  const stopped = stop(plan, '2026-11', 'sofa')
+  assert.deepEqual([closed(stopped, 'sofa'), openIn(stopped, 'sofa', ahead), nulls(stopped)], [['2026-11'], ['2026-10'], [['sofa', '2026-11']]])
+  const { note: _note, ...bare } = sofa
+  assert.deepEqual(show(stopped, '2026-11').closed!.costs, [{ ...bare, amount_cents: 0, category: 'Home', color: '#387adc', category_icon: 'house', previous_cents: null, date: '2026-11-09' }])
+  assert.deepEqual([show(stopped, '2026-11').totals.costs_cents, ids(stopped, '2026-11')], [100000, ['rent']])
+  const back = reopen(stopped, '2026-11', 'sofa')
+  assert.deepEqual([back.db.budget!.months, back.db.budget!.repeats, nulls(back)], [plan.db.budget!.months, plan.db.budget!.repeats, undefined])
+  assert.deepEqual([closed(back, 'sofa'), openIn(back, 'sofa', ahead)], [[], ahead.slice(2)])
+  assert.deepEqual(closed(stop(plan, '2027-02', 'sofa'), 'sofa'), ['2027-02'])
 })
 
 test('a closed monthly cost opens again with its last amount in its month only', () => {
@@ -891,7 +903,7 @@ test('a closed repeating cost opens again with its rhythm', () => {
   const august = schedule(household({ months: filled(ahead.slice(0, 5)) }), '2026-08', { every: 3, first: '2026-08' })
   const kept = reopen(keepThenStop(august, '2026-11'), '2026-12')
   assert.deepEqual([kept.db.budget!.repeats!.costs[0].first, kept.db.budget!.months, nulls(kept)], ['2027-02', august.db.budget!.months, undefined])
-  assert.deepEqual(closed(keepThenStop(plan, '2026-09')), [])
+  assert.deepEqual(closed(keepThenStop(plan, '2026-09')), ['2026-10'])
   const monthly = schedule(household({ months: filled(['2026-08', '2026-09', '2026-10'], [rent, fee]) }), '2026-10', { every: 3, first: '2026-10' })
   assert.deepEqual(reopen(stop(monthly, '2026-12'), '2026-12').db.budget!.repeats!.costs, [{ ...fee, every: 3, first: '2027-01', since: '2026-12' }])
 })
