@@ -87,7 +87,8 @@ html[data-design] .wide-page:has(.full-card) > .wt-page-inner { padding-block: 0
   .full-close { position: absolute; z-index: 1; top: calc(100% + .85rem); right: calc(var(--page-inset) + .9rem); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; color: var(--wt-text); }
   .full-close:hover { background: var(--wt-hover); }
   html[data-design] .full-close svg { width: 1.5rem; height: 1.5rem; stroke-width: 2.2; }
-  .full-note { margin-right: auto; color: var(--wt-text-muted); font-size: 1rem; font-weight: 500; }
+  .full-note:not(:has(+ .help-mark)) { margin-right: auto; }
+  .full-note { color: var(--wt-text-muted); font-size: 1rem; font-weight: 500; }
   html[data-design] .full-card > .wt-card { margin-inline: var(--page-inset); padding-block: 0 1rem; overflow: clip; }
   html[data-design] .full-card > .wt-card > header { align-items: center; min-height: 4.4rem; padding-right: 3rem; }
   .full-card > .wt-card > header::before { inset: 0 -2rem; }

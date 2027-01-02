@@ -67,6 +67,7 @@ export interface Pocket {
   icon?: IconId
   icon_color?: string
   person_id?: string
+  pays_bills?: true
   open_from: string
   closed_at?: string
 }
@@ -179,6 +180,8 @@ export interface PocketRow extends Pocket, Dated, Compared {
   bills?: PocketBill[]
   needed_cents?: number
   short?: { month: string; amount_cents: number }
+  auto?: true
+  expected_cents?: number
 }
 export interface PocketPayment {
   id: string
@@ -307,6 +310,7 @@ export interface PocketInput {
   icon?: IconId
   icon_color?: string
   person_id?: string
+  pays_bills?: true
   open_from?: string
   starting?: { date: string; amount_cents: number }
 }
@@ -316,6 +320,7 @@ export interface PocketPatch {
   icon?: IconId | null
   icon_color?: string | null
   person_id?: string | null
+  pays_bills?: true | null
   open_from?: string
   closed_at?: string | null
 }

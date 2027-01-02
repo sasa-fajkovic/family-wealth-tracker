@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { openCostLine, paidFromPockets, pocketLine, wealthLine } from '../src/design/plan.ts'
+import { openCostLine, paidFromPockets, pocketLine, pocketToday, wealthLine } from '../src/design/plan.ts'
 import { costGroups, fullTotals, inputCents, leftState, lineAmount, lineEdit, linesEdit, noteEdit, pocketWarning, typedCents, withAmounts } from '../src/utils/budgetAmounts.ts'
 
 const month = {
@@ -107,12 +107,43 @@ test('a listed cost says how often it comes and when it is due next', () => {
 
 test('a pocket line shows start, in, out and now, also when they are zero, and no last month', () => {
   const show = row => {
-    const { detail, flow, previous } = pocketLine({ id: 'holidays', name: 'Holidays', owner: 'Robin', date: null, amount_cents: 0, previous_cents: 70000, ...row }, '#111111', '2027-01')
+    const { detail, flow, previous } = pocketLine({ id: 'holidays', name: 'Holidays', owner: 'Robin', date: null, amount_cents: 0, previous_cents: 70000, ...row }, '#111111', '2027-01', [])
     return [detail, flow.replace(/\u00a0/g, ' '), previous]
   }
   assert.deepEqual(show({ amount_cents: 210000, opening_cents: 220000, in_cents: 210000, out_cents: 400000, balance_cents: 30000 }), ['Robin', 'Start 2.200,00 € · In 2.100,00 € · Out 4.000,00 € · Now 300,00 €', null])
   assert.deepEqual(show({ opening_cents: -5000, in_cents: 0, out_cents: 0, balance_cents: -5000 }), ['Robin', 'Start −50,00 € · In 0,00 € · Out 0,00 € · Now −50,00 €', null])
-  assert.deepEqual(show({ opening_cents: 0, in_cents: 1000, out_cents: 0, balance_cents: 1000, needed_cents: 2500 })[1], 'Start 0,00 € · In 10,00 € · Out 0,00 € · Now 10,00 € · bills need 25,00 €')
+  assert.deepEqual(show({ opening_cents: 0, in_cents: 1000, out_cents: 0, balance_cents: 1000, needed_cents: 2500 })[1], 'Start 0,00 € · In 10,00 € · Out 0,00 € · Now 10,00 € · recurring costs need 25,00 €')
+})
+
+test('a pocket for recurring costs says what to move and what is still to pay', () => {
+  const bills = [{ id: 'internet', next: '2031-02' }, { id: 'tyres', next: '2031-02' }, { id: 'tax', next: '2031-11' }]
+  const row = { id: 'joint', name: 'Joint', owner: 'Robin', date: null, amount_cents: 6400, previous_cents: null, opening_cents: 3600, in_cents: 6400, out_cents: 9000, balance_cents: 1000, auto: true, bills }
+  const show = more => {
+    const { detail, flow } = pocketLine({ ...row, ...more }, '#111111', '2031-02', [])
+    return [detail, flow.replace(/\u00a0/g, ' ')]
+  }
+  assert.deepEqual(show({}), ['Robin · Move this month · 3 recurring costs, 2 due in February', 'Start 36,00 € · In 64,00 € · Costs 90,00 € · End of February 10,00 €'])
+  assert.equal(show({ bills: [bills[2]] })[0], 'Robin · Move this month · 1 recurring cost, 0 due in February')
+  assert.equal(show({ bills: undefined })[0], 'Robin · No recurring costs are paid from it yet')
+  const costs = [
+    { id: 'internet', pocket_id: 'joint', amount_cents: 2000, date: '2031-02-03' }, { id: 'tyres', pocket_id: 'joint', amount_cents: 7000, date: '2031-02-20' },
+    { id: 'rent', amount_cents: 50000, date: '2031-02-28' }, { id: 'fee', pocket_id: 'joint', amount_cents: 0, date: null },
+  ]
+  assert.deepEqual(pocketToday(row, costs, '2031-02-10'), { count: 1, toPay_cents: 7000, coming_cents: 0, today_cents: 8000 })
+  assert.deepEqual(pocketToday({ ...row, date: '2031-02-15' }, costs, '2031-02-10'), { count: 1, toPay_cents: 7000, coming_cents: 6400, today_cents: 1600 })
+  assert.deepEqual(pocketToday(row, [{ ...costs[1], date: null }], '2031-02-28'), { count: 1, toPay_cents: 7000, coming_cents: 0, today_cents: 8000 })
+})
+
+test('a pocket for recurring costs counts only what stays in it', () => {
+  const plan = {
+    ...month, costs: [...month.costs, { id: 'c4', category_id: 'housing', category: 'Housing', color: '#3b7dd8', amount_cents: 2500, pocket_id: 'joint' }, { id: 'c5', category_id: 'food', category: 'Food', color: '#0f8a6c', amount_cents: 700, pocket_id: 'holidays' }],
+    pockets: [...month.pockets, { id: 'joint', pays_bills: true, amount_cents: 6000, in_cents: 6000, out_cents: 2500, balance_cents: 3500 }],
+  }
+  const view = withAmounts(plan, () => undefined)
+  const { costs_cents, pockets_cents, from_pockets_cents, left_cents } = fullTotals(view)
+  assert.deepEqual([costs_cents, pockets_cents, from_pockets_cents], [114700, 33500, 700])
+  assert.equal(view.totals.income_cents + view.totals.moved_in_cents - view.totals.moved_out_cents - costs_cents - pockets_cents - view.totals.wealth_cents + from_pockets_cents, left_cents)
+  assert.equal(fullTotals(withAmounts(plan, key => key === 'cost:c4' ? 9000 : undefined)).pockets_cents, 27000)
 })
 
 test('what pockets paid comes on top of the planned amount and changes no total', () => {

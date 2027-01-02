@@ -7,6 +7,7 @@ import BudgetActions, { type LineAction } from '../../design/family/BudgetAction
 import Glyph from '../../design/Glyph.vue'
 import { tr } from '../../i18n'
 import { budgetMoney, dayLabel } from '../../utils/budget'
+import HelpMark from '../ui/HelpMark.vue'
 import AmountCell from './AmountCell.vue'
 import NoteMark from './NoteMark.vue'
 import PaymentMark from './PaymentMark.vue'
@@ -18,7 +19,7 @@ const changed = computed(() => props.edits.edited(props.line.key))
 const gone = computed(() => props.edits.isGone(props.line.key))
 const noted = computed(() => !!props.line.note && !props.line.skipped && !gone.value)
 const change = computed(() => props.edits.changeText(props.line.key))
-const fixed = computed(() => props.line.expected || props.line.skipped || props.line.fixed || gone.value)
+const fixed = computed(() => props.line.expected || props.line.skipped || props.line.fixed || props.line.auto || gone.value)
 const total = computed(() => props.line.cents + paidFromPockets(props.line))
 const planned = computed(() => !!props.line.cents || !!change.value)
 const single = computed(() => !planned.value && props.line.paid?.length === 1)
@@ -40,12 +41,12 @@ const details = computed(() => {
       <small v-if="details || line.payment || noted" :class="{ changed: change && !line.paid }">
         <PaymentMark :payment="line.payment" />
         <button v-if="noted" type="button" class="note-open" :aria-label="$t('noteFor', { name: line.name })" @click="$emit('note', $event.currentTarget as HTMLElement)"><NoteMark :note="line.note" /></button>
-        {{ details }}
+        {{ details }} <HelpMark v-if="line.auto" :text="$t('helpToMove')" :about="line.name" />
       </small>
       <small v-if="line.warning" class="short">{{ line.warning }}</small>
     </div>
     <strong v-if="line.paid" class="plan-amount">{{ budgetMoney(total) }}</strong>
-    <component :is="line.skipped || gone ? 's' : 'span'" v-else-if="fixed" class="plan-amount">{{ budgetMoney(gone ? recorded(line.key) : line.cents) }}</component>
+    <component :is="line.skipped || gone ? 's' : 'span'" v-else-if="fixed" class="plan-amount" :class="{ auto: line.auto && !line.expected }">{{ budgetMoney(gone ? recorded(line.key) : line.cents) }}</component>
     <AmountCell v-else :label="line.name" :cents="line.cents" :draft="typed.get(line.key)" :invalid="invalid(line.key)" :changed="changed"
       @type="type(line.key, $event)" @leave="leave(line.key)" @escape="escape(line.key, $event)" />
     <BudgetActions v-if="actions.length" :name="line.name" :actions="actions" />

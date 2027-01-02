@@ -45,7 +45,7 @@ export function useMoney() {
     entries: computed(() => !ready.value ? undefined : {
       income: incomeEntries(summary.value!, household.people.value, household.items.value, now.value),
       costs: costEntries(budget.value!, household.categories.value, household.items.value, household.people.value),
-      pockets: pocketEntries(budget.value!.months, budget.value!.pockets),
+      pockets: pocketEntries(budget.value!),
       wealth: wealthEntries(budget.value!, household.items.value, household.people.value),
     }),
     reload() {

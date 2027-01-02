@@ -24,9 +24,9 @@ import BudgetFunnel from '../design/BudgetFunnel.vue'
 import { closedLine, costLine, expectedLines, incomeLine, joined, linePage, openCostLine, paidFromPockets, planParts, pocketLine, wealthLine, type PlanLine, type PlanPart } from '../design/plan'
 import { pocketColors } from '../design/planColors'
 import { tr } from '../i18n'
-import type { CostRow } from '../types/budget'
+import type { CostRow, PocketRow } from '../types/budget'
 import { budgetMoney, currentMonth, monthName, shiftMonth } from '../utils/budget'
-import { costGroups, fullTotals, lineKey, sumCents, unplannedItems, type LineKey } from '../utils/budgetAmounts'
+import { costGroups, fullTotals, lineKey, recurringPaid, sumCents, unplannedItems, type LineKey } from '../utils/budgetAmounts'
 import { focusMonth, moveBetweenAmounts } from '../utils/budgetInput'
 import { monthMoves } from '../utils/budgetMoves'
 import { formatMonth } from '../utils/format'
@@ -59,9 +59,14 @@ const saved = ({ key, cents, expected, skipped, paid }: PlanLine) => (expected |
 const ordered = (lines: PlanLine[]) => [...lines].sort((a, b) => saved(b) - saved(a))
 const income = computed(() => ordered([...view.value?.income.map(row => incomeLine(row)) ?? [], ...grey.value?.income ?? [], ...closed.value.income?.map(row => closedLine(incomeLine(row))) ?? []]))
 const pockets = computed(() => {
-  const { month = '', pockets = [] } = view.value ?? {}
-  if (!waiting.value) return ordered(pockets.map(row => pocketLine(row, pocketColor.value(row), month)))
-  return ordered(pockets.map(row => ({ ...pocketLine({ ...row, amount_cents: row.previous_cents ?? 0 }, pocketColor.value(row), month), warning: undefined, expected: true })))
+  const { month = '', pockets = [], costs = [], open_costs = [] } = view.value ?? {}
+  const line = (row: PocketRow) => pocketLine(row, pocketColor.value(row), month, [...costs, ...open_costs])
+  const expected = (row: PocketRow): PlanLine => {
+    const { flow, ...rest } = line({ ...row, amount_cents: row.expected_cents ?? row.previous_cents ?? 0 })
+    return { ...rest, ...(!row.auto && { flow }), warning: undefined, expected: true }
+  }
+  const lines = (recurring: boolean) => ordered(pockets.filter(({ pays_bills }) => !!pays_bills === recurring).map(waiting.value ? expected : line))
+  return [...lines(true), ...lines(false)]
 })
 const wealth = computed(() => {
   if (!view.value) return []
@@ -121,9 +126,14 @@ function toggleAll() {
   for (const group of groups.value) setOpen(group, open)
 }
 
+const paidOut = computed(() => recurringPaid(view.value?.pockets ?? [], allCosts.value))
 const partTotals = computed(() => ({
-  income: totalOf(income.value), costs: sumCents(allCosts.value), pockets: totalOf(pockets.value), wealth: totalOf(wealth.value),
+  income: totalOf(income.value), costs: sumCents(allCosts.value), pockets: totalOf(pockets.value) - paidOut.value, wealth: totalOf(wealth.value),
 }))
+const pocketsSum = computed(() => {
+  const { pockets: rest } = partTotals.value
+  return paidOut.value && tr(rest < 0 ? 'pocketsFell' : 'pocketsSum', { in: budgetMoney(rest + paidOut.value), out: budgetMoney(paidOut.value), rest: budgetMoney(Math.abs(rest)) })
+})
 const shows = computed(() => ({
   income: started.value,
   costs: planned.value || (!!waiting.value && allCosts.value.length > 0),
@@ -199,10 +209,10 @@ function lineActions(line: PlanLine): LineAction[] {
   if (line.unplanned) return [...back, ...balance, ...payFromPocket(line), change, ...note, ...removeOpen(line)]
   if (line.kind !== 'pocket') return [...back, ...balance, ...goOn(line), ...payFromPocket(line), change, ...note, { label: tr(line.repeats || (line.running && line.every !== 0) ? 'stopOrRemove' : 'remove'), icon: 'trash', danger: true, run: () => void remove(line) }]
   const needed = view.value?.pockets.find(({ id }) => id === line.id)?.needed_cents ?? 0
+  const amounts = [...(needed > line.cents ? [{ label: tr('setTo', { amount: budgetMoney(needed) }), icon: 'equals', run: () => edits.setAmount(line.key, needed) }] : []), ...balance]
   return [
     ...back,
-    ...(needed > line.cents ? [{ label: tr('setTo', { amount: budgetMoney(needed) }), icon: 'equals', run: () => edits.setAmount(line.key, needed) }] : []),
-    ...balance,
+    ...line.auto ? [] : amounts,
     { label: tr('moveMoney'), icon: 'arrow-right-arrow-left', run: opener => openForm({ form: 'move', from: line.key }, opener) },
     change,
     ...note,
@@ -331,6 +341,7 @@ watch(month, () => { query.value = ''; clearError.value = '' })
             </div>
             <div class="plan-column">
               <PlanSection v-if="shows.pockets" v-bind="head('pockets')" :class="{ grey: waiting }" :add-label="waiting ? undefined : $t('addPocket')" @add="add('pockets', $event)">
+                <p v-if="pocketsSum" class="pockets-sum">{{ pocketsSum }}</p>
                 <ul v-if="pockets.length">
                   <PlanRow v-for="line in pockets" :key="line.key" :line="line" :edits="edits" :actions="actions(line)" :to="page(line)" @note="openNote(line, $event)" />
                 </ul>

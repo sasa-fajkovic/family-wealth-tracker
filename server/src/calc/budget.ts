@@ -3,7 +3,7 @@ import type {
 } from '../../../contracts/budget.js'
 import { costsOf, type Movement } from '../models/budget.js'
 import { isActiveInMonth } from '../shared/household.js'
-import { contentOf, dated, emptyMonth, entriesOf, itemOwner, lastFilled, ownerOf, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
+import { contentOf, dated, emptyMonth, entriesOf, itemOwner, lastFilled, ownerOf, pocketName, type BudgetData, type MonthContent, type SavedBudget } from './budgetData.js'
 import { pocketRows } from './pockets.js'
 import { carriedMonth, closedCosts, costMonths, earlierMonth, endsRun, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange, openCosts } from './repeats.js'
 import { adjacentMonth } from './utils.js'
@@ -173,7 +173,7 @@ function unbalanced(data: BudgetData) {
   return data.filled.map(month => ({ month, left_cents: monthTotals(data, month).left_cents })).filter(({ left_cents }) => left_cents)
 }
 
-export function budgetMonth(data: BudgetData, month: string): BudgetMonth {
+export function budgetMonth(data: SavedBudget, month: string): BudgetMonth {
   const { copied_from, skipped = [] } = entriesOf(data, month)
   const copy_from = lastFilled(data, month) ?? data.filled.find(other => other > month)
   const later = laterRows(data, month)
@@ -225,7 +225,7 @@ function expectedContent(data: BudgetData, month: string): MonthContent {
   return { entries, income: new Map([...income].filter(([id]) => !recorded?.has(id))) }
 }
 
-export function budgetOverview(data: BudgetData, month: string): BudgetOverview {
+export function budgetOverview(data: SavedBudget, month: string): BudgetOverview {
   const months = Array.from({ length: 12 }, (_, i) => adjacentMonth(month, i - 11)).filter(key => key !== undefined)
   return { month: budgetMonth(data, month), history: months.map(key => summarize(data, key)) }
 }

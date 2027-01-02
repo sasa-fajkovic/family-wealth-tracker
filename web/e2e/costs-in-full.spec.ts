@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { addMove, addPocket, create, editMonth, monthFromNow, openPlan, willowHousehold } from './budget-household'
 import { expect, test } from './household-fixture'
 
-const top = (page: Page, name: string) => page.locator('.funnel').getByRole('button', { name })
+const top = (page: Page, name: string) => page.locator('.funnel').getByRole('button', { name: new RegExp('^' + name) })
 const moves = (page: Page) => page.getByRole('region', { name: 'Moves this month' })
 const left = (page: Page) => page.getByTestId('budget-remaining')
 

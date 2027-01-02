@@ -23,7 +23,7 @@ const lineLink = (page: Page, name: string) => page.locator('.plan-row').getByRo
 const row = (page: Page, name: string) => page.locator('.plan-row').filter({ has: page.getByRole('link', { name, exact: true }) })
 const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Budget views' }).getByRole('link', { name, exact: true })
 const tool = (page: Page, name: string) => page.locator('.month-tools').getByRole('button', { name, exact: true })
-const total = (page: Page, name: string) => page.locator('.funnel').getByRole('button', { name })
+const total = (page: Page, name: string) => page.locator('.funnel').getByRole('button', { name: new RegExp('^' + name) })
 const noPlan = (page: Page, month: string) => page.getByRole('heading', { name: `No plan for ${month} yet` })
 const months = (page: Page) => page.getByRole('dialog', { name: 'Choose budget month' })
 

@@ -35,10 +35,10 @@ test('the form asks from when a pocket is open, and later until when', async ({ 
   await page.goto('/pockets')
   await page.getByRole('button', { name: 'Add pocket' }).first().click()
   const add = dialog(page, 'New pocket')
-  await expect(add.getByLabel('Open from')).toHaveValue(month)
+  await expect(add.getByLabel('Open from', { exact: true })).toHaveValue(month)
   await expect(add.getByLabel('Closed', { exact: true })).toHaveCount(0)
   await add.getByLabel('Name', { exact: true }).fill('Trips')
-  await add.getByLabel('Open from').fill(last)
+  await add.getByLabel('Open from', { exact: true }).fill(last)
   await save(page)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const pocketsOf = async (month: string) => (await getMonth(request, month)).pockets.map(({ name }) => name)
@@ -78,7 +78,7 @@ test('a pocket opened from the card of an old month is open from that month', as
   await page.goto('/budget?month=2020-03')
   await page.locator('.pockets').getByRole('button', { name: /Add/ }).first().click()
   const add = dialog(page, 'New pocket')
-  await expect(add.getByLabel('Open from')).toHaveValue('2020-03')
+  await expect(add.getByLabel('Open from', { exact: true })).toHaveValue('2020-03')
   await add.getByLabel('Name', { exact: true }).fill('Trips')
   await save(page)
   await expect(lines(page)).toContainText(['Trips'])
@@ -170,7 +170,7 @@ test('the months of a pocket fit on a phone', async ({ page, request }) => {
   const form = dialog(page, 'Edit Trips')
   await form.getByLabel('Closed', { exact: true }).check()
   for (const label of ['Open from', 'Closed at']) {
-    const box = (await form.getByLabel(label).boundingBox())!
+    const box = (await form.getByLabel(label, { exact: true }).boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(320)
   }

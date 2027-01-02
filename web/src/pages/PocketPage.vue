@@ -15,15 +15,15 @@ import Figures, { type Figure } from '../design/history/Figures.vue'
 import ItemFrame from '../design/history/ItemFrame.vue'
 import MonthList from '../design/history/MonthList.vue'
 import { pocketRows, pocketTrace } from '../design/history/history'
-import { joined, lineBack } from '../design/plan'
+import { joined, lineBack, pocketToday } from '../design/plan'
 import { pocketColors } from '../design/planColors'
 import WideChart from '../design/wealth/WideChart.vue'
 import { tr } from '../i18n'
 import type { BudgetMonth, PocketHistory } from '../types/budget'
-import { budgetMoney, monthName, shiftMonth, signedMoney } from '../utils/budget'
+import { budgetMoney, currentMonth, monthName, shiftMonth, signedMoney, today } from '../utils/budget'
 import { lineKey, pocketWarning } from '../utils/budgetAmounts'
 import { endLabel, lineForm } from '../utils/budgetMoves'
-import { formatDate, formatMonth, formatMonthRange } from '../utils/format'
+import { formatDate, formatMonth, formatMonthRange, monthLabel } from '../utils/format'
 import { isPocketOpen } from '../utils/household'
 import { origin } from '../utils/pocketWealth'
 import { everyText } from '../utils/repeats'
@@ -70,14 +70,25 @@ const status = computed(() => {
   return closed_at ? tr(month > closed_at ? 'pocketClosed' : 'closesAfter') + ' ' + formatMonth(closed_at, 'short') : ''
 })
 const editMonth = computed(() => open.value ? month : pocket.value!.closed_at && month > pocket.value!.closed_at ? pocket.value!.closed_at : pocket.value!.open_from)
+const live = computed(() => plan.value?.filled && month === currentMonth() && row.value?.auto ? row.value : undefined)
 const lines = computed(() => history.value?.lines.slice().reverse() ?? [])
 const rows = computed(() => pocketRows(lines.value, {
   describe,
   dated: ({ date }) => date ? formatDate(date) : undefined,
+  tag: ({ source, month: key, date, delta_cents }) => live.value && source === 'plan' && key === month && (date ? date > today() : delta_cents < 0) ? tr('toCome') : undefined,
   open: (line, opener) => openForm({ ...lineForm(line), month: line.month }, opener),
 }))
+const toMove = computed(() => row.value?.expected_cents ?? row.value?.amount_cents ?? 0)
 const trace = computed(() => pocketTrace(rows.value, month))
 const figures = computed((): Figure[] => {
+  if (live.value) {
+    const { today_cents, toPay_cents } = pocketToday(live.value, plan.value!.costs)
+    const named = { month: monthLabel(+month.slice(5), 'long') }
+    return [
+      { label: tr('balanceToday'), value: budgetMoney(today_cents) }, { label: tr('stillToPay', named), value: budgetMoney(toPay_cents) },
+      { label: tr('endOfMonth', named), value: budgetMoney(live.value.balance_cents) },
+    ]
+  }
   const shown = lines.value.filter(line => line.month <= month)
   const changed = (from: string) => shown.reduce((sum, line) => line.month >= from ? sum + line.delta_cents : sum, 0)
   const start = [shiftMonth(month, -11), lines.value[0]?.month ?? month].sort().pop()!
@@ -143,6 +154,10 @@ function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: stri
             </li>
           </ul>
           <p><span>{{ $t('billsTotal') }}</span><b>{{ budgetMoney(row.needed_cents!) }}</b></p>
+          <template v-if="row.auto">
+            <p v-if="toMove > row.needed_cents!"><span>{{ $t('extraForCosts') }}</span><b>{{ budgetMoney(toMove - row.needed_cents!) }}</b></p>
+            <p class="move"><span>{{ $t('toMoveIn', { month: monthName(month) }) }}</span><b>{{ budgetMoney(toMove) }}</b></p>
+          </template>
         </section>
       </template>
       <template #list><MonthList v-if="rows.length" ref="list" :rows="rows" single /></template>
@@ -173,4 +188,5 @@ function openForm(request: Omit<BudgetAction, 'kind' | 'month'> & { month?: stri
 .bills button:enabled::after { content: ''; position: absolute; inset: 0; }
 .bills button:enabled:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .2em; }
 .bills p span { color: var(--wt-text-muted); }
+.bills .move b { color: var(--wt-positive); font-weight: 700; }
 </style>

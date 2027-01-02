@@ -35,6 +35,7 @@ export interface MonthRow {
   name?: string
   text?: string
   note?: string
+  tag?: string
   open?: (opener: HTMLElement) => void
 }
 export interface YearGroup {
@@ -179,14 +180,15 @@ export function monthlyEnd(months: Budget['months'], id: string) {
 }
 
 type PocketLine = PocketHistory['lines'][number]
-export function pocketRows(lines: PocketLine[], { describe, dated, open }: {
+export function pocketRows(lines: PocketLine[], { describe, dated, tag, open }: {
   describe: (line: PocketLine) => string | undefined
   dated: (line: PocketLine) => string | undefined
+  tag: (line: PocketLine) => string | undefined
   open: (line: PocketLine, opener: HTMLElement) => void
 }): MonthRow[] {
   return lines.map(line => ({
     month: line.month, amount: line.balance_cents / 100, change: line.delta_cents / 100, lines: [],
-    id: line.id + line.month, name: dated(line), text: describe(line), note: line.note, open: opener => open(line, opener),
+    id: line.id + line.month, name: dated(line), text: describe(line), note: line.note, tag: tag(line), open: opener => open(line, opener),
   }))
 }
 

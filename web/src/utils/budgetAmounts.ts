@@ -126,10 +126,19 @@ export function withAmounts(month: BudgetMonth, amounts: Amounts): BudgetMonth {
   }
 }
 
+export function recurringPaid(pockets: PocketRow[], costs: (CostRow & { skipped?: boolean })[]) {
+  const payers = new Set(pockets.filter(({ pays_bills }) => pays_bills).map(({ id }) => id))
+  return sumCents(costs.filter(({ pocket_id }) => pocket_id && payers.has(pocket_id)))
+}
+
 export function fullTotals(month: BudgetMonth): BudgetTotals {
-  const { costs_cents, from_pockets_cents, wealth_cents } = month.totals
+  const { costs_cents, from_pockets_cents, pockets_cents, wealth_cents } = month.totals
   const paid = sumCents([...month.wealth, ...unplannedItems(month)].flatMap(({ paid = [] }) => paid))
-  return { ...month.totals, costs_cents: costs_cents + from_pockets_cents, wealth_cents: wealth_cents + paid, from_pockets_cents: from_pockets_cents + paid }
+  const recurring = recurringPaid(month.pockets, [...month.costs, ...month.open_costs ?? []])
+  return {
+    ...month.totals, costs_cents: costs_cents + from_pockets_cents, pockets_cents: pockets_cents - recurring, wealth_cents: wealth_cents + paid,
+    from_pockets_cents: from_pockets_cents + paid - recurring,
+  }
 }
 
 export function pocketWarning({ short }: Pick<PocketRow, 'short'>, month: string) {

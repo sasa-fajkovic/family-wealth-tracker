@@ -5,6 +5,7 @@ import { tr } from '../i18n'
 import type { BudgetTotals } from '../types/budget'
 import { budgetMoney } from '../utils/budget'
 import { leftState } from '../utils/budgetAmounts'
+import HelpMark from '../components/ui/HelpMark.vue'
 import { partLabels, type PlanPart } from './plan'
 import PlanIcon from './PlanIcon.vue'
 import { onPhone, useSize } from './size'
@@ -55,7 +56,7 @@ const flow = computed(() => {
         </button>
       </div>
       <div class="balance" :class="state">
-        <span><CircleCheck v-if="state === 'done'" aria-hidden="true" />{{ $t(state === 'over' ? 'shortfall' : 'incomeLeft') }}</span>
+        <span><CircleCheck v-if="state === 'done'" aria-hidden="true" />{{ $t(state === 'over' ? 'shortfall' : 'incomeLeft') }}<HelpMark :text="$t('helpLeft')" :about="$t('incomeLeft')" /></span>
         <b data-testid="budget-remaining">{{ budgetMoney(totals.left_cents) }}</b>
       </div>
     </header>

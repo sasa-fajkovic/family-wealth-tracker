@@ -1,11 +1,17 @@
 import type { PocketBill, PocketLine, PocketRow, RepeatRow } from '../../../contracts/budget.js'
 import type { Budget, MonthEntries, Movement, Pocket } from '../models/budget.js'
 import { dated, emptyMonth, entriesOf, lastFilled, ownerOf, type BudgetData } from './budgetData.js'
+import { filledMonths } from './budgetState.js'
 import { isPocketOpen } from '../shared/household.js'
 import { carriedMonth, isAwaited, plannedMonth } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
 const MONTHS_AHEAD = 24
+const EURO = 100
+
+function roundUp(amount: number, unit: number) {
+  return Math.ceil(amount / unit) * unit
+}
 
 export function changePockets({ costs, pockets }: MonthEntries, moves: Movement[], add: (id: string, amount: number) => void) {
   for (const { pocket_id, amount_cents } of pockets) add(pocket_id, amount_cents)
@@ -73,24 +79,38 @@ export function checkPockets(budget: Budget) {
   }
 }
 
+function monthlyShares({ budget }: BudgetData, { costs }: MonthEntries) {
+  const repeats = budget.repeats?.costs ?? []
+  const monthly = costs.filter(line => line.every === undefined && !repeats.some(repeat => repeat.id === line.id)).map(line => ({ ...line, every: 1 as const }))
+  return [...monthly, ...repeats].flatMap(({ pocket_id, ...line }) => {
+    const pocket = budget.pockets.find(pocket => pocket.id === pocket_id)
+    return pocket ? [{ ...line, pocket_id: pocket.id, share_cents: roundUp(line.amount_cents / line.every, pocket.pays_bills ? EURO : 1) }] : []
+  })
+}
+
+function neededCents(shares: Pick<ReturnType<typeof monthlyShares>[number], 'pocket_id' | 'share_cents'>[]) {
+  const needed = new Map<string, number>()
+  for (const { pocket_id, share_cents } of shares) needed.set(pocket_id, (needed.get(pocket_id) ?? 0) + share_cents)
+  return needed
+}
+
 function pocketBills(data: BudgetData, month: string, later: RepeatRow[]) {
   const { entries } = plannedMonth(data, month)
-  const repeats = data.budget.repeats?.costs ?? []
-  const monthly = entries.costs.filter(line => line.every === undefined && !repeats.some(repeat => repeat.id === line.id))
   const planned = new Map([...entries.costs.map(line => ({ ...line, next: month })), ...later].map(row => [row.id, row]))
   const bills = new Map<string, PocketBill[]>()
-  for (const { id, name, person_id, amount_cents, day, pocket_id, every } of [...monthly.map(line => ({ ...line, every: 1 as const })), ...repeats]) {
-    if (!pocket_id) continue
+  for (const { id, name, person_id, amount_cents, day, pocket_id, every, share_cents } of monthlyShares(data, entries)) {
     const { next, amount_cents: due } = planned.get(id) ?? { next: month, amount_cents }
-    const bill = { id, name, ...ownerOf(data, { person_id }), amount_cents: due, every, next, ...(day && { day }), share_cents: Math.ceil(amount_cents / every) }
+    const bill = { id, name, ...ownerOf(data, { person_id }), amount_cents: due, every, next, ...(day && { day }), share_cents }
     bills.set(pocket_id, [...bills.get(pocket_id) ?? [], bill].sort((a, b) => a.next.localeCompare(b.next)))
   }
   return bills
 }
 
-function withShares(entries: MonthEntries, needed: ReadonlyMap<string, number>): MonthEntries {
+function withShares(data: BudgetData, entries: MonthEntries, needed: ReadonlyMap<string, number>): MonthEntries {
   const carried = new Map(entries.pockets.map(line => [line.pocket_id, line.amount_cents]))
   for (const [id, amount] of needed) carried.set(id, Math.max(amount, carried.get(id) ?? 0))
+  const own = neededCents(monthlyShares(data, entries))
+  for (const { id, pays_bills } of data.budget.pockets) if (pays_bills) carried.set(id, own.get(id) ?? 0)
   return { ...entries, pockets: [...carried].map(([pocket_id, amount_cents]) => ({ pocket_id, amount_cents })) }
 }
 
@@ -108,11 +128,55 @@ function shortages(data: BudgetData, month: string, needed: ReadonlyMap<string, 
   for (let i = 1; i <= MONTHS_AHEAD; i++) {
     const key = adjacentMonth(start, i)
     if (!key) break
-    const entries = isAwaited(data, key) ? withShares(carriedMonth(data, key).entries, needed) : entriesOf(data, key)
+    const entries = isAwaited(data, key) ? withShares(data, carriedMonth(data, key).entries, needed) : entriesOf(data, key)
     changePockets(entries, data.moves.get(key) ?? [], (id, amount) => balances.set(id, balances.get(id)! + amount))
     check(key)
   }
   return short
+}
+
+export function isAutoFilled({ pays_bills }: Pocket, month: string, current: string) {
+  return !!pays_bills && month >= current
+}
+
+export function hasAutoPocket({ pockets }: Budget) {
+  return pockets.some(pocket => pocket.pays_bills)
+}
+
+export function fillPockets(source: BudgetData): Budget {
+  let data = source
+  const fill = (month: string, amountOf: (id: string, amount: number) => number) => {
+    const entries = entriesOf(data, month)
+    const lines = new Map(entries.pockets.map(line => [line.pocket_id, line]))
+    for (const pocket of data.budget.pockets) {
+      if (!pocket.pays_bills || !isPocketOpen(pocket, month)) continue
+      const line = lines.get(pocket.id)
+      const amount_cents = amountOf(pocket.id, line?.amount_cents ?? 0)
+      if (line || amount_cents) lines.set(pocket.id, { ...line, pocket_id: pocket.id, amount_cents })
+    }
+    data = withMonth(data, month, { ...entries, pockets: [...lines.values()] })
+  }
+  const coming = data.filled.filter(month => month >= data.current)
+  for (const month of coming) {
+    const needed = neededCents(monthlyShares(data, entriesOf(data, month)))
+    fill(month, id => needed.get(id) ?? 0)
+  }
+  for (const month of coming) {
+    const short = shortages(data, month, new Map())
+    fill(month, (id, amount) => amount + roundUp(short.get(id)?.amount_cents ?? 0, EURO))
+  }
+  return data.budget
+}
+
+function withMonth(data: BudgetData, month: string, entries: MonthEntries): BudgetData {
+  const months = { ...data.budget.months, [month]: entries }
+  return { ...data, budget: { ...data.budget, months }, filled: filledMonths(months) }
+}
+
+function expectedPockets(data: BudgetData, month: string) {
+  if (!isAwaited(data, month) || !hasAutoPocket(data.budget)) return
+  const { months } = fillPockets(withMonth(data, month, carriedMonth(data, month).entries))
+  return new Map(months[month].pockets.map(line => [line.pocket_id, line.amount_cents]))
 }
 
 export function pocketRows(data: BudgetData, month: string, later: RepeatRow[]): PocketRow[] {
@@ -120,17 +184,20 @@ export function pocketRows(data: BudgetData, month: string, later: RepeatRow[]):
   const previous = new Map(entriesOf(data, lastFilled(data, month) ?? '').pockets.map(line => [line.pocket_id, line.amount_cents]))
   const flows = pocketFlows(data.budget, month)
   const bills = pocketBills(data, month, later)
-  const needed = new Map([...bills].map(([id, rows]) => [id, rows.reduce((sum, bill) => sum + bill.share_cents, 0)]))
+  const needed = neededCents([...bills].flatMap(([pocket_id, rows]) => rows.map(({ share_cents }) => ({ pocket_id, share_cents }))))
   const shortage = bills.size ? shortages(data, month, needed) : undefined
+  const expected = expectedPockets(data, month)
   return data.budget.pockets.filter(pocket => isPocketOpen(pocket, month)).map(pocket => {
     const flow = flows.get(pocket.id)!
     const balance_cents = flow.opening_cents + flow.in_cents - flow.out_cents
     const { amount_cents = 0, day, note } = lines.get(pocket.id) ?? {}
     const paid = bills.get(pocket.id)
-    const short = shortage?.get(pocket.id)
+    const auto = isAutoFilled(pocket, month, data.current)
+    const short = auto ? undefined : shortage?.get(pocket.id)
     return {
       ...pocket, ...ownerOf(data, pocket), amount_cents, ...dated(month, day), ...(note && { note }), previous_cents: previous.get(pocket.id) ?? null, ...flow, balance_cents,
       ...(paid && { bills: paid, needed_cents: needed.get(pocket.id), ...(short && { short }) }),
+      ...(auto && { auto, ...(expected && { expected_cents: expected.get(pocket.id) ?? 0 }) }),
     }
   })
 }
