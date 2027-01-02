@@ -662,7 +662,7 @@ test('a pocket says what its bills need and when it runs short', async ({ page, 
   await addFee(request, housing, due, 9000, month)
   await page.goto('/budget?month=' + month)
   const bills = line(page, 'Bills')
-  await expect(bills).toContainText('Now 18,36 € · bills need 30,00 €')
+  await expect(bills).toContainText('Now 18,36 € · recurring costs need 30,00 €')
   await expect(bills.locator('.short')).toHaveText(`Add 11,64 € by ${formatMonth(due)}`)
   await page.goto('/pockets')
   const pocket = page.locator('[data-pocket]').filter({ hasText: 'Bills' })
@@ -671,11 +671,11 @@ test('a pocket says what its bills need and when it runs short', async ({ page, 
   await menu(page, 'Bills', 'Set to 30,00 €')
   await expect(page.getByRole('textbox', { name: 'Bills (€)' })).toHaveValue('30,00')
   await expect(bills.locator('.short')).toHaveCount(0)
-  await expect(bills).not.toContainText('bills need')
+  await expect(bills).not.toContainText('recurring costs need')
 
   await page.goto('/pockets')
   await page.getByRole('link', { name: /^Bills/ }).click()
-  const list = page.getByRole('region', { name: 'Bills from this pocket' })
+  const list = page.getByRole('region', { name: 'Recurring costs' })
   await expect(list.getByRole('listitem')).toHaveText(`Broadcast feeevery 3 months, next ${formatMonth(due)}90,00 €30,00 € a month`)
   await expect(list).toContainText('Total a month30,00 €')
   await list.getByRole('button', { name: 'Edit Broadcast fee' }).click()
@@ -712,7 +712,7 @@ test('the keyboard comes back to where a repeating item was opened', async ({ pa
     await expect(opener).toBeFocused()
   }
   await page.goto('/pocket?month=2031-01&item=' + bills)
-  const fee = page.getByRole('region', { name: 'Bills from this pocket' }).getByRole('button', { name: 'Edit Broadcast fee' })
+  const fee = page.getByRole('region', { name: 'Recurring costs' }).getByRole('button', { name: 'Edit Broadcast fee' })
   await openAndClose(fee)
 
   await open(fee)
@@ -771,7 +771,7 @@ test('on a phone a yearly bill joins a pocket and opens from anywhere in its row
     await expect(edit).toBeVisible()
   }
   await page.goto('/pocket?month=2031-01&item=holidays')
-  const bill = page.getByRole('region', { name: 'Bills from this pocket' }).getByRole('listitem')
+  const bill = page.getByRole('region', { name: 'Recurring costs' }).getByRole('listitem')
   await expect(bill).toContainText('every year, next June 2031')
   await tap(bill)
   await edit.getByLabel('Amount (€)').fill('48')

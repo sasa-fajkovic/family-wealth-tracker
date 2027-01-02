@@ -15,6 +15,7 @@ export const WRITE_ROUTES: Record<string, Requirement> = {
   'POST /api/v1/review/statements/preview': 'review',
   'POST /api/v1/review/statements/apply': 'review',
   'PATCH /api/v1/budget/months/:month': 'budget',
+  'POST /api/v1/budget/months/:month/preview': 'budget',
   'POST /api/v1/budget/months/:month/copy': 'budget',
   'POST /api/v1/budget/months/:month/clear': 'budget',
   'POST /api/v1/budget/movements': 'budget',

@@ -1,6 +1,6 @@
 import type { CostLine, Pocket } from '../../../contracts/budget.js'
 import type { Database, DataPoint } from '../models/index.js'
-import { daysInMonth, type MonthEntries, type Movement } from '../models/budget.js'
+import { daysInMonth, type Budget, type MonthEntries, type Movement } from '../models/budget.js'
 import { sharesName } from '../shared/household.js'
 import { budgetState, filledMonths } from './budgetState.js'
 import { ObservationIndex } from './observations.js'
@@ -13,8 +13,7 @@ export function dated(month: string, day?: number) {
   return { day, date: month + '-' + String(Math.min(day, daysInMonth(month))).padStart(2, '0') }
 }
 
-export function readBudget(db: Database, points: readonly DataPoint[], current = currentMonth()) {
-  const { revision, budget } = budgetState(db, points)
+export function budgetData(db: Database, budget: Budget, points: readonly DataPoint[], current: string) {
   const categories = new Map(db.categories.map(c => [c.id, c]))
   const people = new Map(db.persons.map(p => [p.id, p.name]))
   const items = new Map(db.assets.map(asset => {
@@ -40,10 +39,16 @@ export function readBudget(db: Database, points: readonly DataPoint[], current =
     if (rows) rows.push(move)
     else moves.set(move.date.slice(0, 7), [move])
   }
-  return { revision, budget, categories, people, items, observations, income, moves, current, filled: filledMonths(budget.months) }
+  return { budget, categories, people, items, observations, income, moves, current, filled: filledMonths(budget.months) }
 }
 
-export type BudgetData = ReturnType<typeof readBudget>
+export function readBudget(db: Database, points: readonly DataPoint[], current = currentMonth()) {
+  const { revision, budget } = budgetState(db, points)
+  return { revision, ...budgetData(db, budget, points, current) }
+}
+
+export type BudgetData = ReturnType<typeof budgetData>
+export type SavedBudget = ReturnType<typeof readBudget>
 export interface MonthContent {
   entries: MonthEntries
   income: ReadonlyMap<string, number>

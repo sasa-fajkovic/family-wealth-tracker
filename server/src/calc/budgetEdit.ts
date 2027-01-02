@@ -6,10 +6,10 @@ import type { Asset, Database, DataPoint } from '../models/index.js'
 import { costsOf, emptyBudget, type Budget, type Pocket } from '../models/budget.js'
 import { acceptsMonthlyEntry, isActiveInMonth } from '../shared/household.js'
 import { toSlug } from '../shared/slug.js'
-import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
+import { budgetData, entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { dropEmptyMonths, filledMonths } from './budgetState.js'
 import { findCategory, uniqueId } from './categories.js'
-import { checkPocketOpen, checkPockets, withoutIdleLines } from './pockets.js'
+import { checkPocketOpen, checkPockets, fillPockets, hasAutoPocket, isAutoFilled, withoutIdleLines } from './pockets.js'
 import { carriedMonth, closedCosts, endsRun, hasBegun, isAwaited, isDue, nextDue, openCosts, type ScheduledLine } from './repeats.js'
 import { adjacentMonth, currentMonth } from './utils.js'
 
@@ -26,14 +26,15 @@ interface Draft extends Household {
   current: string
 }
 
-export function withBudget(db: Database, change: (budget: Budget) => Partial<Budget>): Database {
+export function withBudget(db: Database, change: (budget: Budget) => Partial<Budget>, current = currentMonth()): Database {
   const budget = db.budget ?? emptyBudget()
   const { repeats, changes, ...rest } = { ...budget, ...change(budget) }
   const next: Budget = {
     ...rest, months: dropEmptyMonths(withoutIdleLines(rest.months, rest.pockets)), ...(repeats && (repeats.costs.length || repeats.income.length) && { repeats }), ...(changes?.length && { changes }),
   }
-  checkPockets(next)
-  return { ...db, budget: next }
+  const filled = hasAutoPocket(next) ? fillPockets(budgetData(db, next, [], current)) : next
+  checkPockets(filled)
+  return { ...db, budget: filled }
 }
 
 function kindOf(db: Database, asset?: Asset) {
@@ -313,26 +314,34 @@ function editCost(draft: Draft, edit: CostEdit) {
   return created.id
 }
 
-function addShare({ budget, repeats, month }: Draft, id: string | undefined, share: number) {
+function checkFree(pocket: Pocket, { month, current }: Draft) {
+  if (isAutoFilled(pocket, month, current)) throw new RangeError(`The pocket "${pocket.name}" gets its amount from the app. Turn off "For recurring costs" first.`)
+}
+
+function addShare(draft: Draft, id: string | undefined, share: number) {
+  const { budget, repeats, month } = draft
   const repeat = repeats.costs.find(row => row.id === id)
   const { costs, pockets } = entriesIn(budget, month)
   const { pocket_id, amount_cents } = costs.find(row => row.id === id) ?? repeat ?? {}
   if (!repeat || !pocket_id) throw new RangeError('A monthly share needs a pocket and a repeat of 2 months or more.')
+  checkFree(findPocket(budget.pockets, pocket_id), draft)
   change(repeat, { pocket_id, amount_cents })
   const line = pockets.find(row => row.pocket_id === pocket_id)
   if (line) line.amount_cents += share
   else pockets.push({ pocket_id, amount_cents: share })
 }
 
-function editPocket({ budget, month }: Draft, { pocket_id, pocket, amount_cents, day, note }: PocketEdit) {
+function editPocket(draft: Draft, { pocket_id, pocket, amount_cents, day, note }: PocketEdit) {
+  const { budget, month } = draft
   const lines = entriesIn(budget, month).pockets
   const chosen = findPocket(budget.pockets, pocket_id, pocket)
   const { id } = chosen
   const current = lines.find(line => line.pocket_id === id)
+  if (amount_cents !== undefined) checkFree(chosen, draft)
   if (amount_cents === null) return remove(lines, current)
-  if (!current && amount_cents === undefined) throw new RangeError('Enter an amount for this pocket.')
+  if (!current && amount_cents === undefined && !isAutoFilled(chosen, month, draft.current)) throw new RangeError('Enter an amount for this pocket.')
   checkPocketOpen(chosen, month)
-  const line: PocketLine = current ?? { pocket_id: id, amount_cents: amount_cents! }
+  const line: PocketLine = current ?? { pocket_id: id, amount_cents: amount_cents ?? 0 }
   if (!current) lines.push(line)
   change(line, { amount_cents, day, note })
 }
@@ -384,19 +393,19 @@ export function patchMonth(
     const line = budget.months[month]?.costs.find(row => row.id === ids[i])
     if (line) change(line, { note })
   }
-  return { db: withBudget(draft.db, () => budget), points: draft.points }
+  return { db: withBudget(draft.db, () => budget, current), points: draft.points }
 }
 
-export function copyMonth({ db, points }: Household, month: string, from: string): Household {
+export function copyMonth({ db, points }: Household, month: string, from: string, current = currentMonth()): Household {
   if (from === month) throw new RangeError('Choose another month to copy.')
-  const data = readBudget(db, points)
+  const data = readBudget(db, points, current)
   if (!data.filled.includes(from)) throw new RangeError('This month has no entries to copy. Choose another month.')
   const { entries, income } = structuredClone(carriedMonth(data, month, from))
   const { income_days, income_notes } = entriesOf(data, month)
   entries.income_days = { ...income_days, ...entries.income_days }
   entries.income_notes = income_notes
   return {
-    db: withBudget(db, ({ months }) => ({ months: { ...months, [month]: { copied_from: from, ...entries } } })),
+    db: withBudget(db, ({ months }) => ({ months: { ...months, [month]: { copied_from: from, ...entries } } }), current),
     points: [...points, ...missingIncome(points, month, income)],
   }
 }

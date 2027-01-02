@@ -30,7 +30,7 @@ const target = (path: string, query: Record<string,string> = {}) => ({ path, que
 const totals = computed(() => plan.value && fullTotals(plan.value))
 const left = computed(() => totals.value?.left_cents ?? 0)
 const moved = computed(() => totals.value ? totals.value.moved_in_cents - totals.value.moved_out_cents : 0)
-const available = computed(() => (totals.value?.income_cents ?? 0) + (totals.value?.from_pockets_cents ?? 0) + Math.max(0, moved.value))
+const available = computed(() => (totals.value?.income_cents ?? 0) + (totals.value?.from_pockets_cents ?? 0) + Math.max(0, moved.value) + Math.max(0, -(totals.value?.pockets_cents ?? 0)))
 const tones = { costs: 'var(--chart-out)', pockets: 'var(--chart-fund)', wealth: 'var(--chart-blue)', moved: 'var(--chart-gold)', left: 'var(--wt-surface-border)' }
 const rows = computed(() => [
   ...planParts.map(part => ({ id: part, label: tr(partLabels[part]), cents: totals.value?.[`${part}_cents`] ?? 0, to: target('/budget', { focus: part }) })),

@@ -53,11 +53,11 @@ export const monthEdit = z.object({
 export const monthCopy = z.object({ revision: revisionSchema, from: monthSchema }).strict() satisfies z.ZodType<MonthCopy>
 export const pocketInput = z.object({
   name: displayName, description: z.string().trim().optional(), icon: iconSchema.optional(), icon_color: colorSchema.optional(), person_id: idSchema.optional(),
-  open_from: monthSchema.optional(), starting: z.object({ date: dateSchema, amount_cents: centsSchema }).strict().optional(),
+  pays_bills: z.literal(true).optional(), open_from: monthSchema.optional(), starting: z.object({ date: dateSchema, amount_cents: centsSchema }).strict().optional(),
 }).strict() satisfies z.ZodType<PocketInput>
 export const pocketPatch = z.object({
   name: displayName.optional(), description: note, icon: iconSchema.nullable().optional(), icon_color: colorSchema.nullable().optional(),
-  person_id: idSchema.nullable().optional(), open_from: monthSchema.optional(), closed_at: monthSchema.nullable().optional(),
+  person_id: idSchema.nullable().optional(), pays_bills: z.literal(true).nullable().optional(), open_from: monthSchema.optional(), closed_at: monthSchema.nullable().optional(),
 }).strict() satisfies z.ZodType<PocketPatch>
 
 type Audit = { action: string; meta: Record<string, unknown> }
@@ -96,6 +96,15 @@ router.patch('/months/:month', monthParam, zValidator('json', monthEdit, hook), 
     checkRevision(expected, household)
     return patchMonth(household, month, edit)
   }, { action: 'budget.edit', meta: { month, ...lines } }))
+})
+
+router.post('/months/:month/preview', monthParam, zValidator('json', monthEdit, hook), async c => {
+  const { month } = c.req.valid('param')
+  const { revision: expected, ...edit } = c.req.valid('json')
+  const { db, dataPoints: points } = await readDbAndDataPoints()
+  checkRevision(expected, { db, points })
+  const changed = patchMonth({ db, points }, month, edit)
+  return c.json(budgetMonth(readBudget(changed.db, changed.points), month))
 })
 
 router.post('/months/:month/copy', monthParam, zValidator('json', monthCopy, hook), async c => {

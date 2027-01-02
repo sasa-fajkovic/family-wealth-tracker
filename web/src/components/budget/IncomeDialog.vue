@@ -16,6 +16,7 @@ import { hasKeyboard } from '../../utils/keyboard'
 import { changedMonths, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
 import CategoryField from '../ui/CategoryField.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
+import HelpField from '../ui/HelpField.vue'
 import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
 import BudgetForm from './BudgetForm.vue'
@@ -107,19 +108,27 @@ async function remove() {
 <template>
   <BudgetForm :title="row ? $t('editName', { name: row.name }) : $t('addIncome')" :save="save" :remove="row && remove" :remove-label="removeLabel(before)" @close="$emit('close')">
     <template v-if="!row">
-      <ChoiceField v-if="sources.length" v-model="source" :label="$t('incomeSourceLabel')" :options="sourceOptions" :placeholder="$t('chooseASource')" :disabled="!!created" required />
+      <HelpField v-if="sources.length" :text="$t('helpSource')" :about="$t('incomeSourceLabel')">
+        <ChoiceField v-model="source" :label="$t('incomeSourceLabel')" :options="sourceOptions" :placeholder="$t('chooseASource')" :disabled="!!created" required />
+      </HelpField>
       <fieldset v-if="source === fresh" :disabled="!!created">
         <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('incomeExample')"></label>
         <CategoryField v-model="category" :categories="categories" />
-        <ChoiceField v-if="people.length" v-model="person" :label="$t('person')" :options="people.map(item => ({ value: item.id, label: item.name }))" :placeholder="$t('chooseWhere')" required />
+        <HelpField v-if="people.length" :text="$t('helpPerson')" :about="$t('person')">
+          <ChoiceField v-model="person" :label="$t('person')" :options="people.map(item => ({ value: item.id, label: item.name }))" :placeholder="$t('chooseWhere')" required />
+        </HelpField>
       </fieldset>
     </template>
     <div class="form-pair">
       <AmountField v-model="amount" :label="$t('amount')" :autofocus="hasKeyboard() && (!!row || (!!source && source !== fresh))" />
-      <DayField v-model="day" />
+      <HelpField :text="$t('helpIncomeDay')" :about="$t('dayOptional')">
+        <DayField v-model="day" />
+      </HelpField>
     </div>
     <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :before="before" />
     <p class="form-hint">{{ changedMonths(data, schedule, before, before?.next === month ? known : undefined, { income: true }) }}</p>
-    <NoteField v-if="noted" v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
+    <HelpField v-if="noted" :text="$t('helpNote')" :about="$t('note')">
+      <NoteField v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
+    </HelpField>
   </BudgetForm>
 </template>

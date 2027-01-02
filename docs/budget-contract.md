@@ -23,7 +23,7 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
       "income_notes": {"lantern-works": "With overtime"}
     }
   },
-  "pockets": [{"id": "holiday", "name": "Holiday", "icon": "beach", "open_from": "2024-01"}, {"id": "bills", "name": "Bills", "open_from": "2023-06"}],
+  "pockets": [{"id": "holiday", "name": "Holiday", "icon": "beach", "open_from": "2024-01"}, {"id": "bills", "name": "Bills", "open_from": "2023-06"}, {"id": "joint-account", "name": "Joint account", "pays_bills": true, "open_from": "2024-01"}],
   "movements": [{
     "id": "coast", "date": "2024-02-14", "amount_cents": 7800, "note": "Train tickets",
     "from": {"kind": "pocket", "id": "holiday"}, "to": {"kind": "spent", "category_id": "transport"}
@@ -44,7 +44,7 @@ The `budget` section of `database.yaml` holds the months, the pockets and the mo
 - **Skipped** are the repeating costs that are left out of this month only. They keep their values, count in no total and come back in later months. The same `id` is never in `costs` too.
 - **Repeats** are the costs and income that are not due every month. See [repeating items](#repeating-items).
 - **Changes** are the new amounts of monthly costs from a later month on. See [planned changes](#planned-changes).
-- **Pockets** are money with a purpose. `description` is optional text about the pocket. It counts for all its months, unlike the `note` of a pocket line. `open_from` and `closed_at` are the first and the last month of a pocket, and they alone decide in which months it is shown: in all of them, also with a balance of 0. Without `closed_at` it stays open. `person_id` is the person the pocket belongs to; it is left out when the whole household shares the pocket. The month and the history of the pocket then name the person as `owner`, and the net worth of that person counts the money in it.
+- **Pockets** are money with a purpose. `description` is optional text about the pocket. It counts for all its months, unlike the `note` of a pocket line. `open_from` and `closed_at` are the first and the last month of a pocket, and they alone decide in which months it is shown: in all of them, also with a balance of 0. Without `closed_at` it stays open. `person_id` is the person the pocket belongs to; it is left out when the whole household shares the pocket. The month and the history of the pocket then name the person as `owner`, and the net worth of that person counts the money in it. `pays_bills: true` makes it a [pocket for recurring costs](#pockets-for-recurring-costs).
 - **Wealth lines** are money to invest or to pay off a debt. They reference an item in an `asset` or `liability` category and never change a recorded balance.
 - **Moves** are dated and have a positive amount. `from` is `available`, `existing`, `pocket` or `wealth`. `to` is `available`, `pocket`, `wealth` or `spent`. `available` is the money of that month without a purpose yet. `existing` is money you already had, so it is not income. `to` of kind `wealth` without an `id` is investing and loans in general: the money is kept, not spent. `from` of kind `wealth` always needs the `id` of an item. A move from or to an item changes its value, see [moves and values](#moves-and-values).
 - `day` is 1 to 31. It is stored as entered and shown on the last day of a shorter month.
@@ -102,9 +102,10 @@ In `left_cents`, costs are `costs_cents`: a bill paid from a pocket was already 
 The month page and Home count everything in full, whoever paid for it. They show these sums, which [`fullTotals`](../web/src/utils/budgetAmounts.ts) works out from the month; the fields above keep their meaning:
 
 - Costs: `costs_cents` + `from_pockets_cents`
+- Pockets: `pockets_cents`. A pocket with `pays_bills` counts with what stays in it: its line minus the costs of the month that it pays. That can be less than 0.
 - Investing & loans: `wealth_cents` + everything in `paid`
 
-Together with pockets and moved out they can be more than the income: the difference is what pockets paid, `from_pockets_cents` + everything in `paid`. It has no line next to the income; the card "Moves this month" lists it. The shares on Home are parts of everything that goes out and what is left, together 100 %. A move from a pocket to `spent` has no line in the plan, so it is only in the card "Moves this month".
+Together with moved out they can be more than the income: the difference is what pockets paid, `from_pockets_cents` + everything in `paid`, without the costs that a pocket with `pays_bills` paid. It has no line next to the income; the card "Moves this month" lists it. The shares on Home are parts of everything that goes out and what is left, together 100 %. A move from a pocket to `spent` has no line in the plan, so it is only in the card "Moves this month".
 
 `previous_cents` is the same line in the last filled month before, for income the month before. For a wealth line it includes what pockets paid for the item in that month. It is null without such a line. `copy_from` is the last filled month before, otherwise the next one after. `unbalanced_months` lists the filled months with a `left_cents` other than 0. `uncopied_moves_cents` is what the moves of the month in `copied_from` took out of `available` minus what they brought in: the copy has that much left, because moves are not copied. The ledger lists the plan lines without a day first, then everything by date. An item that shares its name with an item of someone else has its `owner` there, and so has every cost that belongs to a person. Pocket lines of zero are not in the ledger. A cost paid from a pocket goes from the pocket to the cost. A ledger line has the note of its plan line or move, and an empty one without it.
 
@@ -130,7 +131,19 @@ Together with pockets and moved out they can be more than the income: the differ
 - `paid_items` lists the other items without a wealth line in the month that a pocket paid for, as rows like those in `open_debts`.
 - `next_change` on a monthly cost is the next entry in `changes` with another amount: the month `from` and the `amount_cents`, null for an end. It is there until the next filled month.
 - A pocket with monthly or repeating costs has `bills`. `amount_cents` is the amount in the month `next`, with the line of that month when it is filled. `share_cents` is the amount of the repeat divided by `every` and rounded up. `needed_cents` is the sum of the shares.
-- `short` says what to add to such a pocket so that it covers all its bills. The balance is followed from the end of the month, or of the last filled month before when the month is not filled, through the next 24 months. Filled months count with their own lines and moves. Months that are not filled count with the bills that a copy brings and with `needed_cents`, or with the carried pocket line when that is larger. `month` is the first month below zero, which can be the shown month itself, and `amount_cents` is the largest amount below zero in all these months.
+- `short` says what to add to such a pocket so that it covers all its bills. The balance is followed from the end of the month, or of the last filled month before when the month is not filled, through the next 24 months. Filled months count with their own lines and moves. Months that are not filled count with the bills that a copy brings and with `needed_cents`, or with the carried pocket line when that is larger. `month` is the first month below zero, which can be the shown month itself, and `amount_cents` is the largest amount below zero in all these months. A pocket with `auto` has no `short`.
+- `auto: true` marks a pocket whose line the app fills in this month. While the month is not filled, `expected_cents` is the amount that filling it gives.
+
+### Pockets for recurring costs
+
+A pocket with `pays_bills` gets its line from the app in every filled month from the current one on. It is worked out again with every change of the budget. Older months never change and can be edited by hand.
+
+The amount is the larger of these two:
+
+- The sum of the monthly shares of all recurring costs with this `pocket_id`: a monthly cost in full, the others `amount_cents` divided by `every`. Each share is rounded up to a whole euro. Just once costs have no share.
+- What keeps the pocket from falling below zero in this and the next 24 months, as in `short`, also rounded up to a whole euro. The months after it count with their own shares, so what is missing is added once, in the first month that can.
+
+A planned new amount in `changes` counts from its month on. An `amount_cents` for such a line and a `share_cents` for one of its costs return 400; `day` and `note` can be set. When `pays_bills` is turned off, the amounts stay and can be edited again.
 
 ## API
 
@@ -141,12 +154,13 @@ All paths start with `/api/v1/budget`. Every write needs the `budget` permission
 | `GET /` | `{revision,budget}` |
 | `GET /months/YYYY-MM` | The month with its totals, income, costs, pockets, wealth lines, ledger, `later`, `expected`, `skipped`, `open_costs`, `closed`, `open_debts` and `paid_items` |
 | `PATCH /months/YYYY-MM` | Changes only the named lines, returns the new month |
+| `POST /months/YYYY-MM/preview` | Takes the same body as `PATCH` and returns the month as it would be. Saves nothing. The plan uses it to show the amount of a pocket for recurring costs while other amounts are typed |
 | `POST /months/YYYY-MM/copy` | `{revision,from}`, returns the new month |
 | `POST /months/YYYY-MM/clear` | `{revision}`, returns the new month |
 | `GET /overview?month=YYYY-MM` | The month and the totals of the last twelve months |
 | `POST /movements`, `PUT` or `DELETE /movements/:id` | Adds, replaces or deletes a move, and with it the [value](#moves-and-values) of the items it names |
 | `GET /pockets` | All pockets, closed ones too, without their balances |
-| `POST /pockets`, `PATCH` or `DELETE /pockets/:id` | Adds, changes or deletes a pocket. `starting: {date,amount_cents}` adds a move from `existing`. `open_from` is optional for a new pocket. `null` clears `description`, `icon`, `icon_color`, `person_id` and `closed_at` |
+| `POST /pockets`, `PATCH` or `DELETE /pockets/:id` | Adds, changes or deletes a pocket. `starting: {date,amount_cents}` adds a move from `existing`. `open_from` is optional for a new pocket. `null` clears `description`, `icon`, `icon_color`, `person_id`, `pays_bills` and `closed_at` |
 | `GET /pockets/:id/history` | The lines and moves of a pocket with its running balance, newest first |
 
 `revision` covers the budget and all recorded income. A stale one returns 409. It is optional for `PATCH`, so single lines can be saved one after the other. Invalid input returns 400 and changes nothing.
@@ -215,7 +229,7 @@ Clear removes the costs, pocket lines, wealth lines, days and notes. Income, mov
 
 ## Older data
 
-A budget from an earlier version is converted at startup, or when a full household backup is restored. The code is in [`upgradeBudget.ts`](../server/src/storage/upgradeBudget.ts). An earlier version of the app does not start with a file that was converted or that has a repeating item, a planned change, a skipped cost, a cost or a pocket of one person, a cost paid from a pocket, a note on a line, a day on a pocket line, the months of a pocket, a move to investing and loans in general or an expected end of a debt, so going back needs the backup made before the upgrade.
+A budget from an earlier version is converted at startup, or when a full household backup is restored. The code is in [`upgradeBudget.ts`](../server/src/storage/upgradeBudget.ts). An earlier version of the app does not start with a file that was converted or that has a repeating item, a planned change, a skipped cost, a cost or a pocket of one person, a cost paid from a pocket, a note on a line, a day on a pocket line, the months of a pocket, a pocket for recurring costs, a move to investing and loans in general or an expected end of a debt, so going back needs the backup made before the upgrade.
 
 - Every payment becomes a line in each month it was due. A weekly payment becomes one line with the sum of the month. Months more than ten years ahead are filled only when a payment, a change or a target names them.
 - Planned income becomes a data point only where none was recorded. Income without a household item gets a new income source.

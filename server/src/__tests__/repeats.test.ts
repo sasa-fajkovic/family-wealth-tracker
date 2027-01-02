@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Hono } from 'hono'
 import { stringify } from 'yaml'
 import type { RestorePreview } from '../../../contracts/backup.js'
-import type { Budget, BudgetMonth, BudgetState, CostEdit, IncomeEdit, MonthEdit, PocketHistory } from '../../../contracts/budget.js'
+import type { Budget, BudgetMonth, BudgetState, CostEdit, IncomeEdit, MonthEdit, Pocket, PocketHistory } from '../../../contracts/budget.js'
 import type { Asset, Database, DataPoint } from '../models/index.js'
 
 const root = await mkdtemp(join(tmpdir(), 'wealth-repeats-'))
@@ -329,4 +329,38 @@ test('a household file keeps repeating items and refuses broken ones', async () 
     const broken = JSON.stringify({ ...file, database: { ...file.database, budget: { ...file.database.budget, repeats } } })
     await refused(restore(broken, true), 400, /./)
   }
+})
+
+test('a pocket for recurring costs fills its own line with every change of the budget', async () => {
+  await planned()
+  const row = async (offset = 0) => (await month(offset)).pockets[0]
+  const short = (40201 - 4 * 3400) / 100
+  const raised = 3400 + Math.ceil(short) * 100
+  await ok(send('PATCH', '/budget/pockets/bills', { pays_bills: true }))
+  const first = await row()
+  assert.deepEqual([first.auto, first.amount_cents, first.needed_cents, first.balance_cents], [true, raised, 3400, raised])
+  await refused(patch(0, { pockets: [{ pocket_id: 'bills', amount_cents: 5000 }] }), 400, /The pocket \\"Bills\\" gets its amount from the app/)
+  await refused(send('PATCH', '/budget/pockets/bills', { pays_bills: false }), 400, /pays_bills|Invalid/)
+
+  const { revision } = await month(0)
+  const before = await files()
+  const change: MonthEdit = { revision, costs: [{ id: 'rent', pocket_id: 'bills' }] }
+  const shown = await ok<BudgetMonth>(send('POST', `/budget/months/${at(0)}/preview`, change))
+  assert.deepEqual([shown.pockets[0].amount_cents, shown.totals.costs_cents, shown.totals.from_pockets_cents], [raised + 100000, 0, 100000])
+  assert.deepEqual(await files(), before)
+  assert.deepEqual(await edited(0, change), shown)
+  await refused(send('POST', `/budget/months/${at(0)}/preview`, change), 409, /Budget changed/)
+
+  const move = await ok<{ id: string }>(send('POST', '/budget/movements', { date: at(1) + '-03', from: { kind: 'pocket', id: 'bills' }, to: { kind: 'available' }, amount_cents: 20000 }))
+  assert.equal((await row()).amount_cents, raised + 120000)
+  assert.equal((await send('DELETE', '/budget/movements/' + move.id)).status, 204)
+  assert.equal((await row()).amount_cents, raised + 100000)
+  assert.equal((await copy(1, 0)).pockets[0].amount_cents, 103400)
+
+  await ok(send('PATCH', '/budget/pockets/bills', { pays_bills: null }))
+  const off = await row()
+  assert.deepEqual([off.auto, off.pays_bills, off.amount_cents], [undefined, undefined, raised + 100000])
+  assert.equal((await edited(0, { pockets: [{ pocket_id: 'bills', amount_cents: 5000 }] })).pockets[0].amount_cents, 5000)
+  const added = await ok<Pocket>(send('POST', '/budget/pockets', { name: 'Yearly bills', pays_bills: true }))
+  assert.equal(added.pays_bills, true)
 })

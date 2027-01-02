@@ -2,7 +2,8 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { BudgetMonth, CostRow, IncomeRow, Payment, PocketPayment, PocketRow, WealthRow } from '../types/budget'
 import type { IconId } from '../types'
 import { tr } from '../i18n.ts'
-import { budgetMoney, monthName } from '../utils/budget.ts'
+import { budgetMoney, currentMonth, monthName, today } from '../utils/budget.ts'
+import { monthLabel } from '../utils/format.ts'
 import { lineKey, pocketWarning, sumCents, type LineKey, type LineKind } from '../utils/budgetAmounts.ts'
 import { everyText, isRunning, planEnd, repeatText, type Interval } from '../utils/repeats.ts'
 
@@ -42,6 +43,7 @@ export interface PlanLine {
   fixed?: boolean
   unplanned?: boolean
   closed?: boolean
+  auto?: boolean
 }
 
 export type Undo = { key: LineKey; month: string }
@@ -80,16 +82,31 @@ export function closedLine(line: PlanLine): PlanLine {
   return { ...line, closed: true, fixed: true }
 }
 
-export function pocketLine(row: PocketRow, color: string, month: string): PlanLine {
-  const { id, name, owner, icon, icon_color, note, amount_cents, opening_cents, in_cents, out_cents, balance_cents, needed_cents = 0 } = row
+export function pocketToday({ id, date, amount_cents, balance_cents }: PocketRow, costs: CostRow[], now = today()) {
+  const open = costs.filter(row => row.pocket_id === id && row.amount_cents && (!row.date || row.date > now))
+  const [coming_cents, toPay_cents] = [date && date > now ? amount_cents : 0, sumCents(open)]
+  return { count: open.length, toPay_cents, coming_cents, today_cents: balance_cents + toPay_cents - coming_cents }
+}
+
+export function pocketLine(row: PocketRow, color: string, month: string, costs: CostRow[]): PlanLine {
+  const { id, name, owner, icon, icon_color, note, amount_cents, opening_cents, in_cents, out_cents, balance_cents, needed_cents = 0, auto, bills = [] } = row
   const amount = (cents: number) => ({ amount: budgetMoney(cents) })
+  const named = monthLabel(+month.slice(5), 'long')
+  const { count, toPay_cents, coming_cents, today_cents } = pocketToday(row, costs)
+  const recurring = () => joined(
+    ...month === currentMonth() ? [tr('todayIs', amount(today_cents)), !!coming_cents && tr('inIs', amount(coming_cents)), !!count && tr('toPayIs', { ...amount(toPay_cents), count })]
+      : [tr('startIs', amount(opening_cents)), tr('inIs', amount(in_cents)), tr('costsAre', amount(out_cents))],
+    tr('endOf', { ...amount(balance_cents), month: named }),
+  )
+  const flow = auto ? recurring() : joined(
+    tr('startIs', amount(opening_cents)), tr('inIs', amount(in_cents)), tr('outIs', amount(out_cents)), tr('nowIs', amount(balance_cents)),
+    amount_cents < needed_cents && tr('billsNeed', amount(needed_cents)),
+  )
+  const due = bills.filter(({ next }) => next === month).length
   return {
-    key: lineKey('pocket', id), kind: 'pocket', id, name, owner, type: 'pocket', icon, color, itemColor: icon_color, date: null,
-    detail: owner,
-    flow: joined(
-      tr('startIs', amount(opening_cents)), tr('inIs', amount(in_cents)), tr('outIs', amount(out_cents)), tr('nowIs', amount(balance_cents)),
-      amount_cents < needed_cents && tr('billsNeed', amount(needed_cents)),
-    ).replace(/([^·]) /g, '$1\u00a0'),
+    key: lineKey('pocket', id), kind: 'pocket', id, name, owner, type: 'pocket', icon, color, itemColor: icon_color, date: null, auto,
+    detail: joined(owner, auto && (bills.length ? tr('billsToMove', { count: bills.length, due, month: named }) : tr('noRecurringCosts'))),
+    flow: flow.replace(/([^·]) /g, '$1\u00a0'),
     warning: pocketWarning(row, month),
     cents: amount_cents, previous: null, note, closed: row.closed_at === month,
   }

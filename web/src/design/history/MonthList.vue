@@ -63,6 +63,7 @@ defineExpose({ reveal })
           <span class="name">
             <template v-if="row.name">{{ row.name }}</template>
             <template v-else>{{ monthLabel(+row.month.slice(5), 'long') }} <small class="sr-only">{{ row.month.slice(0, 4) }}</small></template>
+            <i v-if="row.tag" class="tag">{{ row.tag }}</i>
             <small v-if="row.text" class="text">{{ row.text }}</small>
             <small v-if="row.note" class="text note-text">{{ row.note }}</small>
           </span>
@@ -90,6 +91,7 @@ header strong { grid-column: -2/-1; font-size: 1.05rem; font-weight: 650; }
 .month-line:is(button, a):hover { background: var(--wt-hover); }
 .month-line:focus-visible { outline-offset: -2px; }
 .name { font-weight: 600; }
+.tag { margin-left: .3rem; padding: .1rem .5rem; border-radius: 1rem; background: var(--wt-surface-border); color: var(--wt-control-text); font-size: .74rem; font-style: normal; white-space: nowrap; }
 .name small { font-size: .82rem; font-weight: 500; color: var(--wt-text-muted); }
 svg { width: 1rem; height: 1rem; color: var(--wt-text-muted); }
 [aria-expanded=true] svg { transform: rotate(90deg); }

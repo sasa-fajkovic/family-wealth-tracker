@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { monthName } from '../../utils/budget'
 import { dueMonths, endLabel, everyLabel, intervals, type Interval, type Schedule } from '../../utils/repeats'
 import ChoiceField from '../ui/ChoiceField.vue'
+import HelpField from '../ui/HelpField.vue'
 
 const props = defineProps<{ month: string; listed: boolean; ends?: boolean; before?: Schedule }>()
 const schedule = defineModel<Schedule>({ required: true })
@@ -21,8 +22,12 @@ const next = computed({ get: () => schedule.value.next, set: next => { schedule.
 
 <template>
   <div class="form-pair">
-    <ChoiceField v-model="every" :label="$t('repeats')" :options="choices" />
-    <ChoiceField v-if="months.length" v-model="next" :label="$t('nextDue')" :options="months" />
+    <HelpField :text="$t('helpRepeats')" :about="$t('repeats')">
+      <ChoiceField v-model="every" :label="$t('repeats')" :options="choices" />
+    </HelpField>
+    <HelpField v-if="months.length" :text="$t('helpNextDue')" :about="$t('nextDue')">
+      <ChoiceField v-model="next" :label="$t('nextDue')" :options="months" />
+    </HelpField>
   </div>
   <p v-if="listed && months.length && next !== month" class="form-hint" role="status">{{ $t('removesFromMonth', { month: monthName(month) }) }}</p>
 </template>

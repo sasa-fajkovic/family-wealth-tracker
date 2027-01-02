@@ -16,6 +16,7 @@ import { assetsIn } from '../../utils/household'
 import { changedMonths, isRunning, removeLabel, repeatEdit, type Schedule } from '../../utils/repeats'
 import CategoryField from '../ui/CategoryField.vue'
 import ChoiceField from '../ui/ChoiceField.vue'
+import HelpField from '../ui/HelpField.vue'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
@@ -68,7 +69,7 @@ const share = computed(() => {
   const { every } = schedule.value
   const known = !pocket.value || row?.pocket_id === pocket.value.id
   const once = row?.continued && !repeatEdit(schedule.value, before)
-  return known || once || every < 2 || !props.data.filled ? 0 : Math.ceil((typedCents(amount.value) ?? 0) / every)
+  return pocket.value?.pays_bills || known || once || every < 2 || !props.data.filled ? 0 : Math.ceil((typedCents(amount.value) ?? 0) / every)
 })
 
 const noted = computed(() => {
@@ -120,24 +121,40 @@ async function remove() {
       <IconField v-model="icon" kind="item" section="costs" :name="name" :category="group?.name" :color="group?.color ?? row?.color" :fallback="group?.icon" />
       <CostName v-model="name" :earlier="earlier" :household="household" @pick="reuse" />
     </div>
-    <CategoryField v-model="category" :categories="categories" />
+    <HelpField :text="$t('helpCategory')" :about="$t('category')">
+      <CategoryField v-model="category" :categories="categories" />
+    </HelpField>
     <div class="form-pair">
-      <AmountField v-model="amount" :label="$t('amount')" />
-      <DayField v-model="day" />
+      <HelpField :text="$t('helpCostAmount')" :about="$t('amount')">
+        <AmountField v-model="amount" :label="$t('amount')" />
+      </HelpField>
+      <HelpField :text="$t('helpCostDay')" :about="$t('dayOptional')">
+        <DayField v-model="day" />
+      </HelpField>
     </div>
     <RepeatFields v-model="schedule" :month="month" :listed="!!listed" :ends="running && !(listed?.every && listed.ended && listed.continued)" :before="before" />
     <p class="form-hint">{{ changedMonths(data, schedule, before, listed, { running }) }}</p>
-    <ChoiceField v-model="paidFrom" :label="$t('paidFrom')" :options="payers" />
+    <HelpField :text="$t('helpPaidFrom')" :about="$t('paidFrom')">
+      <ChoiceField v-model="paidFrom" :label="$t('paidFrom')" :options="payers" />
+    </HelpField>
     <label v-if="share" class="form-check">
       <input v-model="saving" type="checkbox">
       <span>{{ $t('putMoreInto', { amount: budgetMoney(share), name: pocket!.name, month: monthName(month), before: budgetMoney(setAside), after: budgetMoney(setAside + share) }) }}<small>{{ $t('copiesKeepIt') }}{{ laterFilled ? ' ' + $t('filledStayAsTheyAre') : '' }}</small></span>
     </label>
-    <ChoiceField v-model="payment" :label="$t('payment')" :options="ways">
-      <template #option="{ option }"><PaymentMark v-if="option.value" :payment="option.value" worded /><template v-else>{{ option.label }}</template></template>
-    </ChoiceField>
-    <ChoiceField v-if="household.persons.length > 1" v-model="person" :label="$t('person')" :options="people" />
-    <ChoiceField v-if="assets.length" v-model="owner" :label="$t('linkedToOptional')" :options="owners" />
-    <NoteField v-if="noted" v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
+    <HelpField :text="$t('helpPayment')" :about="$t('payment')">
+      <ChoiceField v-model="payment" :label="$t('payment')" :options="ways">
+        <template #option="{ option }"><PaymentMark v-if="option.value" :payment="option.value" worded /><template v-else>{{ option.label }}</template></template>
+      </ChoiceField>
+    </HelpField>
+    <HelpField v-if="household.persons.length > 1" :text="$t('helpPerson')" :about="$t('person')">
+      <ChoiceField v-model="person" :label="$t('person')" :options="people" />
+    </HelpField>
+    <HelpField v-if="assets.length" :text="$t('helpLinked')" :about="$t('linkedToOptional')">
+      <ChoiceField v-model="owner" :label="$t('linkedToOptional')" :options="owners" />
+    </HelpField>
+    <HelpField v-if="noted" :text="$t('helpNote')" :about="$t('note')">
+      <NoteField v-model="note" :label="$t('noteForMonth', { month: monthName(month) })" />
+    </HelpField>
     <UnfilledNote v-if="!row || open" :data="data" />
   </BudgetForm>
 </template>

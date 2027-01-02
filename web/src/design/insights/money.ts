@@ -93,10 +93,13 @@ function add(amounts: Entry['amounts'], month: string, amount_cents: number) {
   return amounts.set(month, (amounts.get(month) ?? 0) + amount_cents)
 }
 
-export function pocketEntries(months: Budget['months'], pockets: Budget['pockets']): Entry[] {
-  return pockets.map(({ id, name, open_from, closed_at }) => {
+export function pocketEntries({ months, pockets }: Pick<Budget, 'months' | 'pockets'>): Entry[] {
+  return pockets.map(({ id, name, open_from, closed_at, pays_bills }) => {
     const amounts: Entry['amounts'] = new Map()
-    for (const [month, entries] of Object.entries(months)) for (const line of entries.pockets) if (line.pocket_id === id) add(amounts, month, line.amount_cents)
+    for (const [month, entries] of Object.entries(months)) {
+      for (const line of entries.pockets) if (line.pocket_id === id) add(amounts, month, line.amount_cents)
+      if (pays_bills) for (const line of entries.costs) if (line.pocket_id === id) add(amounts, month, -line.amount_cents)
+    }
     return { id, groups: { pocket: { id, name } }, amounts, open: month => isPocketOpen({ open_from, closed_at }, month) }
   })
 }
@@ -170,6 +173,7 @@ export function moneyView(entries: Entry[], { months, end, grouping, hidden }: V
     }]
   })
   const { first } = monthsOf(entries)
+  const shared = !!total && rows.every(({ state, total }) => state === 'off' || (total ?? 0) >= 0)
   return {
     values: values.map(euros),
     total: euros(total),
@@ -184,7 +188,7 @@ export function moneyView(entries: Entry[], { months, end, grouping, hidden }: V
     state: stateOf(entries, hidden),
     rows: byName(rows.map((row): MoneyRow => ({
       ...row, total: euros(row.total),
-      share: row.state === 'off' || row.total === null || !total ? null : row.total / total,
+      share: row.state === 'off' || row.total === null || !shared ? null : row.total / total,
     }))),
   }
 }

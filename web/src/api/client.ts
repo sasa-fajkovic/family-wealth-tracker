@@ -332,6 +332,10 @@ export function editBudgetMonth(month: string, edit: MonthEdit): Promise<BudgetM
   return apiFetch<BudgetMonth>(budgetPath(month), { method: 'PATCH', body: JSON.stringify(edit) }).then(sortedMonth)
 }
 
+export function previewBudgetMonth(month: string, edit: MonthEdit): Promise<BudgetMonth> {
+  return apiFetch(budgetPath(month) + '/preview', { method: 'POST', body: JSON.stringify(edit), changesNothing: true })
+}
+
 export function copyBudgetMonth(month: string, copy: MonthCopy): Promise<BudgetMonth> {
   return apiFetch<BudgetMonth>(budgetPath(month) + '/copy', { method: 'POST', body: JSON.stringify(copy) }).then(sortedMonth)
 }

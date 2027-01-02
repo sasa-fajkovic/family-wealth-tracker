@@ -7,11 +7,12 @@ import { useDangerConfirm } from '../../composables/useDangerConfirm'
 import { distinctColors } from '../../design/planColors'
 import { tr } from '../../i18n'
 import type { HouseholdMonth, IconId } from '../../types'
-import type { BudgetMonth, Pocket, PocketRow } from '../../types/budget'
+import type { BudgetMonth, Pocket, PocketPatch, PocketRow } from '../../types/budget'
 import { amountInput, currentMonth, monthName, today } from '../../utils/budget'
 import { inputCents, lineKey } from '../../utils/budgetAmounts'
 import { hasKeyboard } from '../../utils/keyboard'
 import ChoiceField from '../ui/ChoiceField.vue'
+import HelpField from '../ui/HelpField.vue'
 import IconField from '../ui/IconField.vue'
 import NoteField from '../ui/NoteField.vue'
 import AmountField from './AmountField.vue'
@@ -36,6 +37,8 @@ const people = [{ value: '', label: tr('shared') }, ...props.household.persons.m
 const openFrom = ref(pocket?.open_from ?? [month, currentMonth()].sort()[0])
 const closed = ref(!!pocket?.closed_at)
 const closedAt = ref(pocket?.closed_at ?? [openFrom.value, currentMonth()].sort()[1])
+const paysBills = ref(!!pocket?.pays_bills)
+const auto = computed(() => paysBills.value && month >= currentMonth())
 const others = props.data.pockets.filter(row => row !== pocket).map(row => row.name)
 const automaticColor = computed(() => distinctColors([...others, name.value], 'pockets')(name.value))
 const amount = ref(props.action.amount ?? (setsAside ? amountInput(pocket.amount_cents) : ''))
@@ -47,28 +50,30 @@ function changed<T extends object>(next: T, before: { [K in keyof T]?: T[K] | nu
   return Object.fromEntries(keys.filter(key => next[key] !== (before[key] ?? null)).map(key => [key, next[key]])) as Partial<T>
 }
 async function saveLine(row: PocketRow) {
-  const line = { amount_cents: inputCents(amount.value), day: Number(day.value) || null, note: note.value.trim() || null }
-  const changes = changed(line, row)
-  if (!Object.keys(changes).length) return
-  const edit = { pocket_id: row.id, ...(!row.amount_cents && { amount_cents: line.amount_cents }), ...changes }
+  const changes = changed({ day: Number(day.value) || null, note: note.value.trim() || null }, row)
+  const amount_cents = auto.value ? row.amount_cents : inputCents(amount.value)
+  if (amount_cents === row.amount_cents && !Object.keys(changes).length) return
+  const edit = { pocket_id: row.id, ...(!auto.value && (!row.amount_cents || amount_cents !== row.amount_cents) && { amount_cents }), ...changes }
   await editMonth(month, { pockets: [edit] })
 }
 const saved = ({ id }: Pick<Pocket, 'id'>) => ({ key: lineKey('pocket', id) })
+async function update(id: string, changes: PocketPatch) {
+  await updatePocket(id, changes)
+  await openBudgetMonth(month)
+}
 async function save() {
   const fields = { name: name.value.trim(), description: description.value.trim() || null, icon: icon.value ?? null, icon_color: iconColor.value ?? null, person_id: person.value || null, open_from: openFrom.value }
   if (pocket) {
-    const changes = changed({ ...fields, closed_at: closed.value ? closedAt.value : null }, pocket)
-    if (changes.closed_at && setsAside) await saveLine(pocket)
-    if (Object.keys(changes).length) {
-      await updatePocket(pocket.id, changes)
-      await openBudgetMonth(month)
-    }
-    if (!changes.closed_at && setsAside) await saveLine(pocket)
+    const { closed_at, ...changes } = changed({ ...fields, pays_bills: paysBills.value || null, closed_at: closed.value ? closedAt.value : null }, pocket)
+    if (closed_at && changes.pays_bills === null) await update(pocket.id, { pays_bills: null })
+    if (closed_at && setsAside) await saveLine(pocket)
+    if (closed_at !== undefined || Object.keys(changes).length) await update(pocket.id, { ...changes, closed_at })
+    if (!closed_at && setsAside) await saveLine(pocket)
     return saved(pocket)
   }
   const amount_cents = amount.value.trim() ? inputCents(amount.value) : 0
   return saved(await createPocket({
-    name: fields.name, description: fields.description ?? undefined, icon: icon.value, icon_color: iconColor.value, person_id: person.value || undefined, open_from: openFrom.value,
+    name: fields.name, description: fields.description ?? undefined, icon: icon.value, icon_color: iconColor.value, person_id: person.value || undefined, pays_bills: paysBills.value || undefined, open_from: openFrom.value,
     ...(amount_cents && { starting: { date: openFrom.value === currentMonth() ? today() : openFrom.value + '-01', amount_cents } }),
   }))
 }
@@ -87,20 +92,37 @@ const remove = pocket && (async () => {
       <IconField v-model="icon" v-model:item-color="iconColor" colored kind="item" section="pocket" :name="name" :color="automaticColor" />
       <label>{{ $t('name') }}<input v-model="name" type="text" required pattern=".*\S.*" maxlength="120" autocomplete="off" :autofocus="hasKeyboard()" :placeholder="$t('eGHolidays')"></label>
     </div>
-    <NoteField v-model="description" :label="$t('descriptionOptional')" />
-    <ChoiceField v-if="household.persons.length > 1" v-model="person" :label="$t('person')" :options="people" />
+    <HelpField :text="$t('helpDescription')" :about="$t('description')">
+      <NoteField v-model="description" :label="$t('descriptionOptional')" />
+    </HelpField>
+    <HelpField v-if="household.persons.length > 1" :text="$t('helpPerson')" :about="$t('person')">
+      <ChoiceField v-model="person" :label="$t('person')" :options="people" />
+    </HelpField>
+    <HelpField :text="$t('helpRecurring')" :about="$t('paysBills')">
+      <label class="form-check"><input v-model="paysBills" type="checkbox">{{ $t('paysBills') }}</label>
+    </HelpField>
     <div class="form-pair pocket-period">
-      <label>{{ $t('openFrom') }}<input v-model="openFrom" class="wt-field" type="month" required></label>
+      <HelpField :text="$t('helpOpenFrom')" :about="$t('openFrom')">
+        <label>{{ $t('openFrom') }}<input v-model="openFrom" class="wt-field" type="month" required></label>
+      </HelpField>
       <label v-if="closed">{{ $t('closedAt') }}<input v-model="closedAt" class="wt-field" type="month" required :min="openFrom"></label>
     </div>
-    <label v-if="pocket" class="form-check"><input v-model="closed" type="checkbox">{{ $t('pocketClosed') }}</label>
+    <HelpField v-if="pocket" :text="$t('helpClosed')" :about="$t('pocketClosed')">
+      <label class="form-check"><input v-model="closed" type="checkbox">{{ $t('pocketClosed') }}</label>
+    </HelpField>
     <fieldset v-if="setsAside" class="pocket-month">
       <legend>{{ $t('setAsideIn', { month: monthName(month) }) }}</legend>
       <div class="form-pair">
-        <AmountField v-model="amount" :label="$t('amount')" />
-        <DayField v-model="day" />
+        <HelpField v-if="!auto" :text="$t('helpPocketAmount')" :about="$t('amount')">
+          <AmountField v-model="amount" :label="$t('amount')" />
+        </HelpField>
+        <HelpField :text="$t('helpPocketDay')" :about="$t('dayOptional')">
+          <DayField v-model="day" />
+        </HelpField>
       </div>
-      <NoteField v-model="note" :label="$t('noteOptional')" />
+      <HelpField :text="$t('helpNote')" :about="$t('note')">
+        <NoteField v-model="note" :label="$t('noteOptional')" />
+      </HelpField>
     </fieldset>
     <template v-if="!pocket">
       <AmountField v-model="amount" :label="$t('alreadySavedOptional')" optional />

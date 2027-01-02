@@ -6,8 +6,10 @@ import { budgetMoney } from '../../utils/budget'
 import { formatMonth } from '../../utils/format'
 import FullCard from '../ui/FullCard.vue'
 import FullTitle from '../ui/FullTitle.vue'
+import HelpMark from '../ui/HelpMark.vue'
 
 defineOptions({ inheritAttrs: false })
+const helps = { income: 'helpIncome', costs: 'helpCosts', pockets: 'helpPockets', wealth: 'helpWealth' } as const
 defineProps<{ part: PlanPart; month: string; total: number; addLabel?: string }>()
 defineEmits<{ add: [opener: HTMLElement] }>()
 </script>
@@ -18,6 +20,7 @@ defineEmits<{ add: [opener: HTMLElement] }>()
       <header>
         <PlanIcon :part="part" />
         <FullTitle :id="'plan-title-' + part" :title="$t(partLabels[part])" :to="to" :note="shown" />
+        <HelpMark :text="$t(helps[part])" :about="$t(partLabels[part])" />
         <strong>{{ budgetMoney(total) }}</strong>
         <button v-if="addLabel" type="button" class="plan-add" :aria-label="addLabel" @click="$emit('add', $event.currentTarget as HTMLElement)">
           <Plus aria-hidden="true" /><span>{{ $t('add') }}</span>

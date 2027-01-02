@@ -40,6 +40,8 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .plan-section header { display: flex; align-items: center; gap: min(.55rem, 2.35vw); min-height: 2.6rem; }
 .plan-section h2 { flex: 1; min-width: 0; font-size: min(1.1rem, 4.7vw); font-weight: var(--display-weight); letter-spacing: -.02em; line-height: 1.3; overflow-wrap: anywhere; outline-offset: 4px; }
 .plan-section h2:focus { outline: none; }
+.plan-section h2:has(~ .help-mark) { flex: 0 1 auto; }
+.plan-section header > .help-mark { margin: 0 auto 0 -.2rem; }
 .plan-section header > :is(a, button) { position: relative; }
 .plan-section header strong { font-size: .98rem; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .plan-section header > a { display: inline-flex; align-items: center; gap: .34rem; color: var(--wt-accent); font-size: .83rem; font-weight: 600; padding-block: .35rem; }
@@ -66,6 +68,8 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
   .full-card .plan-section > ul:not(.month-moves) { display: grid; align-items: start; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: calc(var(--panel-pad) * 2); }
   .full-card .cost-groups { columns: 2; column-gap: calc(var(--panel-pad) * 2); }
 }
+.full-card .plan-section > .pockets-sum { padding-top: .6rem; }
+.plan-section > .pockets-sum { padding-block: 0 .4rem; font-size: .82rem; font-variant-numeric: tabular-nums; }
 .plan-section > p { padding-block: .4rem; color: var(--wt-text-muted); font-size: .86rem; }
 .plan-all { display: grid; place-items: center; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; color: var(--wt-text); }
 .plan-all:hover { background: var(--wt-hover); }
@@ -96,6 +100,7 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .plan-name { display: grid; justify-items: start; min-width: 0; line-height: 1.3; }
 .plan-name a { text-align: left; font-size: .91rem; font-weight: 570; overflow-wrap: anywhere; border-radius: .3rem; }
 .plan-amount { justify-self: end; padding-right: .55rem; font-size: .92rem; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.plan-amount.auto { color: var(--wt-positive); font-weight: 700; }
 .plan-row.grey, .plan-section.grey header strong, .cost-group.grey button { color: var(--wt-text-muted); }
 :is(.plan-row, .cost-group).grey :is(a, h3 button, b), .plan-section.grey header strong { font-weight: 500; }
 .plan-row.grey .house-glyph { opacity: .6; }
@@ -113,6 +118,7 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .plan-flow { grid-column: 2 / -1; padding-bottom: .3rem; color: var(--wt-text-muted); font-size: .77rem; line-height: 1.3; text-wrap: balance; }
 .plan-name a:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .18em; }
 :lang(de) :is(.group-head span, .plan-name a) { hyphens: auto; hyphenate-limit-chars: 14; }
+.plan-name .help-mark { margin-block: -.2rem; vertical-align: -.2rem; }
 .plan-name small { color: var(--wt-text-muted); font-size: .77rem; overflow-wrap: anywhere; }
 .plan-name .changed { color: var(--wt-accent); font-weight: 570; }
 .note-open { position: relative; pointer-events: auto; }
@@ -123,6 +129,14 @@ html[data-design] .budget-toolbar .wt-section-tabs { margin: 0; }
 .month-moves small { display: block; color: var(--wt-text-muted); font-size: .77rem; }
 .month-moves a::after { content: ''; position: absolute; inset: 0; }
 .month-moves a:hover { color: var(--wt-accent); text-decoration: underline; text-underline-offset: .18em; }
+.month-moves li:has(> details) { display: block; }
+.month-moves summary { display: flex; align-items: center; gap: .5rem; cursor: pointer; list-style: none; }
+.month-moves summary::-webkit-details-marker { display: none; }
+.month-moves summary b { margin-left: auto; }
+.month-moves summary:hover { color: var(--wt-accent); }
+.month-moves summary > svg { flex: none; width: 1rem; height: 1rem; transition: transform .15s; }
+.month-moves [open] > summary > svg { transform: rotate(90deg); }
+.month-moves details ul { padding: .3rem 0 0 1.5rem; }
 .month-moves b { font-weight: 620; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (min-width: 900px) {
   .plan-columns:not(.single) { grid-template: auto 1fr / repeat(2,minmax(0,1fr)); align-items: start; }

@@ -122,18 +122,29 @@ test('a cost typed again in another month is one row', () => {
 
 test('pockets show what the plan puts into them, and every pocket that is open in the period', () => {
   const line = (pocket_id, amount_cents) => ({ pocket_id, amount_cents })
-  const pockets = pocketEntries({
+  const pockets = pocketEntries({ months: {
     '2026-10': { pockets: [line('trip', 20000), line('car', 5000)] }, '2026-11': { pockets: [line('trip', 25050)] }, '2026-12': { pockets: [] },
-  }, [
+  }, pockets: [
     { id: 'trip', name: 'Trip', open_from: '2026-10' }, { id: 'car', name: 'Car', open_from: '2026-10', closed_at: '2026-10' },
     { id: 'new', name: 'New', open_from: '2026-11' }, { id: 'old', name: 'Old', open_from: '2025-01', closed_at: '2026-09' }, { id: 'later', name: 'Later', open_from: '2027-02' },
-  ])
+  ] })
   const all = view(pockets, { grouping: 'pocket' })
   assert.deepEqual(all.values, [250, 250.5, null, null])
   assert.deepEqual(rows(all), [['car', 50, 'on'], ['new', 0, 'on'], ['trip', 450.5, 'on']])
   assert.deepEqual([all.average, all.recorded, all.first], [250.25, 2, '2026-10'])
   const quiet = view(pockets, { grouping: 'pocket', months: ['2026-12'], end: 1 })
   assert.deepEqual([rows(quiet), quiet.values, quiet.total, quiet.empty, quiet.nothing], [[['new', 0, 'on'], ['trip', 0, 'on']], [null], null, true, true])
+})
+
+test('a pocket for recurring costs shows what stays in it after the costs it paid', () => {
+  const line = (pocket_id, amount_cents) => ({ pocket_id, amount_cents })
+  const paid = (id, pocket_id, amount_cents) => cost(id, 'home', amount_cents, { pocket_id })
+  const entries = pocketEntries({ months: {
+    '2026-10': { pockets: [line('joint', 6000), line('trip', 1000)], costs: [paid('a', 'joint', 2500), paid('b', 'trip', 400)] }, '2026-11': { pockets: [line('joint', 6000)], costs: [paid('a', 'joint', 9000)] },
+  }, pockets: [{ id: 'joint', name: 'Joint', open_from: '2026-10', pays_bills: true }, { id: 'trip', name: 'Trip', open_from: '2026-10' }] })
+  const all = view(entries, { grouping: 'pocket' })
+  assert.deepEqual(all.values, [45, -30, null, null])
+  assert.deepEqual(rows(all), [['joint', 5, 'on'], ['trip', 10, 'on']])
 })
 
 test('investing and loans show what income and pockets pay into each item, also when it is closed', () => {
