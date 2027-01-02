@@ -125,6 +125,7 @@ export interface IncomeRow extends Dated, Compared {
   every?: 0 | Every
   continued?: true
   earlier?: string
+  closed?: true
 }
 export interface CostRow extends CostLine, Dated, Compared {
   owner?: string
@@ -196,6 +197,7 @@ export interface WealthRow extends Dated, Compared {
   icon?: IconId
   icon_color?: string
   paid?: PocketPayment[]
+  closed?: true
 }
 export interface LedgerEnd {
   kind: 'income' | 'available' | 'existing' | 'pocket' | 'wealth' | 'cost' | 'spent'
@@ -239,6 +241,7 @@ export interface BudgetMonth {
   later: { costs: RepeatRow[]; income: RepeatRow[] }
   monthly_income: string[]
   expected?: Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>
+  closed?: Partial<Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>>
 }
 
 export interface RepeatEdit {
@@ -272,6 +275,7 @@ export interface CostEdit {
   later?: true
   skip?: boolean
   add?: true
+  reopen?: true
 }
 export interface PocketEdit {
   pocket_id?: string

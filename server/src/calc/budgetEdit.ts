@@ -10,7 +10,7 @@ import { entriesOf, readBudget, type BudgetData } from './budgetData.js'
 import { dropEmptyMonths, filledMonths } from './budgetState.js'
 import { findCategory, uniqueId } from './categories.js'
 import { checkPocketOpen, checkPockets, withoutIdleLines } from './pockets.js'
-import { carriedMonth, endsRun, hasBegun, isAwaited, isDue, openCosts, type ScheduledLine } from './repeats.js'
+import { carriedMonth, closedCosts, endsRun, hasBegun, isAwaited, isDue, nextDue, openCosts, type ScheduledLine } from './repeats.js'
 import { adjacentMonth, currentMonth } from './utils.js'
 
 export interface Household {
@@ -120,6 +120,25 @@ function skipCost(draft: Draft, id: string, skip: boolean) {
   if (!skip && !expected()) entries.costs.push(line)
 }
 
+function reopenCost(draft: Draft, id: string) {
+  const { budget, repeats, month, filled } = draft
+  const closed = closedCosts(draftData(draft), month).find(({ line }) => line.id === id)
+  if (!closed) throw new RangeError('Choose a cost that was closed in this month.')
+  const { last, regular } = closed
+  const { every } = regular.line
+  const ended = endsRun(draft, last.line, last.month)
+  budget.changes = budget.changes?.filter(({ id, amount_cents, from }) => id !== closed.line.id || amount_cents !== null || from <= last.month || from > month)
+  if (ended) change(last.line, { every: every ?? null })
+  const line = { ...closed.line, amount_cents: (ended ? last : regular).line.amount_cents }
+  const first = every ? nextDue({ every, first: regular.month }, month, []) : undefined
+  if (every && first) {
+    const { length } = Object.keys(budget.months).filter(key => key < month && costsOf(budget.months[key]).some(row => row.id === id && row.every === undefined))
+    repeats.costs.push({ ...line, every, first, ...(length && { since: month }) })
+  }
+  const due = every ? first === month : ended || last.line.every === undefined
+  if (due && filled.includes(month)) entriesIn(budget, month).costs.push(line)
+}
+
 function checkFirst({ every, first }: RepeatEdit, month: string) {
   const last = adjacentMonth(month, every - 1) ?? '9999-12'
   if (every > 1 && (!first || first < month || first > last)) throw new RangeError(`Choose the next due month from ${month} to ${last}.`)
@@ -207,9 +226,13 @@ function editIncome(draft: Draft, { asset_id, amount_cents, day, note, repeat: s
 
 function editCost(draft: Draft, edit: CostEdit) {
   const { db, budget, repeats, month, later } = draft
-  const { id, name, amount_cents, category, category_id, day, icon, person_id, property_id, payment, pocket_id, pocket, repeat: schedule, later: stop, skip, add } = edit
+  const { id, name, amount_cents, category, category_id, day, icon, person_id, property_id, payment, pocket_id, pocket, repeat: schedule, later: stop, skip, add, reopen } = edit
   if (id && skip !== undefined) {
     skipCost(draft, id, skip)
+    return
+  }
+  if (id && reopen) {
+    reopenCost(draft, id)
     return
   }
   const planned = !!id && !!stop && !schedule && amount_cents !== undefined && changeFrom(draft, id, amount_cents)

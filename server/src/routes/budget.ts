@@ -42,9 +42,10 @@ export const monthEdit = z.object({
     id: idSchema.optional(), name: displayName.optional(), category_id: idSchema.optional(), category: displayName.optional(),
     amount_cents: amount.optional(), day, note, icon: iconSchema.nullable().optional(),
     person_id: idSchema.nullable().optional(), property_id: idSchema.nullable().optional(), payment: paymentSchema.nullable().optional(),
-    repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later, skip: z.boolean().optional(), add: z.literal(true).optional(),
+    repeat, pocket_id: idSchema.nullable().optional(), pocket: displayName.optional(), share_cents: centsSchema.positive().optional(), later, skip: z.boolean().optional(), add: z.literal(true).optional(), reopen: z.literal(true).optional(),
   }).strict().refine(row => changesSchedule(row) || changesAmount(row), 'Use later only to remove or stop a cost or with only its id and a new amount, and repeat only to keep it.')
     .refine(row => row.skip === undefined || (row.id && Object.keys(row).length === 2), 'Use skip only together with the id of a cost.')
+    .refine(row => !row.reopen || (row.id && Object.keys(row).length === 2), 'Use reopen only together with the id of a cost.')
     .refine(row => !row.add || (row.id && typeof row.amount_cents === 'number' && !row.repeat && !row.later), 'Use add only with the id of a cost and an amount, and without repeat or later.')).optional(),
   pockets: z.array(z.object({ pocket_id: idSchema.optional(), pocket: displayName.optional(), amount_cents: amount.optional(), day, note }).strict()).optional(),
   wealth: z.array(z.object({ asset_id: idSchema, amount_cents: amount.optional(), day, note }).strict()).optional(),

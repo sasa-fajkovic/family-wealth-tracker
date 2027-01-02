@@ -87,13 +87,25 @@ export function carriedMonth(data: BudgetData, month: string, from = lastFilled(
   }
 }
 
+function costHistory({ budget: { months, repeats } }: BudgetData) {
+  const lines = new Map<string, { month: string; line: CostLine }[]>(repeats?.costs.map(({ id }) => [id, []]))
+  for (const month of Object.keys(months).sort()) for (const line of costsOf(months[month])) lines.set(line.id, [...lines.get(line.id) ?? [], { month, line }])
+  return lines
+}
+
+function listedCosts(data: BudgetData, month: string) {
+  return new Set([entriesOf(data, month), ...isAwaited(data, month) ? [carriedMonth(data, month).entries] : []].flatMap(costsOf).map(line => line.id))
+}
+
+function emptyLine({ budget }: BudgetData, { note: _note, pocket_id, ...line }: CostLine, month: string): CostLine {
+  const pocket = budget.pockets.find(({ id }) => id === pocket_id)
+  return { ...line, amount_cents: 0, ...(pocket && isPocketOpen(pocket, month) && { pocket_id }) }
+}
+
 export function openCosts(data: BudgetData, month: string): CostLine[] {
-  const { months, pockets } = data.budget
   const repeats = new Map(data.budget.repeats?.costs.map(repeat => [repeat.id, repeat]))
-  const listed = new Set([entriesOf(data, month), ...isAwaited(data, month) ? [carriedMonth(data, month).entries] : []].flatMap(costsOf).map(line => line.id))
-  const lines = new Map<string, { month: string; line: CostLine }[]>([...repeats.keys()].map(id => [id, []]))
-  for (const key of Object.keys(months).sort()) for (const line of costsOf(months[key])) lines.set(line.id, [...lines.get(line.id) ?? [], { month: key, line }])
-  return [...lines].flatMap(([id, all]) => {
+  const listed = listedCosts(data, month)
+  return [...costHistory(data)].flatMap(([id, all]) => {
     const last = all.filter(({ month: key }) => key <= month).at(-1)
     const continued = all.at(-1)?.month !== last?.month
     const repeat = repeats.get(id)
@@ -105,10 +117,27 @@ export function openCosts(data: BudgetData, month: string): CostLine[] {
       return last.line.every === 0 ? !endsRun(data, last.line, last.month) : continued || ends.length > 0
     }
     if (listed.has(id) || !runs()) return []
-    const { first: _first, since: _since, note: _note, pocket_id, ...line }: ScheduledLine = repeat && !continued ? repeat : last?.line ?? repeat!
+    const { first: _first, since: _since, ...line }: ScheduledLine = repeat && !continued ? repeat : last?.line ?? repeat!
     const every = repeat && hasBegun(repeat, month) ? repeat.every : line.every
-    const pocket = pockets.find(({ id }) => id === pocket_id)
-    return [{ ...line, amount_cents: 0, ...(every !== undefined && { every }), ...(pocket && isPocketOpen(pocket, month) && { pocket_id }) }]
+    return [{ ...emptyLine(data, line, month), ...(every !== undefined && { every }) }]
+  })
+}
+
+export function closedCosts(data: BudgetData, month: string) {
+  const listed = new Set([...listedCosts(data, month), ...openCosts(data, month).map(line => line.id)])
+  return [...costHistory(data)].flatMap(([id, all]) => {
+    const before = all.filter(({ month: key }) => key < month)
+    const last = before.at(-1)
+    const regular = before.filter(({ line }) => line.every !== 0).at(-1)
+    if (!last || !regular || listed.has(id)) return []
+    const end = changesOf(data, id).find(change => change.amount_cents === null && change.from > last.month)
+    const carried = last.line.every === undefined && !end
+    const shown = (key: string) => data.filled.includes(key) || (!carried && key >= data.current)
+    let first = end?.from ?? adjacentMonth(last.month, 1)
+    while (first && first < month && !shown(first)) first = adjacentMonth(first, 1)
+    if (first !== month || !shown(month)) return []
+    const { every: _every, ...line } = last.line
+    return [{ last, regular, line: { ...emptyLine(data, line, month), ...(regular.line.every && { every: regular.line.every }) } }]
   })
 }
 
@@ -129,7 +158,7 @@ export function monthlyIncome({ income, budget }: BudgetData) {
   return [...new Set([...income.values()].flatMap(amounts => [...amounts.keys()]))].filter(id => !planned.has(id)).sort()
 }
 
-function nextDue({ every, first }: Schedule, month: string, taken: string[]) {
+export function nextDue({ every, first }: Schedule, month: string, taken: string[]) {
   let due = every ? first : undefined
   if (due && due < month) due = adjacentMonth(due, Math.ceil((monthIndex(month) - monthIndex(due)) / every) * every)
   while (due && taken.includes(due)) due = adjacentMonth(due, every)

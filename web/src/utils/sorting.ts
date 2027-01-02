@@ -13,8 +13,11 @@ export const byLabel = <T extends { label: string }>(rows: T[]) => sortedBy(rows
 
 const sortedCosts = <T extends { name: string; owner?: string }>(rows: T[]) => sortedBy(rows, ({ name }) => name, ({ owner }) => owner ?? '')
 
-function sortedLines<T extends Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>>(lines: T): T {
-  return { ...lines, income: sortedBy(lines.income, ({ name }) => name, ({ owner }) => owner), costs: sortedCosts(lines.costs), wealth: byName(lines.wealth) }
+function sortedLines<T extends Partial<Pick<BudgetMonth, 'income' | 'costs' | 'wealth'>>>(lines: T): T {
+  const { income, costs, wealth } = lines
+  return {
+    ...lines, ...income && { income: sortedBy(income, ({ name }) => name, ({ owner }) => owner) }, ...costs && { costs: sortedCosts(costs) }, ...wealth && { wealth: byName(wealth) },
+  }
 }
 
 export function sortedMonth(month: BudgetMonth): BudgetMonth {
@@ -23,6 +26,7 @@ export function sortedMonth(month: BudgetMonth): BudgetMonth {
     ...month.skipped && { skipped: sortedCosts(month.skipped) },
     ...month.open_costs && { open_costs: sortedCosts(month.open_costs) },
     ...month.expected && { expected: sortedLines(month.expected) },
+    ...month.closed && { closed: sortedLines(month.closed) },
   }
 }
 

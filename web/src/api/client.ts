@@ -175,7 +175,7 @@ export function createAsset(data: CreateAssetPayload): Promise<Asset> {
   return apiFetch('/assets', { method: 'POST', body: JSON.stringify(data) })
 }
 
-export function updateAsset(id: string, data: UpdateAssetPayload): Promise<Asset> {
+export function updateAsset(id: string, data: Partial<UpdateAssetPayload>): Promise<Asset> {
   return apiFetch(`/assets/${id}`, { method: 'PATCH', body: JSON.stringify(data) })
 }
 

@@ -201,6 +201,8 @@ test('impossible schedules and unknown links are refused', async () => {
     [{ costs: [{ id: 'rent', skip: false }] }, /not skipped in this month/],
     [{ costs: [{ ...rent, skip: true }] }, /Use skip only together with the id/],
     [{ costs: [{ name: 'Rent', skip: true }] }, /Use skip only together with the id/],
+    [{ costs: [{ id: 'rent', amount_cents: 1, reopen: true }] }, /Use reopen only together with the id/],
+    [{ costs: [{ id: 'rent', reopen: true }] }, /Choose a cost that was closed in this month/],
     [{ costs: [{ id: 'rent', add: true }] }, /Use add only with the id of a cost and an amount/],
     [{ costs: [{ id: 'rent', amount_cents: 1, add: true, repeat: { every: 0 } }] }, /Use add only with the id of a cost and an amount/],
     [{ costs: [{ id: 'sofa', amount_cents: 1, add: true }] }, /not in the list of this month/],
