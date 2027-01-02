@@ -125,9 +125,10 @@ function reopenCost(draft: Draft, id: string) {
   const closed = closedCosts(draftData(draft), month).find(({ line }) => line.id === id)
   if (!closed) throw new RangeError('Choose a cost that was closed in this month.')
   const { last, regular } = closed
+  budget.changes = budget.changes?.filter(({ id, amount_cents, from }) => id !== closed.line.id || amount_cents !== null || from <= last.month || from > month)
+  if (!regular) return
   const { every } = regular.line
   const ended = endsRun(draft, last.line, last.month)
-  budget.changes = budget.changes?.filter(({ id, amount_cents, from }) => id !== closed.line.id || amount_cents !== null || from <= last.month || from > month)
   if (ended) change(last.line, { every: every ?? null })
   const line = { ...closed.line, amount_cents: (ended ? last : regular).line.amount_cents }
   const first = every ? nextDue({ every, first: regular.month }, month, []) : undefined
