@@ -83,7 +83,7 @@ for (const [start, name] of [['/budget?month=2031-01', 'the first page'], ['/?mo
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done))))
       await expect(chooser).toHaveCount(0)
       release()
-      await expect(page.locator('main h1')).toHaveText('Budget')
+      await expect(page.locator('main h1')).toHaveText(['Budget'])
       await expect(chooser.getByRole('button', { name: 'Income', exact: true })).toBeFocused()
       await chooser.getByRole('button', { name: 'Cost', exact: true }).click()
       await expect(page.getByRole('dialog', { name: 'Add cost' })).toContainText('This only changes January 2031.')
