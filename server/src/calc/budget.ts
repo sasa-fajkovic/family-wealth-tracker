@@ -5,7 +5,7 @@ import { costsOf, type Movement } from '../models/budget.js'
 import { isActiveInMonth } from '../shared/household.js'
 import { contentOf, dated, emptyMonth, entriesOf, itemOwner, lastFilled, ownerOf, pocketName, type BudgetData, type MonthContent } from './budgetData.js'
 import { pocketRows } from './pockets.js'
-import { carriedMonth, costMonths, earlierMonth, endsRun, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange, openCosts } from './repeats.js'
+import { carriedMonth, closedCosts, costMonths, earlierMonth, endsRun, hasBegun, incomeMonths, isAwaited, laterRows, monthlyIncome, nextChange, openCosts } from './repeats.js'
 import { adjacentMonth } from './utils.js'
 
 function incomeRows(data: BudgetData, month: string, { entries, income } = contentOf(data, month)): IncomeRow[] {
@@ -20,7 +20,7 @@ function incomeRows(data: BudgetData, month: string, { entries, income } = conte
     return {
       asset_id, name: asset.name, owner_id: asset.person_id, owner, category_id: category.id, category: category.name, ...style,
       amount_cents, previous_cents: previous?.get(asset_id) ?? null, ...dated(month, days.get(asset_id)), ...(note && { note }),
-      ...(repeat && { every: repeat.every }), ...(continued.has(asset_id) && { continued: true }), ...earlierMonth(data, repeat, month, incomeMonths(data, asset_id)),
+      ...(asset.closed_at === month && { closed: true }), ...(repeat && { every: repeat.every }), ...(continued.has(asset_id) && { continued: true }), ...earlierMonth(data, repeat, month, incomeMonths(data, asset_id)),
     }
   })
 }
@@ -64,7 +64,7 @@ function wealthRows(data: BudgetData, month: string, { entries }: Pick<MonthCont
     const paid = payments.get(asset.id)
     return {
       ...line, name: asset.name, owner, kind: category.type === 'liability' ? 'liability' : 'asset', ...style,
-      previous_cents: previous.get(line.asset_id) ?? null, ...dated(month, line.day), ...(paid && { paid }),
+      previous_cents: previous.get(line.asset_id) ?? null, ...dated(month, line.day), ...(paid && { paid }), ...(asset.closed_at === month && { closed: true }),
     }
   })
 }
@@ -81,6 +81,18 @@ function unplannedItems(data: BudgetData, month: string) {
   const open_debts = rows(open)
   const paid_items = rows(items.filter(item => !open.includes(item) && paid.has(item.asset.id)))
   return { ...(open_debts.length && { open_debts }), ...(paid_items.length && { paid_items }) }
+}
+
+function closedRows(data: BudgetData, month: string, listed: Pick<BudgetMonth, 'income' | 'wealth'>) {
+  const shown = new Set([...listed.income, ...listed.wealth].map(row => row.asset_id))
+  const closing = [...data.items.values()].filter(({ asset }) => asset.closed_at === month && !shown.has(asset.id))
+  const sources = closing.filter(({ asset, category }) => category.type === 'cash-inflow' && incomeMonths(data, asset.id).some(key => key < month))
+  const items = closing.filter(({ asset, category }) => category.type === 'asset' && data.filled.some(key => key < month && wealthAmounts(data, key).has(asset.id)))
+  const income = incomeRows(data, month, { entries: emptyMonth, income: new Map(sources.map(({ asset }) => [asset.id, 0])) })
+  const costs = costRows(data, month, { entries: { ...emptyMonth, costs: closedCosts(data, month).map(({ line }) => line) } })
+  const wealth = wealthRows(data, month, { entries: { ...emptyMonth, wealth: items.map(({ asset }) => ({ asset_id: asset.id, amount_cents: 0 })) } })
+  const closed = { ...(income.length && { income }), ...(costs.length && { costs }), ...(wealth.length && { wealth }) }
+  return Object.keys(closed).length ? { closed } : undefined
 }
 
 function moveEnd(data: BudgetData, end: Movement['from'] | Movement['to']): LedgerEnd {
@@ -172,11 +184,15 @@ export function budgetMonth(data: BudgetData, month: string): BudgetMonth {
   const awaited = isAwaited(data, month) ? expectedContent(data, month) : undefined
   const left = awaited ? awaited.entries.skipped ?? [] : skipped
   const open_costs = costRows(data, month, { entries: { ...emptyMonth, costs: openCosts(data, month) } })
+  const expected = awaited && { income: incomeRows(data, month, awaited), costs: costRows(data, month, awaited), wealth: wealthRows(data, month, awaited) }
+  const unplanned = unplannedItems(data, month)
+  const { open_debts = [], paid_items = [] } = unplanned
   return {
     revision: data.revision, month, filled: data.filled.includes(month), ...(copied_from && { copied_from, uncopied_moves_cents: uncopiedMoves(data, copied_from) }), ...(copy_from && { copy_from }),
-    filled_months: data.filled, unbalanced_months: unbalanced(data), totals: monthTotals(data, month), ...rows, ...unplannedItems(data, month), ledger: monthLedger(data, month, rows),
+    filled_months: data.filled, unbalanced_months: unbalanced(data), totals: monthTotals(data, month), ...rows, ...unplanned, ledger: monthLedger(data, month, rows),
     ...(left.length && { skipped: costRows(data, month, { entries: { ...entriesOf(data, month), costs: left } }) }),
-    ...(open_costs.length && { open_costs }), later, monthly_income: monthlyIncome(data), ...(awaited && { expected: { income: incomeRows(data, month, awaited), costs: costRows(data, month, awaited), wealth: wealthRows(data, month, awaited) } }),
+    ...(open_costs.length && { open_costs }), later, monthly_income: monthlyIncome(data), ...(expected && { expected }),
+    ...closedRows(data, month, { income: [...rows.income, ...expected?.income ?? []], wealth: [...rows.wealth, ...expected?.wealth ?? [], ...open_debts, ...paid_items] }),
   }
 }
 

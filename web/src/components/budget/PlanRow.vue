@@ -23,19 +23,20 @@ const total = computed(() => props.line.cents + paidFromPockets(props.line))
 const planned = computed(() => !!props.line.cents || !!change.value)
 const single = computed(() => !planned.value && props.line.paid?.length === 1)
 const details = computed(() => {
-  const { owner, date, detail, previous, cents, expected, skipped, paid } = props.line
+  const { owner, date, detail, previous, cents, expected, skipped, paid, closed } = props.line
+  const ended = closed && tr('closedLabel')
   if (skipped) return joined(owner, tr('skippedThisMonth'))
-  if (change.value && !paid) return joined(owner, change.value)
+  if (change.value && !paid) return joined(ended, owner, change.value)
   const before = previous !== null && !(expected && previous === cents) && `${props.before ?? tr('lastMonth')}: ${budgetMoney(previous)}`
-  return joined(!paid && !!date && dayLabel(date), detail, before)
+  return joined(ended, !paid && !!date && dayLabel(date), detail, before)
 })
 </script>
 
 <template>
-  <li class="plan-row" :class="{ grey: line.expected || line.skipped || (gone && !line.paid), split: line.paid, flows: line.flow }" :data-line="line.key">
+  <li class="plan-row" :class="{ grey: line.expected || line.skipped || (gone && !line.paid) || (line.closed && !total), split: line.paid, flows: line.flow }" :data-line="line.key">
     <Glyph :name="line.name" :icon="line.icon" :type="line.type" :color="line.color" :item-color="line.itemColor" />
     <div class="plan-name">
-      <RouterLink :to="to">{{ line.name }}</RouterLink>
+      <RouterLink :to="to"><s v-if="line.closed">{{ line.name }}</s><template v-else>{{ line.name }}</template></RouterLink>
       <small v-if="details || line.payment || noted" :class="{ changed: change && !line.paid }">
         <PaymentMark :payment="line.payment" />
         <button v-if="noted" type="button" class="note-open" :aria-label="$t('noteFor', { name: line.name })" @click="$emit('note', $event.currentTarget as HTMLElement)"><NoteMark :note="line.note" /></button>

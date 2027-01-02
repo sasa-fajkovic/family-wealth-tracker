@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { editBudgetMonth, isSigningIn } from '../api/client'
+import { editBudgetMonth, isSigningIn, updateAsset, updatePocket } from '../api/client'
 import { chosenMonth } from './chosenMonth'
 import { tr } from '../i18n'
 import type { BudgetMonth, MonthEdit } from '../types/budget'
@@ -9,6 +9,7 @@ import { isOpenCost, lineAmount, lineEdit, linesEdit, typedCents, withAmounts, t
 import { joined, type PlanLine, type Undo } from '../design/plan'
 import type { Removed } from './useRemoval'
 import { changeBudgetMonth, isEmptyMonth, monthCopies, refreshBudget, startedMonths } from './useBudgetMonth'
+import { useDataRefresh } from './useDataRefresh'
 import { useUnsavedChoice } from './useUnsavedChoice'
 
 const patience = 4000
@@ -25,6 +26,7 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
   const note = ref('')
   const undo = shallowRef<Undo>()
   const { asking, ask, choose, leaveField } = useUnsavedChoice()
+  const { notifyReferenceDataChanged } = useDataRefresh()
 
   let fading: ReturnType<typeof setTimeout> | undefined
   function showSaved(message: string) {
@@ -57,16 +59,11 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     return saved.value ? 'saved' : 'idle'
   })
 
-  async function send(edit: MonthEdit, period = month.value) {
+  async function attempt(task: () => Promise<unknown>) {
     note.value = ''
     running.value++
     try {
-      await changeBudgetMonth(period, revision => {
-        const empty = !data.value || isEmptyMonth(data.value)
-        if (edit.costs?.some(row => row.skip === undefined && !row.later && !(empty && row.amount_cents === null)) || edit.pockets?.length || edit.wealth?.length) startedMonths.add(period)
-        return editBudgetMonth(period, { ...edit, revision })
-      })
-      if (period !== month.value) await refreshBudget()
+      await task()
       showSaved('')
       problem.value = undefined
     } catch (cause) {
@@ -75,6 +72,15 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
       running.value--
     }
   }
+
+  const send = (edit: MonthEdit, period = month.value) => attempt(async () => {
+    await changeBudgetMonth(period, revision => {
+      const empty = !data.value || isEmptyMonth(data.value)
+      if (edit.costs?.some(row => row.skip === undefined && !row.later && !row.reopen && !(empty && row.amount_cents === null)) || edit.pockets?.length || edit.wealth?.length) startedMonths.add(period)
+      return editBudgetMonth(period, { ...edit, revision })
+    })
+    if (period !== month.value) await refreshBudget()
+  })
 
   async function save() {
     if (running.value || !balanced.value || changes.value.some(invalid)) return
@@ -126,20 +132,26 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
     problem.value = undefined
   }
 
-  async function apply(edit: MonthEdit, done = '', step?: Undo, period?: string) {
+  async function apply(task: () => Promise<string | undefined>, done = '', step?: Undo) {
     undo.value = undefined
     problem.value = undefined
-    const reason = await send(edit, period)
-    if (reason) problem.value = { text: reason, again: () => apply(edit, done, step, period) }
+    const reason = await task()
+    if (reason) problem.value = { text: reason, again: () => apply(task, done, step) }
     else {
       showSaved(done)
       undo.value = step
     }
   }
 
-  const bringBack = ({ key }: PlanLine) => apply(lineEdit(key, null, { skip: false }))
-  const skip = ({ key }: PlanLine, message: string) => apply(lineEdit(key, null, { skip: true }), message, { key, month: month.value })
-  const goOn = ({ key, cents, last, expected }: PlanLine) => apply(lineEdit(key, expected ? cents : recorded(key), { later: true }), '', undefined, shiftMonth(last!, 1))
+  const applyEdit = (edit: MonthEdit, period = month.value) => apply(() => send(edit, period))
+  const bringBack = ({ key }: PlanLine) => applyEdit(lineEdit(key, null, { skip: false }))
+  const skip = ({ key }: PlanLine, message: string) => apply(() => send(lineEdit(key, null, { skip: true })), message, { key, month: month.value })
+  const goOn = ({ key, cents, last, expected }: PlanLine) => applyEdit(lineEdit(key, expected ? cents : recorded(key), { later: true }), shiftMonth(last!, 1))
+  const openAgain = ({ kind, id }: PlanLine) => kind === 'cost' ? applyEdit({ costs: [{ id, reopen: true }] }) : apply(() => attempt(async () => {
+    await (kind === 'pocket' ? updatePocket : updateAsset)(id, { closed_at: null })
+    notifyReferenceDataChanged()
+    await refreshBudget()
+  }))
 
   function settle(message = '', step?: Undo) {
     undo.value = step
@@ -208,6 +220,6 @@ export function useBudgetEdits(month: Ref<string>, data: Ref<BudgetMonth | undef
 
   return {
     view, typed, removed, changes, balanced, problem, status, note, undo, asking, choose,
-    recorded, invalid, edited, changed, isGone, changeText, type, leave, cancel, escape, setAmount, save, discard, remove, keep, skip, bringBack, goOn, restore, settle, dropLines,
+    recorded, invalid, edited, changed, isGone, changeText, type, leave, cancel, escape, setAmount, save, discard, remove, keep, skip, bringBack, goOn, openAgain, restore, settle, dropLines,
   }
 }

@@ -557,7 +557,7 @@ describe('MCP write tools', () => {
   })
 
   test('a key with the budget permission plans, copies and stops a repeating bill', async () => {
-    type Month = { revision: string; costs: { id: string; every?: number; pocket?: string }[]; later: { costs: { id: string; next: string }[] }; expected?: { costs: { id: string; every?: number; amount_cents: number }[] }; skipped?: { id: string }[]; pockets: { id: string; amount_cents: number; needed_cents?: number }[] }
+    type Month = { revision: string; closed?: { costs?: { id: string; amount_cents: number }[] }; costs: { id: string; amount_cents: number; every?: number; pocket?: string }[]; later: { costs: { id: string; next: string }[] }; expected?: { costs: { id: string; every?: number; amount_cents: number }[] }; skipped?: { id: string }[]; pockets: { id: string; amount_cents: number; needed_cents?: number }[] }
     const repeat = { every: 3, first: '2026-07' }
     const refusedKey = await app.request(`${BASE}/api/v1/budget/months/2026-05`, { method: 'PATCH',
       headers: { Authorization: `Bearer ${balancesKey.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ costs: [{ id: 'rent', repeat }] }) })
@@ -587,6 +587,10 @@ describe('MCP write tools', () => {
 
     const stopped = data<Month>(await call(client, 'update_budget_month', { month: '2026-05', costs: [{ id: 'fee', amount_cents: null, later: true }] }))
     assert.deepEqual(stopped.later.costs, [])
+    const ended = data<Month>(await call(client, 'update_budget_month', { month: '2026-07', costs: [{ id: 'garage', amount_cents: null, later: true }] }))
+    assert.deepEqual(ended.closed?.costs?.map(row => [row.id, row.amount_cents]), [['garage', 0]])
+    const open = data<Month>(await call(client, 'update_budget_month', { month: '2026-07', costs: [{ id: 'garage', reopen: true }] }))
+    assert.deepEqual([open.costs.map(row => [row.id, row.amount_cents]), open.closed], [[['garage', 6000]], undefined])
     assert.deepEqual((await storage.readDb()).budget!.months['2026-07'].costs.map(row => row.id), ['garage'])
     for (const month of ['2026-05', '2026-07']) data(await call(client, 'clear_budget_month', { month, revision: data<Month>(await call(client, 'get_budget_month', { month })).revision }))
     data(await call(client, 'delete_pocket', { id: 'bills' }))

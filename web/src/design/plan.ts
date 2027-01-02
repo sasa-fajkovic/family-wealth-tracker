@@ -41,6 +41,7 @@ export interface PlanLine {
   skipped?: boolean
   fixed?: boolean
   unplanned?: boolean
+  closed?: boolean
 }
 
 export type Undo = { key: LineKey; month: string }
@@ -50,10 +51,10 @@ export function joined(...parts: (string | false | undefined)[]) {
 }
 
 export function incomeLine(row: IncomeRow): PlanLine {
-  const { asset_id, name, owner, icon, color, icon_color, date, note, amount_cents, previous_cents, every, earlier } = row
+  const { asset_id, name, owner, icon, color, icon_color, date, note, amount_cents, previous_cents, every, earlier, closed } = row
   return {
     key: lineKey('income', asset_id), kind: 'income', id: asset_id, name, detail: joined(owner, every !== undefined && everyText(every)), type: 'income', icon, color, itemColor: icon_color, date,
-    cents: amount_cents, previous: previous_cents, repeats: !!every, every, note, earlier,
+    cents: amount_cents, previous: previous_cents, repeats: !!every, every, note, earlier, closed,
   }
 }
 
@@ -75,6 +76,10 @@ export function openCostLine(row: CostRow, month: string, next?: string): PlanLi
   }
 }
 
+export function closedLine(line: PlanLine): PlanLine {
+  return { ...line, closed: true, fixed: true }
+}
+
 export function pocketLine(row: PocketRow, color: string, month: string): PlanLine {
   const { id, name, owner, icon, icon_color, note, amount_cents, opening_cents, in_cents, out_cents, balance_cents, needed_cents = 0 } = row
   const amount = (cents: number) => ({ amount: budgetMoney(cents) })
@@ -86,15 +91,15 @@ export function pocketLine(row: PocketRow, color: string, month: string): PlanLi
       amount_cents < needed_cents && tr('billsNeed', amount(needed_cents)),
     ).replace(/([^·]) /g, '$1\u00a0'),
     warning: pocketWarning(row, month),
-    cents: amount_cents, previous: null, note,
+    cents: amount_cents, previous: null, note, closed: row.closed_at === month,
   }
 }
 
 export function wealthLine(row: WealthRow): PlanLine {
-  const { asset_id, name, owner, kind, icon, color, icon_color, date, note, amount_cents, previous_cents, paid } = row
+  const { asset_id, name, owner, kind, icon, color, icon_color, date, note, amount_cents, previous_cents, paid, closed } = row
   return {
     key: lineKey('wealth', asset_id), kind: 'wealth', id: asset_id, name, detail: owner, type: kind, icon, color, itemColor: icon_color, date,
-    cents: amount_cents, previous: previous_cents, note, paid,
+    cents: amount_cents, previous: previous_cents, note, paid, closed,
   }
 }
 

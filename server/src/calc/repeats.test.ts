@@ -834,3 +834,89 @@ test('an amount for a listed cost adds its line to this month only', () => {
   const closed = { ...plan, db: { ...plan.db, budget: { ...plan.db.budget!, pockets: [{ id: 'bills', name: 'Bills', open_from: '2026-01', closed_at: '2026-11' }] } } }
   assert.deepEqual(['2026-11', '2026-12'].map(key => show(closed, key).open_costs!.find(row => row.id === 'sofa')!.pocket), ['Bills', undefined])
 })
+
+const ahead = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03']
+const closed = (source: Household, id = 'fee', keys = ahead) => keys.filter(key => show(source, key).closed?.costs?.some(row => row.id === id))
+const stop = (source: Household, key: string, id = 'fee') => edit(source, key, { costs: [{ id, amount_cents: null, later: true }] })
+const keepThenStop = (source: Household, key: string) => edit(source, key, { costs: [{ id: 'fee', repeat: { every: 0 }, later: true }] })
+const reopen = (source: Household, key: string, id = 'fee') => edit(source, key, { costs: [{ id, reopen: true }] })
+
+test('a stopped cost is shown as closed with an amount of 0 in the month it stops from, and only there', () => {
+  const plan = household({ months: filled(ahead.slice(0, 5), [rent, { ...fee, note: 'Old' }]) })
+  const stopped = stop(plan, '2026-11')
+  assert.deepEqual([closed(stopped), openIn(stopped, 'fee', ahead), nulls(stopped)], [['2026-11'], [], undefined])
+  const november = show(stopped, '2026-11')
+  assert.deepEqual(november.closed, { costs: [{ ...fee, amount_cents: 0, category: 'Home', color: '#387adc', category_icon: 'house', previous_cents: 5508, date: '2026-11-15' }] })
+  assert.deepEqual([ids(stopped, '2026-11'), november.ledger.length, november.totals.costs_cents], [['rent'], 1, 100000])
+  assert.deepEqual(ids(copyMonth(stopped, '2027-01', '2026-11'), '2027-01'), ['rent'])
+  assert.deepEqual(closed(keepThenStop(plan, '2026-10')), ['2026-11'])
+  const coming = stop(plan, '2027-02')
+  assert.deepEqual([closed(coming), nulls(coming), show(coming, '2027-02').filled, expected(coming, '2027-01')?.length, expected(coming, '2027-02')?.length], [['2027-02'], [['fee', '2027-02']], false, 2, 1])
+  assert.deepEqual(closed(keepThenStop(plan, '2026-12')), ['2027-01'])
+})
+
+test('a stopped repeating cost is closed in its month, and one that ended long ago in the first filled month after it', () => {
+  const plan = schedule(household({ months: filled(ahead.slice(0, 5)) }), '2026-09', { every: 3, first: '2026-09' })
+  const stopped = stop(plan, '2026-11')
+  assert.deepEqual([closed(stopped), openIn(stopped, 'fee', ahead), show(stopped, '2026-11').closed!.costs![0].every], [['2026-11'], ['2026-10'], 3])
+  assert.deepEqual(closed(household({ months: { ...filled(['2026-08'], [rent, fee]), ...filled(['2026-11', '2026-12']) } })), ['2026-11'])
+  const gap = household({ months: { ...filled(['2026-08', '2026-10'], [rent, fee]), ...filled(['2026-09', '2026-11', '2026-12']) } })
+  assert.deepEqual([closed(gap), openIn(gap, 'fee', ahead)], [['2026-11'], ['2026-09']])
+})
+
+test('a cost that is not due, skipped or only of one month is not closed', () => {
+  const plan = skip(schedule(household({ months: { ...filled(ahead.slice(0, 5)), '2026-08': month({ costs: [rent, sofa] }) } }), '2026-09', { every: 3, first: '2026-09' }), '2026-12', 'rent')
+  assert.deepEqual(['fee', 'sofa', 'rent'].map(id => closed(plan, id)), [[], [], []])
+  assert.deepEqual(closed(edit(plan, '2026-11', { costs: [{ id: 'sofa', amount_cents: null }] }), 'sofa'), [])
+})
+
+test('a closed monthly cost opens again with its last amount in its month only', () => {
+  const plan = household({ months: filled(ahead.slice(0, 5), [rent, fee]) })
+  const back = reopen(stop(plan, '2026-10'), '2026-10')
+  assert.deepEqual([withFee(back), amounts(back)['2026-10'], closed(back)], [['2026-08', '2026-09', '2026-10'], 5508, ['2026-11']])
+  assert.deepEqual(reopen(stop(plan, '2027-02'), '2027-02').db, plan.db)
+  assert.deepEqual(reopen(keepThenStop(plan, '2026-12'), '2027-01').db, plan.db)
+  const filledMonth = reopen(keepThenStop(plan, '2026-10'), '2026-11')
+  assert.deepEqual([withFee(filledMonth), filledMonth.db.budget!.months['2026-10'].costs[1].every, closed(filledMonth)], [['2026-08', '2026-09', '2026-10', '2026-11'], undefined, ['2026-12']])
+  assert.throws(() => reopen(plan, '2026-10'), /Choose a cost that was closed in this month/)
+  assert.throws(() => reopen(stop(plan, '2026-10'), '2026-11'), /Choose a cost that was closed in this month/)
+})
+
+test('a closed repeating cost opens again with its rhythm', () => {
+  const plan = schedule(household({ months: filled(ahead.slice(0, 5)) }), '2026-09', { every: 3, first: '2026-09' })
+  const back = reopen(stop(plan, '2026-11'), '2026-11')
+  assert.deepEqual([back.db.budget!.repeats!.costs, nulls(back), withFee(back)], [[{ ...fee, every: 3, first: '2026-12' }], undefined, ['2026-09']])
+  const due = reopen(stop(plan, '2026-12'), '2026-12')
+  assert.deepEqual([withFee(due), closed(due), due.db.budget!.repeats!.costs[0].first], [['2026-09', '2026-12'], [], '2026-12'])
+  const august = schedule(household({ months: filled(ahead.slice(0, 5)) }), '2026-08', { every: 3, first: '2026-08' })
+  const kept = reopen(keepThenStop(august, '2026-11'), '2026-12')
+  assert.deepEqual([kept.db.budget!.repeats!.costs[0].first, kept.db.budget!.months, nulls(kept)], ['2027-02', august.db.budget!.months, undefined])
+  assert.deepEqual(closed(keepThenStop(plan, '2026-09')), [])
+  const monthly = schedule(household({ months: filled(['2026-08', '2026-09', '2026-10'], [rent, fee]) }), '2026-10', { every: 3, first: '2026-10' })
+  assert.deepEqual(reopen(stop(monthly, '2026-12'), '2026-12').db.budget!.repeats!.costs, [{ ...fee, every: 3, first: '2027-01', since: '2026-12' }])
+})
+
+test('a cost that was closed while it was missing opens again without a line', () => {
+  const months = { ...filled(ahead.slice(0, 5)), '2026-08': month({ costs: [rent, fee] }), '2026-09': month({ costs: [rent, { ...fee, every: 0 as const }] }) }
+  const plan = household({ months })
+  const stopped = edit(household({ months: { ...months, '2026-10': month({ costs: [rent, { ...fee, every: 0 as const }] }) } }), '2026-11', { costs: [{ id: 'fee', amount_cents: null }] })
+  assert.deepEqual([closed(plan), closed(stopped), nulls(stopped)], [['2026-10'], ['2026-11'], [['fee', '2026-11']]])
+  const back = reopen(stopped, '2026-11')
+  assert.deepEqual([withFee(back), openIn(back, 'fee', ahead), nulls(back)], [['2026-08', '2026-09', '2026-10'], ['2026-11', '2026-12', '2027-01', '2027-02', '2027-03'], undefined])
+})
+
+test('a closed income source and a closed asset are shown with 0 in their closing month', () => {
+  const close = (source: Household, id: string, closed_at: string) => ({ ...source, db: { ...source.db, assets: source.db.assets.map(asset => asset.id === id ? { ...asset, closed_at } : asset) } })
+  const months = { ...filled(ahead.slice(0, 5)), '2026-10': month({ costs: [rent], wealth: [{ asset_id: 'fund', amount_cents: 20000 }] }) }
+  const plan = household({ months }, [point('lantern', '2026-10', 3000), point('bonus', '2026-12', 100)])
+  const source = close(close(plan, 'lantern', '2026-12'), 'fund', '2026-12')
+  const rows = (key: string) => show(source, key).closed
+  const december = rows('2026-12')!
+  assert.deepEqual([december.income!.map(row => [row.name, row.amount_cents]), december.wealth!.map(row => [row.name, row.amount_cents, row.previous_cents]), december.costs], [[['Lantern Works', 0]], [['World Fund', 0, null]], undefined])
+  assert.deepEqual([rows('2026-11'), rows('2027-01'), show(source, '2026-12').totals], [undefined, undefined, show(plan, '2026-12').totals])
+  const paid = show(close(plan, 'bonus', '2026-12'), '2026-12')
+  assert.deepEqual([paid.income.map(row => [row.name, row.amount_cents, row.closed]), paid.closed], [[['Lantern bonus', 10000, true]], undefined])
+  const last = show(close(plan, 'fund', '2026-10'), '2026-10')
+  assert.deepEqual([last.wealth.map(row => [row.amount_cents, row.closed]), last.closed], [[[20000, true]], undefined])
+  assert.equal(show(close(household({ months: filled(['2026-12']) }), 'fund', '2026-12'), '2026-12').closed, undefined)
+})

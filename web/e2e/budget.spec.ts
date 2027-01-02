@@ -1789,16 +1789,16 @@ test('a slow month never replaces the month that was chosen later', async ({ pag
     await editMonth(request, key, { costs: [{ name: name + ' rent', category_id: id, amount_cents: 1000, day: 1 }] })
   }
   for (const path of ['/budget', '/calendar', '/ledger']) {
-    const { release, requested } = await hold(page, '**/api/v1/budget/months/2031-02')
-    await page.goto(path + '?month=2031-02')
+    const { release, requested } = await hold(page, '**/api/v1/budget/months/2031-03')
+    await page.goto(path + '?month=2031-03')
     await requested
-    const finished = page.waitForResponse('**/api/v1/budget/months/2031-03')
-    await page.getByRole('button', { name: 'Next month' }).click()
+    const finished = page.waitForResponse('**/api/v1/budget/months/2031-02')
+    await page.getByRole('button', { name: 'Previous month' }).click()
     release()
     await finished
-    await expect(page.getByRole('button', { name: 'Budget month: March 2031' })).toBeVisible()
-    await expect(page.getByText(/^March (rent|bills)/).first()).toBeVisible()
-    await expect(page.getByText(/^February (rent|bills)/)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Budget month: February 2031' })).toBeVisible()
+    await expect(page.getByText(/^February (rent|bills)/).first()).toBeVisible()
+    await expect(page.getByText(/^March (rent|bills)/)).toHaveCount(0)
     await page.unrouteAll({ behavior: 'wait' })
   }
 })
